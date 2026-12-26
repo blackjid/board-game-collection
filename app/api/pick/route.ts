@@ -3,6 +3,7 @@ import prisma from "@/lib/prisma";
 import { getSettings } from "@/lib/sync";
 import { getCurrentUser } from "@/lib/auth";
 import { getVisibility } from "@/lib/visibility";
+import { homeGamesWhere } from "@/lib/games";
 
 interface GameData {
   id: string;
@@ -118,8 +119,8 @@ function detectPersona(categoryCount: Record<string, number>): string {
 }
 
 /**
- * GET /api/experience
- * Get all data needed for the experience page
+ * GET /api/pick
+ * The games the viewer may pick from; `owned` marks the ones the home page lists
  */
 export async function GET() {
   const settings = await getSettings();
@@ -149,6 +150,12 @@ export async function GET() {
   const rawGames = Array.from(gameMap.values()).sort((a, b) => (b.rating || 0) - (a.rating || 0));
 
   const games = rawGames.map(transformGame);
+
+  const homeWhere = await homeGamesWhere();
+  const home = homeWhere
+    ? await prisma.collectionGame.findMany({ where: homeWhere, select: { gameId: true } })
+    : [];
+  const ownedIds = new Set(home.map((cg) => cg.gameId));
 
   // Calculate stats
   const gamesWithRating = games.filter((g) => g.rating !== null);
@@ -225,7 +232,7 @@ export async function GET() {
   return NextResponse.json({
     // The BGG username is not for anonymous visitors
     collectionName: settings.collectionName || (user && settings.bggUsername) || "My",
-    games,
+    games: games.map((game) => ({ ...game, owned: ownedIds.has(game.id) })),
     stats,
     topGames: games.slice(0, 12), // Top 12 for showcases
   });

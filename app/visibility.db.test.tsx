@@ -230,6 +230,8 @@ describe("GET /api/games and /api/games/[id]", () => {
     const { games, collectionName } = await (await app.pick.GET()).json();
 
     expect(names(games)).toEqual(expected);
+    // Only the home collection counts as owned
+    expect(names(games.filter((g: { owned: boolean }) => g.owned))).toEqual(["base"]);
     if (!role) expect(collectionName).not.toBe("bgg-user");
   });
 });

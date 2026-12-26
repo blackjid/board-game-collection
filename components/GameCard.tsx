@@ -7,38 +7,11 @@ import type { GameData } from "@/lib/games";
 
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { cn } from "@/lib/utils";
+import { cn, getRatingColor } from "@/lib/utils";
 import { useGameHref } from "@/components/ShareTokenProvider";
 
 interface GameCardProps {
   game: GameData;
-}
-
-// Calculate rating color: red (4) -> yellow (6) -> green (8+)
-function getRatingColor(rating: number): string {
-  // Clamp rating between 4 and 8
-  const clampedRating = Math.max(4, Math.min(8, rating));
-  // Normalize to 0-1 range (4 = 0, 8 = 1)
-  const normalized = (clampedRating - 4) / 4;
-
-  // Color stops: red (0) -> orange (0.25) -> yellow (0.5) -> lime (0.75) -> green (1)
-  let r, g, b;
-
-  if (normalized < 0.5) {
-    // Red to Yellow (0 to 0.5)
-    const t = normalized * 2;
-    r = 220;
-    g = Math.round(80 + t * 140); // 80 to 220
-    b = Math.round(60 - t * 20);  // 60 to 40
-  } else {
-    // Yellow to Green (0.5 to 1)
-    const t = (normalized - 0.5) * 2;
-    r = Math.round(220 - t * 140); // 220 to 80
-    g = Math.round(180 + t * 20);  // 180 to 200
-    b = Math.round(40 + t * 40);   // 40 to 80
-  }
-
-  return `rgb(${r}, ${g}, ${b})`;
 }
 
 export function GameCard({ game }: GameCardProps) {

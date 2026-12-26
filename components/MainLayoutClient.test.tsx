@@ -4,14 +4,32 @@ import { hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { MainLayoutClient } from "./MainLayoutClient";
 
+const pathname = vi.hoisted(() => ({ current: "/" }));
 vi.mock("next/navigation", () => ({
-  usePathname: () => "/",
+  usePathname: () => pathname.current,
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
 }));
 
 afterEach(() => vi.unstubAllGlobals());
 
 describe("MainLayoutClient", () => {
+  it.each([
+    ["/pick", false],
+    ["/pick/lists/party", false],
+    ["/pick/join", false],
+    ["/", true],
+  ])("on %s has a sidebar: %s", (path, expected) => {
+    pathname.current = path;
+    const html = renderToString(
+      <MainLayoutClient collections={[]} allGamesCount={0} user={null}>
+        <p>page</p>
+      </MainLayoutClient>
+    );
+    pathname.current = "/";
+
+    expect(html.includes('data-slot="sidebar"')).toBe(expected);
+  });
+
   it("hydrates cleanly on a phone", async () => {
     vi.stubGlobal("matchMedia", () => ({
       matches: true,

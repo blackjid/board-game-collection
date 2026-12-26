@@ -34,31 +34,9 @@ import {
   ContextMenuSeparator,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
-import { cn } from "@/lib/utils";
+import { cn, getRatingColor } from "@/lib/utils";
 import type { GameData } from "@/lib/games";
 import { useGameHref } from "@/components/ShareTokenProvider";
-
-// Calculate rating color: red (4) -> yellow (6) -> green (8+)
-function getRatingColor(rating: number): string {
-  const clampedRating = Math.max(4, Math.min(8, rating));
-  const normalized = (clampedRating - 4) / 4;
-
-  let r, g, b;
-
-  if (normalized < 0.5) {
-    const t = normalized * 2;
-    r = 220;
-    g = Math.round(80 + t * 140);
-    b = Math.round(60 - t * 20);
-  } else {
-    const t = (normalized - 0.5) * 2;
-    r = Math.round(220 - t * 140);
-    g = Math.round(180 + t * 20);
-    b = Math.round(40 + t * 40);
-  }
-
-  return `rgb(${r}, ${g}, ${b})`;
-}
 
 export interface GameRowItemProps {
   game: GameData;

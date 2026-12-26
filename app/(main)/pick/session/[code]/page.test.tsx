@@ -7,8 +7,15 @@ const push = vi.fn();
 // Stable, like the real router: the page reloads when it changes
 const router = { push };
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
+// The page's socket listeners, to send it updates
+const listeners: Record<string, (data: unknown) => void> = {};
 vi.mock("@/lib/socket-client", () => ({
-  getSocket: () => ({ connected: false, on: vi.fn(), off: vi.fn(), emit: vi.fn() }),
+  getSocket: () => ({
+    connected: false,
+    on: (event: string, listener: (data: unknown) => void) => (listeners[event] = listener),
+    off: vi.fn(),
+    emit: vi.fn(),
+  }),
   connectSocket: vi.fn(),
   disconnectSocket: vi.fn(),
 }));
@@ -54,6 +61,93 @@ describe("pick session page", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Failed to load the session");
     expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
+  });
+
+  const calls = (fetchMock: ReturnType<typeof stubFetch>, action: string) =>
+    fetchMock.mock.calls.filter(([url]) => url.endsWith(`/${action}`)).length;
+
+  it("counts a double tap once", async () => {
+    const fetchMock = stubFetch({
+      "GET /api/pick/sessions/ABC123": response({
+        me: { playerId: "p1", votedGameIds: [] },
+        session: { code: "ABC123", hostName: "Ana", status: "active", startedAt: "2026-01-01" },
+        players: [player],
+        games: ["a", "b", "c"].map((id) => ({ id, name: id, categories: [], mechanics: [] })),
+      }),
+    });
+    await open();
+    vi.useFakeTimers();
+    const tap = () =>
+      act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Maybe" }));
+      });
+
+    await tap();
+    await tap();
+    expect(calls(fetchMock, "vote")).toBe(1);
+
+    await act(() => vi.advanceTimersByTimeAsync(250));
+    await tap();
+    expect(calls(fetchMock, "vote")).toBe(2);
+    vi.useRealTimers();
+  });
+
+  it("asks before the host ends the session", async () => {
+    const fetchMock = stubFetch({ "GET /api/pick/sessions/ABC123": session });
+    await open();
+    const click = (name: string | RegExp) =>
+      act(async () => {
+        fireEvent.click(screen.getByRole("button", { name }));
+      });
+
+    await click(/End Session/);
+    await click("Cancel");
+    expect(calls(fetchMock, "end")).toBe(0);
+
+    await click(/End Session/);
+    await click("End session");
+    expect(calls(fetchMock, "end")).toBe(1);
+  });
+
+  it("closes the confirm when the session ends meanwhile", async () => {
+    stubFetch({
+      "GET /api/pick/sessions/ABC123/results": response({
+        players: [player],
+        session: { totalVoters: 0 },
+        unanimousMatches: [],
+        rankedResults: [],
+      }),
+      "GET /api/pick/sessions/ABC123": session,
+    });
+    await open();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /End Session/ }));
+    });
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+
+    await act(async () => {
+      listeners["session-update"]({ status: "completed", players: [player] });
+    });
+
+    expect(await screen.findByText("1 player · Session ABC123")).toBeInTheDocument();
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  });
+
+  it("shows why the results are missing, with a way on", async () => {
+    stubFetch({
+      "GET /api/pick/sessions/ABC123/results": failure("Down"),
+      "GET /api/pick/sessions/ABC123": response({
+        me: null,
+        session: { code: "ABC123", hostName: "Ana", status: "completed", startedAt: null },
+        players: [player],
+        games: [],
+      }),
+    });
+    await open();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Failed to load the results");
+    expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
+    expect(screen.queryByText("Loading session...")).not.toBeInTheDocument();
   });
 
   it("goes back to /pick for a session that does not exist", async () => {
