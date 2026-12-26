@@ -23,6 +23,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { ErrorNote } from "@/components/ErrorNote";
+import { apiFetch } from "@/lib/api-client";
 
 // ============================================================================
 // Types
@@ -70,6 +72,7 @@ export function CreateListDialog({
   const [description, setDescription] = useState("");
   const [isPublic, setIsPublic] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<unknown>(null);
 
   // Reset form when dialog opens
   useEffect(() => {
@@ -77,35 +80,33 @@ export function CreateListDialog({
       setName("");
       setDescription("");
       setIsPublic(false);
+      setError(null);
     }
   }, [open]);
 
   const handleCreate = async () => {
     if (!name.trim()) return;
     setSaving(true);
+    setError(null);
     try {
-      const response = await fetch("/api/collections", {
+      const data = await apiFetch<{ collection: ListData }>("/api/collections", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+        body: {
           name: name.trim(),
           description: description.trim() || null,
           isPublic,
-        }),
+        },
       });
-      if (response.ok) {
-        const data = await response.json();
-        onOpenChange(false);
-        if (onCreated) {
-          onCreated(data.collection);
-        } else {
-          // Default behavior: navigate to the new list using slug
-          router.push(`/lists/${data.collection.slug}`);
-          router.refresh();
-        }
+      onOpenChange(false);
+      if (onCreated) {
+        onCreated(data.collection);
+      } else {
+        // Default behavior: navigate to the new list using slug
+        router.push(`/lists/${data.collection.slug}`);
+        router.refresh();
       }
     } catch (error) {
-      console.error("Failed to create list:", error);
+      setError(error);
     } finally {
       setSaving(false);
     }
@@ -154,6 +155,7 @@ export function CreateListDialog({
             />
           </div>
         </div>
+        <ErrorNote error={error} fallback="Failed to create list" />
         <DialogFooter>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
             Cancel
@@ -188,6 +190,7 @@ export function EditListDialog({
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<unknown>(null);
   // What the form showed on open, so only fields the user changed are saved
   const [initial, setInitial] = useState({ name: "", description: "" });
 
@@ -196,6 +199,7 @@ export function EditListDialog({
     setInitial(values);
     setName(values.name);
     setDescription(values.description);
+    setError(null);
   });
 
   const handleSave = async () => {
@@ -212,26 +216,23 @@ export function EditListDialog({
     }
 
     setSaving(true);
+    setError(null);
     try {
-      const response = await fetch(`/api/collections/${list.id}`, {
+      const data = await apiFetch<{ collection: ListData }>(`/api/collections/${list.id}`, {
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(changes),
+        body: changes,
       });
-      if (response.ok) {
-        const data = await response.json();
-        onOpenChange(false);
-        if (onUpdated) {
-          onUpdated(data.collection);
-        }
-        // If the slug changed and we're on the list page, redirect to the new URL
-        if (data.collection.slug && data.collection.slug !== list.slug) {
-          router.push(`/lists/${data.collection.slug}`);
-        }
-        router.refresh();
+      onOpenChange(false);
+      if (onUpdated) {
+        onUpdated(data.collection);
       }
+      // If the slug changed and we're on the list page, redirect to the new URL
+      if (data.collection.slug && data.collection.slug !== list.slug) {
+        router.push(`/lists/${data.collection.slug}`);
+      }
+      router.refresh();
     } catch (error) {
-      console.error("Failed to update list:", error);
+      setError(error);
     } finally {
       setSaving(false);
     }
@@ -265,6 +266,7 @@ export function EditListDialog({
             />
           </div>
         </div>
+        <ErrorNote error={error} fallback="Failed to update list" />
         <DialogFooter>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
             Cancel
@@ -297,26 +299,25 @@ export function DeleteListDialog({
 }: DeleteListDialogProps) {
   const router = useRouter();
   const [deleting, setDeleting] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  useInitOnOpen(open, list?.id, () => setError(null));
 
   const handleDelete = async () => {
     if (!list) return;
     setDeleting(true);
+    setError(null);
     try {
-      const response = await fetch(`/api/collections/${list.id}`, {
-        method: "DELETE",
-      });
-      if (response.ok) {
-        onOpenChange(false);
-        if (onDeleted) {
-          onDeleted();
-        } else {
-          // Default behavior: navigate to home
-          router.push("/");
-          router.refresh();
-        }
+      await apiFetch(`/api/collections/${list.id}`, { method: "DELETE" });
+      onOpenChange(false);
+      if (onDeleted) {
+        onDeleted();
+      } else {
+        // Default behavior: navigate to home
+        router.push("/");
+        router.refresh();
       }
     } catch (error) {
-      console.error("Failed to delete list:", error);
+      setError(error);
     } finally {
       setDeleting(false);
     }
@@ -332,6 +333,7 @@ export function DeleteListDialog({
             cannot be undone. The games themselves will not be deleted.
           </DialogDescription>
         </DialogHeader>
+        <ErrorNote error={error} fallback="Failed to delete list" />
         <DialogFooter>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
             Cancel
@@ -365,31 +367,32 @@ export function DuplicateListDialog({
   const router = useRouter();
   const [name, setName] = useState("");
   const [duplicating, setDuplicating] = useState(false);
+  const [error, setError] = useState<unknown>(null);
 
-  useInitOnOpen(open, list?.id, () => setName(`${list!.name} (Copy)`));
+  useInitOnOpen(open, list?.id, () => {
+    setName(`${list!.name} (Copy)`);
+    setError(null);
+  });
 
   const handleDuplicate = async () => {
     if (!list || !name.trim()) return;
     setDuplicating(true);
+    setError(null);
     try {
-      const response = await fetch(`/api/collections/${list.id}/duplicate`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: name.trim() }),
-      });
-      if (response.ok) {
-        const data = await response.json();
-        onOpenChange(false);
-        if (onDuplicated) {
-          onDuplicated(data.collection);
-        } else {
-          // Default behavior: navigate to the new list using slug
-          router.push(`/lists/${data.collection.slug}`);
-          router.refresh();
-        }
+      const data = await apiFetch<{ collection: ListData }>(
+        `/api/collections/${list.id}/duplicate`,
+        { method: "POST", body: { name: name.trim() } }
+      );
+      onOpenChange(false);
+      if (onDuplicated) {
+        onDuplicated(data.collection);
+      } else {
+        // Default behavior: navigate to the new list using slug
+        router.push(`/lists/${data.collection.slug}`);
+        router.refresh();
       }
     } catch (error) {
-      console.error("Failed to duplicate list:", error);
+      setError(error);
     } finally {
       setDuplicating(false);
     }
@@ -422,6 +425,7 @@ export function DuplicateListDialog({
             </p>
           </div>
         </div>
+        <ErrorNote error={error} fallback="Failed to duplicate list" />
         <DialogFooter>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
             Cancel
@@ -458,6 +462,7 @@ export function ShareListDialog({
   const [generatingToken, setGeneratingToken] = useState(false);
   const [updatingVisibility, setUpdatingVisibility] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [error, setError] = useState<unknown>(null);
 
   // Also keyed on what the server holds: a dialog reopened before the refresh
   // landed must pick the token up, or "Generate" would replace a link already sent
@@ -466,26 +471,23 @@ export function ShareListDialog({
     setShareToken(list!.shareToken || null);
     setIsPublic(list!.isPublic || false);
     setCopied(false);
+    setError(null);
   });
 
   const updateVisibility = async (newIsPublic: boolean) => {
     if (!list) return;
     setUpdatingVisibility(true);
+    setError(null);
     try {
-      const response = await fetch(`/api/collections/${list.id}`, {
+      await apiFetch(`/api/collections/${list.id}`, {
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ isPublic: newIsPublic }),
+        body: { isPublic: newIsPublic },
       });
-      if (response.ok) {
-        setIsPublic(newIsPublic);
-        // Note: Don't refresh here - it will refresh when dialog closes
-        // This prevents flickering as the useEffect would reset state with stale data
-      } else {
-        console.error("Failed to update visibility:", response.status);
-      }
+      setIsPublic(newIsPublic);
+      // Note: Don't refresh here - it will refresh when dialog closes
+      // This prevents flickering as the useEffect would reset state with stale data
     } catch (error) {
-      console.error("Failed to update visibility:", error);
+      setError(error);
     } finally {
       setUpdatingVisibility(false);
     }
@@ -494,18 +496,15 @@ export function ShareListDialog({
   const generateShareToken = async () => {
     if (!list) return;
     setGeneratingToken(true);
+    setError(null);
     try {
-      const response = await fetch(`/api/collections/${list.id}/share`, {
-        method: "POST",
-      });
-      if (response.ok) {
-        const data = await response.json();
-        setShareToken(data.shareToken);
-      } else {
-        console.error("Failed to generate share token:", response.status);
-      }
+      const data = await apiFetch<{ shareToken: string }>(
+        `/api/collections/${list.id}/share`,
+        { method: "POST" }
+      );
+      setShareToken(data.shareToken);
     } catch (error) {
-      console.error("Failed to generate share token:", error);
+      setError(error);
     } finally {
       setGeneratingToken(false);
     }
@@ -513,13 +512,12 @@ export function ShareListDialog({
 
   const removeShareToken = async () => {
     if (!list) return;
+    setError(null);
     try {
-      await fetch(`/api/collections/${list.id}/share`, {
-        method: "DELETE",
-      });
+      await apiFetch(`/api/collections/${list.id}/share`, { method: "DELETE" });
       setShareToken(null);
     } catch (error) {
-      console.error("Failed to remove share token:", error);
+      setError(error);
     }
   };
 
@@ -699,6 +697,8 @@ export function ShareListDialog({
             </div>
           )}
         </div>
+
+        <ErrorNote error={error} fallback="Failed to update sharing" />
 
         <DialogFooter className="flex-col sm:flex-row gap-2">
           {!isPublic && shareToken && (

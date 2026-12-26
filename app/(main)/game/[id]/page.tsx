@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { notFound } from "next/navigation";
 import { getGameById, getManualLists } from "@/lib/games";
 import { getCurrentUser } from "@/lib/auth";
 import { listGamePlays } from "@/lib/plays";
@@ -28,22 +28,8 @@ export default async function GameDetailPage({ params, searchParams }: PageProps
     currentUser ? listGamePlays({ gameId: id, limit: 5 }) : [],
   ]);
 
-  if (!game) {
-    return (
-      <div className="min-h-screen bg-stone-900 text-white flex items-center justify-center">
-        <div className="text-center">
-          <h1 className="text-4xl font-black mb-4">Game Not Found</h1>
-          <p className="text-stone-400 mb-8">The game you&apos;re looking for doesn&apos;t exist.</p>
-          <Link
-            href="/"
-            className="bg-amber-600 hover:bg-amber-500 text-white px-6 py-3 rounded-lg font-medium transition-colors"
-          >
-            Back to Collection
-          </Link>
-        </div>
-      </div>
-    );
-  }
+  // Missing and hidden games answer the same 404
+  if (!game) notFound();
 
   return (
     <ShareTokenProvider token={currentUser ? null : (token ?? null)}>

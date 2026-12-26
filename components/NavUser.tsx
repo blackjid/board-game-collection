@@ -19,6 +19,8 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar";
+import { apiFetch } from "@/lib/api-client";
+import { toastError } from "@/lib/toast-error";
 
 export interface NavUserProps {
   user: {
@@ -59,7 +61,12 @@ export function NavUser({ user }: NavUserProps) {
   const initials = displayName.charAt(0).toUpperCase();
 
   const handleLogout = async () => {
-    await fetch("/api/auth/logout", { method: "POST" });
+    try {
+      await apiFetch("/api/auth/logout", { method: "POST" });
+    } catch (error) {
+      toastError(error, "Sign out failed");
+      return;
+    }
     router.refresh();
     if (isMobile) {
       setOpenMobile(false);

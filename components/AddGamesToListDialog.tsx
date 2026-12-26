@@ -26,6 +26,9 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
+import { ErrorNote } from "@/components/ErrorNote";
+import { ApiError, settleEach } from "@/lib/api-client";
+import { addToCollection } from "@/lib/collection-requests";
 
 // ============================================================================
 // Types
@@ -64,7 +67,7 @@ export function AddGamesToListDialog({
   const [contributor, setContributor] = useState<Contributor | null>(null);
   const [showContributorSection, setShowContributorSection] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   
   // Track if we're transitioning to confirm step (to handle async state timing)
   const transitioningToConfirmRef = useRef(false);
@@ -116,31 +119,15 @@ export function AddGamesToListDialog({
     setIsSubmitting(true);
     setError(null);
 
-    const results = await Promise.all(
-      games.map(async (game) => {
-        try {
-          const response = await fetch(`/api/collections/${listId}/games`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              gameId: game.id,
-              name: game.name,
-              yearPublished: game.yearPublished,
-              isExpansion: game.isExpansion,
-              contributorId: contrib?.id ?? null,
-            }),
-          });
-          if (response.ok) return true;
-          const data = await response.json().catch(() => ({}));
-          // Already there is as good as added
-          return data.error === "Game is already in this collection";
-        } catch (error) {
-          console.error("Failed to add game:", error);
-          return false;
-        }
+    const { failed, error: reason } = await settleEach(games, (game) =>
+      addToCollection(listId, {
+        gameId: game.id,
+        name: game.name,
+        yearPublished: game.yearPublished,
+        isExpansion: game.isExpansion,
+        contributorId: contrib?.id ?? null,
       })
     );
-    const failed = games.filter((_, i) => !results[i]);
     setIsSubmitting(false);
 
     if (failed.length < games.length) {
@@ -153,7 +140,13 @@ export function AddGamesToListDialog({
     }
     // Keep only what still needs adding, so retrying is safe
     setSelectedGames(failed);
-    setError(`Couldn't add: ${failed.map((g) => g.name).join(", ")}`);
+    const names = failed.map((g) => g.name).join(", ");
+    setError(
+      new ApiError(
+        `${failed.length} of ${games.length} failed. Couldn't add: ${names}`,
+        (reason as ApiError).status
+      )
+    );
   };
 
   const handleConfirm = () => {
@@ -201,11 +194,7 @@ export function AddGamesToListDialog({
               </div>
             </div>
 
-            {error && (
-              <p role="alert" className="text-sm text-destructive">
-                {error}
-              </p>
-            )}
+            <ErrorNote error={error} />
 
             {/* Optional contributor section */}
             {showContributor && (

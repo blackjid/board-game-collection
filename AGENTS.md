@@ -326,6 +326,32 @@ export async function getActiveGames(): Promise<GameData[]> {
 
 ---
 
+## Requests, Errors & Confirmations
+
+Never call `fetch` on our API from client code, and never use `alert()` / `confirm()`.
+
+```tsx
+import { apiFetch } from "@/lib/api-client";      // throws ApiError on non-2xx
+import { toastError } from "@/lib/toast-error";   // failure with no dialog to show it in
+import { ErrorNote } from "@/components/ErrorNote"; // inline: dialogs, forms, failed loads
+import { useConfirm } from "@/components/useConfirm";
+
+const [confirm, confirmDialog] = useConfirm();    // render {confirmDialog} once
+if (!(await confirm({ title: "Delete?", destructive: true }))) return;
+await apiFetch(`/api/x/${id}`, { method: "DELETE" }); // inside try/catch
+```
+
+- Dialogs close only on success; otherwise they show `<ErrorNote error={error} />`
+- Optimistic updates roll back on failure
+- Bulk actions use `settleEach`: report "2 of 5 failed", keep the failed ones selected
+- A failed load shows `<ErrorNote onRetry>`, never an empty state
+- A 401 shows "session expired" with a login link (handled by both helpers)
+- Typed BGG errors go through `explainBggError`
+- No success toasts for trivial actions
+- Don't add a `loading.tsx` (or Suspense boundary) above a page that calls `notFound()`: Next streams a 200 instead of a 404
+
+---
+
 ## Database Patterns
 
 ### Prisma Schema Conventions
@@ -673,6 +699,7 @@ Currently installed components in `components/ui/`:
 - `sheet.tsx` - Slide-out panels/drawers (mobile navigation)
 - `breadcrumb.tsx` - Breadcrumb navigation
 - `tabs.tsx` - Tab navigation
+- `sonner.tsx` - Toasts (mounted once in `app/layout.tsx`)
 - `multi-select.tsx` - Custom multi-select component (uses Command + Popover)
 
 ### Custom Components

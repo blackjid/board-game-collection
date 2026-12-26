@@ -20,6 +20,8 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import type { PlayerSearchResult } from "@/types/player";
+import { ErrorNote } from "@/components/ErrorNote";
+import { apiFetch } from "@/lib/api-client";
 
 // ============================================================================
 // Types
@@ -55,6 +57,8 @@ export function ContributorSelector({
   const [searchValue, setSearchValue] = useState("");
   const [players, setPlayers] = useState<PlayerSearchResult[]>([]);
   const [loading, setLoading] = useState(false);
+  const [searchError, setSearchError] = useState<unknown>(null);
+  const [createError, setCreateError] = useState<unknown>(null);
   const searchTimeoutRef = useRef<NodeJS.Timeout | undefined>(undefined);
 
   // Search for players
@@ -65,16 +69,16 @@ export function ContributorSelector({
     }
 
     setLoading(true);
+    setSearchError(null);
+    setCreateError(null);
     try {
-      const response = await fetch(
+      const data = await apiFetch<{ players?: PlayerSearchResult[] }>(
         `/api/players?search=${encodeURIComponent(query)}`
       );
-      if (response.ok) {
-        const data = await response.json();
-        setPlayers(data.players || []);
-      }
+      setPlayers(data.players || []);
     } catch (error) {
-      console.error("Failed to search players:", error);
+      setPlayers([]);
+      setSearchError(error);
     } finally {
       setLoading(false);
     }
@@ -92,6 +96,8 @@ export function ContributorSelector({
       }, 300);
     } else {
       setPlayers([]);
+      setSearchError(null);
+      setCreateError(null);
     }
 
     return () => {
@@ -106,6 +112,8 @@ export function ContributorSelector({
     if (!open) {
       setSearchValue("");
       setPlayers([]);
+      setSearchError(null);
+      setCreateError(null);
     }
   }, [open]);
 
@@ -125,23 +133,19 @@ export function ContributorSelector({
   const handleCreateNew = async () => {
     if (!searchValue.trim()) return;
 
+    setCreateError(null);
     try {
-      const response = await fetch("/api/players", {
+      const data = await apiFetch<{ player: Contributor }>("/api/players", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ displayName: searchValue.trim() }),
+        body: { displayName: searchValue.trim() },
       });
-
-      if (response.ok) {
-        const data = await response.json();
-        onChange({
-          id: data.player.id,
-          displayName: data.player.displayName,
-        });
-        setOpen(false);
-      }
+      onChange({
+        id: data.player.id,
+        displayName: data.player.displayName,
+      });
+      setOpen(false);
     } catch (error) {
-      console.error("Failed to create player:", error);
+      setCreateError(error);
     }
   };
 
@@ -202,9 +206,16 @@ export function ContributorSelector({
                 Searching...
               </div>
             )}
-            {!loading && players.length === 0 && searchValue.trim() && (
+            {!loading && !searchError && players.length === 0 && searchValue.trim() && (
               <CommandEmpty>No players found.</CommandEmpty>
             )}
+            <ErrorNote
+              error={searchError}
+              fallback="Failed to search players"
+              onRetry={() => void searchPlayers(searchValue)}
+              className="m-2"
+            />
+            <ErrorNote error={createError} fallback="Failed to create player" className="m-2" />
             {!loading && players.length > 0 && (
               <CommandGroup heading="Players">
                 {players.map((player) => (

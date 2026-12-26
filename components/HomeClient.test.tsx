@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, within } from "@testing-library/react";
+import { render, screen, fireEvent, within, waitFor } from "@testing-library/react";
 import { HomeClient } from "./HomeClient";
 import { ShareTokenProvider } from "./ShareTokenProvider";
 import type { GameData } from "@/lib/games";
@@ -493,9 +493,12 @@ describe("HomeClient remove from list", () => {
     expect(deletes()).toHaveLength(0);
 
     fireEvent.click(screen.getByRole("button", { name: "Remove" }));
-    expect(deletes()).toEqual([
-      ["/api/collections/l1/games", expect.objectContaining({ method: "DELETE" })],
-    ]);
+    // The request follows the confirm promise
+    await waitFor(() =>
+      expect(deletes()).toEqual([
+        ["/api/collections/l1/games", expect.objectContaining({ method: "DELETE" })],
+      ])
+    );
   });
 
   it("offers no removal on the home page", () => {

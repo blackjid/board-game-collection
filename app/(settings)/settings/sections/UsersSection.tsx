@@ -47,6 +47,10 @@ import {
 } from "@/components/ui/context-menu";
 import { useRowSelection } from "@/components/ui/multi-select";
 import { cn } from "@/lib/utils";
+import { ErrorNote } from "@/components/ErrorNote";
+import { useConfirm } from "@/components/useConfirm";
+import { apiFetch, settleEach } from "@/lib/api-client";
+import { toastError } from "@/lib/toast-error";
 
 interface UserData {
   id: string;
@@ -66,6 +70,7 @@ export function UsersSection() {
   const { currentUser } = useSettings();
   const [users, setUsers] = useState<UserData[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<unknown>(null);
   const [showUserModal, setShowUserModal] = useState(false);
   const [editingUser, setEditingUser] = useState<UserData | null>(null);
   const [userFormData, setUserFormData] = useState({
@@ -75,7 +80,9 @@ export function UsersSection() {
     role: "user",
   });
   const [savingUser, setSavingUser] = useState(false);
-  const [userError, setUserError] = useState("");
+  const [userError, setUserError] = useState<unknown>("");
+  const [confirm, confirmDialog] = useConfirm();
+  const [bulkRunning, setBulkRunning] = useState(false);
 
   // Row selection for bulk actions
   const selectableUsers = users.filter((u) => u.id !== currentUser?.id);
@@ -84,6 +91,7 @@ export function UsersSection() {
     toggleItem,
     toggleAll,
     clearSelection,
+    setSelection,
     isSelected,
     allSelected,
     someSelected,
@@ -95,13 +103,11 @@ export function UsersSection() {
 
   const fetchUsers = useCallback(async () => {
     try {
-      const response = await fetch("/api/auth/users");
-      if (response.ok) {
-        const data = await response.json();
-        setUsers(data.users);
-      }
+      const data = await apiFetch<{ users: UserData[] }>("/api/auth/users");
+      setUsers(data.users);
+      setLoadError(null);
     } catch (error) {
-      console.error("Failed to fetch users:", error);
+      setLoadError(error);
     } finally {
       setLoading(false);
     }
@@ -134,47 +140,35 @@ export function UsersSection() {
 
     try {
       if (editingUser) {
-        const response = await fetch(`/api/auth/users/${editingUser.id}`, {
+        await apiFetch(`/api/auth/users/${editingUser.id}`, {
           method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
+          body: {
             name: userFormData.name || null,
             role: userFormData.role,
             ...(userFormData.password && { password: userFormData.password }),
-          }),
+          },
         });
-
-        if (!response.ok) {
-          const data = await response.json();
-          setUserError(data.error || "Failed to update user");
-          return;
-        }
       } else {
         if (!userFormData.email || !userFormData.password) {
           setUserError("Email and password are required");
           return;
         }
 
-        const response = await fetch("/api/auth/users", {
+        await apiFetch("/api/auth/users", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
+          body: {
             email: userFormData.email,
             password: userFormData.password,
             name: userFormData.name || null,
             role: userFormData.role,
-          }),
+          },
         });
-
-        if (!response.ok) {
-          const data = await response.json();
-          setUserError(data.error || "Failed to create user");
-          return;
-        }
       }
 
       await fetchUsers();
       setShowUserModal(false);
+    } catch (error) {
+      setUserError(error);
     } finally {
       setSavingUser(false);
     }
@@ -182,58 +176,77 @@ export function UsersSection() {
 
   const handleDeleteUser = async (userId: string) => {
     const notice = keptPlaysNotice(users.filter((u) => u.id === userId));
-    if (!confirm(`Are you sure you want to delete this user?\n\n${notice}`)) return;
+    const confirmed = await confirm({
+      title: "Delete user?",
+      description: `Are you sure you want to delete this user?\n\n${notice}`,
+      confirmLabel: "Delete",
+      destructive: true,
+    });
+    if (!confirmed) return;
 
-    const response = await fetch(`/api/auth/users/${userId}`, { method: "DELETE" });
-    if (response.ok) {
+    try {
+      await apiFetch(`/api/auth/users/${userId}`, { method: "DELETE" });
       await fetchUsers();
-    } else {
-      const data = await response.json();
-      alert(data.error || "Failed to delete user");
+    } catch (error) {
+      toastError(error, "Failed to delete user");
     }
   };
 
+  const setRole = (userId: string, role: string) =>
+    apiFetch(`/api/auth/users/${userId}`, { method: "PATCH", body: { role } });
+
   const handleSetRole = async (userId: string, role: string) => {
-    await fetch(`/api/auth/users/${userId}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ role }),
-    });
+    try {
+      await setRole(userId, role);
+    } catch (error) {
+      toastError(error, "Failed to change role");
+    }
     await fetchUsers();
   };
 
-  // Bulk actions
+  // Bulk actions. What fails stays selected, for a retry.
+  const runBulk = async (run: (user: UserData) => Promise<unknown>) => {
+    const items = selectedItems;
+    setBulkRunning(true);
+    const { failed, error } = await settleEach(items, run);
+    setSelection(failed.map((user) => user.id));
+    if (failed.length) toastError(error, `${failed.length} of ${items.length} failed`);
+    await fetchUsers();
+    setBulkRunning(false);
+  };
+
   const handleBulkDelete = async () => {
-    if (!confirm(`Are you sure you want to delete ${selectedCount} user(s)?\n\n${keptPlaysNotice(selectedItems)}`)) return;
+    const confirmed = await confirm({
+      title: "Delete users?",
+      description: `Are you sure you want to delete ${selectedCount} user(s)?\n\n${keptPlaysNotice(selectedItems)}`,
+      confirmLabel: "Delete",
+      destructive: true,
+    });
+    if (!confirmed) return;
 
-    await Promise.all(
-      selectedItems.map((user) =>
-        fetch(`/api/auth/users/${user.id}`, { method: "DELETE" })
-      )
-    );
-    clearSelection();
-    await fetchUsers();
+    await runBulk((user) => apiFetch(`/api/auth/users/${user.id}`, { method: "DELETE" }));
   };
 
-  const handleBulkRoleChange = async (role: string) => {
-    await Promise.all(
-      selectedItems.map((user) =>
-        fetch(`/api/auth/users/${user.id}`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ role }),
-        })
-      )
-    );
-    clearSelection();
-    await fetchUsers();
-  };
+  const handleBulkRoleChange = (role: string) => runBulk((user) => setRole(user.id, role));
 
   if (loading) {
     return (
       <div className="flex items-center justify-center py-12">
         <div className="text-muted-foreground">Loading users...</div>
       </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <ErrorNote
+        error={loadError}
+        fallback="Failed to load users"
+        onRetry={() => {
+          setLoading(true);
+          fetchUsers();
+        }}
+      />
     );
   }
 
@@ -267,6 +280,7 @@ export function UsersSection() {
               <Checkbox
                 checked={allSelected}
                 onCheckedChange={toggleAll}
+                disabled={bulkRunning}
                 aria-label="Select all"
                 {...(someSelected ? { "data-state": "indeterminate" } : {})}
               />
@@ -279,7 +293,7 @@ export function UsersSection() {
                 <div className="flex items-center gap-2">
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                      <Button variant="outline" size="sm">
+                      <Button variant="outline" size="sm" disabled={bulkRunning}>
                         Actions
                         <ChevronDown className="size-4" />
                       </Button>
@@ -303,7 +317,7 @@ export function UsersSection() {
                       </DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
-                  <Button variant="ghost" size="sm" onClick={clearSelection}>
+                  <Button variant="ghost" size="sm" onClick={clearSelection} disabled={bulkRunning}>
                     Clear
                   </Button>
                 </div>
@@ -370,6 +384,7 @@ export function UsersSection() {
                         <Checkbox
                           checked={isSelected(user.id)}
                           onCheckedChange={() => toggleItem(user.id)}
+                          disabled={bulkRunning}
                           aria-label={`Select ${user.name || user.email}`}
                         />
                       ) : (
@@ -519,11 +534,7 @@ export function UsersSection() {
               )}
             </div>
 
-            {userError && (
-              <div className="p-3 bg-destructive/10 border border-destructive/30 rounded-lg text-destructive text-sm">
-                {userError}
-              </div>
-            )}
+            <ErrorNote error={userError} fallback="Failed to save user" />
           </div>
 
           <DialogFooter>
@@ -536,6 +547,8 @@ export function UsersSection() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {confirmDialog}
     </div>
   );
 }

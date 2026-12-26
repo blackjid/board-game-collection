@@ -1,6 +1,5 @@
 "use client";
 
-import { Suspense } from "react";
 import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
 import { SettingsSidebar } from "@/components/SettingsSidebar";
 
@@ -13,9 +12,7 @@ export function SettingsLayoutClient({
 }: SettingsLayoutClientProps) {
   return (
     <SidebarProvider defaultOpen={true}>
-      <Suspense fallback={null}>
-        <SettingsSidebar />
-      </Suspense>
+      <SettingsSidebar />
       <SidebarInset>{children}</SidebarInset>
     </SidebarProvider>
   );

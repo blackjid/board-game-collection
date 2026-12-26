@@ -27,6 +27,8 @@ import {
 } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn, normalizeForSearch } from "@/lib/utils";
+import { ErrorNote } from "@/components/ErrorNote";
+import { apiFetch, explainBggError } from "@/lib/api-client";
 
 // ============================================================================
 // Types
@@ -102,6 +104,9 @@ export function GameSelectorDialog({
   const [bggResults, setBggResults] = useState<BggSearchResult[]>([]);
   const [bggSearching, setBggSearching] = useState(false);
   const [processingGameId, setProcessingGameId] = useState<string | null>(null);
+  const [collectionError, setCollectionError] = useState<unknown>(null);
+  const [searchError, setSearchError] = useState<unknown>(null);
+  const [addError, setAddError] = useState<unknown>(null);
 
   // Reset state when dialog opens/closes
   useEffect(() => {
@@ -111,6 +116,8 @@ export function GameSelectorDialog({
       setCollectionFilter("");
       setBggQuery("");
       setBggResults([]);
+      setSearchError(null);
+      setAddError(null);
 
       // Fetch games if not provided
       if (!providedGames) {
@@ -131,14 +138,12 @@ export function GameSelectorDialog({
   // Fetch games from primary collection
   const fetchCollectionGames = async () => {
     setCollectionLoading(true);
+    setCollectionError(null);
     try {
-      const response = await fetch("/api/games?active=true");
-      if (response.ok) {
-        const data = await response.json();
-        setCollectionGames(data.games || []);
-      }
+      const data = await apiFetch<{ games?: GameOption[] }>("/api/games?active=true");
+      setCollectionGames(data.games || []);
     } catch (error) {
-      console.error("Failed to fetch collection games:", error);
+      setCollectionError(error);
     } finally {
       setCollectionLoading(false);
     }
@@ -190,16 +195,16 @@ export function GameSelectorDialog({
   const handleBggSearch = async () => {
     if (bggQuery.length < 2) return;
     setBggSearching(true);
+    setSearchError(null);
+    setAddError(null);
     try {
-      const response = await fetch(
+      const data = await apiFetch<{ results?: BggSearchResult[] }>(
         `/api/bgg/search?q=${encodeURIComponent(bggQuery)}`
       );
-      if (response.ok) {
-        const data = await response.json();
-        setBggResults(data.results || []);
-      }
+      setBggResults(data.results || []);
     } catch (error) {
-      console.error("BGG search failed:", error);
+      setBggResults([]);
+      setSearchError(explainBggError(error));
     } finally {
       setBggSearching(false);
     }
@@ -215,28 +220,18 @@ export function GameSelectorDialog({
 
     // In single mode picking is confirming, so make sure the game exists
     setProcessingGameId(game.id);
+    setAddError(null);
     try {
       // Ensure game exists in database
-      const response = await fetch("/api/games", {
+      const data = await apiFetch<{ game: GameOption }>("/api/games", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+        body: {
           gameId: game.id,
           name: game.name,
           yearPublished: game.yearPublished,
           isExpansion: game.isExpansion,
-        }),
+        },
       });
-
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({ error: "Unknown error" }));
-        console.error("Failed to create game:", errorData);
-        alert(`Failed to add game: ${errorData.error || "Unknown error"}`);
-        setProcessingGameId(null);
-        return;
-      }
-
-      const data = await response.json();
       handleSingleSelect(
         {
           id: data.game.id,
@@ -248,8 +243,7 @@ export function GameSelectorDialog({
         true
       );
     } catch (error) {
-      console.error("Failed to process BGG game:", error);
-      alert(`Failed to add game: ${error instanceof Error ? error.message : "Network error"}`);
+      setAddError(error);
     } finally {
       setProcessingGameId(null);
     }
@@ -287,6 +281,7 @@ export function GameSelectorDialog({
               Search BGG
             </TabsTrigger>
           </TabsList>
+          <ErrorNote error={addError} fallback="Failed to add game" className="mt-2" />
 
           {/* From Collection Tab */}
           <TabsContent value="collection" className="flex-1 flex flex-col min-h-0 mt-4">
@@ -307,6 +302,13 @@ export function GameSelectorDialog({
                 <div className="flex items-center justify-center h-[300px]">
                   <Loader2 className="size-6 animate-spin text-muted-foreground" />
                 </div>
+              ) : collectionError ? (
+                <ErrorNote
+                  error={collectionError}
+                  fallback="Failed to load your collection"
+                  onRetry={() => void fetchCollectionGames()}
+                  className="m-3"
+                />
               ) : filteredCollectionGames.length === 0 ? (
                 <div className="flex flex-col items-center justify-center h-[300px] text-muted-foreground">
                   <ImageIcon className="size-10 mb-2" />
@@ -464,6 +466,13 @@ export function GameSelectorDialog({
                 )}
               </Button>
             </div>
+
+            <ErrorNote
+              error={searchError}
+              fallback="BoardGameGeek search failed"
+              onRetry={() => void handleBggSearch()}
+              className="mb-3"
+            />
 
             {/* Results list */}
             <ScrollArea className="flex-1 border rounded-lg min-h-0">

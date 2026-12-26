@@ -3,6 +3,7 @@
 import { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
+import { apiFetch, errorMessage, type ApiError } from "@/lib/api-client";
 
 const Icons = {
   arrowLeft: (
@@ -56,26 +57,28 @@ function JoinPageContent() {
       }
 
       try {
-        const response = await fetch(`/api/pick/sessions/${code}`);
-        if (response.ok) {
-          const data = await response.json();
-          if (data.session.status !== "active") {
-            setError("This session has ended");
-            setSessionInfo(null);
-          } else {
-            setSessionInfo({
-              hostName: data.session.hostName,
-              totalGames: data.games.length,
-              playerCount: data.players.length,
-            });
-            setError("");
-          }
-        } else {
-          setError("Session not found");
+        const data = await apiFetch<{
+          session: { status: string; hostName: string };
+          games: unknown[];
+          players: unknown[];
+        }>(`/api/pick/sessions/${code}`);
+        if (data.session.status !== "active") {
+          setError("This session has ended");
           setSessionInfo(null);
+        } else {
+          setSessionInfo({
+            hostName: data.session.hostName,
+            totalGames: data.games.length,
+            playerCount: data.players.length,
+          });
+          setError("");
         }
-      } catch {
-        setError("Failed to validate session");
+      } catch (error) {
+        setError(
+          (error as ApiError).status === 404
+            ? "Session not found"
+            : errorMessage(error, "Failed to validate session")
+        );
         setSessionInfo(null);
       }
     };
@@ -100,20 +103,10 @@ function JoinPageContent() {
     setError("");
 
     try {
-      const response = await fetch(`/api/pick/sessions/${code}/join`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ playerName: name.trim() }),
-      });
-
-      if (!response.ok) {
-        const data = await response.json();
-        setError(data.error || "Failed to join session");
-        setLoading(false);
-        return;
-      }
-
-      const data = await response.json();
+      const data = await apiFetch<{ player: { id: string; name: string; isHost: boolean } }>(
+        `/api/pick/sessions/${code}/join`,
+        { method: "POST", body: { playerName: name.trim() } }
+      );
 
       // Store player info in session storage
       sessionStorage.setItem(`player_${code}`, JSON.stringify({
@@ -124,8 +117,8 @@ function JoinPageContent() {
 
       // Navigate to session page
       router.push(`/pick/session/${code}`);
-    } catch {
-      setError("Failed to join session");
+    } catch (error) {
+      setError(errorMessage(error, "Failed to join session"));
       setLoading(false);
     }
   };

@@ -42,6 +42,11 @@ import {
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import type { QueueStatus } from "@/lib/scrape-queue";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { ErrorNote } from "@/components/ErrorNote";
+import { apiFetch, explainBggError } from "@/lib/api-client";
+import { toastError } from "@/lib/toast-error";
 
 // True when saving would switch from one BGG account to another
 function changesAccount(current: string | null | undefined, next: string) {
@@ -73,6 +78,7 @@ interface Settings {
 }
 
 export function CollectionSection() {
+  const router = useRouter();
   const [syncStatus, setSyncStatus] = useState<SyncStatus | null>(null);
   const [settings, setSettings] = useState<Settings>({
     bggUsername: null,
@@ -84,7 +90,9 @@ export function CollectionSection() {
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  // Failed sync or username change
+  const [actionError, setActionError] = useState<unknown>(null);
+  const [loadError, setLoadError] = useState<unknown>(null);
   const [showUsernameWarning, setShowUsernameWarning] = useState(false);
   const [showSyncDialog, setShowSyncDialog] = useState(false);
   const [syncDialogAutoScrape, setSyncDialogAutoScrape] = useState(true);
@@ -98,14 +106,11 @@ export function CollectionSection() {
 
   const fetchData = useCallback(async () => {
     try {
-      const [syncRes, settingsRes] = await Promise.all([
-        fetch("/api/collection/import"),
-        fetch("/api/settings"),
-      ]);
       const [syncData, settingsData] = await Promise.all([
-        syncRes.json(),
-        settingsRes.json(),
+        apiFetch<SyncStatus>("/api/collection/import"),
+        apiFetch<Settings>("/api/settings"),
       ]);
+      setLoadError(null);
       setSyncStatus(syncData);
       setSettings(settingsData);
       const previous = loadedUsernameRef.current;
@@ -113,16 +118,17 @@ export function CollectionSection() {
       loadedUsernameRef.current = next;
       setUsernameInput((current) => (current === previous ? next : current));
     } catch (error) {
-      console.error("Failed to fetch data:", error);
+      setLoadError(error);
     } finally {
       setLoading(false);
     }
   }, []);
 
+  // A failed poll keeps the last status: the actions that start or stop the
+  // queue report their own errors
   const fetchQueueStatus = useCallback(async () => {
     try {
-      const res = await fetch("/api/scrape-status");
-      const data = await res.json();
+      const data = await apiFetch<QueueStatus>("/api/scrape-status");
       setQueueStatus(data);
 
       // If queue is processing, also refresh sync data
@@ -133,6 +139,17 @@ export function CollectionSection() {
       console.error("Failed to fetch queue status:", error);
     }
   }, [fetchData]);
+
+  // Final numbers once the queue drains
+  const queueBusy = !!queueStatus && (queueStatus.isProcessing || queueStatus.pendingCount > 0);
+  const wasQueueBusy = useRef(false);
+  useEffect(() => {
+    if (wasQueueBusy.current && !queueBusy) {
+      fetchData();
+      router.refresh();
+    }
+    wasQueueBusy.current = queueBusy;
+  }, [queueBusy, fetchData, router]);
 
   useEffect(() => {
     fetchData();
@@ -157,21 +174,20 @@ export function CollectionSection() {
   const handleSync = async (skipAutoScrape: boolean) => {
     setShowSyncDialog(false);
     setSyncing(true);
-    setErrorMessage(null);
+    setActionError(null);
     try {
-      const response = await fetch("/api/collection/import", {
+      const result = await apiFetch<{ message: string }>("/api/collection/import", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ skipAutoScrape }),
+        body: { skipAutoScrape },
       });
-      if (!response.ok) {
-        const data = await response.json().catch(() => ({}));
-        setErrorMessage(data.error || "Sync failed");
-      }
-      await fetchData();
+      toast.success(result.message);
+      router.refresh();
+      await fetchQueueStatus();
     } catch (error) {
-      console.error("Failed to sync:", error);
+      setActionError(explainBggError(error));
     } finally {
+      // Also after a failure: the server logs it as the last sync
+      await fetchData();
       setSyncing(false);
     }
   };
@@ -190,40 +206,63 @@ export function CollectionSection() {
   const saveUsername = async () => {
     setSaving(true);
     setShowUsernameWarning(false);
-    setErrorMessage(null);
+    setActionError(null);
     try {
-      const response = await fetch("/api/settings", {
+      const data = await apiFetch<Settings | null>("/api/settings", {
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ bggUsername: usernameInput || null }),
+        body: { bggUsername: usernameInput || null },
       });
-      // A proxy or crash can answer with a body that is not JSON
-      const data = await response.json().catch(() => null);
-      if (!response.ok || !data) {
-        setErrorMessage(data?.error || `Failed to save username (HTTP ${response.status})`);
+      // A proxy can answer 200 with a body that is not JSON
+      if (!data) {
+        setActionError("Failed to save username");
         return;
       }
       setSettings(data);
-      if (response.ok) {
-        // Show what was stored, even if the server normalised it
-        loadedUsernameRef.current = data.bggUsername || "";
-        setUsernameInput(loadedUsernameRef.current);
-      }
+      // Show what was stored, even if the server normalised it
+      loadedUsernameRef.current = data.bggUsername || "";
+      setUsernameInput(loadedUsernameRef.current);
       await fetchData();
+      router.refresh();
     } catch (error) {
-      console.error("Failed to save username:", error);
-      setErrorMessage("Failed to save username");
+      setActionError(error);
     } finally {
       setSaving(false);
     }
   };
 
-  const handleScrapeAll = async () => {
+  const updateSetting = async (change: Partial<Settings>) => {
+    const previous = settings;
+    setSettings((current) => ({ ...current, ...change }));
     try {
-      await fetch("/api/games/scrape-active", { method: "POST" });
+      await apiFetch("/api/settings", { method: "PATCH", body: change });
+    } catch (error) {
+      // Undo only what this request changed, and only if nothing newer did
+      setSettings((current) => {
+        const next = { ...current };
+        for (const key of Object.keys(change) as (keyof Settings)[]) {
+          if (next[key] === change[key]) Object.assign(next, { [key]: previous[key] });
+        }
+        return next;
+      });
+      toastError(error, "Failed to save setting");
+    }
+  };
+
+  const handleStopQueue = async () => {
+    try {
+      await apiFetch("/api/scrape-status", { method: "POST" });
       await fetchQueueStatus();
     } catch (error) {
-      console.error("Failed to start scraping:", error);
+      toastError(error, "Failed to stop scraping");
+    }
+  };
+
+  const handleScrapeAll = async () => {
+    try {
+      await apiFetch("/api/games/scrape-active", { method: "POST" });
+      await fetchQueueStatus();
+    } catch (error) {
+      toastError(error, "Failed to start scraping");
     }
   };
 
@@ -233,6 +272,16 @@ export function CollectionSection() {
         <div className="text-muted-foreground">Loading collection data...</div>
       </div>
     );
+  }
+
+  const retryLoad = () => {
+    setLoading(true);
+    fetchData();
+  };
+
+  // Nothing to show: without the settings the form would look unconfigured
+  if (loadError && !syncStatus) {
+    return <ErrorNote error={loadError} fallback="Failed to load collection data" onRetry={retryLoad} />;
   }
 
   return (
@@ -303,13 +352,24 @@ export function CollectionSection() {
             </p>
           )}
 
-          {(errorMessage ||
-            (syncStatus?.lastSync?.status === "failed" && syncStatus.lastSync.error)) && (
-            <p role="alert" className="text-destructive text-sm flex items-center gap-1">
-              <AlertTriangle className="size-4 shrink-0" />
-              {errorMessage || `Last sync failed: ${syncStatus?.lastSync?.error}`}
+          {syncing && (
+            <p role="status" className="text-muted-foreground text-sm flex items-center gap-2">
+              <Loader2 className="size-4 animate-spin" />
+              Syncing with BoardGameGeek… this can take a minute.
             </p>
           )}
+
+          <ErrorNote
+            error={
+              actionError ||
+              (!syncing &&
+                syncStatus?.lastSync?.status === "failed" &&
+                syncStatus.lastSync.error &&
+                `Last sync failed: ${syncStatus.lastSync.error}`)
+            }
+            fallback="Sync failed"
+          />
+          <ErrorNote error={loadError} fallback="Failed to refresh" onRetry={retryLoad} />
 
           {/* Stats */}
           {syncStatus && (
@@ -351,18 +411,7 @@ export function CollectionSection() {
               </div>
               <Select
                 value={settings.syncSchedule}
-                onValueChange={async (value) => {
-                  setSettings({ ...settings, syncSchedule: value });
-                  try {
-                    await fetch("/api/settings", {
-                      method: "PATCH",
-                      headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({ syncSchedule: value }),
-                    });
-                  } catch (error) {
-                    console.error("Failed to save schedule:", error);
-                  }
-                }}
+                onValueChange={(value) => updateSetting({ syncSchedule: value })}
               >
                 <SelectTrigger className="w-28">
                   <SelectValue />
@@ -389,18 +438,7 @@ export function CollectionSection() {
               <Switch
                 id="auto-scrape"
                 checked={settings.autoScrapeNewGames}
-                onCheckedChange={async (checked) => {
-                  setSettings({ ...settings, autoScrapeNewGames: checked });
-                  try {
-                    await fetch("/api/settings", {
-                      method: "PATCH",
-                      headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({ autoScrapeNewGames: checked }),
-                    });
-                  } catch (error) {
-                    console.error("Failed to save auto-scrape setting:", error);
-                  }
-                }}
+                onCheckedChange={(checked) => updateSetting({ autoScrapeNewGames: checked })}
               />
             </div>
           </div>
@@ -450,14 +488,7 @@ export function CollectionSection() {
               <Button
                 variant="outline"
                 size="sm"
-                onClick={async () => {
-                  try {
-                    await fetch("/api/scrape-status", { method: "POST" });
-                    await fetchQueueStatus();
-                  } catch (error) {
-                    console.error("Failed to cancel:", error);
-                  }
-                }}
+                onClick={handleStopQueue}
                 disabled={queueStatus.isStopping}
               >
                 <Square className="size-3" />

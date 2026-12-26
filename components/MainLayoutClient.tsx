@@ -1,6 +1,5 @@
 "use client";
 
-import { Suspense } from "react";
 import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
 import { AppSidebar, type CurrentUser } from "@/components/AppSidebar";
 import type { SidebarCollection } from "@/lib/games";
@@ -20,13 +19,9 @@ export function MainLayoutClient({
 }: MainLayoutClientProps) {
   return (
     <SidebarProvider defaultOpen={true}>
-      <Suspense fallback={null}>
-        <AppSidebar
-          collections={collections}
-          allGamesCount={allGamesCount}
-          user={user}
-        />
-      </Suspense>
+      {/* No Suspense around it: a boundary hydrates after the provider's effects,
+          so on phones it would disagree with the server markup (React #418) */}
+      <AppSidebar collections={collections} allGamesCount={allGamesCount} user={user} />
       <SidebarInset>{children}</SidebarInset>
     </SidebarProvider>
   );

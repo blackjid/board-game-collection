@@ -35,6 +35,9 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { ErrorNote } from "@/components/ErrorNote";
+import { apiFetch } from "@/lib/api-client";
+import { toastError } from "@/lib/toast-error";
 import type { GamePlayData } from "@/types/play";
 
 // ============================================================================
@@ -205,6 +208,7 @@ export function PlaysClient({ plays: initialPlays, games, currentUser }: PlaysCl
   >([]);
   const [deletingPlay, setDeletingPlay] = useState<GamePlayData | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<unknown>(null);
 
   // Game selector state
   const [showGameSelector, setShowGameSelector] = useState(false);
@@ -218,33 +222,30 @@ export function PlaysClient({ plays: initialPlays, games, currentUser }: PlaysCl
   const [showLogPlayDialog, setShowLogPlayDialog] = useState(false);
   const [loadingExpansions, setLoadingExpansions] = useState(false);
 
+  // Expansions of a game that are in the collection
+  const fetchExpansions = useCallback(async (gameId: string) => {
+    try {
+      const data = await apiFetch<{
+        game: {
+          expansions?: { id: string; name: string; thumbnail: string | null; inCollection: boolean }[];
+        };
+      }>(`/api/games/${gameId}`);
+      return (data.game.expansions || [])
+        .filter((e) => e.inCollection)
+        .map((e) => ({ id: e.id, name: e.name, thumbnail: e.thumbnail }));
+    } catch (error) {
+      toastError(error, "Could not load expansions");
+      return [];
+    }
+  }, []);
+
   // Fetch expansions when editing a play
   const handleEdit = useCallback(async (play: GamePlayData) => {
     setEditingPlay(play);
-    
-    // Fetch game data to get expansions
     if (play.game?.id) {
-      try {
-        const response = await fetch(`/api/games/${play.game.id}`);
-        if (response.ok) {
-          const data = await response.json();
-          const expansions = (data.game.expansions || [])
-            .filter((e: { inCollection: boolean }) => e.inCollection)
-            .map((e: { id: string; name: string; thumbnail: string | null }) => ({
-              id: e.id,
-              name: e.name,
-              thumbnail: e.thumbnail,
-            }));
-          setEditExpansions(expansions);
-        } else {
-          setEditExpansions([]);
-        }
-      } catch (error) {
-        console.error("Failed to fetch game expansions:", error);
-        setEditExpansions([]);
-      }
+      setEditExpansions(await fetchExpansions(play.game.id));
     }
-  }, []);
+  }, [fetchExpansions]);
 
   const handleGameSelect = useCallback(async (selectedGames: SelectedGame[]) => {
     if (selectedGames.length > 0) {
@@ -254,34 +255,13 @@ export function PlaysClient({ plays: initialPlays, games, currentUser }: PlaysCl
         name: game.name,
       });
 
-      // Fetch game data to get expansions
       setLoadingExpansions(true);
-      try {
-        const response = await fetch(`/api/games/${game.id}`);
-        if (response.ok) {
-          const data = await response.json();
-          // Filter to only expansions that are in collection
-          const expansions = (data.game.expansions || [])
-            .filter((e: { inCollection: boolean }) => e.inCollection)
-            .map((e: { id: string; name: string; thumbnail: string | null }) => ({
-              id: e.id,
-              name: e.name,
-              thumbnail: e.thumbnail,
-            }));
-          setAvailableExpansions(expansions);
-        } else {
-          setAvailableExpansions([]);
-        }
-      } catch (error) {
-        console.error("Failed to fetch game expansions:", error);
-        setAvailableExpansions([]);
-      } finally {
-        setLoadingExpansions(false);
-      }
+      setAvailableExpansions(await fetchExpansions(game.id));
+      setLoadingExpansions(false);
 
       setShowLogPlayDialog(true);
     }
-  }, []);
+  }, [fetchExpansions]);
 
   const handlePlayLogged = () => {
     setSelectedGame(null);
@@ -294,21 +274,13 @@ export function PlaysClient({ plays: initialPlays, games, currentUser }: PlaysCl
     if (!deletingPlay) return;
 
     setDeleting(true);
+    setDeleteError(null);
     try {
-      const response = await fetch(`/api/plays/${deletingPlay.id}`, {
-        method: "DELETE",
-      });
-
-      if (response.ok) {
-        setPlays(plays.filter((p) => p.id !== deletingPlay.id));
-        setDeletingPlay(null);
-      } else {
-        const error = await response.json();
-        alert(error.error || "Failed to delete play");
-      }
+      await apiFetch(`/api/plays/${deletingPlay.id}`, { method: "DELETE" });
+      setPlays(plays.filter((p) => p.id !== deletingPlay.id));
+      setDeletingPlay(null);
     } catch (error) {
-      console.error("Failed to delete play:", error);
-      alert("Failed to delete play");
+      setDeleteError(error);
     } finally {
       setDeleting(false);
     }
@@ -390,7 +362,11 @@ export function PlaysClient({ plays: initialPlays, games, currentUser }: PlaysCl
       {/* Delete Confirmation Dialog */}
       <AlertDialog
         open={!!deletingPlay}
-        onOpenChange={(open) => !open && setDeletingPlay(null)}
+        onOpenChange={(open) => {
+          if (open) return;
+          setDeletingPlay(null);
+          setDeleteError(null);
+        }}
       >
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -401,10 +377,15 @@ export function PlaysClient({ plays: initialPlays, games, currentUser }: PlaysCl
               action cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
+          <ErrorNote error={deleteError} fallback="Failed to delete play" />
           <AlertDialogFooter>
             <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
             <AlertDialogAction
-              onClick={handleDelete}
+              onClick={(e) => {
+                // Stay open until the server has answered
+                e.preventDefault();
+                handleDelete();
+              }}
               disabled={deleting}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >

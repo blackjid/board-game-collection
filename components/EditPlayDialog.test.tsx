@@ -285,12 +285,12 @@ describe("EditPlayDialog", () => {
       json: async () => ({ error: "Update failed" }),
     } as Response);
 
-    const alertSpy = vi.spyOn(window, "alert").mockImplementation(() => {});
+    const onOpenChange = vi.fn();
 
     render(
       <EditPlayDialog
         open={true}
-        onOpenChange={vi.fn()}
+        onOpenChange={onOpenChange}
         play={mockPlay}
       />
     );
@@ -298,10 +298,8 @@ describe("EditPlayDialog", () => {
     const submitButton = screen.getByRole("button", { name: /save changes/i });
     fireEvent.click(submitButton);
 
-    await waitFor(() => {
-      expect(alertSpy).toHaveBeenCalledWith("Update failed");
-    });
-
-    alertSpy.mockRestore();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Update failed");
+    // The dialog stays open
+    expect(onOpenChange).not.toHaveBeenCalled();
   });
 });

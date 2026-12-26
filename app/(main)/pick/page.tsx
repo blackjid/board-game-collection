@@ -4,6 +4,9 @@ import { useEffect, useState, useMemo, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
+import { ErrorNote } from "@/components/ErrorNote";
+import { apiFetch } from "@/lib/api-client";
+import { toastError } from "@/lib/toast-error";
 
 // ============================================================================
 // TYPES
@@ -616,16 +619,24 @@ export default function GamePickerPage() {
       .map(([cat]) => cat);
   }, [games]);
 
-  useEffect(() => {
-    fetch("/api/pick")
-      .then((res) => res.json())
-      .then((data) => {
-        setGames(data.games || []);
-        setCollectionName(data.collectionName || "My");
-        setLoading(false);
-      })
-      .catch(() => setLoading(false));
+  const [loadError, setLoadError] = useState<unknown>(null);
+
+  const loadGames = useCallback(async () => {
+    try {
+      const data = await apiFetch<{ games?: GameData[]; collectionName?: string }>("/api/pick");
+      setGames(data.games || []);
+      setCollectionName(data.collectionName || "My");
+      setLoadError(null);
+    } catch (error) {
+      setLoadError(error);
+    } finally {
+      setLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    void (async () => loadGames())();
+  }, [loadGames]);
 
   // Lock body scroll and enable fullscreen-like experience on mobile
   useEffect(() => {
@@ -718,32 +729,27 @@ export default function GamePickerPage() {
       try {
         const filteredGameIds = filterGames(games, newFilters).map(g => g.id);
 
-        const response = await fetch("/api/pick/sessions", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
+        const data = await apiFetch<{ session: { code: string }; playerId: string }>(
+          "/api/pick/sessions",
+          {
+            method: "POST",
+            body: {
             hostName,
             filters: newFilters,
             gameIds: filteredGameIds,
-          }),
-        });
-
-        if (response.ok) {
-          const data = await response.json();
-          // Store player info
-          sessionStorage.setItem(`player_${data.session.code}`, JSON.stringify({
-            playerId: data.playerId,
-            playerName: hostName,
-            isHost: true,
-          }));
-          // Navigate to session
-          router.push(`/pick/session/${data.session.code}`);
-        } else {
-          console.error("Failed to create session");
-          setCreatingSession(false);
-        }
+          },
+          }
+        );
+        // Store player info
+        sessionStorage.setItem(`player_${data.session.code}`, JSON.stringify({
+          playerId: data.playerId,
+          playerName: hostName,
+          isHost: true,
+        }));
+        // Navigate to session
+        router.push(`/pick/session/${data.session.code}`);
       } catch (error) {
-        console.error("Failed to create session:", error);
+        toastError(error, "Failed to create the session");
         setCreatingSession(false);
       }
     } else {
@@ -766,16 +772,15 @@ export default function GamePickerPage() {
   // Persist a solo session to the database (fire-and-forget)
   const persistSoloSession = useCallback(async (winnerGame: GameData, sessionFilters: Filters, allGameIds: string[]) => {
     try {
-      await fetch("/api/pick/sessions", {
+      await apiFetch("/api/pick/sessions", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+        body: {
           hostName: "Solo Player",
           type: "solo",
           filters: sessionFilters,
           gameIds: allGameIds,
           winnerGameId: winnerGame.id,
-        }),
+        },
       });
     } catch (error) {
       // Silent failure - don't disrupt the user experience
@@ -818,6 +823,22 @@ export default function GamePickerPage() {
             {creatingSession ? "Creating session..." : "Loading your collection..."}
           </p>
         </div>
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div className="h-screen w-screen bg-black flex items-center justify-center px-6">
+        <ErrorNote
+          error={loadError}
+          fallback="Failed to load games"
+          onRetry={() => {
+            setLoading(true);
+            loadGames();
+          }}
+          className="max-w-md"
+        />
       </div>
     );
   }

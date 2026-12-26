@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo, useCallback, useEffect } from "react";
+import { useState, useMemo, useCallback, useEffect, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -61,16 +61,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { cn, normalizeForSearch } from "@/lib/utils";
 
 import { SiteHeader } from "@/components/SiteHeader";
@@ -88,6 +78,12 @@ import { groupGamesByBaseGame } from "@/lib/games";
 import { saveUIPreference } from "@/lib/cookies";
 import { useShareToken } from "@/components/ShareTokenProvider";
 import { withShareToken } from "@/lib/share";
+import { toast } from "sonner";
+import { ErrorNote } from "@/components/ErrorNote";
+import { useConfirm } from "@/components/useConfirm";
+import { ApiError, apiFetch, explainBggError, settleEach } from "@/lib/api-client";
+import { toastError } from "@/lib/toast-error";
+import { addToCollection, removeFromCollection } from "@/lib/collection-requests";
 
 type SortOption = "default" | "name" | "year" | "rating";
 type ViewMode = "card" | "list" | "table";
@@ -164,6 +160,7 @@ function ImageEditor({ game, onClose, onSave }: ImageEditorProps) {
     game.selectedThumbnail
   );
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<unknown>(null);
 
   // Cover images for thumbnail selection (from versions=1 / official box art)
   const coverImages = [
@@ -177,16 +174,16 @@ function ImageEditor({ game, onClose, onSave }: ImageEditorProps) {
 
   const handleSave = async () => {
     setSaving(true);
+    setError(null);
     try {
-      await fetch(`/api/games/${game.id}/preferences`, {
+      await apiFetch(`/api/games/${game.id}/preferences`, {
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ selectedThumbnail }),
+        body: { selectedThumbnail },
       });
       onSave();
       onClose();
     } catch (error) {
-      console.error("Failed to save preferences:", error);
+      setError(error);
     } finally {
       setSaving(false);
     }
@@ -241,6 +238,8 @@ function ImageEditor({ game, onClose, onSave }: ImageEditorProps) {
             </div>
           )}
         </div>
+
+        <ErrorNote error={error} fallback="Failed to save thumbnail" />
 
         <DialogFooter>
           <Button variant="ghost" onClick={onClose}>
@@ -308,9 +307,10 @@ export function HomeClient({
 
   // Bulk selection state
   const [selectedGameIds, setSelectedGameIds] = useState<Set<string>>(new Set());
-  const [removingGames, setRemovingGames] = useState(false);
+  // A bulk request is running: no second run, no ticking under its feet
+  const [bulkRunning, setBulkRunning] = useState(false);
+  const bulkRunningRef = useRef(false);
   // Game awaiting confirmation before it is removed from the list
-  const [gameIdToRemove, setGameIdToRemove] = useState<string | null>(null);
 
 
   // Admin game management state
@@ -323,13 +323,17 @@ export function HomeClient({
   const [showAddToListDialog, setShowAddToListDialog] = useState(false);
   const [gameIdsToAddToList, setGameIdsToAddToList] = useState<string[]>([]);
   const [addingToList, setAddingToList] = useState(false);
+  const [collectionsError, setCollectionsError] = useState<unknown>(null);
+  const [addToListError, setAddToListError] = useState<unknown>(null);
+  const [confirm, confirmDialog] = useConfirm();
 
   const isAdmin = currentUser?.role === "admin";
   const isViewingList = selectedCollection && !selectedCollection.isPrimary && selectedCollection.type === "manual";
 
   // Manual collections only (for add to list)
   const manualCollections = collections.filter((c) => c.type === "manual");
-  const hasManualLists = manualCollections.length > 0;
+  // A failed load keeps the menu entry: its dialog explains and retries
+  const hasManualLists = manualCollections.length > 0 || !!collectionsError;
 
   // Determine the display title based on whether a collection is selected
   const displayTitle = selectedCollection
@@ -375,25 +379,37 @@ export function HomeClient({
   }, [queueStatus]);
 
   // Fetch collections for "Add to List" feature
-  useEffect(() => {
-    if (isAdmin) {
-      fetch("/api/collections")
-        .then((res) => res.json())
-        .then((data) => setCollections(data.collections || []))
-        .catch(console.error);
+  const fetchCollections = useCallback(async () => {
+    try {
+      const data = await apiFetch<{ collections?: CollectionSummary[] }>("/api/collections");
+      setCollections(data.collections || []);
+      setCollectionsError(null);
+    } catch (error) {
+      setCollectionsError(error);
     }
-  }, [isAdmin]);
+  }, []);
 
-  // Fetch queue status
+  useEffect(() => {
+    if (isAdmin) void (async () => fetchCollections())();
+  }, [isAdmin, fetchCollections]);
+
+  // Fetch queue status. A failed poll keeps the last status: the actions
+  // that start or stop the queue report their own errors.
   const fetchQueueStatus = useCallback(async () => {
     try {
-      const res = await fetch("/api/scrape-status");
-      const data = await res.json();
-      setQueueStatus(data);
+      setQueueStatus(await apiFetch<QueueStatus>("/api/scrape-status"));
     } catch (error) {
       console.error("Failed to fetch queue status:", error);
     }
   }, []);
+
+  // Show scraped details once the queue drains, without a reload
+  const queueBusy = !!queueStatus && (queueStatus.isProcessing || queueStatus.pendingCount > 0);
+  const wasQueueBusy = useRef(false);
+  useEffect(() => {
+    if (wasQueueBusy.current && !queueBusy) router.refresh();
+    wasQueueBusy.current = queueBusy;
+  }, [queueBusy, router]);
 
   // Poll queue status while processing
   useEffect(() => {
@@ -510,15 +526,19 @@ export function HomeClient({
 
   const handleQuickSync = async () => {
     setSyncing(true);
+    const progress = toast.loading("Syncing with BoardGameGeek…");
     try {
-      await fetch("/api/collection/import", {
+      const result = await apiFetch<{ message: string }>("/api/collection/import", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ skipAutoScrape: false }),
+        body: { skipAutoScrape: false },
       });
+      toast.success(result.message, { id: progress });
       router.refresh();
+      // The sync may have queued scrapes: start following them
+      await fetchQueueStatus();
     } catch (error) {
-      console.error("Sync failed:", error);
+      toast.dismiss(progress);
+      toastError(explainBggError(error), "Sync failed");
     } finally {
       setSyncing(false);
     }
@@ -535,6 +555,7 @@ export function HomeClient({
 
   // Bulk selection handlers
   const toggleGameSelection = useCallback((gameId: string) => {
+    if (bulkRunningRef.current) return;
     setSelectedGameIds((prev) => {
       const next = new Set(prev);
       if (next.has(gameId)) {
@@ -558,54 +579,64 @@ export function HomeClient({
     setSelectedGameIds(new Set());
   }, []);
 
+  const listGamesRequest = (method: string, body: object) =>
+    apiFetch(`/api/collections/${selectedCollection?.id}/games`, { method, body });
+
+  /** Run over the selected games; what fails stays selected */
+  const runBulk = async (ids: string[], run: (gameId: string) => Promise<unknown>) => {
+    bulkRunningRef.current = true;
+    setBulkRunning(true);
+    const result = await settleEach(ids, run);
+    setSelectedGameIds(new Set(result.failed));
+    bulkRunningRef.current = false;
+    setBulkRunning(false);
+    return result;
+  };
+
   // Remove selected games from list
   const handleRemoveSelected = async () => {
     if (!selectedCollection || selectedGameIds.size === 0) return;
-    setRemovingGames(true);
+    const ids = Array.from(selectedGameIds);
+    const confirmed = await confirm({
+      title: "Remove from list?",
+      description: `${ids.length} game${ids.length !== 1 ? "s" : ""} will be removed from "${selectedCollection.name}". The games themselves are not deleted.`,
+      confirmLabel: "Remove",
+      destructive: true,
+    });
+    if (!confirmed) return;
 
-    try {
-      const promises = Array.from(selectedGameIds).map((gameId) =>
-        fetch(`/api/collections/${selectedCollection.id}/games`, {
-          method: "DELETE",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ gameId }),
-        })
-      );
-      await Promise.all(promises);
-      setSelectedGameIds(new Set());
-      router.refresh();
-    } catch (error) {
-      console.error("Failed to remove games:", error);
-    } finally {
-      setRemovingGames(false);
-    }
+    const { failed, error } = await runBulk(ids, (gameId) =>
+      removeFromCollection(selectedCollection.id, gameId)
+    );
+    if (failed.length) toastError(error, `${failed.length} of ${ids.length} failed`);
+    if (failed.length < ids.length) router.refresh();
   };
 
   // Remove single game from list
   const handleRemoveFromList = async (gameId: string) => {
     if (!selectedCollection) return;
+    const name = games.find((g) => g.id === gameId)?.name;
+    const confirmed = await confirm({
+      title: "Remove from list?",
+      description: `"${name}" will be removed from "${selectedCollection.name}". The game itself is not deleted.`,
+      confirmLabel: "Remove",
+    });
+    if (!confirmed) return;
     try {
-      await fetch(`/api/collections/${selectedCollection.id}/games`, {
-        method: "DELETE",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ gameId }),
-      });
+      await removeFromCollection(selectedCollection.id, gameId);
+      setSelectedGameIds((prev) => new Set([...prev].filter((id) => id !== gameId)));
       router.refresh();
     } catch (error) {
-      console.error("Failed to remove game:", error);
+      toastError(error, "Failed to remove game");
     }
   };
 
-  // Update contributor for a game in a list
+  // Update contributor for a game in a list. Errors show in the dialog.
   const handleUpdateContributor = async (contributor: Contributor | null) => {
     if (!selectedCollection || !gameForContributorEdit) return;
-    await fetch(`/api/collections/${selectedCollection.id}/games`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        gameId: gameForContributorEdit.id,
-        contributorId: contributor?.id ?? null,
-      }),
+    await listGamesRequest("PATCH", {
+      gameId: gameForContributorEdit.id,
+      contributorId: contributor?.id ?? null,
     });
     router.refresh();
   };
@@ -613,48 +644,45 @@ export function HomeClient({
   // Update contributors for multiple selected games
   const handleBulkUpdateContributor = async (contributor: Contributor | null) => {
     if (!selectedCollection || selectedGameIds.size === 0) return;
-
-    const promises = Array.from(selectedGameIds).map((gameId) =>
-      fetch(`/api/collections/${selectedCollection.id}/games`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          gameId,
-          contributorId: contributor?.id ?? null,
-        }),
-      }).then(async (res) => {
-        if (!res.ok) {
-          const data = await res.json().catch(() => ({}));
-          throw new Error(data.error || `Failed to update contributor for game ${gameId}`);
-        }
-        return res;
-      })
+    const ids = Array.from(selectedGameIds);
+    const { failed, error } = await runBulk(ids, (gameId) =>
+      listGamesRequest("PATCH", { gameId, contributorId: contributor?.id ?? null })
     );
-
-    await Promise.all(promises);
-    setSelectedGameIds(new Set());
-    router.refresh();
+    if (failed.length < ids.length) router.refresh();
+    if (failed.length) {
+      // Keeps the dialog open, for a retry on what is still selected
+      const { message, status } = error as ApiError;
+      throw new ApiError(`${failed.length} of ${ids.length} failed: ${message}`, status);
+    }
   };
-
 
   // Admin game management handlers
   const handleShowInCollection = async (game: GameData) => {
     const primaryCollection = collections.find((c) => c.type === "bgg_sync");
-    if (primaryCollection) {
-      await fetch(`/api/collections/${primaryCollection.id}/games`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ gameId: game.id }),
-      });
+    if (!primaryCollection && collectionsError) {
+      toastError(collectionsError, "Failed to add game");
+      fetchCollections();
+      return;
     }
-    router.refresh();
+    try {
+      if (primaryCollection) {
+        await addToCollection(primaryCollection.id, { gameId: game.id });
+      }
+      router.refresh();
+    } catch (error) {
+      toastError(error, "Failed to add game");
+    }
   };
+
+  const scrape = (gameId: string) => apiFetch(`/api/games/${gameId}/scrape`, { method: "POST" });
 
   const handleScrape = async (gameId: string) => {
     setScrapingIds((prev) => new Set(prev).add(gameId));
     try {
-      await fetch(`/api/games/${gameId}/scrape`, { method: "POST" });
+      await scrape(gameId);
       await fetchQueueStatus();
+    } catch (error) {
+      toastError(error, "Failed to start scraping");
     } finally {
       setScrapingIds((prev) => {
         const next = new Set(prev);
@@ -665,54 +693,50 @@ export function HomeClient({
   };
 
   const handleBulkScrape = async () => {
-    for (const gameId of selectedGameIds) {
-      await fetch(`/api/games/${gameId}/scrape`, { method: "POST" });
-    }
-    clearSelection();
+    const ids = Array.from(selectedGameIds);
+    const { failed, error } = await runBulk(ids, scrape);
+    if (failed.length) toastError(error, `${failed.length} of ${ids.length} failed`);
     await fetchQueueStatus();
   };
 
   const handleStopQueue = async () => {
     try {
-      await fetch("/api/scrape-status", { method: "POST" });
+      await apiFetch("/api/scrape-status", { method: "POST" });
       await fetchQueueStatus();
     } catch (error) {
-      console.error("Failed to stop queue:", error);
+      toastError(error, "Failed to stop scraping");
     }
   };
 
   // Add to list handlers
   const openAddToListDialog = (gameIds: string[]) => {
     setGameIdsToAddToList(gameIds);
+    setAddToListError(null);
     setShowAddToListDialog(true);
   };
 
   const handleDialogAddToList = async (collectionId: string) => {
     setAddingToList(true);
-    try {
-      await Promise.all(
-        gameIdsToAddToList.map((gameId) =>
-          fetch(`/api/collections/${collectionId}/games`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ gameId }),
-          })
-        )
-      );
-      if (gameIdsToAddToList.length > 1) {
-        clearSelection();
-      }
+    setAddToListError(null);
+    const ids = gameIdsToAddToList;
+    const { failed, error } = await settleEach(ids, (gameId) =>
+      addToCollection(collectionId, { gameId })
+    );
+    // Whatever was added leaves the selection
+    setSelectedGameIds(
+      (prev) => new Set([...prev].filter((id) => !ids.includes(id) || failed.includes(id)))
+    );
+    if (failed.length) {
+      const { message, status } = error as ApiError;
+      setAddToListError(new ApiError(`${failed.length} of ${ids.length} failed: ${message}`, status));
+      setGameIdsToAddToList(failed);
+    } else {
       setShowAddToListDialog(false);
       setGameIdsToAddToList([]);
-      // Refresh collections
-      const collectionsRes = await fetch("/api/collections");
-      const collectionsData = await collectionsRes.json();
-      setCollections(collectionsData.collections || []);
-    } catch (error) {
-      console.error("Failed to add games to list:", error);
-    } finally {
-      setAddingToList(false);
     }
+    setAddingToList(false);
+    // Refresh the game counts
+    await fetchCollections();
   };
 
   // Selection state derived values
@@ -899,7 +923,8 @@ export function HomeClient({
               {!selectedCollection && lastSyncedAt && isAdmin && (
                 <>
                   <span className="text-muted-foreground/50">•</span>
-                  <span>Synced {formatRelativeTime(lastSyncedAt)}</span>
+                  {/* Time and locale differ between server and browser */}
+                  <span suppressHydrationWarning>Synced {formatRelativeTime(lastSyncedAt)}</span>
                 </>
               )}
               {selectedCollection?.description && (
@@ -961,6 +986,7 @@ export function HomeClient({
                     checked={allSelected}
                     onCheckedChange={toggleAllGames}
                     aria-label="Select all games"
+                    disabled={bulkRunning}
                   />
                   <span className="text-xs text-muted-foreground hidden sm:inline">
                     Select all
@@ -974,7 +1000,7 @@ export function HomeClient({
                   <div className="h-4 w-px bg-border" />
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                      <Button variant="outline" size="sm" className="gap-2">
+                      <Button variant="outline" size="sm" className="gap-2" disabled={bulkRunning}>
                         Actions ({selectedGameIds.size})
                         <ChevronDown className="size-4" />
                       </Button>
@@ -999,10 +1025,10 @@ export function HomeClient({
                           </DropdownMenuItem>
                           <DropdownMenuItem
                             onClick={handleRemoveSelected}
-                            disabled={removingGames}
+                            disabled={bulkRunning}
                             className="text-destructive focus:text-destructive"
                           >
-                            {removingGames ? (
+                            {bulkRunning ? (
                               <Loader2 className="size-4 animate-spin" />
                             ) : (
                               <Trash2 className="size-4" />
@@ -1373,7 +1399,7 @@ export function HomeClient({
                       onScrape={handleScrape}
                       onEditImages={setSelectedGameForImages}
                       onAddToList={(id) => openAddToListDialog([id])}
-                      onRemoveFromList={setGameIdToRemove}
+                      onRemoveFromList={handleRemoveFromList}
                       onEditContributor={setGameForContributorEdit}
                       isScraping={scrapingIds.has(group.baseGame.id)}
                       isInQueue={queuedIds.has(group.baseGame.id)}
@@ -1401,7 +1427,7 @@ export function HomeClient({
                             onScrape={handleScrape}
                             onEditImages={setSelectedGameForImages}
                             onAddToList={(id) => openAddToListDialog([id])}
-                            onRemoveFromList={setGameIdToRemove}
+                            onRemoveFromList={handleRemoveFromList}
                             onEditContributor={setGameForContributorEdit}
                             isScraping={scrapingIds.has(expansion.id)}
                             isInQueue={queuedIds.has(expansion.id)}
@@ -1433,7 +1459,7 @@ export function HomeClient({
                   onScrape={handleScrape}
                   onEditImages={setSelectedGameForImages}
                   onAddToList={(id) => openAddToListDialog([id])}
-                  onRemoveFromList={setGameIdToRemove}
+                  onRemoveFromList={handleRemoveFromList}
                   onEditContributor={setGameForContributorEdit}
                   isScraping={scrapingIds.has(game.id)}
                   isInQueue={queuedIds.has(game.id)}
@@ -1461,7 +1487,7 @@ export function HomeClient({
               onScrape={handleScrape}
               onEditImages={setSelectedGameForImages}
               onAddToList={(id) => openAddToListDialog([id])}
-              onRemoveFromList={setGameIdToRemove}
+              onRemoveFromList={handleRemoveFromList}
               onEditContributor={setGameForContributorEdit}
               scrapingIds={scrapingIds}
               queuedIds={queuedIds}
@@ -1585,30 +1611,7 @@ export function HomeClient({
         </>
       )}
 
-      {/* Remove from list confirmation */}
-      <AlertDialog
-        open={gameIdToRemove !== null}
-        onOpenChange={(open) => !open && setGameIdToRemove(null)}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Remove from list?</AlertDialogTitle>
-            <AlertDialogDescription>
-              &quot;{games.find((g) => g.id === gameIdToRemove)?.name}&quot; will be
-              removed from &quot;{selectedCollection?.name}&quot;. The game itself is
-              not deleted.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => gameIdToRemove && handleRemoveFromList(gameIdToRemove)}
-            >
-              Remove
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {confirmDialog}
 
       {/* Image Editor Dialog */}
       {selectedGameForImages && (
@@ -1662,7 +1665,13 @@ export function HomeClient({
           </DialogHeader>
 
           <div className="space-y-2 py-4">
-            {manualCollections.length === 0 ? (
+            <ErrorNote error={addToListError} fallback="Failed to add to list" />
+            <ErrorNote
+              error={collectionsError}
+              fallback="Failed to load your lists"
+              onRetry={() => void fetchCollections()}
+            />
+            {collectionsError ? null : manualCollections.length === 0 ? (
               <p className="text-muted-foreground text-sm text-center py-4">
                 No lists available. Create a list first.
               </p>

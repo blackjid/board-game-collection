@@ -39,10 +39,15 @@ import { useRowSelection } from "@/components/ui/multi-select";
 import { cn } from "@/lib/utils";
 import { MapPicker } from "@/components/MapPicker";
 import type { SavedLocationData } from "@/types/play";
+import { ErrorNote } from "@/components/ErrorNote";
+import { useConfirm } from "@/components/useConfirm";
+import { apiFetch, settleEach } from "@/lib/api-client";
+import { toastError } from "@/lib/toast-error";
 
 export function LocationsSection() {
   const [locations, setLocations] = useState<SavedLocationData[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<unknown>(null);
   const [showLocationModal, setShowLocationModal] = useState(false);
   const [editingLocation, setEditingLocation] = useState<SavedLocationData | null>(null);
   const [formData, setFormData] = useState({
@@ -51,7 +56,9 @@ export function LocationsSection() {
     longitude: null as number | null,
   });
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState<unknown>("");
+  const [confirm, confirmDialog] = useConfirm();
+  const [bulkRunning, setBulkRunning] = useState(false);
 
   // Row selection for bulk actions
   const {
@@ -59,6 +66,7 @@ export function LocationsSection() {
     toggleItem,
     toggleAll,
     clearSelection,
+    setSelection,
     isSelected,
     allSelected,
     someSelected,
@@ -70,13 +78,11 @@ export function LocationsSection() {
 
   const fetchLocations = useCallback(async () => {
     try {
-      const response = await fetch("/api/locations");
-      if (response.ok) {
-        const data = await response.json();
-        setLocations(data.locations);
-      }
+      const data = await apiFetch<{ locations: SavedLocationData[] }>("/api/locations");
+      setLocations(data.locations);
+      setLoadError(null);
     } catch (error) {
-      console.error("Failed to fetch locations:", error);
+      setLoadError(error);
     } finally {
       setLoading(false);
     }
@@ -117,70 +123,62 @@ export function LocationsSection() {
     setError("");
 
     try {
+      const body = {
+        name: formData.name,
+        latitude: formData.latitude,
+        longitude: formData.longitude,
+      };
       if (editingLocation) {
-        const response = await fetch(`/api/locations/${editingLocation.id}`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            name: formData.name,
-            latitude: formData.latitude,
-            longitude: formData.longitude,
-          }),
-        });
-
-        if (!response.ok) {
-          const data = await response.json();
-          setError(data.error || "Failed to update location");
-          return;
-        }
+        await apiFetch(`/api/locations/${editingLocation.id}`, { method: "PATCH", body });
       } else {
-        const response = await fetch("/api/locations", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            name: formData.name,
-            latitude: formData.latitude,
-            longitude: formData.longitude,
-          }),
-        });
-
-        if (!response.ok) {
-          const data = await response.json();
-          setError(data.error || "Failed to create location");
-          return;
-        }
+        await apiFetch("/api/locations", { method: "POST", body });
       }
 
       await fetchLocations();
       setShowLocationModal(false);
+    } catch (error) {
+      setError(error);
     } finally {
       setSaving(false);
     }
   };
 
   const handleDelete = async (locationId: string) => {
-    if (!confirm("Are you sure you want to delete this location?")) return;
+    const confirmed = await confirm({
+      title: "Delete location?",
+      description: "Are you sure you want to delete this location?",
+      confirmLabel: "Delete",
+      destructive: true,
+    });
+    if (!confirmed) return;
 
-    const response = await fetch(`/api/locations/${locationId}`, { method: "DELETE" });
-    if (response.ok) {
+    try {
+      await apiFetch(`/api/locations/${locationId}`, { method: "DELETE" });
       await fetchLocations();
-    } else {
-      const data = await response.json();
-      alert(data.error || "Failed to delete location");
+    } catch (error) {
+      toastError(error, "Failed to delete location");
     }
   };
 
   // Bulk actions
   const handleBulkDelete = async () => {
-    if (!confirm(`Are you sure you want to delete ${selectedCount} location(s)?`)) return;
+    const confirmed = await confirm({
+      title: "Delete locations?",
+      description: `Are you sure you want to delete ${selectedCount} location(s)?`,
+      confirmLabel: "Delete",
+      destructive: true,
+    });
+    if (!confirmed) return;
 
-    await Promise.all(
-      selectedItems.map((location) =>
-        fetch(`/api/locations/${location.id}`, { method: "DELETE" })
-      )
+    setBulkRunning(true);
+    const { failed, error } = await settleEach(selectedItems, (location) =>
+      apiFetch(`/api/locations/${location.id}`, { method: "DELETE" })
     );
-    clearSelection();
+    // What failed stays selected, for a retry
+    setSelection(failed.map((location) => location.id));
+    if (failed.length) toastError(error, `${failed.length} of ${selectedItems.length} failed`);
     await fetchLocations();
+    setBulkRunning(false);
   };
 
   const handleLocationSelect = (lat: number, lng: number) => {
@@ -196,6 +194,19 @@ export function LocationsSection() {
       <div className="flex items-center justify-center py-12">
         <div className="text-muted-foreground">Loading locations...</div>
       </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <ErrorNote
+        error={loadError}
+        fallback="Failed to load locations"
+        onRetry={() => {
+          setLoading(true);
+          fetchLocations();
+        }}
+      />
     );
   }
 
@@ -229,6 +240,7 @@ export function LocationsSection() {
               <Checkbox
                 checked={allSelected}
                 onCheckedChange={toggleAll}
+                disabled={bulkRunning}
                 aria-label="Select all"
                 {...(someSelected ? { "data-state": "indeterminate" } : {})}
               />
@@ -244,11 +256,12 @@ export function LocationsSection() {
                     size="sm"
                     className="text-destructive hover:text-destructive"
                     onClick={handleBulkDelete}
+                    disabled={bulkRunning}
                   >
                     <Trash2 className="size-4" />
                     Delete Selected
                   </Button>
-                  <Button variant="ghost" size="sm" onClick={clearSelection}>
+                  <Button variant="ghost" size="sm" onClick={clearSelection} disabled={bulkRunning}>
                     Clear
                   </Button>
                 </div>
@@ -294,6 +307,7 @@ export function LocationsSection() {
                       <Checkbox
                         checked={isSelected(location.id)}
                         onCheckedChange={() => toggleItem(location.id)}
+                        disabled={bulkRunning}
                         aria-label={`Select ${location.name}`}
                       />
 
@@ -379,11 +393,7 @@ export function LocationsSection() {
               />
             </div>
 
-            {error && (
-              <div className="p-3 bg-destructive/10 border border-destructive/30 rounded-lg text-destructive text-sm">
-                {error}
-              </div>
-            )}
+            <ErrorNote error={error} fallback="Failed to save location" />
           </div>
 
           <DialogFooter>
@@ -396,6 +406,8 @@ export function LocationsSection() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {confirmDialog}
     </div>
   );
 }

@@ -29,6 +29,9 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import type { SavedLocationData } from "@/types/play";
+import { toast } from "sonner";
+import { ErrorNote } from "@/components/ErrorNote";
+import { apiFetch } from "@/lib/api-client";
 
 // ============================================================================
 // Types
@@ -123,6 +126,8 @@ export function LocationInput({
   const [pendingCoords, setPendingCoords] = useState<Coordinates | null>(null);
   const [newLocationName, setNewLocationName] = useState("");
   const [savingLocation, setSavingLocation] = useState(false);
+  const [loadError, setLoadError] = useState<unknown>(null);
+  const [saveError, setSaveError] = useState<unknown>(null);
 
   // Use ref to avoid onChange in dependency array (it may change on every render)
   const onChangeRef = useRef(onChange);
@@ -206,14 +211,12 @@ export function LocationInput({
 
   const loadLocations = async () => {
     setLoading(true);
+    setLoadError(null);
     try {
-      const response = await fetch("/api/locations");
-      if (response.ok) {
-        const data = await response.json();
-        setLocations(data.locations || []);
-      }
+      const data = await apiFetch<{ locations?: SavedLocationData[] }>("/api/locations");
+      setLocations(data.locations || []);
     } catch (error) {
-      console.error("Failed to load locations:", error);
+      setLoadError(error);
     } finally {
       setLoading(false);
     }
@@ -239,7 +242,7 @@ export function LocationInput({
   // Get current location using browser's location services
   const getCurrentLocation = () => {
     if (!navigator.geolocation) {
-      alert("Geolocation is not supported by your browser");
+      toast.error("Geolocation is not supported by your browser");
       return;
     }
 
@@ -267,22 +270,23 @@ export function LocationInput({
         }
         setPendingCoords(coords);
         setNewLocationName("");
+        setSaveError(null);
         setShowSaveDialog(true);
       },
       (error) => {
         if (isStale()) return;
         switch (error.code) {
           case error.PERMISSION_DENIED:
-            alert("Location permission denied. Please enable location access in your browser settings.");
+            toast.error("Location permission denied. Please enable location access in your browser settings.");
             break;
           case error.POSITION_UNAVAILABLE:
-            alert("Location information is unavailable.");
+            toast.error("Location information is unavailable.");
             break;
           case error.TIMEOUT:
-            alert("Location request timed out.");
+            toast.error("Location request timed out.");
             break;
           default:
-            alert("An error occurred while getting your location.");
+            toast.error("An error occurred while getting your location.");
         }
       },
       {
@@ -298,33 +302,25 @@ export function LocationInput({
     if (!pendingCoords || !newLocationName.trim()) return;
 
     setSavingLocation(true);
+    setSaveError(null);
     try {
-      const response = await fetch("/api/locations", {
+      const data = await apiFetch<{ location: SavedLocationData }>("/api/locations", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+        body: {
           name: newLocationName.trim(),
           latitude: pendingCoords.latitude,
           longitude: pendingCoords.longitude,
-        }),
+        },
       });
-
-      if (response.ok) {
-        const data = await response.json();
-        // Refresh locations list
-        await loadLocations();
-        // Select the new location
-        change(data.location.name, data.location.id);
-        setShowSaveDialog(false);
-        setPendingCoords(null);
-        setNewLocationName("");
-      } else {
-        const error = await response.json();
-        alert(error.error || "Failed to save location");
-      }
+      // Refresh locations list
+      await loadLocations();
+      // Select the new location
+      change(data.location.name, data.location.id);
+      setShowSaveDialog(false);
+      setPendingCoords(null);
+      setNewLocationName("");
     } catch (error) {
-      console.error("Failed to save location:", error);
-      alert("Failed to save location");
+      setSaveError(error);
     } finally {
       setSavingLocation(false);
     }
@@ -366,7 +362,13 @@ export function LocationInput({
                     Loading locations...
                   </div>
                 )}
-                {!loading && locations.length === 0 && (
+                <ErrorNote
+                  error={loadError}
+                  fallback="Failed to load locations"
+                  onRetry={() => void loadLocations()}
+                  className="m-2"
+                />
+                {!loading && !loadError && locations.length === 0 && (
                   <CommandEmpty>
                     No saved locations yet.
                     <br />
@@ -446,6 +448,7 @@ export function LocationInput({
                 autoFocus
               />
             </div>
+            <ErrorNote error={saveError} fallback="Failed to save location" />
           </div>
 
           <DialogFooter>

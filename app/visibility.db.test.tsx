@@ -131,15 +131,29 @@ const ids = (refs: Ref[]) => refs.map((r) => r.id).sort();
 
 describe("game page", () => {
   async function render(id: string, token?: string) {
-    const element = (await app.gamePage({
-      params: Promise.resolve({ id }),
-      searchParams: Promise.resolve({ token }),
-    })) as ReactElement<{ children?: ReactElement<{ game: Game }> }>;
-    return element.props.children?.props.game ?? null;
+    try {
+      const element = (await app.gamePage({
+        params: Promise.resolve({ id }),
+        searchParams: Promise.resolve({ token }),
+      })) as ReactElement<{ children: ReactElement<{ game: Game }> }>;
+      return element.props.children.props.game;
+    } catch (error) {
+      // A 404: the page has nothing to show this viewer
+      if ((error as Error).message === "NOT_FOUND") return null;
+      throw error;
+    }
   }
 
   it.each(["hidden", "hidden-exp", "gift"])("hides %s from anonymous", async (id) => {
     expect(await render(id)).toBeNull();
+  });
+
+  it("answers hidden and unknown games alike", async () => {
+    const open404 = (id: string) =>
+      app.gamePage({ params: Promise.resolve({ id }), searchParams: Promise.resolve({}) });
+
+    await expect(open404("hidden")).rejects.toThrow("NOT_FOUND");
+    await expect(open404("no-such-game")).rejects.toThrow("NOT_FOUND");
   });
 
   it("drops private relatives and collections of a public game", async () => {

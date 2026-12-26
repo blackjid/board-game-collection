@@ -15,6 +15,7 @@ import {
   ContributorSelector,
   type Contributor,
 } from "@/components/ContributorSelector";
+import { ErrorNote } from "@/components/ErrorNote";
 
 // ============================================================================
 // Types
@@ -43,21 +44,24 @@ export function EditContributorDialog({
     currentContributor
   );
   const [isSaving, setIsSaving] = useState(false);
+  const [error, setError] = useState<unknown>(null);
 
   // Reset state when dialog opens
   useEffect(() => {
     if (open) {
       setContributor(currentContributor);
+      setError(null);
     }
   }, [open, currentContributor]);
 
   const handleSave = async () => {
     setIsSaving(true);
+    setError(null);
     try {
       await onSave(contributor);
       onOpenChange(false);
     } catch (error) {
-      console.error("Failed to save contributor:", error);
+      setError(error);
     } finally {
       setIsSaving(false);
     }
@@ -74,6 +78,7 @@ export function EditContributorDialog({
         </DialogHeader>
 
         <div className="space-y-4 py-4">
+          <ErrorNote error={error} fallback="Failed to update contributor" />
           <div className="space-y-2">
             <Label>Contributor</Label>
             <ContributorSelector

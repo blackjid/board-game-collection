@@ -17,6 +17,8 @@ import {
 import { PlayerInput } from "@/components/PlayerInput";
 import { LocationInput } from "@/components/LocationInput";
 import { ExpansionSelector, type ExpansionOption } from "@/components/ExpansionSelector";
+import { ErrorNote } from "@/components/ErrorNote";
+import { apiFetch } from "@/lib/api-client";
 
 // ============================================================================
 // Types
@@ -60,6 +62,7 @@ export function LogPlayDialog({
   const [duration, setDuration] = useState("");
   const [notes, setNotes] = useState("");
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<unknown>(null);
   const [selectedExpansionIds, setSelectedExpansionIds] = useState<string[]>([]);
 
   // Reset form when dialog opens
@@ -77,6 +80,7 @@ export function LogPlayDialog({
       setDuration("");
       setNotes("");
       setSelectedExpansionIds([]);
+      setError(null);
     }
   }, [open]);
 
@@ -99,72 +103,54 @@ export function LogPlayDialog({
     // Validation
     const validPlayers = players.filter((p) => p.name.trim() !== "");
     if (validPlayers.length === 0) {
-      alert("Please add at least one player");
+      setError("Please add at least one player");
       return;
     }
 
     setSaving(true);
+    setError(null);
     try {
       // Process players - only create Player entities for non-guests without playerId
-      const playersWithIds = await Promise.all(
-        validPlayers.map(async (player) => {
-          // If player already has an ID (linked to existing player), keep it
-          if (player.playerId) {
-            return {
-              name: player.name.trim(),
-              playerId: player.playerId,
-              isWinner: player.isWinner,
-            };
-          }
+      // One at a time: after a failure, everyone created so far is remembered
+      const toPlayer = async (player: Player) => {
+        // If player already has an ID (linked to existing player), keep it
+        if (player.playerId) {
+          return {
+            name: player.name.trim(),
+            playerId: player.playerId,
+            isWinner: player.isWinner,
+          };
+        }
 
-          // If player is a guest, don't create a Player entity
-          if (player.isGuest) {
-            return {
-              name: player.name.trim(),
-              playerId: undefined,
-              isWinner: player.isWinner,
-            };
-          }
+        // If player is a guest, don't create a Player entity
+        if (player.isGuest) {
+          return {
+            name: player.name.trim(),
+            playerId: undefined,
+            isWinner: player.isWinner,
+          };
+        }
 
-          // Otherwise, create a new tracked player
-          try {
-            const response = await fetch("/api/players", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ displayName: player.name.trim() }),
-            });
+        // Otherwise, create a new tracked player
+        const data = await apiFetch<{ player: { id: string; displayName: string } }>(
+          "/api/players",
+          { method: "POST", body: { displayName: player.name.trim() } }
+        );
+        const { id: playerId, displayName: name } = data.player;
+        // Remember it, so a retry after a failed save does not create it twice
+        setPlayers((prev) =>
+          prev.map((p) => (p.id === player.id ? { ...p, name, playerId } : p))
+        );
+        return { name, playerId, isWinner: player.isWinner };
+      };
+      const playersWithIds = [];
+      for (const player of validPlayers) {
+        playersWithIds.push(await toPlayer(player));
+      }
 
-            if (response.ok) {
-              const data = await response.json();
-              return {
-                name: data.player.displayName,
-                playerId: data.player.id,
-                isWinner: player.isWinner,
-              };
-            } else {
-              // If creation fails, send without playerId
-              return {
-                name: player.name.trim(),
-                playerId: undefined,
-                isWinner: player.isWinner,
-              };
-            }
-          } catch (error) {
-            console.error("Failed to create player:", error);
-            // If creation fails, send without playerId
-            return {
-              name: player.name.trim(),
-              playerId: undefined,
-              isWinner: player.isWinner,
-            };
-          }
-        })
-      );
-
-      const response = await fetch("/api/plays", {
+      await apiFetch("/api/plays", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+        body: {
           gameId,
           playedAt: playedAt ? new Date(playedAt + "T12:00:00").toISOString() : undefined,
           location: location.trim() || undefined,
@@ -173,21 +159,15 @@ export function LogPlayDialog({
           notes: notes.trim() || undefined,
           players: playersWithIds,
           expansionIds: selectedExpansionIds.length > 0 ? selectedExpansionIds : undefined,
-        }),
+        },
       });
 
-      if (response.ok) {
-        onOpenChange(false);
-        if (onPlayLogged) {
-          onPlayLogged();
-        }
-      } else {
-        const error = await response.json();
-        alert(error.error || "Failed to log play");
+      onOpenChange(false);
+      if (onPlayLogged) {
+        onPlayLogged();
       }
     } catch (error) {
-      console.error("Failed to log play:", error);
-      alert("Failed to log play");
+      setError(error);
     } finally {
       setSaving(false);
     }
@@ -197,7 +177,11 @@ export function LogPlayDialog({
   const canSubmit = validPlayers.length > 0 && !saving;
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog
+      open={open}
+      // Closing mid-save would lose the outcome and write into the next form
+      onOpenChange={(next) => !saving && onOpenChange(next)}
+    >
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Log Play - {gameName}</DialogTitle>
@@ -348,8 +332,10 @@ export function LogPlayDialog({
           </div>
         </div>
 
+        <ErrorNote error={error} fallback="Failed to log play" />
+
         <DialogFooter>
-          <Button variant="ghost" onClick={() => onOpenChange(false)}>
+          <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={saving}>
             Cancel
           </Button>
           <Button onClick={handleSubmit} disabled={!canSubmit}>

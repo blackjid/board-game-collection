@@ -9,6 +9,7 @@ import type { PlayerInfo, SessionInfo } from "@/lib/socket-events";
 import QRCodeModal from "@/components/QRCodeModal";
 import SessionLobby from "@/components/SessionLobby";
 import SessionResults from "@/components/SessionResults";
+import { apiFetch, type ApiError } from "@/lib/api-client";
 
 // ============================================================================
 // TYPES
@@ -420,15 +421,12 @@ export default function SessionPage({ params }: { params: Promise<PageParams> })
     const seenUpdates = updateCount.current;
     try {
       const hint = storedPlayerId(code);
-      const response = await fetch(
-        `/api/pick/sessions/${code}${hint ? `?playerId=${encodeURIComponent(hint)}` : ""}`
-      );
-      if (response.status === 404) {
-        router.push("/pick");
-        return;
-      }
-      if (!response.ok) throw new Error();
-      const data = await response.json();
+      const data = await apiFetch<{
+        me: { playerId: string; votedGameIds: string[] } | null;
+        session: Omit<SessionInfo, "totalGames" | "players">;
+        players: PlayerInfo[];
+        games: GameData[];
+      }>(`/api/pick/sessions/${code}${hint ? `?playerId=${encodeURIComponent(hint)}` : ""}`);
 
       if (!data.me && data.session.status === "active") {
         router.push(`/pick/join?code=${code}`);
@@ -437,7 +435,8 @@ export default function SessionPage({ params }: { params: Promise<PageParams> })
       if (data.me) {
         setPlayerId(data.me.playerId);
         // Votes are never removed, so merging is safe against stale responses
-        setVotedIds((prev) => new Set([...prev, ...data.me.votedGameIds]));
+        const { votedGameIds } = data.me;
+        setVotedIds((prev) => new Set([...prev, ...votedGameIds]));
       }
       setGames(data.games);
       // A socket update that arrived meanwhile is newer than this response
@@ -452,6 +451,10 @@ export default function SessionPage({ params }: { params: Promise<PageParams> })
         });
       }
     } catch (err) {
+      if ((err as ApiError).status === 404) {
+        router.push("/pick");
+        return;
+      }
       console.error("Failed to load session:", err);
       setError("Failed to load the session. Check your connection and try again.");
     }
@@ -496,9 +499,7 @@ export default function SessionPage({ params }: { params: Promise<PageParams> })
 
   const loadResults = useCallback(async () => {
     try {
-      const response = await fetch(`/api/pick/sessions/${code}/results`);
-      if (!response.ok) throw new Error();
-      setResults(await response.json());
+      setResults(await apiFetch(`/api/pick/sessions/${code}/results`));
     } catch (err) {
       console.error("Failed to load results:", err);
       setError("Failed to load the results. Check your connection and try again.");
@@ -529,22 +530,17 @@ export default function SessionPage({ params }: { params: Promise<PageParams> })
   const post = useCallback(async (action: string, body: object = {}) => {
     setError("");
     try {
-      const response = await fetch(`/api/pick/sessions/${code}/${action}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ playerId, ...body }),
-      });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) {
-        setError(data.error || "Something went wrong. Please try again.");
-        load();
-        return false;
-      }
-      if (data.session) applySession(data.session);
+      const data = await apiFetch<{ session?: SessionInfo } | null>(
+        `/api/pick/sessions/${code}/${action}`,
+        { method: "POST", body: { playerId, ...body } }
+      );
+      if (data?.session) applySession(data.session);
       return true;
     } catch (err) {
-      console.error(`Failed to ${action}:`, err);
-      setError("Could not reach the server. Please try again.");
+      // Players need no account: show the server's words, not "log in again"
+      const { message, status } = err as ApiError;
+      setError(message);
+      if (status) load();
       return false;
     }
   }, [code, playerId, load, applySession]);
@@ -601,7 +597,7 @@ export default function SessionPage({ params }: { params: Promise<PageParams> })
 
   if (phase === "loading") {
     return (
-      <div className="h-screen w-screen bg-black flex items-center justify-center">
+      <div className="h-dvh w-full bg-black flex items-center justify-center">
         <div className="text-center">
           <div className="w-16 h-16 border-4 border-amber-500 border-t-transparent rounded-full animate-spin mx-auto mb-6" />
           <p className="text-stone-400 text-lg">Loading session...</p>
@@ -626,7 +622,7 @@ export default function SessionPage({ params }: { params: Promise<PageParams> })
   }
 
   return (
-    <div className={`fixed inset-0 bg-black text-white ${phase === "results" ? "overflow-y-auto" : "overflow-hidden"}`} style={{ paddingTop: "env(safe-area-inset-top)", paddingBottom: "env(safe-area-inset-bottom)" }}>
+    <div className={`relative h-dvh w-full min-w-0 bg-black text-white ${phase === "results" ? "overflow-y-auto" : "overflow-hidden"}`} style={{ paddingTop: "env(safe-area-inset-top)", paddingBottom: "env(safe-area-inset-bottom)" }}>
       {/* Background */}
       <div className="absolute inset-0 bg-gradient-to-b from-blue-900/10 via-black to-black" />
 
@@ -645,8 +641,9 @@ export default function SessionPage({ params }: { params: Promise<PageParams> })
         <button
           role="alert"
           onClick={() => setError("")}
-          className="absolute left-4 right-4 bottom-4 z-50 mx-auto max-w-sm bg-red-950 border border-red-500/50 rounded-xl p-4 text-red-300 text-sm"
-          style={{ bottom: "calc(1rem + env(safe-area-inset-bottom))" }}
+          // At the top, below the exit button: the vote buttons are at the bottom
+          className="absolute left-4 right-4 z-50 mx-auto max-w-sm bg-red-950 border border-red-500/50 rounded-xl p-4 text-red-300 text-sm"
+          style={{ top: "calc(4.5rem + env(safe-area-inset-top))" }}
         >
           {error}
         </button>

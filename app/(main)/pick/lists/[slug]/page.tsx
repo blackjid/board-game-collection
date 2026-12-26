@@ -5,6 +5,9 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
 import { withShareToken } from "@/lib/share";
+import { ErrorNote } from "@/components/ErrorNote";
+import { ApiError, apiFetch } from "@/lib/api-client";
+import { toastError } from "@/lib/toast-error";
 
 // ============================================================================
 // TYPES
@@ -577,29 +580,31 @@ export default function ListPickerPage({ params }: PageProps) {
   }, [games]);
 
   // Fetch collection data by slug
-  useEffect(() => {
-    fetch(withShareToken(`/api/lists/${slug}/pick`, token))
-      .then((res) => {
-        if (!res.ok) {
-          setNotFound(true);
-          setLoading(false);
-          return null;
-        }
-        return res.json();
-      })
-      .then((data) => {
-        if (data) {
-          setGames(data.games || []);
-          setCollectionName(data.collectionName || "List");
-          setCollectionId(data.collectionId || null);
-        }
-        setLoading(false);
-      })
-      .catch(() => {
-        setNotFound(true);
-        setLoading(false);
-      });
+  const [loadError, setLoadError] = useState<unknown>(null);
+
+  const loadGames = useCallback(async () => {
+    try {
+      const data = await apiFetch<{
+        games?: GameData[];
+        collectionName?: string;
+        collectionId?: string;
+      }>(withShareToken(`/api/lists/${slug}/pick`, token));
+      setGames(data.games || []);
+      setCollectionName(data.collectionName || "List");
+      setCollectionId(data.collectionId || null);
+      setLoadError(null);
+    } catch (error) {
+      // Private and missing lists answer 404 alike
+      if ((error as ApiError).status === 404) setNotFound(true);
+      else setLoadError(error);
+    } finally {
+      setLoading(false);
+    }
   }, [slug, token]);
+
+  useEffect(() => {
+    void (async () => loadGames())();
+  }, [loadGames]);
 
   // Lock body scroll
   useEffect(() => {
@@ -677,10 +682,9 @@ export default function ListPickerPage({ params }: PageProps) {
   const persistSoloSession = useCallback(async (winnerGame: GameData, sessionFilters: Filters, allGameIds: string[]) => {
     if (!collectionId) return;
     try {
-      await fetch("/api/pick/sessions", {
+      await apiFetch("/api/pick/sessions", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+        body: {
           hostName: "Solo Player",
           type: "solo",
           filters: sessionFilters,
@@ -688,7 +692,7 @@ export default function ListPickerPage({ params }: PageProps) {
           shareToken: token ?? undefined,
           winnerGameId: winnerGame.id,
           collectionId,
-        }),
+        },
       });
     } catch (error) {
       console.error("Failed to persist solo session:", error);
@@ -704,33 +708,30 @@ export default function ListPickerPage({ params }: PageProps) {
       try {
         const filteredGameIds = filterGames(games, newFilters).map(g => g.id);
 
-        const response = await fetch("/api/pick/sessions", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
+        const data = await apiFetch<{ session: { code: string }; playerId: string }>(
+          "/api/pick/sessions",
+          {
+            method: "POST",
+            body: {
             hostName,
             type: "collaborative",
             filters: newFilters,
             gameIds: filteredGameIds,
             shareToken: token ?? undefined,
             collectionId,
-          }),
-        });
-
-        if (response.ok) {
-          const data = await response.json();
-          sessionStorage.setItem(`player_${data.session.code}`, JSON.stringify({
-            playerId: data.playerId,
-            playerName: hostName,
-            isHost: true,
-          }));
-          router.push(`/pick/session/${data.session.code}`);
-        } else {
-          console.error("Failed to create session");
-          setCreatingSession(false);
-        }
+          },
+          }
+        );
+        // Store player info
+        sessionStorage.setItem(`player_${data.session.code}`, JSON.stringify({
+          playerId: data.playerId,
+          playerName: hostName,
+          isHost: true,
+        }));
+        // Navigate to session
+        router.push(`/pick/session/${data.session.code}`);
       } catch (error) {
-        console.error("Failed to create session:", error);
+        toastError(error, "Failed to create the session");
         setCreatingSession(false);
       }
     } else {
@@ -804,6 +805,22 @@ export default function ListPickerPage({ params }: PageProps) {
             Go Home
           </Link>
         </div>
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div className="h-screen w-screen bg-black flex items-center justify-center px-6">
+        <ErrorNote
+          error={loadError}
+          fallback="Failed to load the list"
+          onRetry={() => {
+            setLoading(true);
+            loadGames();
+          }}
+          className="max-w-md"
+        />
       </div>
     );
   }

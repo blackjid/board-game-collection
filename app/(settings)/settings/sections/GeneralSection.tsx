@@ -13,6 +13,8 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { ErrorNote } from "@/components/ErrorNote";
+import { apiFetch } from "@/lib/api-client";
 
 interface Settings {
   collectionName: string | null;
@@ -23,15 +25,17 @@ export function GeneralSection() {
   const [collectionNameInput, setCollectionNameInput] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [loadError, setLoadError] = useState<unknown>(null);
+  const [saveError, setSaveError] = useState<unknown>(null);
 
   const fetchSettings = useCallback(async () => {
     try {
-      const response = await fetch("/api/settings");
-      const data = await response.json();
+      const data = await apiFetch<Settings>("/api/settings");
       setSettings(data);
       setCollectionNameInput(data.collectionName || "");
+      setLoadError(null);
     } catch (error) {
-      console.error("Failed to fetch settings:", error);
+      setLoadError(error);
     } finally {
       setLoading(false);
     }
@@ -43,16 +47,16 @@ export function GeneralSection() {
 
   const saveSettings = async () => {
     setSaving(true);
+    setSaveError(null);
     try {
-      const response = await fetch("/api/settings", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ collectionName: collectionNameInput || null }),
-      });
-      const data = await response.json();
-      setSettings(data);
+      setSettings(
+        await apiFetch<Settings>("/api/settings", {
+          method: "PATCH",
+          body: { collectionName: collectionNameInput || null },
+        })
+      );
     } catch (error) {
-      console.error("Failed to save settings:", error);
+      setSaveError(error);
     } finally {
       setSaving(false);
     }
@@ -65,6 +69,19 @@ export function GeneralSection() {
       <div className="flex items-center justify-center py-12">
         <div className="text-muted-foreground">Loading settings...</div>
       </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <ErrorNote
+        error={loadError}
+        fallback="Failed to load settings"
+        onRetry={() => {
+          setLoading(true);
+          fetchSettings();
+        }}
+      />
     );
   }
 
@@ -107,6 +124,7 @@ export function GeneralSection() {
               {saving ? "Saving..." : "Save"}
             </Button>
           </div>
+          <ErrorNote error={saveError} fallback="Failed to save settings" className="mt-3 max-w-xl" />
           {settings.collectionName && (
             <p className="text-xs text-muted-foreground mt-3">
               Currently using: <span className="text-foreground">{settings.collectionName}</span>

@@ -15,6 +15,7 @@ import {
   ContributorSelector,
   type Contributor,
 } from "@/components/ContributorSelector";
+import { ErrorNote } from "@/components/ErrorNote";
 
 // ============================================================================
 // Types
@@ -39,7 +40,7 @@ export function BulkEditContributorDialog({
 }: BulkEditContributorDialogProps) {
   const [contributor, setContributor] = useState<Contributor | null>(null);
   const [isSaving, setIsSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
 
   // Reset state when dialog opens
   useEffect(() => {
@@ -56,8 +57,7 @@ export function BulkEditContributorDialog({
       await onSave(contributor);
       onOpenChange(false);
     } catch (error) {
-      console.error("Failed to save contributors:", error);
-      setError(error instanceof Error ? error.message : "Failed to update contributors. Please try again.");
+      setError(error);
     } finally {
       setIsSaving(false);
     }
@@ -74,11 +74,7 @@ export function BulkEditContributorDialog({
         </DialogHeader>
 
         <div className="space-y-4 py-4">
-          {error && (
-            <div className="p-3 bg-destructive/10 border border-destructive/30 rounded-lg text-destructive text-sm">
-              {error}
-            </div>
-          )}
+          <ErrorNote error={error} fallback="Failed to update contributors. Please try again." />
           <div className="space-y-2">
             <Label>Contributor</Label>
             <ContributorSelector

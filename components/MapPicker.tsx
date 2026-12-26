@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import dynamic from "next/dynamic";
 import { MapPin, Crosshair, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { toast } from "sonner";
 import type { LeafletMouseEvent, Map as LeafletMap, Icon } from "leaflet";
 
 // Dynamically import react-leaflet components to avoid SSR issues
@@ -188,7 +189,7 @@ export function MapPicker({
 
   const handleGetCurrentLocation = useCallback(() => {
     if (!navigator.geolocation) {
-      alert("Geolocation is not supported by your browser");
+      toast.error("Geolocation is not supported by your browser");
       return;
     }
 
@@ -207,7 +208,7 @@ export function MapPicker({
       },
       (error) => {
         console.error("Geolocation error:", error);
-        alert("Unable to get your location. Please select on the map.");
+        toast.error("Unable to get your location. Please select on the map.");
         setGettingLocation(false);
       },
       { enableHighAccuracy: true, timeout: 10000 }
