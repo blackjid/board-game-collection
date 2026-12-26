@@ -8,11 +8,19 @@ export DATA_PATH="${DATA_PATH:-/data}"
 export DATABASE_URL="${DATABASE_URL:-file:${DATA_PATH}/games.db}"
 
 echo "Data path: ${DATA_PATH}"
-echo "Database URL: ${DATABASE_URL}"
+
+# Stops the start (set -e) if a needed backup cannot be written
+SNAPSHOT=$(node --no-warnings docker-snapshot.mjs)
 
 echo "Running database migrations..."
 # Use --config to specify the JS config file
-node node_modules/prisma/build/index.js migrate deploy --config prisma.config.js
+if ! node node_modules/prisma/build/index.js migrate deploy --config prisma.config.js; then
+  echo "ERROR: database migration failed; not starting." >&2
+  if [ -n "$SNAPSHOT" ]; then
+    echo "The database from before the migration is in: $SNAPSHOT" >&2
+  fi
+  exit 1
+fi
 
 echo "Starting custom server with Socket.IO..."
 exec node dist/server.js

@@ -37,11 +37,6 @@ COPY . .
 ENV DATA_PATH="/data"
 ENV DATABASE_URL="file:/data/games.db"
 
-# Build-time ARG for public base URL (for share links/QR codes)
-# Pass with: docker build --build-arg NEXT_PUBLIC_BASE_URL=https://games.example.com
-ARG NEXT_PUBLIC_BASE_URL=""
-ENV NEXT_PUBLIC_BASE_URL=${NEXT_PUBLIC_BASE_URL}
-
 # Build-time ARG for app version (git tag or "latest" for CI builds)
 # Pass with: docker build --build-arg APP_VERSION=v1.0.0
 ARG APP_VERSION="dev"
@@ -107,7 +102,8 @@ COPY --from=builder /app/package.json ./package.json
 # Copy next.config.ts for runtime
 COPY --from=builder /app/next.config.ts ./next.config.ts
 
-# Copy entrypoint script
+# Copy entrypoint script and its pre-migration backup step
+COPY docker-snapshot.mjs ./
 COPY docker-entrypoint.sh ./
 RUN chmod +x docker-entrypoint.sh
 

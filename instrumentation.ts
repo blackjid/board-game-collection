@@ -1,6 +1,17 @@
 export async function register() {
   // Only run on the server
   if (process.env.NEXT_RUNTIME === "nodejs") {
+    // For local servers: no scheduled syncs, no resumed scrape jobs
+    // (starting a scrape by hand still works through all pending jobs)
+    const disable = (process.env.DISABLE_SCHEDULER ?? "").trim().toLowerCase();
+    if (["1", "true", "yes", "on"].includes(disable)) {
+      console.log("[Scheduler] Disabled by DISABLE_SCHEDULER.");
+      return;
+    }
+    if (!["", "0", "false", "no", "off"].includes(disable)) {
+      console.warn(`[Scheduler] Unknown DISABLE_SCHEDULER value "${disable}": not disabled.`);
+    }
+
     console.log("[Scheduler] Initializing background services...");
 
     // Import functions dynamically to avoid bundling issues

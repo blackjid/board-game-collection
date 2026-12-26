@@ -35,7 +35,7 @@ export const prisma =
   globalForPrisma.prisma ??
   new PrismaClient({
     adapter,
-    log: process.env.NODE_ENV === "development" ? ["query"] : [],
+    log: process.env.PRISMA_QUERY_LOG === "1" ? ["query"] : [],
   });
 
 // Always shared: server.ts and the Next.js route bundles run in one process, and
