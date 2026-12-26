@@ -610,14 +610,14 @@ export function HomeClient({
               </span>
               {!selectedCollection && lastSyncedAt && isAdmin && (
                 <>
-                  <span className="text-muted-foreground/50">•</span>
+                  <span aria-hidden="true" className="text-muted-foreground/50">•</span>
                   {/* Time and locale differ between server and browser */}
                   <span suppressHydrationWarning>Synced {formatRelativeTime(lastSyncedAt)}</span>
                 </>
               )}
               {selectedCollection?.description && (
                 <>
-                  <span className="text-muted-foreground/50 hidden sm:inline">•</span>
+                  <span aria-hidden="true" className="text-muted-foreground/50 hidden sm:inline">•</span>
                   <span className="hidden sm:inline truncate max-w-[200px]">
                     {selectedCollection.description}
                   </span>

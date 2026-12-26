@@ -199,7 +199,7 @@ export function SessionsSection() {
     switch (status) {
       case "completed":
         return (
-          <Badge variant="default" className="bg-emerald-600">
+          <Badge variant="default" className="bg-emerald-700">
             <CheckCircle className="size-3 mr-1" />
             Completed
           </Badge>
@@ -226,14 +226,14 @@ export function SessionsSection() {
   const getTypeBadge = (type: string) => {
     if (type === "solo") {
       return (
-        <Badge variant="outline" className="text-amber-500 border-amber-500/50">
+        <Badge variant="outline" className="text-warning border-amber-500/50">
           <User className="size-3 mr-1" />
           Solo
         </Badge>
       );
     }
     return (
-      <Badge variant="outline" className="text-blue-500 border-blue-500/50">
+      <Badge variant="outline" className="text-info border-info/50">
         <Users className="size-3 mr-1" />
         Collaborative
       </Badge>
@@ -464,19 +464,19 @@ export function SessionsSection() {
                 <div className="text-sm text-muted-foreground">Total Sessions</div>
               </div>
               <div className="text-center p-4 bg-muted/50 rounded-lg">
-                <div className="text-2xl font-bold text-amber-500">
+                <div className="text-2xl font-bold text-warning">
                   {page.stats.solo}
                 </div>
                 <div className="text-sm text-muted-foreground">Solo</div>
               </div>
               <div className="text-center p-4 bg-muted/50 rounded-lg">
-                <div className="text-2xl font-bold text-blue-500">
+                <div className="text-2xl font-bold text-info">
                   {page.stats.collaborative}
                 </div>
                 <div className="text-sm text-muted-foreground">Collaborative</div>
               </div>
               <div className="text-center p-4 bg-muted/50 rounded-lg">
-                <div className="text-2xl font-bold text-emerald-500">
+                <div className="text-2xl font-bold text-success">
                   {page.stats.completed}
                 </div>
                 <div className="text-sm text-muted-foreground">Completed</div>

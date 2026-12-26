@@ -87,7 +87,7 @@ export function CardGrid({ games, groups, columns, isAdmin, selectedIds, onSelec
               {/* Base game or orphaned expansion header */}
               <div className="flex items-center gap-2">
                 {group.isOrphanedExpansion ? (
-                  <div className="flex items-center gap-2 text-amber-500">
+                  <div className="flex items-center gap-2 text-warning">
                     <AlertTriangle className="size-4" />
                     <span className="text-sm font-medium">
                       {group.missingRequirements.length > 0
@@ -172,7 +172,7 @@ export function RowList({
           {(group.isOrphanedExpansion || group.expansions.length > 0) && (
             <div className="flex items-center gap-2 px-3 py-1">
               {group.isOrphanedExpansion ? (
-                <div className="flex items-center gap-2 text-amber-500 text-xs">
+                <div className="flex items-center gap-2 text-warning text-xs">
                   <AlertTriangle className="size-3" />
                   <span>
                     {group.missingRequirements.length > 0

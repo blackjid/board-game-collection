@@ -346,7 +346,7 @@ export function GameDetailClient({ game, currentUser, lists, plays: initialPlays
                 {/* Rating badge */}
                 {game.rating && (
                   <div
-                    className="absolute top-2 sm:top-4 right-2 sm:right-4 px-2 sm:px-4 py-1 sm:py-2 rounded-lg sm:rounded-xl font-black text-base sm:text-xl shadow-lg"
+                    className="absolute top-2 sm:top-4 right-2 sm:right-4 px-2 sm:px-4 py-1 sm:py-2 rounded-lg sm:rounded-xl text-stone-950 font-black text-base sm:text-xl shadow-lg"
                     style={{ backgroundColor: getRatingColor(game.rating) }}
                   >
                     ★ {game.rating.toFixed(1)}
@@ -444,7 +444,7 @@ export function GameDetailClient({ game, currentUser, lists, plays: initialPlays
                         asChild={canFilterHome}
                         key={i}
                         variant="outline"
-                        className="bg-primary/10 text-primary border-primary/30 text-xs sm:text-sm"
+                        className="bg-primary/10 text-warning border-primary/30 text-xs sm:text-sm"
                       >
                         {canFilterHome ? (
                           <Link href={`/?designer=${encodeURIComponent(designer)}`}>{designer}</Link>
@@ -501,7 +501,7 @@ export function GameDetailClient({ game, currentUser, lists, plays: initialPlays
                             {baseGame.name}
                           </span>
                           {!baseGame.inCollection && (
-                            <span className="flex items-center gap-1 text-xs text-amber-500 mt-0.5">
+                            <span className="flex items-center gap-1 text-xs text-warning mt-0.5">
                               <AlertTriangle className="size-3" />
                               Not in your collection
                             </span>
@@ -518,7 +518,7 @@ export function GameDetailClient({ game, currentUser, lists, plays: initialPlays
               {game.requiredGames.length > 0 && (
                 <div className="mb-6 sm:mb-8">
                   <h2 className="text-base sm:text-lg font-semibold text-muted-foreground mb-2 sm:mb-3 flex items-center gap-2">
-                    <AlertTriangle className="size-4 text-amber-500" />
+                    <AlertTriangle className="size-4 text-warning" />
                     Requires ({game.requiredGames.length})
                   </h2>
                   <div className="space-y-2">
@@ -553,7 +553,7 @@ export function GameDetailClient({ game, currentUser, lists, plays: initialPlays
                             {required.name}
                           </span>
                           {!required.inCollection && (
-                            <span className="flex items-center gap-1 text-xs text-red-500 mt-0.5">
+                            <span className="flex items-center gap-1 text-xs text-destructive mt-0.5">
                               <AlertTriangle className="size-3" />
                               Missing from collection
                             </span>
@@ -569,7 +569,7 @@ export function GameDetailClient({ game, currentUser, lists, plays: initialPlays
               {/* Warning for expansions without any base game info */}
               {game.isExpansion && game.expandsGames.length === 0 && (
                 <div className="mb-6 sm:mb-8">
-                  <div className="flex items-center gap-2 p-3 rounded-lg border border-amber-500/30 bg-amber-500/10 text-amber-500 text-sm">
+                  <div className="flex items-center gap-2 p-3 rounded-lg border border-amber-500/30 bg-amber-500/10 text-warning text-sm">
                     <AlertTriangle className="size-4 flex-shrink-0" />
                     <span>Base game information not yet available. Try re-scraping this game.</span>
                   </div>
@@ -610,7 +610,7 @@ export function GameDetailClient({ game, currentUser, lists, plays: initialPlays
                             {expansion.name}
                           </span>
                           {expansion.inCollection && (
-                            <span className="text-xs text-emerald-500 mt-0.5">In collection</span>
+                            <span className="text-xs text-success mt-0.5">In collection</span>
                           )}
                         </div>
                         <ChevronRight className="size-4 text-muted-foreground group-hover:text-primary transition-colors" />
@@ -630,7 +630,7 @@ export function GameDetailClient({ game, currentUser, lists, plays: initialPlays
                         asChild={canFilterHome}
                         key={i}
                         variant="outline"
-                        className="bg-blue-500/20 text-blue-300 border-blue-500/30 text-xs sm:text-sm"
+                        className="bg-info/10 text-info border-info/30 text-xs sm:text-sm"
                       >
                         {canFilterHome ? (
                           <Link href={`/?category=${encodeURIComponent(cat)}`}>{cat}</Link>
@@ -653,7 +653,7 @@ export function GameDetailClient({ game, currentUser, lists, plays: initialPlays
                         asChild={canFilterHome}
                         key={i}
                         variant="outline"
-                        className="bg-emerald-500/20 text-emerald-300 border-emerald-500/30 text-xs sm:text-sm"
+                        className="bg-success/10 text-success border-emerald-500/30 text-xs sm:text-sm"
                       >
                         {canFilterHome ? (
                           <Link href={`/?mechanic=${encodeURIComponent(mech)}`}>{mech}</Link>
@@ -760,7 +760,7 @@ export function GameDetailClient({ game, currentUser, lists, plays: initialPlays
                                 className={cn(
                                   "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs",
                                   player.isWinner
-                                    ? "bg-amber-600/20 text-amber-500"
+                                    ? "bg-primary/20 text-warning"
                                     : "bg-muted text-muted-foreground"
                                 )}
                               >

@@ -1,7 +1,14 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
-@custom-variant dark (&:is(.dark *));
+/* Screen only: printing always uses the light theme */
+@custom-variant dark {
+  @media screen {
+    &:is(.dark *) {
+      @slot;
+    }
+  }
+}
 
 @theme inline {
   --color-background: var(--background);
@@ -25,6 +32,9 @@
   --color-input: var(--input);
   --color-border: var(--border);
   --color-destructive: var(--destructive);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-info: var(--info);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
@@ -58,10 +68,17 @@ body {
     size: letter portrait;
   }
 
-  /* Force light theme for printing */
   :root {
     --background: #ffffff;
     --foreground: #000000;
+  }
+
+  /* Only the content goes on paper */
+  [data-slot="sidebar"],
+  [data-slot="checkbox"],
+  [data-slot="sidebar-inset"] > header,
+  [data-slot="sidebar-inset"] > div > header {
+    display: none !important;
   }
 
   body {
@@ -280,25 +297,29 @@ input[type="range"]::-moz-range-thumb {
   /* White for popovers */
   --popover: #ffffff;
   --popover-foreground: #0c0a09;
-  /* Amber-600 as primary */
-  --primary: #d97706;
+  /* Amber-700 as primary: white on amber-600 is only 3.2:1 */
+  --primary: #b45309;
   --primary-foreground: #ffffff;
   /* Stone-100 for secondary */
   --secondary: #f5f5f4;
   --secondary-foreground: #1c1917;
   /* Stone-100 for muted */
   --muted: #f5f5f4;
-  --muted-foreground: #78716c;
+  --muted-foreground: #716a65;
   /* Stone-100 for accent */
   --accent: #f5f5f4;
   --accent-foreground: #1c1917;
-  /* Red for destructive */
-  --destructive: #dc2626;
+  /* Red-700 for destructive */
+  --destructive: #b91c1c;
+  /* Status colours, readable as text and on their own tints */
+  --success: #047857;
+  --warning: #92400e;
+  --info: #1d4ed8;
   /* Stone-200 for borders */
   --border: #e7e5e4;
-  --input: #e7e5e4;
-  /* Amber-500 for ring/focus */
-  --ring: #f59e0b;
+  --input: #8f8884;
+  /* Amber-700 for ring/focus */
+  --ring: #b45309;
   /* Chart colors */
   --chart-1: #d97706;
   --chart-2: #059669;
@@ -308,12 +329,12 @@ input[type="range"]::-moz-range-thumb {
   /* Sidebar - light theme */
   --sidebar: #ffffff;
   --sidebar-foreground: #0c0a09;
-  --sidebar-primary: #d97706;
+  --sidebar-primary: #b45309;
   --sidebar-primary-foreground: #ffffff;
   --sidebar-accent: #f5f5f4;
   --sidebar-accent-foreground: #1c1917;
   --sidebar-border: #e7e5e4;
-  --sidebar-ring: #f59e0b;
+  --sidebar-ring: #b45309;
   /* Scrollbar - light theme */
   --scrollbar-track: #f5f5f4;
   --scrollbar-thumb: #d6d3d1;
@@ -321,54 +342,60 @@ input[type="range"]::-moz-range-thumb {
 }
 
 /* Dark theme - stone color palette with amber accents */
-.dark {
-  /* Stone-950 base background */
-  --background: #0c0a09;
-  --foreground: #fafaf9;
-  /* Stone-900 for cards */
-  --card: #1c1917;
-  --card-foreground: #fafaf9;
-  /* Stone-900 for popovers */
-  --popover: #1c1917;
-  --popover-foreground: #fafaf9;
-  /* Amber-600 as primary */
-  --primary: #d97706;
-  --primary-foreground: #ffffff;
-  /* Stone-800 for secondary */
-  --secondary: #292524;
-  --secondary-foreground: #fafaf9;
-  /* Stone-800 for muted */
-  --muted: #292524;
-  --muted-foreground: #a8a29e;
-  /* Stone-800 for accent */
-  --accent: #292524;
-  --accent-foreground: #fafaf9;
-  /* Red for destructive */
-  --destructive: #dc2626;
-  /* Stone-800 for borders */
-  --border: #292524;
-  --input: #292524;
-  /* Amber-500 for ring/focus */
-  --ring: #f59e0b;
-  /* Chart colors */
-  --chart-1: #f59e0b;
-  --chart-2: #10b981;
-  --chart-3: #3b82f6;
-  --chart-4: #8b5cf6;
-  --chart-5: #ef4444;
-  /* Sidebar - dark theme */
-  --sidebar: #1c1917;
-  --sidebar-foreground: #fafaf9;
-  --sidebar-primary: #d97706;
-  --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #292524;
-  --sidebar-accent-foreground: #fafaf9;
-  --sidebar-border: #292524;
-  --sidebar-ring: #f59e0b;
-  /* Scrollbar - dark theme */
-  --scrollbar-track: #1c1917;
-  --scrollbar-thumb: #44403c;
-  --scrollbar-thumb-hover: #57534e;
+@media screen {
+  .dark {
+    /* Stone-950 base background */
+    --background: #0c0a09;
+    --foreground: #fafaf9;
+    /* Stone-900 for cards */
+    --card: #1c1917;
+    --card-foreground: #fafaf9;
+    /* Stone-900 for popovers */
+    --popover: #1c1917;
+    --popover-foreground: #fafaf9;
+    /* Amber-600 as primary */
+    --primary: #d97706;
+    /* Dark text: white on amber-600 is only 3.2:1 */
+    --primary-foreground: #0c0a09;
+    /* Stone-800 for secondary */
+    --secondary: #292524;
+    --secondary-foreground: #fafaf9;
+    /* Stone-800 for muted */
+    --muted: #292524;
+    --muted-foreground: #a8a29e;
+    /* Stone-800 for accent */
+    --accent: #292524;
+    --accent-foreground: #fafaf9;
+    /* Red-400 for destructive */
+    --destructive: #f87171;
+    --success: #6ee7b7;
+    --warning: #fcd34d;
+    --info: #93c5fd;
+    /* Stone-800 for borders */
+    --border: #292524;
+    --input: #78716c;
+    /* Amber-500 for ring/focus */
+    --ring: #f59e0b;
+    /* Chart colors */
+    --chart-1: #f59e0b;
+    --chart-2: #10b981;
+    --chart-3: #3b82f6;
+    --chart-4: #8b5cf6;
+    --chart-5: #ef4444;
+    /* Sidebar - dark theme */
+    --sidebar: #1c1917;
+    --sidebar-foreground: #fafaf9;
+    --sidebar-primary: #d97706;
+    --sidebar-primary-foreground: #0c0a09;
+    --sidebar-accent: #292524;
+    --sidebar-accent-foreground: #fafaf9;
+    --sidebar-border: #292524;
+    --sidebar-ring: #f59e0b;
+    /* Scrollbar - dark theme */
+    --scrollbar-track: #1c1917;
+    --scrollbar-thumb: #44403c;
+    --scrollbar-thumb-hover: #57534e;
+  }
 }
 
 @layer base {

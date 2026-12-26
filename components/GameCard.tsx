@@ -43,9 +43,9 @@ export function GameCard({ game, sizes = "(max-width: 640px) 50vw, 16vw" }: Game
 
   // Weight color (light to dark based on complexity)
   const getWeightColor = (weight: number): string => {
-    if (weight <= 2) return "bg-emerald-600"; // Light games
+    if (weight <= 2) return "bg-emerald-700"; // Light games
     if (weight <= 3) return "bg-blue-600";     // Medium games
-    if (weight <= 4) return "bg-amber-600";    // Medium-heavy games
+    if (weight <= 4) return "bg-amber-700";    // Medium-heavy games
     return "bg-red-600";                        // Heavy games
   };
 
@@ -102,7 +102,7 @@ export function GameCard({ game, sizes = "(max-width: 640px) 50vw, 16vw" }: Game
               className="absolute bottom-2 left-2 z-20 print:hidden"
               title={`Works with: ${game.expandsGames.map(g => g.name).join(", ")}`}
             >
-              <div className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-500/90 text-white text-[10px] font-medium shadow-md">
+              <div className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-500 text-stone-950 text-[10px] font-medium shadow-md">
                 <AlertTriangle className="size-3" />
                 <span className="sr-only sm:not-sr-only">Missing base</span>
               </div>
@@ -132,7 +132,7 @@ export function GameCard({ game, sizes = "(max-width: 640px) 50vw, 16vw" }: Game
           <div className="flex items-center justify-start gap-1.5 print:gap-1 text-xs print:text-[7px] text-muted-foreground mt-auto pt-1.5 print:pt-0.5 flex-wrap">
             {game.rating && (
               <Badge
-                className="text-white font-bold px-1.5 py-0.5 text-[10px] print:text-[6px] print:px-1 print:py-0 border-0"
+                className="text-stone-950 font-bold px-1.5 py-0.5 text-[10px] print:text-[6px] print:px-1 print:py-0 border-0"
                 style={{ backgroundColor: ratingColor }}
               >
                 {game.rating.toFixed(1)}
@@ -155,7 +155,7 @@ export function GameCard({ game, sizes = "(max-width: 640px) 50vw, 16vw" }: Game
             )}
             {playtime && (
               <>
-                <span className="text-muted-foreground/50">•</span>
+                <span aria-hidden="true" className="text-muted-foreground/50">•</span>
                 <span>{playtime}</span>
               </>
             )}
@@ -163,7 +163,7 @@ export function GameCard({ game, sizes = "(max-width: 640px) 50vw, 16vw" }: Game
             {game.isInPrimaryCollection && (
               <span
                 title="In your collection"
-                className="text-emerald-400"
+                className="text-success"
               >
                 <Library className="size-3" />
               </span>
@@ -174,7 +174,7 @@ export function GameCard({ game, sizes = "(max-width: 640px) 50vw, 16vw" }: Game
             <div className="mt-1">
               <Badge
                 variant="outline"
-                className="text-[10px] gap-1 border-blue-500/30 text-blue-400"
+                className="text-[10px] gap-1 border-info/30 text-info"
               >
                 <User className="size-2.5" />
                 {game.contributor.displayName}

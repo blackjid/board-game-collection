@@ -68,7 +68,7 @@ export default function SessionLobby({
       <div className="max-w-md w-full text-center animate-in fade-in slide-in-from-bottom-4 duration-500">
         {/* Session Code Header */}
         <div className="mb-8">
-          <p className="text-stone-500 text-sm uppercase tracking-wider mb-2">Session Code</p>
+          <p className="text-stone-400 text-sm uppercase tracking-wider mb-2">Session Code</p>
           <h1 className="text-4xl font-black tracking-[0.3em] text-amber-400 mb-2">
             {sessionCode}
           </h1>
@@ -116,7 +116,7 @@ export default function SessionLobby({
                         <span className="w-4 h-4 text-amber-400">{Icons.crown}</span>
                       )}
                     </p>
-                    <p className="text-stone-500 text-xs">
+                    <p className="text-stone-400 text-xs">
                       {player.status === "done" ? "Ready" : "Waiting..."}
                     </p>
                   </div>
@@ -125,7 +125,7 @@ export default function SessionLobby({
                   {player.status === "done" ? (
                     <span className="w-5 h-5 text-emerald-400">{Icons.check}</span>
                   ) : (
-                    <span className="w-5 h-5 text-stone-500">{Icons.loader}</span>
+                    <span className="w-5 h-5 text-stone-400">{Icons.loader}</span>
                   )}
                 </div>
               </div>
@@ -133,7 +133,7 @@ export default function SessionLobby({
           </div>
 
           {players.length === 1 && (
-            <p className="text-stone-500 text-sm mt-4 italic">
+            <p className="text-stone-400 text-sm mt-4 italic">
               Waiting for more players to join...
             </p>
           )}

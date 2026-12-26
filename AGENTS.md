@@ -936,6 +936,8 @@ The app supports light, dark, and system themes via `next-themes`. Theme prefere
 
 The app uses a stone color palette with amber accents. Colors are defined as CSS variables that change between themes.
 
+Status text uses `text-success`, `text-warning`, `text-info` or `text-destructive`, never palette shades 200-500. `app/contrast.test.ts` checks the contrast of the CSS variables in both themes. The values are in `app/globals.css`; the list below is only a guide.
+
 **Light theme (`:root`):**
 - Background: stone-50 (`#fafaf9`)
 - Cards: white (`#ffffff`)
@@ -947,7 +949,7 @@ The app uses a stone color palette with amber accents. Colors are defined as CSS
 - Borders: stone-800 (`#292524`)
 
 **Shared accents:**
-- Primary: amber-600 (`#d97706`)
+- Primary: amber, darker in light theme; dark text on it in dark theme
 - Destructive: red-600 (`#dc2626`)
 - Ring/focus: amber-500 (`#f59e0b`)
 

@@ -5,6 +5,9 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { MIN_PASSWORD_LENGTH } from "@/lib/password-policy";
 import { getSafeRedirect } from "@/lib/safe-redirect";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 
 function LoginContent() {
   const router = useRouter();
@@ -89,23 +92,23 @@ function LoginContent() {
 
   if (isFirstUser === null) {
     return (
-      <div className="min-h-screen bg-stone-950 flex items-center justify-center">
-        <div className="animate-pulse text-stone-500">Loading...</div>
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="animate-pulse text-muted-foreground">Loading...</div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-stone-950 flex items-center justify-center px-4">
+    <div className="min-h-screen bg-background flex items-center justify-center px-4">
       <div className="w-full max-w-md">
         {/* Logo / Brand */}
         <div className="text-center mb-8">
           <Link href="/" className="inline-block">
-            <h1 className="text-3xl font-bold text-white tracking-tight">
+            <h1 className="text-3xl font-bold text-foreground tracking-tight">
               Board Game Collection
             </h1>
           </Link>
-          <p className="mt-2 text-stone-400 text-sm">
+          <p className="mt-2 text-muted-foreground text-sm">
             {isFirstUser
               ? "Create your admin account to get started"
               : "Sign in to access the admin panel"}
@@ -113,24 +116,22 @@ function LoginContent() {
         </div>
 
         {/* Card */}
-        <div className="bg-stone-900 rounded-2xl p-8 shadow-xl border border-stone-800">
+        <div className="bg-card rounded-2xl p-8 shadow-xl border border-border">
           <form onSubmit={handleSubmit} className="space-y-5">
             {/* Name field (registration only) */}
             {mode === "register" && (
               <div>
-                <label
-                  htmlFor="name"
-                  className="block text-sm font-medium text-stone-300 mb-1.5"
-                >
+                <Label
+                  htmlFor="name" className="mb-1.5">
                   Name (optional)
-                </label>
-                <input
+                </Label>
+                <Input
                   id="name"
                   type="text"
                   autoComplete="name"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="w-full px-4 py-3 bg-stone-800 border border-stone-700 rounded-lg text-white placeholder-stone-500 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-transparent transition-colors"
+                  className="h-12 px-4"
                   placeholder="Your name"
                 />
               </div>
@@ -138,33 +139,29 @@ function LoginContent() {
 
             {/* Email */}
             <div>
-              <label
-                htmlFor="email"
-                className="block text-sm font-medium text-stone-300 mb-1.5"
-              >
+              <Label
+                htmlFor="email" className="mb-1.5">
                 Email
-              </label>
-              <input
+              </Label>
+              <Input
                 id="email"
                 type="email"
                 autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
-                className="w-full px-4 py-3 bg-stone-800 border border-stone-700 rounded-lg text-white placeholder-stone-500 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-transparent transition-colors"
+                className="h-12 px-4"
                 placeholder="you@example.com"
               />
             </div>
 
             {/* Password */}
             <div>
-              <label
-                htmlFor="password"
-                className="block text-sm font-medium text-stone-300 mb-1.5"
-              >
+              <Label
+                htmlFor="password" className="mb-1.5">
                 Password
-              </label>
-              <input
+              </Label>
+              <Input
                 id="password"
                 type="password"
                 autoComplete={mode === "register" ? "new-password" : "current-password"}
@@ -172,7 +169,7 @@ function LoginContent() {
                 onChange={(e) => setPassword(e.target.value)}
                 required
                 minLength={mode === "register" ? MIN_PASSWORD_LENGTH : undefined}
-                className="w-full px-4 py-3 bg-stone-800 border border-stone-700 rounded-lg text-white placeholder-stone-500 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-transparent transition-colors"
+                className="h-12 px-4"
                 placeholder="••••••••"
               />
             </div>
@@ -180,20 +177,18 @@ function LoginContent() {
             {/* Setup token (first admin in production) */}
             {mode === "register" && setupTokenRequired && (
               <div>
-                <label
-                  htmlFor="setupToken"
-                  className="block text-sm font-medium text-stone-300 mb-1.5"
-                >
+                <Label
+                  htmlFor="setupToken" className="mb-1.5">
                   Setup token
-                </label>
-                <input
+                </Label>
+                <Input
                   id="setupToken"
                   type="text"
                   value={setupToken}
                   onChange={(e) => setSetupToken(e.target.value)}
                   required
                   autoComplete="off"
-                  className="w-full px-4 py-3 bg-stone-800 border border-stone-700 rounded-lg text-white placeholder-stone-500 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-transparent transition-colors"
+                  className="h-12 px-4"
                   placeholder="From the server log"
                 />
               </div>
@@ -201,16 +196,16 @@ function LoginContent() {
 
             {/* Error message */}
             {error && (
-              <div role="alert" className="p-3 bg-red-500/10 border border-red-500/30 rounded-lg text-red-400 text-sm">
+              <div role="alert" className="p-3 bg-destructive/10 border border-destructive/30 rounded-lg text-destructive text-sm">
                 {error}
               </div>
             )}
 
             {/* Submit button */}
-            <button
+            <Button
               type="submit"
               disabled={loading}
-              className="w-full py-3 bg-amber-600 hover:bg-amber-500 disabled:bg-amber-600/50 text-white font-semibold rounded-lg transition-colors flex items-center justify-center gap-2"
+              className="w-full h-12 text-base font-semibold"
             >
               {loading ? (
                 <>
@@ -241,12 +236,12 @@ function LoginContent() {
               ) : (
                 "Sign In"
               )}
-            </button>
+            </Button>
           </form>
 
           {/* Toggle mode (only if not first user) */}
           {!isFirstUser && (
-            <div className="mt-6 text-center text-sm text-stone-400">
+            <div className="mt-6 text-center text-sm text-muted-foreground">
               {mode === "login" ? (
                 <>
                   First time?{" "}
@@ -255,7 +250,7 @@ function LoginContent() {
                       setMode("register");
                       setError("");
                     }}
-                    className="text-amber-500 hover:text-amber-400 font-medium"
+                    className="text-primary underline-offset-4 hover:underline font-medium"
                   >
                     Contact an admin
                   </button>{" "}
@@ -269,7 +264,7 @@ function LoginContent() {
                       setMode("login");
                       setError("");
                     }}
-                    className="text-amber-500 hover:text-amber-400 font-medium"
+                    className="text-primary underline-offset-4 hover:underline font-medium"
                   >
                     Sign in
                   </button>
@@ -283,7 +278,7 @@ function LoginContent() {
         <div className="mt-6 text-center">
           <Link
             href="/"
-            className="text-stone-500 hover:text-stone-300 text-sm transition-colors"
+            className="text-muted-foreground hover:text-foreground text-sm transition-colors"
           >
             ← Back to collection
           </Link>
@@ -297,8 +292,8 @@ export default function LoginPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-stone-950 flex items-center justify-center">
-          <div className="animate-pulse text-stone-500">Loading...</div>
+        <div className="min-h-screen bg-background flex items-center justify-center">
+          <div className="animate-pulse text-muted-foreground">Loading...</div>
         </div>
       }
     >

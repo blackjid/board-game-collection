@@ -86,7 +86,7 @@ export function Wizard({
                   placeholder="Your name"
                   aria-label="Your name"
                   autoComplete="nickname"
-                  className="w-full bg-stone-900 border border-stone-700 rounded-xl px-4 py-3 text-lg text-white text-center placeholder:text-stone-600 focus:outline-none focus:border-amber-500 transition-colors mb-4"
+                  className="w-full bg-stone-900 border border-stone-500 rounded-xl px-4 py-3 text-lg text-white text-center placeholder:text-stone-400 focus:outline-none focus:border-amber-500 transition-colors mb-4"
                   maxLength={30}
                   autoFocus
                 />
@@ -101,7 +101,7 @@ export function Wizard({
                   <button
                     type="submit"
                     disabled={!picker.hostName.trim()}
-                    className="flex-1 bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-400 hover:to-purple-500 disabled:from-stone-700 disabled:to-stone-700 text-white disabled:text-stone-500 py-3 rounded-full font-bold transition-all"
+                    className="flex-1 bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 disabled:from-stone-700 disabled:to-stone-700 text-white disabled:text-stone-500 py-3 rounded-full font-bold transition-all"
                   >
                     Continue
                   </button>
@@ -123,11 +123,11 @@ export function Wizard({
                   <button
                     onClick={picker.startTogether}
                     disabled={picker.games.length === 0}
-                    className="disabled:opacity-40 disabled:pointer-events-none w-full max-w-xs bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-400 hover:to-purple-500 text-white px-10 py-5 rounded-full text-xl font-black transition-all transform hover:scale-105 active:scale-95 shadow-lg shadow-blue-500/30 flex items-center justify-center gap-3 mx-auto"
+                    className="disabled:opacity-40 disabled:pointer-events-none w-full max-w-xs bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white px-10 py-5 rounded-full text-xl font-black transition-all transform hover:scale-105 active:scale-95 shadow-lg shadow-blue-500/30 flex items-center justify-center gap-3 mx-auto"
                   >
                     Pick Together <span className="text-blue-200 w-8 h-8">{Icons.userGroup}</span>
                   </button>
-                  <p className="text-stone-600 text-xs mt-2">
+                  <p className="text-stone-400 text-xs mt-2">
                     Let everyone pick and find a game you all want to play
                   </p>
                 </div>
@@ -137,7 +137,7 @@ export function Wizard({
                   <button
                     onClick={picker.feelingLucky}
                     disabled={picker.games.length === 0}
-                    className="disabled:opacity-40 disabled:pointer-events-none text-stone-500 hover:text-amber-400 transition-colors text-sm flex items-center gap-2 mx-auto"
+                    className="disabled:opacity-40 disabled:pointer-events-none text-stone-400 hover:text-amber-400 transition-colors text-sm flex items-center gap-2 mx-auto"
                   >
                     <span className="w-4 h-4">{Icons.dice}</span>
                     Feeling lucky? Pick random
@@ -148,7 +148,7 @@ export function Wizard({
                 <div className="mt-4">
                   <Link
                     href="/pick/join"
-                    className="text-stone-600 hover:text-blue-400 transition-colors text-sm"
+                    className="text-stone-400 hover:text-blue-400 transition-colors text-sm"
                   >
                     Have a session code? Join here
                   </Link>

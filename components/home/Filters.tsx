@@ -222,7 +222,7 @@ export function FilterSummary({
       <Button variant="link" size="sm" className="h-auto px-1 text-xs" onClick={onClearAll}>
         Clear all
       </Button>
-      {unknown > 0 && <span className="text-amber-600 dark:text-amber-500">{unknownNote(unknown)}</span>}
+      {unknown > 0 && <span className="text-warning">{unknownNote(unknown)}</span>}
     </div>
   );
 }

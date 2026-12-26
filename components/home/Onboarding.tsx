@@ -27,12 +27,12 @@ export function Onboarding({ loggedIn, bggUsername }: { loggedIn: boolean; bggUs
             <CardContent className="flex items-center gap-4 py-4">
               <div className={cn(
                 "size-8 rounded-full flex items-center justify-center text-sm font-bold",
-                loggedIn ? "bg-emerald-500 text-white" : "bg-muted text-muted-foreground"
+                loggedIn ? "bg-success text-background" : "bg-muted text-muted-foreground"
               )}>
                 {loggedIn ? "✓" : "1"}
               </div>
               <div className="flex-1">
-                <p className={cn("font-medium", loggedIn ? "text-emerald-400" : "text-foreground")}>
+                <p className={cn("font-medium", loggedIn ? "text-success" : "text-foreground")}>
                   Login as admin
                 </p>
                 <p className="text-muted-foreground text-sm">Access the settings panel</p>
@@ -44,12 +44,12 @@ export function Onboarding({ loggedIn, bggUsername }: { loggedIn: boolean; bggUs
             <CardContent className="flex items-center gap-4 py-4">
               <div className={cn(
                 "size-8 rounded-full flex items-center justify-center text-sm font-bold",
-                bggUsername ? "bg-emerald-500 text-white" : "bg-muted text-muted-foreground"
+                bggUsername ? "bg-success text-background" : "bg-muted text-muted-foreground"
               )}>
                 {bggUsername ? "✓" : "2"}
               </div>
               <div className="flex-1">
-                <p className={cn("font-medium", bggUsername ? "text-emerald-400" : "text-foreground")}>
+                <p className={cn("font-medium", bggUsername ? "text-success" : "text-foreground")}>
                   Set your BGG username
                 </p>
                 <p className="text-muted-foreground text-sm">Connect to BoardGameGeek</p>

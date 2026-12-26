@@ -177,7 +177,7 @@ function PlayCard({
               key={player.id}
               className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs ${
                 player.isWinner
-                  ? "bg-amber-600/20 text-amber-500"
+                  ? "bg-primary/20 text-warning"
                   : "bg-muted text-muted-foreground"
               }`}
             >
@@ -197,7 +197,7 @@ function PlayCard({
 
         {/* Logged by */}
         <div className="mt-2 flex items-center justify-between gap-2">
-          <span className="text-xs text-muted-foreground/70">
+          <span className="text-xs text-muted-foreground">
             Logged by {play.loggedById ? play.loggedBy?.name || "Unknown" : "Deleted user"}
           </span>
           <Button variant="outline" size="sm" onClick={onPlayAgain} className="h-8">

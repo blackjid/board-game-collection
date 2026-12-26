@@ -419,7 +419,7 @@ export function UsersSection() {
                         variant={user.role === "admin" ? "default" : "secondary"}
                         className={cn(
                           "text-xs hidden sm:flex",
-                          user.role === "admin" && "bg-primary/20 text-primary hover:bg-primary/30"
+                          user.role === "admin" && "bg-primary/20 text-warning hover:bg-primary/30"
                         )}
                       >
                         {user.role === "admin" ? "Admin" : "User"}

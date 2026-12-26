@@ -112,7 +112,7 @@ export default function QRCodeModal({ sessionCode, onClose }: QRCodeModalProps) 
         {/* Copy Link Button */}
         <button
           onClick={handleCopyLink}
-          className="w-full bg-primary text-primary-foreground hover:bg-primary/90 py-3 rounded-xl font-medium transition-colors"
+          className="w-full bg-primary text-primary-foreground hover:bg-[color-mix(in_oklab,var(--primary),var(--foreground)_10%)] py-3 rounded-xl font-medium transition-colors"
         >
           Copy Join Link
         </button>

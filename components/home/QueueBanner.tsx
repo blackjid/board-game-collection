@@ -30,7 +30,7 @@ export function QueueBanner({ queue, onStop }: { queue: QueueStore; onStop: () =
           )} />
           <span className={cn(
             "text-sm font-medium",
-            queueStatus.isStopping ? "text-amber-300" : "text-emerald-300"
+            queueStatus.isStopping ? "text-warning" : "text-success"
           )}>
             {queueStatus.isStopping ? "Stopping..." : "Scraping"}
             {queueStatus.currentJob && (
@@ -44,7 +44,7 @@ export function QueueBanner({ queue, onStop }: { queue: QueueStore; onStop: () =
             {queueStatus.currentBatch ? (
               <>
                 <span className="flex items-center gap-1">
-                  <CheckCircle className="size-3 text-emerald-500" />
+                  <CheckCircle className="size-3 text-success" />
                   {queueStatus.currentBatch.completed}/{queueStatus.currentBatch.total}
                 </span>
                 {queueStatus.currentBatch.pending > 0 && (
@@ -55,7 +55,7 @@ export function QueueBanner({ queue, onStop }: { queue: QueueStore; onStop: () =
                 )}
                 {queueStatus.currentBatch.failed > 0 && (
                   <span className="flex items-center gap-1">
-                    <XCircle className="size-3 text-red-500" />
+                    <XCircle className="size-3 text-destructive" />
                     {queueStatus.currentBatch.failed} failed
                   </span>
                 )}
@@ -67,12 +67,12 @@ export function QueueBanner({ queue, onStop }: { queue: QueueStore; onStop: () =
                   {queueStatus.pendingCount} pending
                 </span>
                 <span className="flex items-center gap-1">
-                  <CheckCircle className="size-3 text-emerald-500" />
+                  <CheckCircle className="size-3 text-success" />
                   {queueStatus.completedCount}
                 </span>
                 {queueStatus.failedCount > 0 && (
                   <span className="flex items-center gap-1">
-                    <XCircle className="size-3 text-red-500" />
+                    <XCircle className="size-3 text-destructive" />
                     {queueStatus.failedCount}
                   </span>
                 )}

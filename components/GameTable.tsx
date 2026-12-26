@@ -462,7 +462,7 @@ export function GameTable({
                     {game.name}
                   </Link>
                   {game.isExpansion && (
-                    <Badge variant="secondary" className="text-[9px] px-1 py-0 h-4 flex-shrink-0 bg-purple-600/20 text-purple-400 border-purple-500/30">
+                    <Badge variant="secondary" className="text-[9px] px-1 py-0 h-4 flex-shrink-0 bg-purple-600/10 dark:bg-purple-600/20 text-purple-700 dark:text-purple-300 border-purple-500/30">
                       Exp
                     </Badge>
                   )}
@@ -472,7 +472,7 @@ export function GameTable({
                       className="flex-shrink-0"
                       title={`Works with: ${game.expandsGames.map(g => g.name).join(", ")}`}
                     >
-                      <AlertTriangle className="size-3 text-amber-500" />
+                      <AlertTriangle className="size-3 text-warning" />
                     </div>
                   )}
                 </div>
@@ -483,8 +483,8 @@ export function GameTable({
               <TableCell className="px-2 py-1">
                 {game.rating ? (
                   <span
-                    className="text-xs font-semibold px-1.5 py-0.5 rounded"
-                    style={{ backgroundColor: ratingColor, color: "white" }}
+                    className="text-xs font-semibold text-stone-950 px-1.5 py-0.5 rounded"
+                    style={{ backgroundColor: ratingColor }}
                   >
                     {game.rating.toFixed(1)}
                   </span>
@@ -524,7 +524,7 @@ export function GameTable({
                     className={cn(
                       "text-[10px] font-medium px-1.5 py-0.5 rounded",
                       isInPrimaryCollection
-                        ? "bg-primary/20 text-primary"
+                        ? "bg-primary/20 text-warning"
                         : "bg-muted text-muted-foreground"
                     )}
                   >

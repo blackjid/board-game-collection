@@ -130,7 +130,7 @@ function JoinPageContent() {
   };
 
   return (
-    <div className="fixed inset-0 bg-black text-white overflow-hidden" style={{ paddingTop: "env(safe-area-inset-top)", paddingBottom: "env(safe-area-inset-bottom)" }}>
+    <div className="dark fixed inset-0 bg-black text-white overflow-hidden" style={{ paddingTop: "env(safe-area-inset-top)", paddingBottom: "env(safe-area-inset-bottom)" }}>
       {/* Background */}
       <div className="absolute inset-0 bg-gradient-to-b from-blue-900/20 via-black to-black" />
 
@@ -171,7 +171,7 @@ function JoinPageContent() {
                 value={code}
                 onChange={handleCodeChange}
                 placeholder="ABC123"
-                className="w-full bg-stone-900 border border-stone-700 rounded-xl px-4 py-4 text-center text-3xl font-black tracking-[0.3em] text-amber-400 placeholder:text-stone-600 placeholder:tracking-[0.3em] focus:outline-none focus:border-amber-500 transition-colors"
+                className="w-full bg-stone-900 border border-stone-500 rounded-xl px-4 py-4 text-center text-3xl font-black tracking-[0.3em] text-amber-400 placeholder:text-stone-500 placeholder:tracking-[0.3em] focus:outline-none focus:border-amber-500 transition-colors"
                 maxLength={6}
                 autoFocus={!initialCode}
               />
@@ -201,7 +201,7 @@ function JoinPageContent() {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Enter your name"
-                className="w-full bg-stone-900 border border-stone-700 rounded-xl px-4 py-4 text-lg text-white placeholder:text-stone-600 focus:outline-none focus:border-amber-500 transition-colors"
+                className="w-full bg-stone-900 border border-stone-500 rounded-xl px-4 py-4 text-lg text-white placeholder:text-stone-400 focus:outline-none focus:border-amber-500 transition-colors"
                 maxLength={30}
               />
             </div>
@@ -241,7 +241,7 @@ function JoinPageContent() {
 export default function JoinPage() {
   return (
     <Suspense fallback={
-      <div className="fixed inset-0 bg-black flex items-center justify-center">
+      <div className="dark fixed inset-0 bg-black flex items-center justify-center">
         <div className="w-8 h-8 border-2 border-amber-500 border-t-transparent rounded-full animate-spin" />
       </div>
     }>

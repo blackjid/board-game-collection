@@ -43,7 +43,8 @@ function useScrollLock() {
 }
 
 /** The whole viewport, for the picker and for what shows before it can */
-const SCREEN = "fixed inset-0 bg-black";
+// "dark": these screens are dark in both themes, so their tokens must be too
+const SCREEN = "dark fixed inset-0 bg-black";
 const CENTERED = `${SCREEN} flex items-center justify-center`;
 
 function Notice({

@@ -279,14 +279,14 @@ export const GameRowItem = memo(function GameRowItem({
             )}
           </h4>
           {game.isExpansion && (
-            <Badge variant="secondary" className="text-[10px] sm:text-xs bg-purple-600/20 text-purple-400 border-purple-500/30">
+            <Badge variant="secondary" className="text-[10px] sm:text-xs bg-purple-600/10 dark:bg-purple-600/20 text-purple-700 dark:text-purple-300 border-purple-500/30">
               Exp
             </Badge>
           )}
           {/* Warning for expansions without any base game in collection */}
           {game.isExpansion && game.expandsGames.length > 0 && !game.expandsGames.some(g => g.inCollection) && (
             <div 
-              className="flex items-center gap-1 text-amber-500"
+              className="flex items-center gap-1 text-warning"
               title={`Works with: ${game.expandsGames.map(g => g.name).join(", ")}`}
             >
               <AlertTriangle className="size-3" />
@@ -298,12 +298,12 @@ export const GameRowItem = memo(function GameRowItem({
           {game.yearPublished && <span>{game.yearPublished}</span>}
           {game.lastScraped && (
             <span title="Scraped">
-              <CheckCircle className="size-3 text-emerald-400" />
+              <CheckCircle className="size-3 text-success" />
             </span>
           )}
           {game.rating && (
             <Badge
-              className="text-white font-bold px-1.5 py-0 text-[10px] border-0"
+              className="text-stone-950 font-bold px-1.5 py-0 text-[10px] border-0"
               style={{ backgroundColor: ratingColor }}
             >
               ★ {game.rating.toFixed(1)}
@@ -313,7 +313,7 @@ export const GameRowItem = memo(function GameRowItem({
           {game.contributor && (
             <Badge
               variant="outline"
-              className="text-[10px] sm:text-xs gap-1 border-blue-500/30 text-blue-400"
+              className="text-[10px] sm:text-xs gap-1 border-info/30 text-info"
             >
               <User className="size-3" />
               {game.contributor.displayName}
@@ -323,7 +323,7 @@ export const GameRowItem = memo(function GameRowItem({
           {game.isInPrimaryCollection && (
             <span
               title="In your collection"
-              className="text-emerald-400"
+              className="text-success"
             >
               <Library className="size-3" />
             </span>
@@ -340,7 +340,7 @@ export const GameRowItem = memo(function GameRowItem({
               variant={isVisible ? "default" : "secondary"}
               className={cn(
                 "text-xs hidden sm:flex",
-                isVisible && "bg-primary/20 text-primary hover:bg-primary/30"
+                isVisible && "bg-primary/20 text-warning hover:bg-primary/30"
               )}
             >
               {isVisible ? "Visible" : "Hidden"}

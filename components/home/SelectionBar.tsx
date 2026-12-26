@@ -40,7 +40,7 @@ export function SelectionBar({
     <>
       <div className="h-4 w-px bg-border" />
       {hidden > 0 && (
-        <span className="text-xs text-amber-600 dark:text-amber-500">
+        <span className="text-xs text-warning">
           {count > 0
             ? `${hidden} more selected but hidden by filters: not affected`
             : `${hidden} selected, hidden by filters`}

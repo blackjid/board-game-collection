@@ -273,7 +273,7 @@ describe("EditPlayDialog", () => {
 
     const winnerButtons = screen.getAllByTitle(/winner|mark as winner/i);
     // Alice is winner, so first button should have amber background
-    expect(winnerButtons[0]).toHaveClass("bg-amber-600");
+    expect(winnerButtons[0]).toHaveAttribute("aria-pressed", "true");
   });
 
   it("should handle API errors gracefully", async () => {
