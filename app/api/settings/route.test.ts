@@ -94,7 +94,7 @@ describe("Settings API Route", () => {
       });
 
       const response = await PATCH(request);
-      expect(response.status).toBe(403);
+      expect(response.status).toBe(401);
     });
 
     it("should update collection name", async () => {

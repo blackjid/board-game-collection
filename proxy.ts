@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { SESSION_COOKIE_NAME, sessionCookieOptions } from "@/lib/session-cookie";
 
 // Pages that require admin access (will redirect to login)
 const ADMIN_PAGES = ["/settings"];
@@ -12,6 +13,52 @@ const PROTECTED_API_PREFIXES = [
   "/api/settings",
 ];
 
+// Dynamic pages (app/**/page.tsx) whose responses may carry the session cookie.
+// An allowlist on purpose: static pages such as /login are cacheable by shared
+// caches, so they must never get a Set-Cookie.
+const RENEWABLE_PAGES =
+  /^\/(|plays|settings(\/.*)?|pick|pick\/join|pick\/lists\/[^/]+|pick\/session\/[^/]+|game\/[^/]+|lists\/[^/]+)$/;
+
+/** A real page load: not an API call, RSC fetch or prefetch */
+function isPageNavigation(request: NextRequest): boolean {
+  const { headers } = request;
+  const purpose = `${headers.get("purpose")} ${headers.get("sec-purpose")}`;
+  if (
+    request.method !== "GET" ||
+    headers.has("rsc") ||
+    headers.has("next-router-prefetch") ||
+    purpose.includes("prefetch")
+  ) {
+    return false;
+  }
+
+  // Browsers omit Sec-Fetch-* on plain-http origins other than localhost. There,
+  // only document loads ask for text/html (fetch() sends */*, RSC text/x-component).
+  const mode = headers.get("sec-fetch-mode");
+  return mode ? mode === "navigate" : !!headers.get("accept")?.includes("text/html");
+}
+
+/**
+ * Continue the request, sliding the session cookie's expiry on page loads.
+ * Pages cannot set cookies while rendering, so it happens here.
+ */
+function next(request: NextRequest) {
+  const response = NextResponse.next();
+  const sessionId = request.cookies.get(SESSION_COOKIE_NAME)?.value;
+
+  if (
+    sessionId &&
+    RENEWABLE_PAGES.test(request.nextUrl.pathname) &&
+    isPageNavigation(request)
+  ) {
+    response.cookies.set(SESSION_COOKIE_NAME, sessionId, sessionCookieOptions());
+  }
+
+  return response;
+}
+
+// NOTE: this is not authentication. It only checks that a cookie exists; every
+// route handler and page must validate the session itself.
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const method = request.method;
@@ -31,16 +78,16 @@ export async function proxy(request: NextRequest) {
 
   // Allow GET requests to collection API - public check is done in the API route itself
   if (isViewingCollection) {
-    return NextResponse.next();
+    return next(request);
   }
 
   // If not a protected route, allow through
   if (!isAdminPage && !isProtectedApi) {
-    return NextResponse.next();
+    return next(request);
   }
 
   // Get session cookie
-  const sessionId = request.cookies.get("session_id")?.value;
+  const sessionId = request.cookies.get(SESSION_COOKIE_NAME)?.value;
 
   if (!sessionId) {
     if (isAdminPage) {
@@ -54,11 +101,13 @@ export async function proxy(request: NextRequest) {
   }
 
   // Cookie exists - route handlers will validate session and admin role
-  return NextResponse.next();
+  return next(request);
 }
 
 export const config = {
   matcher: [
+    // Everything that may carry a session, to renew the cookie
+    "/((?!_next/|api/auth/|api/socketio|.*\\..*).*)",
     "/settings/:path*",
     "/api/games/:path*",
     "/api/collection/:path*",

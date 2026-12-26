@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useState, useMemo, useCallback, useRef, use } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
+import { withShareToken } from "@/lib/share";
 
 // ============================================================================
 // TYPES
@@ -535,6 +536,8 @@ interface PageProps {
 export default function ListPickerPage({ params }: PageProps) {
   const { slug } = use(params);
   const router = useRouter();
+  // Share-token visitors need the token to read the list and to get back to it
+  const token = useSearchParams().get("token");
   const [games, setGames] = useState<GameData[]>([]);
   const [loading, setLoading] = useState(true);
   const [collectionName, setCollectionName] = useState("List");
@@ -575,7 +578,7 @@ export default function ListPickerPage({ params }: PageProps) {
 
   // Fetch collection data by slug
   useEffect(() => {
-    fetch(`/api/lists/${slug}/pick`)
+    fetch(withShareToken(`/api/lists/${slug}/pick`, token))
       .then((res) => {
         if (!res.ok) {
           setNotFound(true);
@@ -596,7 +599,7 @@ export default function ListPickerPage({ params }: PageProps) {
         setNotFound(true);
         setLoading(false);
       });
-  }, [slug]);
+  }, [slug, token]);
 
   // Lock body scroll
   useEffect(() => {
@@ -771,7 +774,7 @@ export default function ListPickerPage({ params }: PageProps) {
   }, [step, handleSwipeLeft, handleSwipeRight, handleSwipeUp]);
 
   // Back link - go back to the list page
-  const backHref = `/lists/${slug}`;
+  const backHref = withShareToken(`/lists/${slug}`, token);
 
   if (loading || creatingSession) {
     return (

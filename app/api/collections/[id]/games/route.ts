@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { enqueueScrape } from "@/lib/scrape-queue";
+import { denyUnlessAdmin } from "@/lib/api-auth";
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -25,6 +26,9 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
   const { id: collectionId } = await params;
 
   try {
+    const denied = await denyUnlessAdmin();
+    if (denied) return denied;
+
     const body: AddGameBody = await request.json();
     const { gameId, name, yearPublished, isExpansion, contributorId } = body;
 
@@ -145,6 +149,9 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
   const { id: collectionId } = await params;
 
   try {
+    const denied = await denyUnlessAdmin();
+    if (denied) return denied;
+
     const body = await request.json();
     const { gameId, contributorId } = body;
 
@@ -230,6 +237,9 @@ export async function DELETE(request: NextRequest, { params }: RouteParams) {
   const { id: collectionId } = await params;
 
   try {
+    const denied = await denyUnlessAdmin();
+    if (denied) return denied;
+
     const body = await request.json();
     const { gameId } = body;
 

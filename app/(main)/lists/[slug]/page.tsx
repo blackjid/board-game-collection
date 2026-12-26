@@ -4,6 +4,14 @@ import { getCollectionBySlug } from "@/lib/games";
 import { getCurrentUser } from "@/lib/auth";
 import { getServerUIPreferences } from "@/lib/cookies.server";
 import { HomeClient } from "@/components/HomeClient";
+import {
+  canViewCollection,
+  contributorAccess,
+  getVisibility,
+  isShareTokenValid,
+  redactContributors,
+} from "@/lib/visibility";
+import { ShareTokenProvider } from "@/components/ShareTokenProvider";
 
 export const dynamic = "force-dynamic";
 
@@ -13,11 +21,15 @@ interface PageProps {
 }
 
 // Generate metadata with canonical URL
-export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: PageProps): Promise<Metadata> {
   const { slug } = await params;
-  const collection = await getCollectionBySlug(slug);
+  const { token } = await searchParams;
+  const [collection, currentUser] = await Promise.all([
+    getCollectionBySlug(slug),
+    getCurrentUser(),
+  ]);
 
-  if (!collection) {
+  if (!collection || !canViewCollection(collection, currentUser, token)) {
     return {
       title: "List Not Found",
     };
@@ -45,68 +57,61 @@ export default async function ListPage({ params, searchParams }: PageProps) {
   const { slug } = await params;
   const { token } = await searchParams;
 
-  // Fetch collection and user in parallel
-  const [collection, currentUser, uiPrefs] = await Promise.all([
-    getCollectionBySlug(slug),
+  const [currentUser, uiPrefs] = await Promise.all([
     getCurrentUser(),
     getServerUIPreferences(),
   ]);
+  const collection = await getCollectionBySlug(
+    slug,
+    await getVisibility(currentUser, token)
+  );
 
-  if (!collection) {
-    notFound();
-  }
-
-  // Check access permissions
-  // Access allowed if:
-  // 1. Collection is public, OR
-  // 2. Collection is the primary collection (always viewable), OR
-  // 3. User is authenticated, OR
-  // 4. Valid share token is provided
-  const hasAccess =
-    collection.isPublic ||
-    collection.isPrimary ||
-    currentUser !== null ||
-    (token && collection.shareToken === token);
-
-  if (!hasAccess) {
+  if (!collection || !canViewCollection(collection, currentUser, token)) {
     notFound();
   }
 
   // Determine if this is a shared view (unauthenticated access via token)
-  const isSharedView = !currentUser && !!token && collection.shareToken === token;
+  const viewToken =
+    !currentUser && token && isShareTokenValid(collection, token) ? token : null;
+  const isSharedView = viewToken !== null;
 
   return (
-    <HomeClient
-      games={collection.games}
-      totalGames={collection.gameCount}
-      collectionName={collection.name}
-      bggUsername={null}
-      lastSyncedAt={null}
-      currentUser={
-        currentUser
-          ? {
-              id: currentUser.id,
-              name: currentUser.name,
-              email: currentUser.email,
-              role: currentUser.role,
-            }
-          : null
-      }
-      selectedCollection={{
-        id: collection.id,
-        name: collection.name,
-        slug: collection.slug,
-        description: collection.description,
-        type: collection.type,
-        isPrimary: collection.isPrimary,
-        isPublic: collection.isPublic,
-        shareToken: collection.shareToken,
-        bggUsername: null,
-        gameCount: collection.gameCount,
-      }}
-      initialViewMode={uiPrefs.viewMode}
-      initialCardSize={uiPrefs.cardSize}
-      isSharedView={isSharedView}
-    />
+    <ShareTokenProvider token={viewToken}>
+      <HomeClient
+        games={redactContributors(
+          collection.games,
+          contributorAccess(collection, currentUser, token)
+        )}
+        totalGames={collection.gameCount}
+        collectionName={collection.name}
+        bggUsername={null}
+        lastSyncedAt={null}
+        currentUser={
+          currentUser
+            ? {
+                id: currentUser.id,
+                name: currentUser.name,
+                email: currentUser.email,
+                role: currentUser.role,
+              }
+            : null
+        }
+        selectedCollection={{
+          id: collection.id,
+          name: collection.name,
+          slug: collection.slug,
+          description: collection.description,
+          type: collection.type,
+          isPrimary: collection.isPrimary,
+          isPublic: collection.isPublic,
+          shareToken: currentUser?.role === "admin" ? collection.shareToken : null,
+          bggUsername: null,
+          gameCount: collection.gameCount,
+        }}
+        initialViewMode={uiPrefs.viewMode}
+        initialCardSize={uiPrefs.cardSize}
+        isSharedView={isSharedView}
+      />
+    </ShareTokenProvider>
   );
 }

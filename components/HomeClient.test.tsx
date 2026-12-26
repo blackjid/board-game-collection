@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, within } from "@testing-library/react";
 import { HomeClient } from "./HomeClient";
+import { ShareTokenProvider } from "./ShareTokenProvider";
 import type { GameData } from "@/lib/games";
 import { SidebarProvider } from "@/components/ui/sidebar";
 
@@ -514,5 +515,38 @@ describe("HomeClient remove from list", () => {
     expect(
       screen.queryByRole("menuitem", { name: /hide from|remove from/i })
     ).not.toBeInTheDocument();
+  });
+});
+
+describe("HomeClient shared view", () => {
+  it("offers the picker, carrying the share token", () => {
+    renderWithSidebar(
+      <ShareTokenProvider token="tok">
+        <HomeClient
+          games={[]}
+          totalGames={0}
+          collectionName="Party"
+          bggUsername={null}
+          lastSyncedAt={null}
+          currentUser={null}
+          isSharedView
+          selectedCollection={{
+            id: "l1",
+            name: "Party",
+            slug: "party",
+            description: null,
+            type: "manual",
+            isPrimary: false,
+            bggUsername: null,
+            gameCount: 0,
+          }}
+        />
+      </ShareTokenProvider>
+    );
+
+    expect(screen.getByRole("link", { name: /pick a game/i })).toHaveAttribute(
+      "href",
+      "/pick/lists/party?token=tok"
+    );
   });
 });

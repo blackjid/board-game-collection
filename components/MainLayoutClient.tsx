@@ -3,10 +3,10 @@
 import { Suspense } from "react";
 import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
 import { AppSidebar, type CurrentUser } from "@/components/AppSidebar";
-import type { CollectionSummary } from "@/lib/games";
+import type { SidebarCollection } from "@/lib/games";
 
 interface MainLayoutClientProps {
-  collections: CollectionSummary[];
+  collections: SidebarCollection[];
   allGamesCount: number;
   user: CurrentUser | null;
   children: React.ReactNode;

@@ -455,6 +455,8 @@ await prisma.collectionGame.deleteMany({
 
 ```tsx
 // Get current user (returns null if not logged in)
+// Never writes cookies (read-only during rendering): proxy.ts renews the
+// session cookie, getSessionFromCookie only extends the DB row
 const user = await getCurrentUser();
 
 // Require authentication (throws if not logged in)
@@ -466,8 +468,25 @@ const admin = await requireAdmin();
 
 ### Middleware Protection
 
+**The proxy (`proxy.ts`) is NOT authentication.** It only checks that a
+`session_id` cookie exists; any value passes. Every protected route handler
+(and server page) must validate the session itself:
+
 ```tsx
-// middleware.ts
+import { denyUnlessAdmin } from "@/lib/api-auth"; // or denyUnlessUser
+
+export async function DELETE() {
+  const denied = await denyUnlessAdmin(); // 401 no valid session, 403 not admin
+  if (denied) return denied;
+  // ...
+}
+```
+
+`requireAuth()` throws `Unauthorized`; `requireAdmin()` throws `Unauthorized`
+without a valid session and `Forbidden` for non-admins.
+
+```tsx
+// proxy.ts
 const ADMIN_PAGES = ["/settings"];
 const PROTECTED_API_PREFIXES = ["/api/games", "/api/collection", "/api/settings"];
 
@@ -475,6 +494,19 @@ const PROTECTED_API_PREFIXES = ["/api/games", "/api/collection", "/api/settings"
 // Protected APIs return 401 for mutating methods (POST, PATCH, DELETE)
 // GET requests are public (collection viewing)
 ```
+
+### Visibility (lib/visibility.ts)
+
+Never serve collections or games without checking the viewer:
+
+- `canViewCollection(collection, user, token)` - any logged-in user sees
+  everything; anonymous sees public, primary, or the share-token collection.
+- `getVisibility(user, token)` - collection/game ids an anonymous viewer may
+  see (`null` = unrestricted); use it for game queries.
+- `shareToken` is sent to admins only (API responses and client props).
+- Server pages must not pass anonymous users data they may not read (props are
+  serialized to the browser).
+- In-app game links use `useGameHref()` so share-token visitors keep access.
 
 ### First User Flow
 

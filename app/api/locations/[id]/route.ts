@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth";
+import { denyUnlessUser } from "@/lib/api-auth";
 import { getSavedLocation, updateSavedLocation, deleteSavedLocation } from "@/lib/locations";
 
 interface RouteParams {
@@ -12,6 +13,9 @@ interface RouteParams {
  */
 export async function GET(request: NextRequest, { params }: RouteParams) {
   try {
+    const denied = await denyUnlessUser();
+    if (denied) return denied;
+
     const { id } = await params;
     const location = await getSavedLocation(id);
 

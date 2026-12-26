@@ -3,6 +3,12 @@ import { POST } from "./route";
 import { NextRequest } from "next/server";
 
 // Mock prisma
+// Authorization is covered in app/api/authorization.test.ts
+vi.mock("@/lib/auth", () => ({
+  requireAuth: vi.fn(),
+  requireAdmin: vi.fn(),
+}));
+
 vi.mock("@/lib/prisma", () => ({
   default: {
     collection: {

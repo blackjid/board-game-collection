@@ -9,7 +9,10 @@ import path from "path";
 
 const { dir } = vi.hoisted(() => ({ dir: { path: "" } }));
 
-vi.mock("@/lib/auth", () => ({ requireAdmin: vi.fn() }));
+vi.mock("@/lib/auth", () => {
+  const admin = async () => ({ id: "admin", role: "admin" });
+  return { requireAdmin: admin, requireAuth: admin, getCurrentUser: admin };
+});
 vi.mock("@/lib/scrape-queue", () => ({ enqueueScrapeMany: vi.fn() }));
 vi.mock("@/lib/prisma", async () => {
   const { PrismaClient } = await import("@prisma/client");

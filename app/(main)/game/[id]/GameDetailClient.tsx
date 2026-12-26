@@ -53,6 +53,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { useGameHref } from "@/components/ShareTokenProvider";
 
 // Calculate rating color: red (4) -> yellow (6) -> green (8+)
 function getRatingColor(rating: number): string {
@@ -92,6 +93,7 @@ interface GameDetailClientProps {
 
 export function GameDetailClient({ game, currentUser, lists, plays: initialPlays }: GameDetailClientProps) {
   const router = useRouter();
+  const gameHref = useGameHref();
   const [plays, setPlays] = useSyncedState(initialPlays);
   const [showCreateListDialog, setShowCreateListDialog] = useState(false);
   const [showLogPlayDialog, setShowLogPlayDialog] = useState(false);
@@ -491,7 +493,7 @@ export function GameDetailClient({ game, currentUser, lists, plays: initialPlays
                     {game.expandsGames.map((baseGame) => (
                       <Link
                         key={baseGame.id}
-                        href={`/game/${baseGame.id}`}
+                        href={gameHref(baseGame.id)}
                         className="flex items-center gap-3 p-3 rounded-lg border border-border bg-muted/30 hover:bg-muted/50 hover:border-primary/50 transition-all group"
                       >
                         {baseGame.thumbnail ? (
@@ -538,7 +540,7 @@ export function GameDetailClient({ game, currentUser, lists, plays: initialPlays
                     {game.requiredGames.map((required) => (
                       <Link
                         key={required.id}
-                        href={`/game/${required.id}`}
+                        href={gameHref(required.id)}
                         className={cn(
                           "flex items-center gap-3 p-3 rounded-lg border transition-all group",
                           required.inCollection
@@ -600,7 +602,7 @@ export function GameDetailClient({ game, currentUser, lists, plays: initialPlays
                     {game.expansions.map((expansion) => (
                       <Link
                         key={expansion.id}
-                        href={`/game/${expansion.id}`}
+                        href={gameHref(expansion.id)}
                         className="flex items-center gap-3 p-3 rounded-lg border border-border bg-muted/30 hover:bg-muted/50 hover:border-primary/50 transition-all group"
                       >
                         {expansion.thumbnail ? (

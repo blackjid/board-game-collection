@@ -3,22 +3,29 @@ import { getGameById, getManualLists } from "@/lib/games";
 import { getCurrentUser } from "@/lib/auth";
 import { listGamePlays } from "@/lib/plays";
 import { GameDetailClient } from "./GameDetailClient";
+import { getVisibility } from "@/lib/visibility";
+import { ShareTokenProvider } from "@/components/ShareTokenProvider";
 
 export const dynamic = "force-dynamic";
 
 interface PageProps {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ token?: string }>;
 }
 
-export default async function GameDetailPage({ params }: PageProps) {
+export default async function GameDetailPage({ params, searchParams }: PageProps) {
   const { id } = await params;
+  const { token } = await searchParams;
 
-  // Fetch game, user, lists, and play history in parallel
-  const [game, currentUser, lists, plays] = await Promise.all([
-    getGameById(id),
-    getCurrentUser(),
-    getManualLists(),
-    listGamePlays({ gameId: id, limit: 5 }),
+  const currentUser = await getCurrentUser();
+  const visibility = await getVisibility(currentUser, token);
+
+  // Play history is for logged-in users and list management for admins:
+  // never serialize either to anyone else.
+  const [game, lists, plays] = await Promise.all([
+    getGameById(id, visibility),
+    currentUser?.role === "admin" ? getManualLists() : [],
+    currentUser ? listGamePlays({ gameId: id, limit: 5 }) : [],
   ]);
 
   if (!game) {
@@ -39,16 +46,18 @@ export default async function GameDetailPage({ params }: PageProps) {
   }
 
   return (
-    <GameDetailClient
-      game={game}
-      currentUser={currentUser ? {
-        id: currentUser.id,
-        name: currentUser.name,
-        email: currentUser.email,
-        role: currentUser.role,
-      } : null}
-      lists={lists}
-      plays={plays}
-    />
+    <ShareTokenProvider token={currentUser ? null : (token ?? null)}>
+      <GameDetailClient
+        game={game}
+        currentUser={currentUser ? {
+          id: currentUser.id,
+          name: currentUser.name,
+          email: currentUser.email,
+          role: currentUser.role,
+        } : null}
+        lists={lists}
+        plays={plays}
+      />
+    </ShareTokenProvider>
   );
 }

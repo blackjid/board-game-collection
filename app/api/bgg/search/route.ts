@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { getBggClient } from "@/lib/bgg";
 import { BggError, bggErrorStatus } from "@/lib/bgg/errors";
+import { denyUnlessUser } from "@/lib/api-auth";
 
 interface BggSearchResultWithCollection {
   id: string;
@@ -30,6 +31,10 @@ interface GeekdoSearchResponse {
  * Uses Geekdo JSON API for better search accuracy, falls back to XML API v2
  */
 export async function GET(request: NextRequest) {
+  // Spends our BGG API token
+  const denied = await denyUnlessUser();
+  if (denied) return denied;
+
   const searchParams = request.nextUrl.searchParams;
   const query = searchParams.get("q");
 

@@ -1,5 +1,5 @@
 import prisma from "./prisma";
-import type { GamePlayData, CreateGamePlayInput, UpdateGamePlayInput, SavedLocationData } from "@/types/play";
+import type { GamePlayData, CreateGamePlayInput, UpdateGamePlayInput } from "@/types/play";
 import type { GamePlay, GamePlayPlayer, GamePlayExpansion, Game, User, SavedLocation } from "@prisma/client";
 
 type PrismaExpansionUsed = GamePlayExpansion & {
@@ -10,8 +10,8 @@ type PrismaGamePlay = GamePlay & {
   players?: GamePlayPlayer[];
   expansionsUsed?: PrismaExpansionUsed[];
   game?: Pick<Game, "id" | "name" | "thumbnail"> | null;
-  loggedBy?: Pick<User, "id" | "name" | "email"> | null;
-  savedLocation?: SavedLocation | null;
+  loggedBy?: Pick<User, "id" | "name"> | null;
+  savedLocation?: SavedLocation | Pick<SavedLocation, "id" | "name"> | null;
 };
 
 type PrismaPlayer = Pick<GamePlayPlayer, "id" | "name" | "playerId" | "isWinner">;
@@ -19,7 +19,13 @@ type PrismaPlayer = Pick<GamePlayPlayer, "id" | "name" | "playerId" | "isWinner"
 /**
  * Transform Prisma SavedLocation to external interface
  */
-function transformSavedLocation(location: SavedLocation): SavedLocationData {
+function transformSavedLocation(
+  location: SavedLocation | Pick<SavedLocation, "id" | "name">
+): GamePlayData["savedLocation"] {
+  // List queries select only id and name: coordinates stay on the server
+  if (!("latitude" in location)) {
+    return { id: location.id, name: location.name };
+  }
   return {
     id: location.id,
     name: location.name,
@@ -62,7 +68,6 @@ function transformGamePlay(play: PrismaGamePlay): GamePlayData {
     loggedBy: play.loggedBy ? {
       id: play.loggedBy.id,
       name: play.loggedBy.name,
-      email: play.loggedBy.email,
     } : undefined,
     savedLocation: play.savedLocation ? transformSavedLocation(play.savedLocation) : null,
   };
@@ -132,7 +137,6 @@ export async function createGamePlay(
         select: {
           id: true,
           name: true,
-          email: true,
         },
       },
       savedLocation: true,
@@ -172,7 +176,6 @@ export async function getGamePlayById(playId: string): Promise<GamePlayData | nu
         select: {
           id: true,
           name: true,
-          email: true,
         },
       },
       savedLocation: true,
@@ -220,10 +223,9 @@ export async function listGamePlays(filters?: {
         select: {
           id: true,
           name: true,
-          email: true,
         },
       },
-      savedLocation: true,
+      savedLocation: { select: { id: true, name: true } },
     },
     orderBy: { playedAt: "desc" },
     take: filters?.limit || 100,
@@ -306,7 +308,6 @@ export async function updateGamePlay(
         select: {
           id: true,
           name: true,
-          email: true,
         },
       },
       savedLocation: true,

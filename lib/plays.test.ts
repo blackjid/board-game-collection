@@ -107,7 +107,7 @@ describe("lib/plays", () => {
             players: true,
             expansionsUsed: expect.any(Object),
             game: { select: { id: true, name: true, thumbnail: true } },
-            loggedBy: { select: { id: true, name: true, email: true } },
+            loggedBy: { select: { id: true, name: true } },
             savedLocation: true,
           }),
         })
@@ -291,7 +291,7 @@ describe("lib/plays", () => {
             players: true,
             expansionsUsed: expect.any(Object),
             game: { select: { id: true, name: true, thumbnail: true } },
-            loggedBy: { select: { id: true, name: true, email: true } },
+            loggedBy: { select: { id: true, name: true } },
             savedLocation: true,
           }),
         })
@@ -342,8 +342,8 @@ describe("lib/plays", () => {
             players: true,
             expansionsUsed: expect.any(Object),
             game: { select: { id: true, name: true, thumbnail: true } },
-            loggedBy: { select: { id: true, name: true, email: true } },
-            savedLocation: true,
+            loggedBy: { select: { id: true, name: true } },
+            savedLocation: { select: { id: true, name: true } },
           }),
           orderBy: { playedAt: "desc" },
           take: 100,
@@ -718,5 +718,26 @@ describe("lib/plays", () => {
         where: { loggedById: "user1" },
       });
     });
+  });
+});
+
+describe("play data privacy", () => {
+  const row = {
+    id: "play1",
+    gameId: "game1",
+    loggedById: "user1",
+    playedAt: new Date(),
+    loggedBy: { id: "user1", name: "Ann", email: "ann@test.com" },
+    savedLocation: { id: "loc1", name: "Home" },
+  };
+
+  it("never exposes the logger's email or list coordinates", async () => {
+    vi.mocked(prisma.gamePlay.findMany).mockResolvedValue([row] as never);
+
+    const [play] = await listGamePlays();
+
+    expect(play.loggedBy).toEqual({ id: "user1", name: "Ann" });
+    expect(play.savedLocation).toEqual({ id: "loc1", name: "Home" });
+    expect(JSON.stringify(play)).not.toContain("@");
   });
 });

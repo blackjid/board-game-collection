@@ -6,6 +6,7 @@ import { BggError } from "@/lib/bgg/errors";
 
 const client = { search: vi.fn(), getGamesDetails: vi.fn() };
 vi.mock("@/lib/bgg", () => ({ getBggClient: () => client }));
+vi.mock("@/lib/auth", () => ({ requireAuth: async () => ({ id: "u1", role: "user" }) }));
 
 const request = () => new NextRequest("http://localhost/api/bgg/search?q=catan");
 

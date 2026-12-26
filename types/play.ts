@@ -56,9 +56,11 @@ export interface GamePlayData {
   loggedBy?: {
     id: string;
     name: string | null;
-    email: string;
   };
-  savedLocation?: SavedLocationData | null;
+  // List responses carry only id and name (no coordinates)
+  savedLocation?:
+    | (Pick<SavedLocationData, "id" | "name"> & Partial<SavedLocationData>)
+    | null;
 }
 
 export interface CreateGamePlayInput {

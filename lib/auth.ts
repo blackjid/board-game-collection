@@ -1,18 +1,14 @@
 import bcrypt from "bcryptjs";
 import { cookies } from "next/headers";
 import prisma from "./prisma";
-
-const SESSION_COOKIE_NAME = "session_id";
-const SESSION_EXPIRY_DAYS = parseInt(process.env.SESSION_EXPIRY_DAYS || "30", 10);
+import {
+  SESSION_COOKIE_NAME,
+  SESSION_EXPIRY_DAYS,
+  sessionCookieOptions,
+} from "./session-cookie";
 
 export async function getSessionCookieOptions() {
-  return {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax" as const,
-    path: "/",
-    maxAge: SESSION_EXPIRY_DAYS * 24 * 60 * 60,
-  };
+  return sessionCookieOptions();
 }
 
 // Password utilities
@@ -73,7 +69,9 @@ export async function getSessionFromCookie() {
     return null;
   }
 
-  // Sliding expiration: only extend when less than half the window remains
+  // Sliding expiration: only extend when less than half the window remains.
+  // Only the DB row: this runs while rendering, where cookies are read-only.
+  // proxy.ts keeps the cookie alive.
   const halfWindowMs = (SESSION_EXPIRY_DAYS / 2) * 24 * 60 * 60 * 1000;
   const timeRemainingMs = session.expiresAt.getTime() - Date.now();
 
@@ -85,8 +83,6 @@ export async function getSessionFromCookie() {
       where: { id: sessionId },
       data: { expiresAt: newExpiresAt },
     });
-
-    cookieStore.set(SESSION_COOKIE_NAME, sessionId, await getSessionCookieOptions());
   }
 
   return session;
@@ -106,8 +102,8 @@ export async function requireAuth() {
 }
 
 export async function requireAdmin() {
-  const user = await getCurrentUser();
-  if (!user || user.role !== "admin") {
+  const user = await requireAuth();
+  if (user.role !== "admin") {
     throw new Error("Forbidden");
   }
   return user;

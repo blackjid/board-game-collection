@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
-import { requireAdmin } from "@/lib/auth";
+import { denyUnlessAdmin } from "@/lib/api-auth";
 import { enqueueScrape } from "@/lib/scrape-queue";
 
 interface RouteParams {
@@ -12,11 +12,8 @@ interface RouteParams {
  * Queue a single game for scraping (fire-and-forget)
  */
 export async function POST(request: NextRequest, { params }: RouteParams) {
-  try {
-    await requireAdmin();
-  } catch {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
+  const denied = await denyUnlessAdmin();
+  if (denied) return denied;
 
   const { id } = await params;
 

@@ -1,6 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { generateUniqueSlug } from "@/lib/slug";
+import { denyUnlessAdmin } from "@/lib/api-auth";
+import { getCurrentUser } from "@/lib/auth";
+import {
+  canViewCollection,
+  contributorAccess,
+  redactContributors,
+} from "@/lib/visibility";
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -18,7 +25,7 @@ function parseJsonArray(json: string | null): string[] {
 /**
  * GET /api/collections/[id]
  * Get a single collection with all its games
- * Public collections can be viewed without authentication
+ * Public and primary collections can be viewed without authentication
  * Private collections can be accessed via share token (?shareToken=xxx)
  */
 export async function GET(request: NextRequest, { params }: RouteParams) {
@@ -63,19 +70,9 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
       );
     }
 
-    // Check if user is authenticated
-    const sessionId = request.cookies.get("session_id")?.value;
+    const user = await getCurrentUser();
 
-    // Allow access if:
-    // 1. Collection is public, OR
-    // 2. User is authenticated, OR
-    // 3. Valid share token is provided
-    const hasAccess =
-      collection.isPublic ||
-      sessionId ||
-      (shareToken && collection.shareToken === shareToken);
-
-    if (!hasAccess) {
+    if (!canViewCollection(collection, user, shareToken)) {
       return NextResponse.json(
         { error: "Unauthorized" },
         { status: 401 }
@@ -126,11 +123,11 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
         type: collection.type,
         isPrimary: collection.isPrimary,
         isPublic: collection.isPublic,
-        shareToken: sessionId ? collection.shareToken : undefined, // Only expose token to authenticated users
-        createdAt: collection.createdAt,
-        updatedAt: collection.updatedAt,
+        shareToken: user?.role === "admin" ? collection.shareToken : undefined, // Admins only
+        createdAt: user ? collection.createdAt : undefined,
+        updatedAt: user ? collection.updatedAt : undefined,
         gameCount: games.length,
-        games,
+        games: redactContributors(games, contributorAccess(collection, user, shareToken)),
       },
     });
   } catch (error) {
@@ -150,6 +147,9 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
   const { id } = await params;
 
   try {
+    const denied = await denyUnlessAdmin();
+    if (denied) return denied;
+
     const body = await request.json();
     const { name, description, isPublic } = body;
 
@@ -227,12 +227,22 @@ export async function DELETE(request: NextRequest, { params }: RouteParams) {
   const { id } = await params;
 
   try {
+    const denied = await denyUnlessAdmin();
+    if (denied) return denied;
+
     // Check collection exists
     const existing = await prisma.collection.findUnique({ where: { id } });
     if (!existing) {
       return NextResponse.json(
         { error: "Collection not found" },
         { status: 404 }
+      );
+    }
+
+    if (existing.isPrimary) {
+      return NextResponse.json(
+        { error: "The primary collection cannot be deleted" },
+        { status: 400 }
       );
     }
 

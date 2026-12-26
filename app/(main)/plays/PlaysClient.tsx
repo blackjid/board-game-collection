@@ -185,7 +185,7 @@ function PlayCard({
 
         {/* Logged by */}
         <div className="mt-2 text-xs text-muted-foreground/70">
-          Logged by {play.loggedById ? play.loggedBy?.name || play.loggedBy?.email || "Unknown" : "Deleted user"}
+          Logged by {play.loggedById ? play.loggedBy?.name || "Unknown" : "Deleted user"}
         </div>
       </div>
     </div>

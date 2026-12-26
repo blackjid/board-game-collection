@@ -326,7 +326,7 @@ describe("lib/auth", () => {
     it("should throw when no user is logged in", async () => {
       mockCookieStore.get.mockReturnValue(undefined);
 
-      await expect(requireAdmin()).rejects.toThrow("Forbidden");
+      await expect(requireAdmin()).rejects.toThrow("Unauthorized");
     });
 
     it("should throw when user is not admin", async () => {
@@ -417,7 +417,7 @@ describe("lib/auth", () => {
       vi.useRealTimers();
     });
 
-    it("extends session and refreshes cookie when time remaining < half window", async () => {
+    it("extends the DB session without writing cookies when time remaining < half window", async () => {
       const days = parseInt(process.env.SESSION_EXPIRY_DAYS || "30", 10);
       const now = new Date("2026-01-15T12:00:00Z");
       vi.setSystemTime(now);
@@ -442,11 +442,7 @@ describe("lib/auth", () => {
         where: { id: "session-slide" },
         data: { expiresAt: expectedExpiry },
       });
-      expect(mockCookieStore.set).toHaveBeenCalledWith(
-        "session_id",
-        "session-slide",
-        expect.objectContaining({ maxAge: days * 24 * 60 * 60 })
-      );
+      expect(mockCookieStore.set).not.toHaveBeenCalled();
     });
 
     it("does NOT extend session when time remaining >= half window", async () => {

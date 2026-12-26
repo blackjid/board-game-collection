@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
+import { getCurrentUser } from "@/lib/auth";
+import { canViewCollection } from "@/lib/visibility";
 import { getCollectionBySlug } from "@/lib/games";
 
 interface RouteParams {
@@ -39,7 +41,9 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
       where: { slug },
     });
 
-    if (!collection) {
+    // 404 for private lists too, so slugs cannot be probed
+    const token = request.nextUrl.searchParams.get("token");
+    if (!collection || !canViewCollection(collection, await getCurrentUser(), token)) {
       return NextResponse.json(
         { error: "Collection not found" },
         { status: 404 }

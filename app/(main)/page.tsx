@@ -7,17 +7,20 @@ import {
 import { getCurrentUser } from "@/lib/auth";
 import { getServerUIPreferences } from "@/lib/cookies.server";
 import { HomeClient } from "@/components/HomeClient";
+import { getVisibility } from "@/lib/visibility";
 
 export const dynamic = "force-dynamic";
 
 export default async function Home() {
+  const currentUser = await getCurrentUser();
+  const visibility = await getVisibility(currentUser);
+
   // Fetch data in parallel
-  const [games, counts, settings, lastSync, currentUser, uiPrefs] = await Promise.all([
-    getActiveGames(),
-    getGameCount(),
+  const [games, counts, settings, lastSync, uiPrefs] = await Promise.all([
+    getActiveGames(visibility),
+    getGameCount(visibility),
     getCollectionSettings(),
     getLastSyncInfo(),
-    getCurrentUser(),
     getServerUIPreferences(),
   ]);
 
@@ -26,8 +29,8 @@ export default async function Home() {
       games={games}
       totalGames={counts.active}
       collectionName={settings.collectionName}
-      bggUsername={settings.bggUsername}
-      lastSyncedAt={lastSync.syncedAt?.toISOString() || null}
+      bggUsername={currentUser ? settings.bggUsername : null}
+      lastSyncedAt={(currentUser && lastSync.syncedAt?.toISOString()) || null}
       currentUser={currentUser ? {
         id: currentUser.id,
         name: currentUser.name,

@@ -1,17 +1,14 @@
 import { NextResponse } from "next/server";
 import { getQueueStatus, cleanupOldJobs, cancelQueue } from "@/lib/scrape-queue";
-import { requireAdmin } from "@/lib/auth";
+import { denyUnlessAdmin } from "@/lib/api-auth";
 
 /**
  * GET /api/scrape-status
  * Get current scrape queue status
  */
 export async function GET() {
-  try {
-    await requireAdmin();
-  } catch {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
+  const denied = await denyUnlessAdmin();
+  if (denied) return denied;
 
   const status = await getQueueStatus();
   return NextResponse.json(status);
@@ -22,11 +19,8 @@ export async function GET() {
  * Cancel all pending jobs and stop the worker
  */
 export async function POST() {
-  try {
-    await requireAdmin();
-  } catch {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
+  const denied = await denyUnlessAdmin();
+  if (denied) return denied;
 
   const result = await cancelQueue();
   return NextResponse.json({
@@ -43,11 +37,8 @@ export async function POST() {
  * Clean up old completed/failed jobs
  */
 export async function DELETE() {
-  try {
-    await requireAdmin();
-  } catch {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
+  const denied = await denyUnlessAdmin();
+  if (denied) return denied;
 
   const cleaned = await cleanupOldJobs();
   return NextResponse.json({ success: true, cleaned });

@@ -4,6 +4,13 @@ import { GET } from "./route";
 import prisma from "@/lib/prisma";
 
 // Mock Prisma
+// Authorization is covered in app/api/authorization.test.ts
+vi.mock("@/lib/auth", () => ({
+  requireAuth: vi.fn(),
+  requireAdmin: vi.fn(),
+  getCurrentUser: vi.fn(async () => ({ id: "u", role: "user" })),
+}));
+
 vi.mock("@/lib/prisma", () => ({
   default: {
     game: {

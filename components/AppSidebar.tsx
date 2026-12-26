@@ -51,7 +51,7 @@ import {
   DuplicateListDialog,
   ShareListDialog,
 } from "@/components/ListDialogs";
-import type { CollectionSummary } from "@/lib/games";
+import type { SidebarCollection } from "@/lib/games";
 
 // ============================================================================
 // Types
@@ -65,7 +65,7 @@ export interface CurrentUser {
 }
 
 export interface AppSidebarProps {
-  collections: CollectionSummary[];
+  collections: SidebarCollection[];
   allGamesCount: number;
   user: CurrentUser | null;
 }
@@ -83,7 +83,7 @@ export function AppSidebar({ collections, allGamesCount, user }: AppSidebarProps
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [showDuplicateDialog, setShowDuplicateDialog] = useState(false);
   const [showShareDialog, setShowShareDialog] = useState(false);
-  const [selectedList, setSelectedList] = useState<CollectionSummary | null>(null);
+  const [selectedList, setSelectedList] = useState<SidebarCollection | null>(null);
 
   const isAdmin = user?.role === "admin";
 
@@ -105,22 +105,22 @@ export function AppSidebar({ collections, allGamesCount, user }: AppSidebarProps
     setOpenMobile(false);
   };
 
-  const handleEdit = (collection: CollectionSummary) => {
+  const handleEdit = (collection: SidebarCollection) => {
     setSelectedList(collection);
     setShowEditDialog(true);
   };
 
-  const handleDuplicate = (collection: CollectionSummary) => {
+  const handleDuplicate = (collection: SidebarCollection) => {
     setSelectedList(collection);
     setShowDuplicateDialog(true);
   };
 
-  const handleShare = (collection: CollectionSummary) => {
+  const handleShare = (collection: SidebarCollection) => {
     setSelectedList(collection);
     setShowShareDialog(true);
   };
 
-  const handleDelete = (collection: CollectionSummary) => {
+  const handleDelete = (collection: SidebarCollection) => {
     setSelectedList(collection);
     setShowDeleteDialog(true);
   };

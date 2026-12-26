@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
-import { requireAdmin } from "@/lib/auth";
 import { getBggClient } from "@/lib/bgg";
 import { chunk } from "@/lib/chunk";
 import { BggError, bggErrorStatus } from "@/lib/bgg/errors";
@@ -11,10 +10,14 @@ import {
   queueNewGames,
   sameBggUsername,
 } from "@/lib/sync";
+import { denyUnlessAdmin } from "@/lib/api-auth";
 
 const SETTINGS_ID = "default";
 
 export async function GET() {
+  const denied = await denyUnlessAdmin();
+  if (denied) return denied;
+
   // Get settings from the primary collection for backward compatibility
   const primaryCollection = await prisma.collection.findFirst({
     where: { isPrimary: true },
@@ -33,11 +36,8 @@ export async function GET() {
 }
 
 export async function PATCH(request: NextRequest) {
-  try {
-    await requireAdmin();
-  } catch {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
+  const denied = await denyUnlessAdmin();
+  if (denied) return denied;
 
   const body = await request.json();
   const { collectionName, syncSchedule, autoScrapeNewGames } = body;

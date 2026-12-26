@@ -85,6 +85,8 @@ import type { Contributor } from "@/components/ContributorSelector";
 import type { GameData, GameGroup } from "@/lib/games";
 import { groupGamesByBaseGame } from "@/lib/games";
 import { saveUIPreference } from "@/lib/cookies";
+import { useShareToken } from "@/components/ShareTokenProvider";
+import { withShareToken } from "@/lib/share";
 
 type SortOption = "default" | "name" | "year" | "rating";
 type ViewMode = "card" | "list" | "table";
@@ -355,9 +357,19 @@ export function HomeClient({
   const displayGameCount = selectedCollection ? games.length : totalGames;
 
   // Get the link for "Pick a Game" - use slug-based URL for lists
+  const shareToken = useShareToken();
   const pickGameHref = selectedCollection?.slug
-    ? `/pick/lists/${selectedCollection.slug}`
+    ? withShareToken(`/pick/lists/${selectedCollection.slug}`, shareToken)
     : "/pick";
+
+  const pickGameButton = (
+    <Button asChild className="gap-2 shadow-lg shadow-primary/20">
+      <Link href={pickGameHref}>
+        <Play className="size-4" />
+        <span className="hidden sm:inline">Pick a Game</span>
+      </Link>
+    </Button>
+  );
 
   // Set of existing game IDs in this list (for AddGamesToListDialog)
   const existingGameIds = useMemo(
@@ -727,8 +739,9 @@ export function HomeClient({
 
   // Header actions
   const headerActions = isSharedView ? (
-    // Shared view: only show login button
+    // Shared view: only picking and signing in
     <div className="flex items-center gap-2">
+      {pickGameButton}
       <Button asChild variant="outline" size="sm" className="gap-2">
         <Link href="/login">
           <LogIn className="size-4" />
@@ -766,13 +779,7 @@ export function HomeClient({
         </Button>
       )}
 
-      {/* Pick a Game Button */}
-      <Button asChild className="gap-2 shadow-lg shadow-primary/20">
-        <Link href={pickGameHref}>
-          <Play className="size-4" />
-          <span className="hidden sm:inline">Pick a Game</span>
-        </Link>
-      </Button>
+      {pickGameButton}
 
       {/* List Actions Menu - Admin only when viewing a list */}
       {isAdmin && isViewingList && (

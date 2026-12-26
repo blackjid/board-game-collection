@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth";
+import { denyUnlessUser } from "@/lib/api-auth";
 import { listSavedLocations, createSavedLocation } from "@/lib/locations";
 import type { CreateSavedLocationInput } from "@/types/play";
 
@@ -9,6 +10,9 @@ import type { CreateSavedLocationInput } from "@/types/play";
  */
 export async function GET() {
   try {
+    const denied = await denyUnlessUser();
+    if (denied) return denied;
+
     const locations = await listSavedLocations();
     return NextResponse.json({ locations });
   } catch (error) {

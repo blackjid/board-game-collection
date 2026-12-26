@@ -1,6 +1,7 @@
 import { getCollections, getGameCount } from "@/lib/games";
 import { getCurrentUser } from "@/lib/auth";
 import { MainLayoutClient } from "@/components/MainLayoutClient";
+import { canViewCollection, getVisibility } from "@/lib/visibility";
 
 export const dynamic = "force-dynamic";
 
@@ -10,17 +11,28 @@ export default async function MainLayout({
   children: React.ReactNode;
 }) {
   // Fetch sidebar data in parallel
-  const [collections, counts, currentUser] = await Promise.all([
+  const currentUser = await getCurrentUser();
+  const [collections, counts] = await Promise.all([
     getCollections(),
-    getGameCount(),
-    getCurrentUser(),
+    getVisibility(currentUser).then(getGameCount),
   ]);
 
-  // Filter collections based on authentication status
-  // Unauthenticated users can only see public collections and the primary collection
-  const visibleCollections = currentUser
-    ? collections
-    : collections.filter((c) => c.isPublic || c.isPrimary);
+  // Props are serialized to the browser: send only what the sidebar renders.
+  // Share tokens are secrets, for the admins who manage sharing.
+  const visibleCollections = collections
+    .filter((c) => canViewCollection(c, currentUser))
+    .map((c) => ({
+      id: c.id,
+      name: c.name,
+      slug: c.slug,
+      description: c.description,
+      type: c.type,
+      isPrimary: c.isPrimary,
+      isPublic: c.isPublic,
+      autoRuleType: c.autoRuleType,
+      gameCount: c.gameCount,
+      shareToken: currentUser?.role === "admin" ? c.shareToken : null,
+    }));
 
   return (
     <MainLayoutClient

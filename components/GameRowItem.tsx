@@ -36,6 +36,7 @@ import {
 } from "@/components/ui/context-menu";
 import { cn } from "@/lib/utils";
 import type { GameData } from "@/lib/games";
+import { useGameHref } from "@/components/ShareTokenProvider";
 
 // Calculate rating color: red (4) -> yellow (6) -> green (8+)
 function getRatingColor(rating: number): string {
@@ -97,6 +98,7 @@ export function GameRowItem({
   hasManualLists = false,
   showContributorEdit = false,
 }: GameRowItemProps) {
+  const gameHref = useGameHref();
   const imageUrl = game.selectedThumbnail || game.thumbnail || game.image || null;
   const ratingColor = game.rating ? getRatingColor(game.rating) : undefined;
 
@@ -414,7 +416,7 @@ export function GameRowItem({
   }
 
   return (
-    <Link href={`/game/${game.id}`} className="block">
+    <Link href={gameHref(game.id)} className="block">
       {rowContent}
     </Link>
   );

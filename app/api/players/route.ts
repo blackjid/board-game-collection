@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth";
+import { denyUnlessUser } from "@/lib/api-auth";
 import { createPlayer, listPlayers, searchPlayers } from "@/lib/players";
 import type { CreatePlayerInput } from "@/types/player";
 
@@ -10,6 +11,9 @@ import type { CreatePlayerInput } from "@/types/player";
  */
 export async function GET(request: NextRequest) {
   try {
+    const denied = await denyUnlessUser();
+    if (denied) return denied;
+
     const searchParams = request.nextUrl.searchParams;
     const search = searchParams.get("search") || undefined;
 
