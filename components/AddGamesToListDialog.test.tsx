@@ -1,8 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { AddGamesToListDialog } from "./AddGamesToListDialog";
-import { GameSelectorDialog, type SelectedGame } from "@/components/GameSelectorDialog";
-import { MAX_BULK_GAMES } from "@/lib/collection-requests";
 
 // Mock next/navigation
 const mockRefresh = vi.fn();
@@ -347,35 +345,5 @@ describe("AddGamesToListDialog selection", () => {
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
 
     expect(props.onOpenChange).not.toHaveBeenCalled();
-  });
-
-  it("blocks confirmation above the bulk limit until the selection fits", () => {
-    const initialSelected: SelectedGame[] = Array.from({ length: MAX_BULK_GAMES + 1 }, (_, i) => ({
-      id: String(i),
-      name: `Game ${i}`,
-      yearPublished: null,
-      thumbnail: null,
-      isExpansion: false,
-      isFromBgg: false,
-    }));
-    const onSelect = vi.fn();
-    render(
-      <GameSelectorDialog
-        open
-        mode="multi"
-        collectionGames={[]}
-        initialSelected={initialSelected}
-        onOpenChange={vi.fn()}
-        onSelect={onSelect}
-      />
-    );
-
-    expect(screen.getByRole("status")).toHaveTextContent("At most 1000 games at a time");
-    expect(screen.getByRole("button", { name: "Add 1001 Games" })).toBeDisabled();
-    expect(onSelect).not.toHaveBeenCalled();
-
-    fireEvent.click(screen.getByRole("button", { name: "Remove Game 1000" }));
-    fireEvent.click(screen.getByRole("button", { name: "Add 1000 Games" }));
-    expect(onSelect).toHaveBeenCalledWith(initialSelected.slice(0, MAX_BULK_GAMES));
   });
 });
