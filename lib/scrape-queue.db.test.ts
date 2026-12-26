@@ -50,6 +50,14 @@ describe("scrape queue against a real database", () => {
   const statuses = async () =>
     (await prisma.scrapeJob.findMany({ orderBy: { gameId: "asc" } })).map((j) => j.status);
   const until = (check: () => unknown) => vi.waitFor(check, { timeout: 4000, interval: 20 });
+  /** Skip the queue's retry and database-error pauses. Call before they start */
+  const fakePauses = () => vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  // waitFor drives fake timers itself; this moves them a whole pause per check
+  const afterPauses = (check: () => unknown) =>
+    until(async () => {
+      await vi.advanceTimersByTimeAsync(2000);
+      await check();
+    });
   const idle = () => until(async () => expect((await queue.getQueueStatus()).isProcessing).toBe(false));
   const addJob = (gameId: string, status = "pending") =>
     prisma.scrapeJob.create({ data: { gameId, gameName: gameId, status } });
@@ -78,6 +86,7 @@ describe("scrape queue against a real database", () => {
   });
 
   afterEach(async () => {
+    vi.useRealTimers();
     await queue.cancelQueue();
     await idle();
   });
@@ -223,6 +232,7 @@ describe("scrape queue against a real database", () => {
   });
 
   it("releases a job once the database is back, if it could not be at first", async () => {
+    fakePauses();
     vi.spyOn(console, "error").mockImplementation(() => {});
     const down = new Error("db down");
     scrapeGame.mockImplementationOnce(async () => {
@@ -236,11 +246,12 @@ describe("scrape queue against a real database", () => {
 
     await queue.resumeInterruptedJobs();
 
-    await until(async () => expect(await statuses()).toEqual(["completed"]));
+    await afterPauses(async () => expect(await statuses()).toEqual(["completed"]));
     vi.restoreAllMocks();
   });
 
   it("carries on after the database fails for one job", async () => {
+    fakePauses();
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     scrapeGame.mockImplementationOnce(async () => {
       // Both the "completed" write and the failure write for job 1 will throw
@@ -253,7 +264,7 @@ describe("scrape queue against a real database", () => {
 
     await queue.resumeInterruptedJobs();
 
-    await until(async () => expect(await statuses()).toEqual(["completed", "completed"]));
+    await afterPauses(async () => expect(await statuses()).toEqual(["completed", "completed"]));
     expect(error).toHaveBeenCalledWith("[ScrapeQueue] Queue error:", expect.anything());
     vi.restoreAllMocks();
   });
@@ -312,30 +323,29 @@ describe("scrape queue against a real database", () => {
   });
 
   it("retries only the game that failed, on its own", async () => {
+    fakePauses();
     let tries = 0;
     scrapeGame.mockImplementation(async (id) => id !== "02" || ++tries > 1);
 
     await queue.enqueueScrapeMany(games(3));
 
-    await until(async () => expect(await statuses()).toEqual(Array(3).fill("completed")));
+    await afterPauses(async () => expect(await statuses()).toEqual(Array(3).fill("completed")));
     expect(scrapeGames.mock.calls.map(([batch]) => batch)).toEqual([["01", "02", "03"], ["02"]]);
     expect((await jobs()).map((j) => j.retryCount)).toEqual([0, 1, 0]);
   });
 
   it("does not charge a shared request that failed, and tries each game alone", async () => {
+    fakePauses();
     vi.spyOn(console, "error").mockImplementation(() => {});
     scrapeGames.mockRejectedValueOnce(new BggError("BGG_UPSTREAM", "unreadable"));
 
     await queue.enqueueScrapeMany(games(3));
 
-    await vi.waitFor(async () => expect(await statuses()).toEqual(Array(3).fill("completed")), {
-      timeout: 8000,
-      interval: 50,
-    });
+    await afterPauses(async () => expect(await statuses()).toEqual(Array(3).fill("completed")));
     expect(requests()).toEqual([3, 1, 1, 1]);
     expect((await jobs()).map((j) => j.retryCount)).toEqual([0, 0, 0]);
     vi.restoreAllMocks();
-  }, 10_000);
+  });
 
   it.each([
     ["Cancel", (q: Queue) => q.cancelQueue(), "cancelled"],
@@ -403,6 +413,7 @@ describe("scrape queue against a real database", () => {
   describe("when the database fails after Cancel", () => {
     /** Cancel while two games are being fetched, then fail the write of the result */
     async function cancelThenBreak({ askAgain = false, releaseFails = 0 } = {}) {
+      fakePauses();
       vi.spyOn(console, "error").mockImplementation(() => {});
       const scrape = deferred();
       scrapeGame.mockReturnValueOnce(scrape.promise);
@@ -418,14 +429,11 @@ describe("scrape queue against a real database", () => {
       scrape.resolve(true);
     }
     const settled = (expected: string[]) =>
-      vi.waitFor(
-        async () => {
-          expect((await queue.getQueueStatus()).isProcessing).toBe(false);
-          expect(await statuses()).toEqual(expected);
-          expect((await jobs()).map((j) => j.retryCount)).toEqual(expected.map(() => 0));
-        },
-        { timeout: 8000, interval: 50 }
-      );
+      afterPauses(async () => {
+        expect((await queue.getQueueStatus()).isProcessing).toBe(false);
+        expect(await statuses()).toEqual(expected);
+        expect((await jobs()).map((j) => j.retryCount)).toEqual(expected.map(() => 0));
+      });
     afterEach(() => vi.restoreAllMocks());
 
     it("cancels the jobs it could not finish", async () => {
@@ -442,10 +450,11 @@ describe("scrape queue against a real database", () => {
     it("stays until the database lets go, rather than leave them to run later", async () => {
       await cancelThenBreak({ releaseFails: 1 });
       await settled(["cancelled", "cancelled"]);
-    }, 10_000);
+    });
   });
 
   it("does not charge a retry for a database error", async () => {
+    fakePauses();
     vi.spyOn(console, "error").mockImplementation(() => {});
     scrapeGame.mockImplementationOnce(async () => {
       vi.spyOn(prisma.scrapeJob, "update").mockRejectedValueOnce(new Error("db down"));
@@ -455,7 +464,7 @@ describe("scrape queue against a real database", () => {
 
     await queue.resumeInterruptedJobs();
 
-    await until(async () => expect(await statuses()).toEqual(["completed"]));
+    await afterPauses(async () => expect(await statuses()).toEqual(["completed"]));
     expect((await jobs()).map((j) => j.retryCount)).toEqual([0]);
     vi.restoreAllMocks();
   });
