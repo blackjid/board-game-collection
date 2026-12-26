@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
+import { OWNED } from "@/lib/ownership";
 import { getBggClient } from "@/lib/bgg";
 import { BggError, bggErrorStatus } from "@/lib/bgg/errors";
 import { denyUnlessUser } from "@/lib/api-auth";
@@ -131,6 +132,7 @@ export async function GET(request: NextRequest) {
         },
         include: {
           collections: {
+            where: OWNED,
             include: {
               collection: {
                 select: { isPrimary: true },
@@ -178,6 +180,7 @@ export async function GET(request: NextRequest) {
         where: {
           collectionId: primaryCollection.id,
           gameId: { in: gameIds },
+          ...OWNED,
         },
         select: { gameId: true },
       });

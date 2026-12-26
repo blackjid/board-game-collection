@@ -74,6 +74,18 @@ describe("smarter pick sessions", () => {
       request(undefined, { hostName: "Ann", filters: {}, gameIds: GAMES.slice(0, 3), ...body })
     );
 
+  it("leaves out a previously owned game sent by an old tab", async () => {
+    await db.prisma.game.create({
+      data: { id: "sold", name: "Sold", collections: { create: { collectionId: "main", removedAt: new Date() } } },
+    });
+
+    const res = await create({ gameIds: ["g0", "sold", "g2"] });
+
+    expect(res.status).toBe(200);
+    const session = await db.prisma.pickSession.findFirstOrThrow({ orderBy: { createdAt: "desc" } });
+    expect(JSON.parse(session.gameIdsJson).sort()).toEqual(["g0", "g2"]);
+  });
+
   async function join(code: string, playerName: string): Promise<Player> {
     const res = await routes.join.POST(request(undefined, { playerName }), params(code));
     return { id: (await res.json()).player.id, cookie: cookieOf(res) };

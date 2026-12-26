@@ -223,6 +223,11 @@ model Collection {
   autoRuleType    String?   // "top_played" | "recently_played" | "highest_rated" etc.
   autoRuleConfig  String?   // JSON: { limit: 10, ... } - rule-specific settings
 
+  // JSON game ids the last sync would not mark as previously owned unconfirmed
+  heldRemovals String?
+  // Until true, any removal the sync finds is held: see lib/sync.ts
+  tracksRemovals Boolean @default(false)
+
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
@@ -242,6 +247,11 @@ model CollectionGame {
   gameId       String
   addedBy      String   @default("manual")  // "sync" | "manual"
   addedAt      DateTime @default(now())
+
+  // Set when the game is no longer owned; see lib/ownership.ts
+  removedAt       DateTime?
+  acquisitionDate DateTime? // Calendar day, at UTC midnight
+  notes           String?
 
   // Who contributed this game to the list (null = me/owner)
   contributorId String?

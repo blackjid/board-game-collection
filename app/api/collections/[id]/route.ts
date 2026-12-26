@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
+import { OWNED } from "@/lib/ownership";
 import { generateUniqueSlug } from "@/lib/slug";
 import { denyUnlessAdmin } from "@/lib/api-auth";
 import { getCurrentUser } from "@/lib/auth";
@@ -42,6 +43,7 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
             game: true,
             contributor: true,
           },
+          where: OWNED,
           orderBy: { addedAt: "desc" },
         },
       },
@@ -55,6 +57,7 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
         where: { isPrimary: true },
         select: {
           games: {
+            where: OWNED,
             select: { gameId: true },
           },
         },
@@ -198,7 +201,7 @@ export const PATCH = apiRoute(
       where: { id },
       data: updateData,
       include: {
-        _count: { select: { games: true } },
+        _count: { select: { games: { where: OWNED } } },
       },
     });
 

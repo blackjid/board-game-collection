@@ -56,6 +56,12 @@ export interface BggCollectionItem {
   isExpansion: boolean;
 }
 
+export interface BggCollection {
+  games: BggCollectionItem[];
+  /** False when some of the list is missing: nothing may be read as sold */
+  complete: boolean;
+}
+
 /**
  * Search result from BGG
  */
@@ -95,7 +101,7 @@ export interface BggClient {
   /**
    * Get a user's owned collection
    */
-  getCollection(username: string): Promise<BggCollectionItem[]>;
+  getCollection(username: string): Promise<BggCollection>;
 
   /**
    * Run a BGG call made outside this client in the same request queue

@@ -4,6 +4,8 @@ import { getBggClient } from "@/lib/bgg";
 import { decodeHtmlEntities } from "@/lib/bgg/xmlapi2-client";
 import { chunk } from "@/lib/chunk";
 import { isBggId } from "@/lib/game-id";
+import { isSuspiciousRemoval, parseHeldRemovals } from "@/lib/held-removals";
+import { OWNED } from "@/lib/ownership";
 import { BggError, type BggErrorCode } from "@/lib/bgg/errors";
 import type { BggCollectionItem, BggGameDetails } from "@/lib/bgg/types";
 
@@ -17,6 +19,14 @@ export interface SyncResult {
   created: number;
   updated: number;
   newGameIds: string[];
+  /** Games that joined the collection, or came back to it */
+  added: number;
+  /** Games newly marked previously owned */
+  removed: number;
+  /** Games BGG no longer lists that wait for an admin to confirm */
+  held: number;
+  /** BGG's list was short, so nothing was marked previously owned */
+  incomplete?: boolean;
   error?: string;
   errorCode?: BggErrorCode;
 }
@@ -90,7 +100,8 @@ export function sameBggUsername(a?: string | null, b?: string | null): boolean {
 
 /**
  * Upsert the fetched games and their links to the collection. Only basic info is
- * updated, so scraped data survives.
+ * updated, so scraped data survives. A synced game BGG lists again is owned
+ * again; nothing is removed here (see markRemovals).
  */
 export async function importCollectionGames(
   tx: Prisma.TransactionClient,
@@ -99,6 +110,7 @@ export async function importCollectionGames(
 ) {
   let created = 0;
   let updated = 0;
+  let added = 0;
   const newGameIds: string[] = [];
 
   for (const game of games) {
@@ -140,10 +152,116 @@ export async function importCollectionGames(
       await tx.collectionGame.create({
         data: { collectionId, gameId: game.id, addedBy: "sync" },
       });
+      added++;
+    } else if (link.removedAt && link.addedBy === "sync") {
+      await tx.collectionGame.update({ where: { id: link.id }, data: { removedAt: null } });
+      added++;
     }
+    // A link added by hand stays "manual": promoting it would let a later sync
+    // mark it. Legacy synced links were relabelled by a migration
   }
 
-  return { created, updated, newGameIds };
+  return { created, updated, added, newGameIds };
+}
+
+/**
+ * Mark synced games that BGG's complete, successful answer no longer lists as
+ * previously owned. Too many at once are held back for an admin to confirm.
+ * Links added by hand are never touched, and nothing is deleted.
+ */
+async function markRemovals(
+  tx: Prisma.TransactionClient,
+  collectionId: string,
+  games: BggCollectionItem[],
+  confirmed: string[],
+  tracked: boolean
+) {
+  // Contributed games are someone else's: BGG not listing them says nothing
+  const links = await tx.collectionGame.findMany({
+    where: { collectionId, addedBy: "sync", contributorId: null, ...OWNED },
+    select: { id: true, gameId: true },
+  });
+  // Diff in memory: a notIn over a large collection exceeds SQLite's limit
+  const listed = new Set(games.map((g) => g.id));
+  const missing = links.filter((l) => !listed.has(l.gameId));
+
+  const approved = new Set(confirmed);
+  const unconfirmed = missing.filter((l) => !approved.has(l.gameId));
+  // Until removals have been tracked once, everything sold since the collection
+  // was first imported shows up together: an admin looks at any of it
+  const held =
+    !tracked || isSuspiciousRemoval(listed.size, links.length, unconfirmed.length)
+      ? unconfirmed
+      : [];
+  const heldIds = new Set(held.map((l) => l.id));
+  const remove = missing.filter((l) => !heldIds.has(l.id)).map((l) => l.id);
+
+  const removedAt = new Date();
+  for (const ids of chunk(remove)) {
+    await tx.collectionGame.updateMany({ where: { id: { in: ids } }, data: { removedAt } });
+  }
+  await tx.collection.update({
+    where: { id: collectionId },
+    data: {
+      heldRemovals: held.length ? JSON.stringify(held.map((l) => l.gameId)) : null,
+      tracksRemovals: tracked || held.length === 0,
+    },
+  });
+
+  return { removed: remove.length, held: held.length };
+}
+
+/**
+ * "I still own these": held games become hand-added links, which no sync marks.
+ * @returns how many were kept
+ */
+export async function keepHeldRemovals(gameIds: string[]): Promise<number> {
+  return prisma.$transaction(async (tx) => {
+    const primary = await tx.collection.findFirst({
+      where: { isPrimary: true },
+      select: { id: true, heldRemovals: true },
+    });
+    if (!primary) return 0;
+    const wanted = new Set(gameIds);
+    const held = parseHeldRemovals(primary.heldRemovals);
+    const kept = held.filter((id) => wanted.has(id));
+    for (const part of chunk(kept)) {
+      await tx.collectionGame.updateMany({
+        where: { collectionId: primary.id, gameId: { in: part }, addedBy: "sync", ...OWNED },
+        data: { addedBy: "manual" },
+      });
+    }
+    const rest = held.filter((id) => !wanted.has(id));
+    await tx.collection.update({
+      where: { id: primary.id },
+      data: {
+        heldRemovals: rest.length ? JSON.stringify(rest) : null,
+        ...(rest.length === 0 && { tracksRemovals: true }),
+      },
+    });
+    return kept.length;
+  }, IMPORT_TX_OPTIONS);
+}
+
+/** The primary collection's games waiting for an admin to confirm their removal */
+export async function getHeldRemovals(): Promise<{ id: string; name: string }[]> {
+  const primary = await prisma.collection.findFirst({
+    where: { isPrimary: true },
+    select: { id: true, heldRemovals: true },
+  });
+  const ids = parseHeldRemovals(primary?.heldRemovals);
+  if (!primary || ids.length === 0) return [];
+  const links = (
+    await Promise.all(
+      chunk(ids).map((part) =>
+        prisma.collectionGame.findMany({
+          where: { collectionId: primary.id, gameId: { in: part }, ...OWNED },
+          select: { game: { select: { id: true, name: true } } },
+        })
+      )
+    )
+  ).flat();
+  return links.map((l) => l.game).sort((a, b) => a.name.localeCompare(b.name));
 }
 
 // ============================================================================
@@ -164,16 +282,45 @@ function nextAttempt(failures: number, retryAfterMs = 0): Date {
 }
 
 // Shared by every bundle, so the rolling refresh can stay out of a sync's way
-const globalForSync = globalThis as unknown as { syncsRunning?: number };
+const globalForSync = globalThis as unknown as {
+  syncsRunning?: number;
+  syncQueue?: Map<string, Promise<unknown>>;
+  /** Syncs still waiting their turn, by what they would do */
+  syncWaiting?: Map<string, Promise<SyncResult>>;
+};
 
 export function isSyncRunning(): boolean {
   return !!globalForSync.syncsRunning;
 }
 
-export async function syncCollection(collectionId?: string): Promise<SyncResult> {
+/**
+ * One sync of a collection at a time: a slow, older answer from BGG must not be
+ * applied over a newer one.
+ * @param confirmRemovals game ids an admin agreed to mark previously owned
+ */
+export async function syncCollection(
+  collectionId?: string,
+  confirmRemovals: string[] = []
+): Promise<SyncResult> {
+  const queue = (globalForSync.syncQueue ??= new Map());
+  const waiting = (globalForSync.syncWaiting ??= new Map());
+  const key = collectionId ?? "primary";
   globalForSync.syncsRunning = (globalForSync.syncsRunning ?? 0) + 1;
+  // An identical sync that has not started yet will do for this caller too
+  const same = `${key}:${[...confirmRemovals].sort().join()}`;
+  let run = waiting.get(same);
+  if (!run) {
+    run = (queue.get(key) ?? Promise.resolve())
+      .catch(() => {})
+      .then(() => {
+        waiting.delete(same);
+        return runSync(collectionId, confirmRemovals);
+      });
+    waiting.set(same, run);
+    queue.set(key, run);
+  }
   try {
-    return await runSync(collectionId);
+    return await run;
   } finally {
     globalForSync.syncsRunning--;
   }
@@ -183,7 +330,10 @@ export async function syncCollection(collectionId?: string): Promise<SyncResult>
  * Sync a specific collection from BGG
  * @param collectionId - The collection ID to sync. If not provided, syncs the primary collection.
  */
-async function runSync(collectionId?: string): Promise<SyncResult> {
+async function runSync(
+  collectionId: string | undefined,
+  confirmRemovals: string[]
+): Promise<SyncResult> {
   // Get the collection to sync
   const collection = collectionId
     ? await prisma.collection.findUnique({ where: { id: collectionId } })
@@ -196,6 +346,9 @@ async function runSync(collectionId?: string): Promise<SyncResult> {
       created: 0,
       updated: 0,
       newGameIds: [],
+      added: 0,
+      removed: 0,
+      held: 0,
       error: "Collection not found",
     };
   }
@@ -207,6 +360,9 @@ async function runSync(collectionId?: string): Promise<SyncResult> {
       created: 0,
       updated: 0,
       newGameIds: [],
+      added: 0,
+      removed: 0,
+      held: 0,
       error: "No BGG username configured for this collection",
     };
   }
@@ -221,20 +377,32 @@ async function runSync(collectionId?: string): Promise<SyncResult> {
   try {
     // Use the BGG client to fetch collection
     const client = getBggClient();
-    const games = await client.getCollection(bggUsername);
+    const { games, complete } = await client.getCollection(bggUsername);
     console.log(`[Sync] Found ${games.length} games in collection`);
 
-    const { created, updated, newGameIds } = await prisma.$transaction(async (tx) => {
+    const result = await prisma.$transaction(async (tx) => {
       // The username may have been changed while BGG was answering
       const current = await tx.collection.findUnique({
         where: { id: collection.id },
-        select: { bggUsername: true },
+        select: { bggUsername: true, type: true, tracksRemovals: true },
       });
       if (!sameBggUsername(current?.bggUsername, bggUsername)) {
         throw new Error(USERNAME_CHANGED);
       }
-      return importCollectionGames(tx, collection.id, games);
+      const imported = await importCollectionGames(tx, collection.id, games);
+      const removals =
+        current?.type === "bgg_sync" && complete
+          ? await markRemovals(
+              tx,
+              collection.id,
+              games,
+              confirmRemovals,
+              current.tracksRemovals
+            )
+          : { removed: 0, held: 0 };
+      return { ...imported, ...removals };
     }, IMPORT_TX_OPTIONS);
+    const { created, updated, added, removed, held, newGameIds } = result;
 
     // Update collection's lastSyncedAt
     await prisma.collection.update({
@@ -251,7 +419,15 @@ async function runSync(collectionId?: string): Promise<SyncResult> {
       },
     });
 
-    console.log(`[Sync] Import complete: ${created} new games, ${updated} updated`);
+    console.log(`[Sync] Import complete: ${added} added, ${removed} removed, ${updated} updated`);
+    if (!complete) {
+      console.warn("[Sync] BGG's list was incomplete; nothing marked previously owned");
+    }
+    if (held > 0) {
+      console.warn(
+        `[Sync] BGG no longer lists ${held} game(s); not marked previously owned until an admin confirms in Settings`
+      );
+    }
 
     return {
       success: true,
@@ -259,6 +435,10 @@ async function runSync(collectionId?: string): Promise<SyncResult> {
       created,
       updated,
       newGameIds,
+      added,
+      removed,
+      held,
+      ...(!complete && { incomplete: true }),
     };
   } catch (error) {
     // If the username changed meanwhile, this attempt says nothing about the
@@ -275,6 +455,9 @@ async function runSync(collectionId?: string): Promise<SyncResult> {
         created: 0,
         updated: 0,
         newGameIds: [],
+        added: 0,
+        removed: 0,
+        held: 0,
         error: USERNAME_CHANGED,
       };
     }
@@ -309,6 +492,9 @@ async function runSync(collectionId?: string): Promise<SyncResult> {
       created: 0,
       updated: 0,
       newGameIds: [],
+      added: 0,
+      removed: 0,
+      held: 0,
       error: message,
       errorCode: error instanceof BggError ? error.code : undefined,
     };
@@ -343,7 +529,8 @@ export async function queueNewGames(gameIds: string[]): Promise<number> {
 
 export async function performSyncWithAutoScrape(
   collectionId?: string,
-  skipAutoScrape: boolean = false
+  skipAutoScrape: boolean = false,
+  confirmRemovals?: string[]
 ): Promise<SyncWithAutoScrapeResult> {
   // Get the collection to sync
   const collection = collectionId
@@ -357,6 +544,9 @@ export async function performSyncWithAutoScrape(
       created: 0,
       updated: 0,
       newGameIds: [],
+      added: 0,
+      removed: 0,
+      held: 0,
       autoScraped: 0,
       autoScrapeFailed: 0,
       error: "Collection not found",
@@ -364,7 +554,7 @@ export async function performSyncWithAutoScrape(
   }
 
   // Run the sync
-  const result = await syncCollection(collection.id);
+  const result = await syncCollection(collection.id, confirmRemovals);
 
   // Count of games queued for auto-scrape
   let autoScraped = 0;

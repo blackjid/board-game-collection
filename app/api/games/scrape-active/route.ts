@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
+import { OWNED } from "@/lib/ownership";
 import { denyUnlessAdmin } from "@/lib/api-auth";
 import { enqueueScrapeMany, getQueueStatus } from "@/lib/scrape-queue";
 
@@ -19,6 +20,7 @@ export async function POST() {
       },
     },
     distinct: ["gameId"],
+    where: OWNED,
   });
 
   const activeGames = collectionGames.map((cg) => cg.game);

@@ -194,7 +194,7 @@ describe("lib/bgg/xmlapi2-client", () => {
 
       vi.mocked(global.fetch).mockResolvedValue(createMockResponse(200, xmlResponse));
 
-      const result = await client.getCollection("testuser");
+      const { games: result } = await client.getCollection("testuser");
 
       expect(global.fetch).toHaveBeenCalledWith(
         expect.stringContaining("collection?username=testuser&own=1"),
@@ -214,7 +214,7 @@ describe("lib/bgg/xmlapi2-client", () => {
 
       vi.mocked(global.fetch).mockResolvedValue(createMockResponse(200, xmlResponse));
 
-      const result = await client.getCollection("emptyuser");
+      const { games: result } = await client.getCollection("emptyuser");
 
       expect(result).toEqual([]);
     });

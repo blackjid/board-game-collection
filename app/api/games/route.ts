@@ -8,6 +8,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { getVisibility } from "@/lib/visibility";
 import { apiRoute, check, isText, readJson } from "@/lib/api-route";
 import { isBggId } from "@/lib/game-id";
+import { OWNED } from "@/lib/ownership";
 
 export async function GET(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams;
@@ -24,7 +25,7 @@ export async function GET(request: NextRequest) {
   // Get all games in the primary collection
   const primaryCollectionGames = primaryCollectionId
     ? await prisma.collectionGame.findMany({
-        where: { collectionId: primaryCollectionId },
+        where: { collectionId: primaryCollectionId, ...OWNED },
         select: { gameId: true },
       })
     : [];
@@ -45,7 +46,7 @@ export async function GET(request: NextRequest) {
     // SQLite's parameter limit
     games = await prisma.game.findMany({
       where: {
-        collections: { some: { collectionId: primaryCollectionId } },
+        collections: { some: { collectionId: primaryCollectionId, ...OWNED } },
         ...(scrapedOnly ? { lastScraped: { not: null } } : {}),
       },
       orderBy: { name: "asc" },
@@ -56,7 +57,7 @@ export async function GET(request: NextRequest) {
       where.lastScraped = { not: null };
     }
     if (visibility) {
-      where.id = { in: [...visibility.gameIds] };
+      where.id = { in: [...visibility.ownedIds] };
     }
     games = await prisma.game.findMany({
       where,
@@ -88,7 +89,7 @@ export async function GET(request: NextRequest) {
   // Build a map of gameId -> array of base games it expands
   const expandsGamesMap = new Map<string, typeof expandsRelations[number]["toGame"][]>();
   for (const relation of expandsRelations) {
-    if (visibility && !visibility.gameIds.has(relation.toGame.id)) continue;
+    if (visibility && !visibility.ownedIds.has(relation.toGame.id)) continue;
     if (!expandsGamesMap.has(relation.fromGameId)) {
       expandsGamesMap.set(relation.fromGameId, []);
     }
@@ -103,7 +104,7 @@ export async function GET(request: NextRequest) {
       id: bg.id,
       name: bg.name,
       thumbnail: bg.selectedThumbnail || bg.thumbnail || bg.image,
-      inCollection: visibility ? true : primaryGameIds.has(bg.id),
+      inCollection: visibility ? visibility.ownedIds.has(bg.id) : primaryGameIds.has(bg.id),
     }));
 
     return {

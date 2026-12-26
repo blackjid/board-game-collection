@@ -7,6 +7,7 @@
  */
 
 import prisma from "./prisma";
+import { OWNED } from "./ownership";
 import { isBggConfigured } from "./bgg/client";
 import { BggError } from "./bgg/errors";
 import { isQueueBusy } from "./scrape-queue";
@@ -45,7 +46,7 @@ export async function refreshStaleGames(): Promise<number> {
   const games = await prisma.game.findMany({
     where: {
       lastScraped: { lt: new Date(Date.now() - days * DAY_MS) },
-      collections: { some: {} },
+      collections: { some: OWNED },
       id: { notIn: [...setAside.keys()] },
     },
     orderBy: { lastScraped: "asc" },

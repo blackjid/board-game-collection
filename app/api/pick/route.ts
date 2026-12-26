@@ -6,6 +6,7 @@ import { getVisibility } from "@/lib/visibility";
 import { homeGamesWhere } from "@/lib/games";
 import { playerCounts, type PlayerCounts } from "@/lib/player-count";
 import { withLastPlayed } from "@/lib/play-summary";
+import { OWNED } from "@/lib/ownership";
 
 interface GameData {
   id: string;
@@ -139,6 +140,7 @@ export async function GET() {
       game: true,
     },
     where: {
+      ...OWNED,
       game: {
         lastScraped: { not: null },
       },
@@ -150,7 +152,7 @@ export async function GET() {
   const user = await getCurrentUser();
   const visibility = await getVisibility(user);
   for (const cg of collectionGames) {
-    if (visibility && !visibility.gameIds.has(cg.game.id)) continue;
+    if (visibility && !visibility.ownedIds.has(cg.game.id)) continue;
     if (!gameMap.has(cg.game.id)) {
       gameMap.set(cg.game.id, cg.game);
     }

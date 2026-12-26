@@ -121,6 +121,7 @@ describe("lib/games", () => {
         },
         where: {
           collectionId: "col-1",
+          removedAt: null,
           game: {
             lastScraped: { not: null },
           },
@@ -326,8 +327,10 @@ describe("lib/games", () => {
       vi.mocked(prisma.game.count).mockResolvedValue(100);
       vi.mocked(prisma.collection.findFirst).mockResolvedValue(dbCollection({ id: "col-1", isPrimary: true }));
       vi.mocked(prisma.collectionGame.findMany).mockResolvedValue([
-        dbCollectionGame({ collectionId: "col-1", addedBy: "sync" }),
-        dbCollectionGame({ id: "cg-2", collectionId: "col-1", gameId: "2", addedBy: "sync" }),
+        dbCollectionGame({ collectionId: "col-1",
+          removedAt: null, addedBy: "sync" }),
+        dbCollectionGame({ id: "cg-2", collectionId: "col-1",
+          removedAt: null, gameId: "2", addedBy: "sync" }),
       ]);
 
       const result = await getGameCount();
@@ -336,7 +339,8 @@ describe("lib/games", () => {
       expect(result.active).toBe(2);
       expect(prisma.collectionGame.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { collectionId: "col-1", game: { lastScraped: { not: null } } },
+          where: { collectionId: "col-1",
+          removedAt: null, game: { lastScraped: { not: null } } },
         })
       );
     });
@@ -568,6 +572,7 @@ describe("lib/games", () => {
         },
         include: {
           games: {
+            where: { removedAt: null },
             select: { gameId: true },
           },
         },

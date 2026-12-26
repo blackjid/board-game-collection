@@ -18,7 +18,10 @@ interface ViewableCollection {
 
 export interface Visibility {
   collectionIds: Set<string>;
+  /** Games whose page may be opened, previously owned ones included */
   gameIds: Set<string>;
+  /** Games that may be listed or counted as in a collection */
+  ownedIds: Set<string>;
 }
 
 /** Constant-time share token check */
@@ -101,9 +104,10 @@ export async function getVisibility(
 
   const memberships = await prisma.collectionGame.findMany({
     where: { collectionId: { in: [...collectionIds] } },
-    select: { gameId: true },
+    select: { gameId: true, removedAt: true },
   });
   const gameIds = new Set(memberships.map((m) => m.gameId));
+  const ownedIds = new Set(memberships.filter((m) => !m.removedAt).map((m) => m.gameId));
 
   // Automatic collections have no stored games: compute them
   for (const collection of viewable) {
@@ -112,9 +116,12 @@ export async function getVisibility(
         collection.autoRuleType,
         collection.autoRuleConfig
       );
-      games.forEach((game) => gameIds.add(game.id));
+      games.forEach((game) => {
+        gameIds.add(game.id);
+        ownedIds.add(game.id);
+      });
     }
   }
 
-  return { collectionIds, gameIds };
+  return { collectionIds, gameIds, ownedIds };
 }
