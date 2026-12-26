@@ -216,7 +216,7 @@ async function populateGameRelationships(
  * The set the home page lists: scraped games of the primary collection. The
  * home header and sidebar count the same set. Null without a primary collection.
  */
-async function homeGamesWhere(): Promise<Prisma.CollectionGameWhereInput | null> {
+export async function homeGamesWhere(): Promise<Prisma.CollectionGameWhereInput | null> {
   const primary = await prisma.collection.findFirst({
     where: { isPrimary: true },
     select: { id: true },

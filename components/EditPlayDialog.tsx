@@ -114,6 +114,11 @@ export function EditPlayDialog({
       setError("Please add at least one player");
       return;
     }
+    // Without one the server would take "now", which in UTC can be another day
+    if (!playedAt) {
+      setError("Please choose a date");
+      return;
+    }
 
     setSaving(true);
     setError(null);
@@ -121,7 +126,7 @@ export function EditPlayDialog({
       await apiFetch(`/api/plays/${play.id}`, {
         method: "PATCH",
         body: {
-          playedAt: playedAt ? new Date(playedAt + "T12:00:00").toISOString() : undefined,
+          playedAt: new Date(playedAt + "T12:00:00").toISOString(),
           location: location.trim() || null,
           savedLocationId: savedLocationId,
           duration: duration ? parseInt(duration, 10) : null,
@@ -260,7 +265,7 @@ export function EditPlayDialog({
               type="date"
               value={playedAt}
               onChange={(e) => setPlayedAt(e.target.value)}
-              max={new Date().toISOString().split("T")[0]}
+              max={new Date().toLocaleDateString("en-CA")} // YYYY-MM-DD, local
             />
           </div>
 

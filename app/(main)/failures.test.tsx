@@ -11,8 +11,9 @@ import { gameData } from "@/test/factories";
 import { failure, response, stubBrowser, stubFetch } from "@/test/http";
 import type { GamePlayData } from "@/types/play";
 
+const { refresh } = vi.hoisted(() => ({ refresh: vi.fn() }));
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
+  useRouter: () => ({ refresh, push: vi.fn() }),
   useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { error: vi.fn() }) }));
@@ -41,7 +42,62 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
+const deleteFirstPlay = (container: HTMLElement) => {
+  // Icon-only button on the play card
+  fireEvent.click(container.querySelector("svg.lucide-trash-2")!.closest("button")!);
+  fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+};
+
 describe("deleting a play", () => {
+  it.each([
+    ["plays page", <PlaysClient key="p" plays={page(play)} games={[]} currentUser={user} />],
+    [
+      "game page",
+      <GameDetailClient
+        key="g"
+        game={gameData({ id: "g", name: "Azul" })}
+        currentUser={user}
+        lists={[]}
+        plays={page(play)}
+      />,
+    ],
+  ])("on the %s refreshes the server data", async (_name, element) => {
+    stubFetch({ "DELETE /api/plays/play1": response({}) });
+    const { container } = render(<SidebarProvider>{element}</SidebarProvider>);
+
+    deleteFirstPlay(container);
+
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+  });
+
+  it("keeps the loaded pages when the refresh arrives", async () => {
+    const named = (id: string, name: string) => ({ ...play, id, game: { ...play.game!, name } });
+    const [one, two, three] = [play, named("play2", "Second"), named("play3", "Third")];
+    stubFetch({
+      "DELETE /api/plays/play1": response({}),
+      "GET /api/plays": response({ plays: [three], nextCursor: null, total: 3 }),
+    });
+    const client = (plays: Parameters<typeof PlaysClient>[0]["plays"]) => (
+      <SidebarProvider>
+        <PlaysClient plays={plays} games={[]} currentUser={user} />
+      </SidebarProvider>
+    );
+    const { container, rerender } = render(
+      client({ items: [one, two], nextCursor: "c", total: 3 })
+    );
+    fireEvent.click(screen.getByRole("button", { name: /load more/i }));
+    await screen.findByText("Third");
+
+    deleteFirstPlay(container);
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+    // What the server sends then: its first page only
+    rerender(client({ items: [two], nextCursor: "c", total: 2 }));
+
+    await waitFor(() => expect(screen.queryByText("Azul")).not.toBeInTheDocument());
+    expect(screen.getByText("Second")).toBeInTheDocument();
+    expect(await screen.findByText("Third")).toBeInTheDocument();
+  });
+
   it.each([
     ["plays page", <PlaysClient key="p" plays={page(play)} games={[]} currentUser={user} />],
     [

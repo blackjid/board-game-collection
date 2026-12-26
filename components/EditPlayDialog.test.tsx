@@ -302,4 +302,14 @@ describe("EditPlayDialog", () => {
     // The dialog stays open
     expect(onOpenChange).not.toHaveBeenCalled();
   });
+
+  it("should not save without a date", async () => {
+    render(<EditPlayDialog open={true} onOpenChange={vi.fn()} play={mockPlay} />);
+
+    fireEvent.change(screen.getByLabelText("Date"), { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: /save changes/i }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Please choose a date");
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
 });

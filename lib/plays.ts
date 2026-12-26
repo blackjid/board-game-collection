@@ -2,6 +2,7 @@ import prisma from "./prisma";
 import { decodeCursor, encodeCursor } from "./cursor";
 import { PlayError } from "./play-error";
 import { playerNameKey } from "./player-name";
+import { getPlayerLabels } from "./player-labels";
 import type {
   GamePlayData,
   GamePlayPage,
@@ -242,7 +243,16 @@ export async function listGamePlays(filters?: {
     take: filters?.limit || 100,
   });
 
-  return plays.map(transformGamePlay);
+  const items = plays.map(transformGamePlay);
+  const tracked = items.flatMap((play) => play.players).filter((p) => p.playerId);
+  if (tracked.length > 0) {
+    const labels = await getPlayerLabels();
+    for (const player of tracked) {
+      const label = labels.get(player.playerId!);
+      if (label && label !== player.name) player.label = label;
+    }
+  }
+  return items;
 }
 
 /**
