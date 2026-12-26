@@ -19,6 +19,7 @@ vi.mock("@/lib/prisma", () => ({
 
 import { POST, DELETE } from "./route";
 import prisma from "@/lib/prisma";
+import { dbCollection } from "@/test/factories";
 
 describe("Share Route", () => {
   beforeEach(() => {
@@ -31,33 +32,13 @@ describe("Share Route", () => {
 
   describe("POST /api/collections/[id]/share", () => {
     it("should generate a share token for existing collection", async () => {
-      const existingCollection = {
-        id: "collection-1",
-        name: "My Collection",
-        slug: "my-collection",
-        description: null,
-        type: "manual",
-        isPrimary: false,
-        isPublic: false,
-        shareToken: null,
-        bggUsername: null,
-        syncSchedule: "manual",
-        autoScrapeNewGames: false,
-        autoRuleType: null,
-        autoRuleConfig: null,
-        lastSyncedAt: null,
-        lastAttemptAt: null,
-        syncFailureCount: 0,
-        nextAttemptAt: null,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      };
+      const existingCollection = dbCollection({ name: "My Collection", slug: "my-collection" });
 
-      vi.mocked(prisma.collection.findUnique).mockResolvedValue(existingCollection as any);
-      vi.mocked(prisma.collection.update).mockImplementation(async ({ data }) => ({
+      vi.mocked(prisma.collection.findUnique).mockResolvedValue(existingCollection);
+      vi.mocked(prisma.collection.update).mockImplementation((async ({ data }: { data: { shareToken: string } }) => ({
         ...existingCollection,
-        shareToken: data.shareToken as string,
-      }) as any);
+        shareToken: data.shareToken,
+      })) as unknown as typeof prisma.collection.update);
 
       const request = new NextRequest("http://localhost/api/collections/collection-1/share", {
         method: "POST",
@@ -85,33 +66,13 @@ describe("Share Route", () => {
     });
 
     it("should regenerate share token for collection that already has one", async () => {
-      const existingCollection = {
-        id: "collection-1",
-        name: "My Collection",
-        slug: "my-collection",
-        description: null,
-        type: "manual",
-        isPrimary: false,
-        isPublic: false,
-        shareToken: "old-token",
-        bggUsername: null,
-        syncSchedule: "manual",
-        autoScrapeNewGames: false,
-        autoRuleType: null,
-        autoRuleConfig: null,
-        lastSyncedAt: null,
-        lastAttemptAt: null,
-        syncFailureCount: 0,
-        nextAttemptAt: null,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      };
+      const existingCollection = dbCollection({ name: "My Collection", slug: "my-collection", shareToken: "old-token" });
 
-      vi.mocked(prisma.collection.findUnique).mockResolvedValue(existingCollection as any);
-      vi.mocked(prisma.collection.update).mockImplementation(async ({ data }) => ({
+      vi.mocked(prisma.collection.findUnique).mockResolvedValue(existingCollection);
+      vi.mocked(prisma.collection.update).mockImplementation((async ({ data }: { data: { shareToken: string } }) => ({
         ...existingCollection,
-        shareToken: data.shareToken as string,
-      }) as any);
+        shareToken: data.shareToken,
+      })) as unknown as typeof prisma.collection.update);
 
       const request = new NextRequest("http://localhost/api/collections/collection-1/share", {
         method: "POST",
@@ -168,27 +129,7 @@ describe("Share Route", () => {
 
   describe("DELETE /api/collections/[id]/share", () => {
     it("should remove share token from collection", async () => {
-      const existingCollection = {
-        id: "collection-1",
-        name: "My Collection",
-        slug: "my-collection",
-        description: null,
-        type: "manual",
-        isPrimary: false,
-        isPublic: false,
-        shareToken: "existing-token",
-        bggUsername: null,
-        syncSchedule: "manual",
-        autoScrapeNewGames: false,
-        autoRuleType: null,
-        autoRuleConfig: null,
-        lastSyncedAt: null,
-        lastAttemptAt: null,
-        syncFailureCount: 0,
-        nextAttemptAt: null,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      };
+      const existingCollection = dbCollection({ name: "My Collection", slug: "my-collection", shareToken: "existing-token" });
 
       vi.mocked(prisma.collection.findUnique).mockResolvedValue(existingCollection);
       vi.mocked(prisma.collection.update).mockResolvedValue({
@@ -216,27 +157,7 @@ describe("Share Route", () => {
     });
 
     it("should succeed even if collection has no share token", async () => {
-      const existingCollection = {
-        id: "collection-1",
-        name: "My Collection",
-        slug: "my-collection",
-        description: null,
-        type: "manual",
-        isPrimary: false,
-        isPublic: false,
-        shareToken: null,
-        bggUsername: null,
-        syncSchedule: "manual",
-        autoScrapeNewGames: false,
-        autoRuleType: null,
-        autoRuleConfig: null,
-        lastSyncedAt: null,
-        lastAttemptAt: null,
-        syncFailureCount: 0,
-        nextAttemptAt: null,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      };
+      const existingCollection = dbCollection({ name: "My Collection", slug: "my-collection" });
 
       vi.mocked(prisma.collection.findUnique).mockResolvedValue(existingCollection);
       vi.mocked(prisma.collection.update).mockResolvedValue(existingCollection);

@@ -93,6 +93,9 @@ npm run test:coverage # With coverage
 
 # Linting
 npm run lint
+
+# Type checking (generates route types, then tsc)
+npm run typecheck
 ```
 
 ---
@@ -553,6 +556,16 @@ describe("module", () => {
     });
   });
 });
+```
+
+### Shared Fixtures
+
+Build database rows and `GameData` with the factories in `test/factories.ts` (`dbGame`, `gameData`, `dbCollection`, `dbCollectionGame`, `scrapeJob`, `queueStatus`) and pass only the fields the test cares about. A new model field then changes one file.
+
+```tsx
+import { dbGame } from "@/test/factories";
+
+vi.mocked(prisma.game.findUnique).mockResolvedValue(dbGame({ id: "123", name: "Wingspan" }));
 ```
 
 ### Component Testing
@@ -1104,19 +1117,22 @@ npm run test:run -- path/to/file.test.ts
 
 ### 3. Check for TypeScript Errors
 
-If the linter doesn't catch type issues, run a type check:
+The linter and tests don't type check, so **always run**:
 
 ```bash
-npx tsc --noEmit
+npm run typecheck
 ```
+
+CI runs it, and `next build` fails on type errors (tests included). Don't silence errors with `any`, `@ts-ignore` or `ignoreBuildErrors`.
 
 ### Workflow Summary
 
 Before committing any code changes:
 1. ✅ Run `npm run lint` - fix all errors
 2. ✅ Run `npm run test:run` - ensure all tests pass
-3. ✅ Fix any linter warnings if reasonable
-4. ✅ Commit with a descriptive message
+3. ✅ Run `npm run typecheck` - fix all errors
+4. ✅ Fix any linter warnings if reasonable
+5. ✅ Commit with a descriptive message
 
 ---
 

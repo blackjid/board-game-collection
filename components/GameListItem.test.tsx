@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { GameListItem } from "./GameListItem";
 import type { GameData } from "@/lib/games";
+import { gameData } from "@/test/factories";
 
 // Mock next/link
 vi.mock("next/link", () => ({
@@ -11,13 +12,12 @@ vi.mock("next/link", () => ({
 }));
 
 describe("GameListItem", () => {
-  const mockGame: GameData = {
+  const mockGame: GameData = gameData({
     id: "123",
     name: "Wingspan",
     yearPublished: 2019,
     image: "https://example.com/wingspan.jpg",
     thumbnail: "https://example.com/thumb.jpg",
-    selectedThumbnail: null,
     description: "A beautiful bird-themed engine building game about attracting birds.",
     minPlayers: 1,
     maxPlayers: 5,
@@ -27,15 +27,8 @@ describe("GameListItem", () => {
     minAge: 10,
     categories: ["Card Game", "Animals", "Economic"],
     mechanics: ["Hand Management", "Engine Building"],
-    isExpansion: false,
-    availableImages: [],
-    componentImages: [],
     lastScraped: "2024-01-01T00:00:00Z",
-    expandsGames: [],
-    requiredGames: [],
-    expansions: [],
-    requiredBy: [],
-  };
+  });
 
   it("should render game name", () => {
     render(<GameListItem game={mockGame} />);

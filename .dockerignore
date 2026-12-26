@@ -22,6 +22,7 @@ out
 *.spec.tsx
 vitest.config.ts
 vitest.setup.ts
+test
 coverage
 
 # Development files

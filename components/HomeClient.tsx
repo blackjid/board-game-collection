@@ -83,6 +83,7 @@ import { EditContributorDialog } from "@/components/EditContributorDialog";
 import { BulkEditContributorDialog } from "@/components/BulkEditContributorDialog";
 import type { Contributor } from "@/components/ContributorSelector";
 import type { GameData, GameGroup } from "@/lib/games";
+import type { QueueStatus } from "@/lib/scrape-queue";
 import { groupGamesByBaseGame } from "@/lib/games";
 import { saveUIPreference } from "@/lib/cookies";
 import { useShareToken } from "@/components/ShareTokenProvider";
@@ -116,25 +117,6 @@ interface CollectionSummary {
   name: string;
   type: string;
   gameCount: number;
-}
-
-interface ScrapeJob {
-  id: string;
-  gameId: string;
-  gameName: string;
-  status: "pending" | "processing" | "completed" | "failed" | "cancelled";
-  error?: string;
-}
-
-interface QueueStatus {
-  isProcessing: boolean;
-  isStopping: boolean;
-  currentJob: ScrapeJob | null;
-  pendingCount: number;
-  completedCount: number;
-  failedCount: number;
-  cancelledCount: number;
-  recentJobs: ScrapeJob[];
 }
 
 interface HomeClientProps {
@@ -1597,7 +1579,7 @@ export function HomeClient({
             listId={selectedCollection.id}
             listName={selectedCollection.name}
             existingGameIds={existingGameIds}
-            showContributor={isViewingList}
+            showContributor={!!isViewingList}
             onGamesAdded={() => router.refresh()}
           />
         </>

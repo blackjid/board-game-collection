@@ -41,6 +41,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import type { QueueStatus } from "@/lib/scrape-queue";
 
 // True when saving would switch from one BGG account to another
 function changesAccount(current: string | null | undefined, next: string) {
@@ -69,25 +70,6 @@ interface Settings {
   syncSchedule: string;
   autoScrapeNewGames: boolean;
   lastScheduledSync: string | null;
-}
-
-interface ScrapeJob {
-  id: string;
-  gameId: string;
-  gameName: string;
-  status: "pending" | "processing" | "completed" | "failed" | "cancelled";
-  error?: string;
-}
-
-interface QueueStatus {
-  isProcessing: boolean;
-  isStopping: boolean;
-  currentJob: ScrapeJob | null;
-  pendingCount: number;
-  completedCount: number;
-  failedCount: number;
-  cancelledCount: number;
-  recentJobs: ScrapeJob[];
 }
 
 export function CollectionSection() {

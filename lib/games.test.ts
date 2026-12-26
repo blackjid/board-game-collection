@@ -14,6 +14,7 @@ import {
   groupGamesByBaseGame,
 } from "./games";
 import type { GameData } from "./games";
+import { dbCollection, dbCollectionGame, dbGame, gameData } from "@/test/factories";
 
 // Mock Prisma
 vi.mock("@/lib/prisma", () => ({
@@ -47,13 +48,12 @@ describe("lib/games", () => {
     vi.mocked(prisma.gameRelationship.findMany).mockResolvedValue([]);
   });
 
-  const mockDbGame = {
+  const mockDbGame = dbGame({
     id: "123",
     name: "Wingspan",
     yearPublished: 2019,
     image: "https://example.com/wingspan.jpg",
     thumbnail: "https://example.com/wingspan-thumb.jpg",
-    selectedThumbnail: null,
     description: "A bird-themed game",
     minPlayers: 1,
     maxPlayers: 5,
@@ -63,35 +63,21 @@ describe("lib/games", () => {
     minAge: 10,
     categories: '["Card Game", "Animals"]',
     mechanics: '["Hand Management", "Engine Building"]',
-    isExpansion: false,
     lastScraped: new Date(),
     availableImages: '["img1.jpg", "img2.jpg"]',
     componentImages: '["comp1.jpg"]',
-    createdAt: new Date(),
-    updatedAt: new Date(),
-  };
+  });
 
-  const mockCollection = {
+  const mockCollection = dbCollection({
     id: "col-1",
     name: "Primary Collection",
     slug: "primary-collection",
     type: "bgg_sync",
     isPrimary: true,
-    isPublic: false,
-    shareToken: null,
     bggUsername: "testuser",
     syncSchedule: "daily",
     autoScrapeNewGames: true,
-    autoRuleType: null,
-    autoRuleConfig: null,
-    lastSyncedAt: null,
-    lastAttemptAt: null,
-    syncFailureCount: 0,
-    nextAttemptAt: null,
-    description: null,
-    createdAt: new Date(),
-    updatedAt: new Date(),
-  };
+  });
 
   // ============================================================================
   // getActiveGames
@@ -100,37 +86,20 @@ describe("lib/games", () => {
   describe("getActiveGames", () => {
     it("should return games from primary collection only", async () => {
       const mockCollectionGame = {
-        id: "cg-1",
-        collectionId: "col-1",
-        gameId: "123",
-        addedBy: "sync",
-        addedAt: new Date(),
+        ...dbCollectionGame({ collectionId: "col-1", gameId: "123", addedBy: "sync" }),
         game: mockDbGame,
         collection: { id: "col-1", name: "Primary", type: "bgg_sync" },
       };
 
       // Mock primary collection lookup
-      vi.mocked(prisma.collection.findFirst).mockResolvedValue({
+      vi.mocked(prisma.collection.findFirst).mockResolvedValue(dbCollection({
         id: "col-1",
         name: "Primary Collection",
         slug: "primary-collection",
-        description: null,
         type: "bgg_sync",
         isPrimary: true,
-        isPublic: false,
-        shareToken: null,
         bggUsername: "testuser",
-        syncSchedule: "manual",
-        autoScrapeNewGames: false,
-        autoRuleType: null,
-        autoRuleConfig: null,
-        lastSyncedAt: null,
-        lastAttemptAt: null,
-        syncFailureCount: 0,
-        nextAttemptAt: null,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      });
+      }));
 
       vi.mocked(prisma.collectionGame.findMany).mockResolvedValue([mockCollectionGame]);
 
@@ -173,36 +142,19 @@ describe("lib/games", () => {
 
     it("should parse JSON fields correctly", async () => {
       const mockCollectionGame = {
-        id: "cg-1",
-        collectionId: "col-1",
-        gameId: "123",
-        addedBy: "sync",
-        addedAt: new Date(),
+        ...dbCollectionGame({ collectionId: "col-1", gameId: "123", addedBy: "sync" }),
         game: mockDbGame,
         collection: { id: "col-1", name: "Primary", type: "bgg_sync" },
       };
 
-      vi.mocked(prisma.collection.findFirst).mockResolvedValue({
+      vi.mocked(prisma.collection.findFirst).mockResolvedValue(dbCollection({
         id: "col-1",
         name: "Primary Collection",
         slug: "primary-collection",
-        description: null,
         type: "bgg_sync",
         isPrimary: true,
-        isPublic: false,
-        shareToken: null,
         bggUsername: "testuser",
-        syncSchedule: "manual",
-        autoScrapeNewGames: false,
-        autoRuleType: null,
-        autoRuleConfig: null,
-        lastSyncedAt: null,
-        lastAttemptAt: null,
-        syncFailureCount: 0,
-        nextAttemptAt: null,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      });
+      }));
 
       vi.mocked(prisma.collectionGame.findMany).mockResolvedValue([mockCollectionGame]);
 
@@ -223,36 +175,19 @@ describe("lib/games", () => {
         componentImages: null,
       };
       const mockCollectionGame = {
-        id: "cg-1",
-        collectionId: "col-1",
-        gameId: "123",
-        addedBy: "sync",
-        addedAt: new Date(),
+        ...dbCollectionGame({ collectionId: "col-1", gameId: "123", addedBy: "sync" }),
         game: gameWithNulls,
         collection: { id: "col-1", name: "Primary", type: "bgg_sync" },
       };
 
-      vi.mocked(prisma.collection.findFirst).mockResolvedValue({
+      vi.mocked(prisma.collection.findFirst).mockResolvedValue(dbCollection({
         id: "col-1",
         name: "Primary Collection",
         slug: "primary-collection",
-        description: null,
         type: "bgg_sync",
         isPrimary: true,
-        isPublic: false,
-        shareToken: null,
         bggUsername: "testuser",
-        syncSchedule: "manual",
-        autoScrapeNewGames: false,
-        autoRuleType: null,
-        autoRuleConfig: null,
-        lastSyncedAt: null,
-        lastAttemptAt: null,
-        syncFailureCount: 0,
-        nextAttemptAt: null,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      });
+      }));
 
       vi.mocked(prisma.collectionGame.findMany).mockResolvedValue([mockCollectionGame]);
 
@@ -269,36 +204,19 @@ describe("lib/games", () => {
       // a game could theoretically be in multiple collections (primary + lists).
       // The collections array shows ALL collections the game is in.
       const mockCollectionGame = {
-        id: "cg-1",
-        collectionId: "col-1",
-        gameId: "123",
-        addedBy: "sync",
-        addedAt: new Date(),
+        ...dbCollectionGame({ collectionId: "col-1", gameId: "123", addedBy: "sync" }),
         game: mockDbGame,
         collection: { id: "col-1", name: "Primary", type: "bgg_sync" },
       };
 
-      vi.mocked(prisma.collection.findFirst).mockResolvedValue({
+      vi.mocked(prisma.collection.findFirst).mockResolvedValue(dbCollection({
         id: "col-1",
         name: "Primary Collection",
         slug: "primary-collection",
-        description: null,
         type: "bgg_sync",
         isPrimary: true,
-        isPublic: false,
-        shareToken: null,
         bggUsername: "testuser",
-        syncSchedule: "manual",
-        autoScrapeNewGames: false,
-        autoRuleType: null,
-        autoRuleConfig: null,
-        lastSyncedAt: null,
-        lastAttemptAt: null,
-        syncFailureCount: 0,
-        nextAttemptAt: null,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      });
+      }));
 
       vi.mocked(prisma.collectionGame.findMany).mockResolvedValue([mockCollectionGame]);
 
@@ -310,27 +228,14 @@ describe("lib/games", () => {
     });
 
     it("should return empty array when no games in primary collection", async () => {
-      vi.mocked(prisma.collection.findFirst).mockResolvedValue({
+      vi.mocked(prisma.collection.findFirst).mockResolvedValue(dbCollection({
         id: "col-1",
         name: "Primary Collection",
         slug: "primary-collection",
-        description: null,
         type: "bgg_sync",
         isPrimary: true,
-        isPublic: false,
-        shareToken: null,
         bggUsername: "testuser",
-        syncSchedule: "manual",
-        autoScrapeNewGames: false,
-        autoRuleType: null,
-        autoRuleConfig: null,
-        lastSyncedAt: null,
-        lastAttemptAt: null,
-        syncFailureCount: 0,
-        nextAttemptAt: null,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      });
+      }));
 
       vi.mocked(prisma.collectionGame.findMany).mockResolvedValue([]);
 
@@ -420,8 +325,8 @@ describe("lib/games", () => {
     it("should return total and active counts", async () => {
       vi.mocked(prisma.game.count).mockResolvedValue(100);
       vi.mocked(prisma.collectionGame.findMany).mockResolvedValue([
-        { id: "cg-1", collectionId: "col-1", gameId: "1", addedBy: "sync", addedAt: new Date() },
-        { id: "cg-2", collectionId: "col-1", gameId: "2", addedBy: "sync", addedAt: new Date() },
+        dbCollectionGame({ collectionId: "col-1", addedBy: "sync" }),
+        dbCollectionGame({ id: "cg-2", collectionId: "col-1", gameId: "2", addedBy: "sync" }),
       ]);
 
       const result = await getGameCount();
@@ -446,109 +351,36 @@ describe("lib/games", () => {
 
   describe("getDisplayImage", () => {
     it("should prefer selectedThumbnail", () => {
-      const game: GameData = {
-        id: "1",
+      const game: GameData = gameData({
         name: "Test",
         yearPublished: 2020,
         image: "image.jpg",
         thumbnail: "thumb.jpg",
         selectedThumbnail: "selected.jpg",
-        description: null,
-        minPlayers: null,
-        maxPlayers: null,
-        minPlaytime: null,
-        maxPlaytime: null,
-        rating: null,
-        minAge: null,
-        categories: [],
-        mechanics: [],
-        isExpansion: false,
-    baseGameId: null,
-        availableImages: [],
-        componentImages: [],
-        lastScraped: null,
-      };
+      });
 
       expect(getDisplayImage(game)).toBe("selected.jpg");
     });
 
     it("should fall back to image when no selectedThumbnail", () => {
-      const game: GameData = {
-        id: "1",
+      const game: GameData = gameData({
         name: "Test",
         yearPublished: 2020,
         image: "image.jpg",
         thumbnail: "thumb.jpg",
-        selectedThumbnail: null,
-        description: null,
-        minPlayers: null,
-        maxPlayers: null,
-        minPlaytime: null,
-        maxPlaytime: null,
-        rating: null,
-        minAge: null,
-        categories: [],
-        mechanics: [],
-        isExpansion: false,
-    baseGameId: null,
-        availableImages: [],
-        componentImages: [],
-        lastScraped: null,
-      };
+      });
 
       expect(getDisplayImage(game)).toBe("image.jpg");
     });
 
     it("should fall back to thumbnail when no image", () => {
-      const game: GameData = {
-        id: "1",
-        name: "Test",
-        yearPublished: 2020,
-        image: null,
-        thumbnail: "thumb.jpg",
-        selectedThumbnail: null,
-        description: null,
-        minPlayers: null,
-        maxPlayers: null,
-        minPlaytime: null,
-        maxPlaytime: null,
-        rating: null,
-        minAge: null,
-        categories: [],
-        mechanics: [],
-        isExpansion: false,
-    baseGameId: null,
-        availableImages: [],
-        componentImages: [],
-        lastScraped: null,
-      };
+      const game: GameData = gameData({ name: "Test", yearPublished: 2020, thumbnail: "thumb.jpg" });
 
       expect(getDisplayImage(game)).toBe("thumb.jpg");
     });
 
     it("should return null when no images available", () => {
-      const game: GameData = {
-        id: "1",
-        name: "Test",
-        yearPublished: 2020,
-        image: null,
-        thumbnail: null,
-        selectedThumbnail: null,
-        description: null,
-        minPlayers: null,
-        maxPlayers: null,
-        minPlaytime: null,
-        maxPlaytime: null,
-        rating: null,
-        minAge: null,
-        categories: [],
-        mechanics: [],
-        isExpansion: false,
-    baseGameId: null,
-        availableImages: [],
-        componentImages: [],
-        lastScraped: null,
-      };
+      const game: GameData = gameData({ name: "Test", yearPublished: 2020 });
 
       expect(getDisplayImage(game)).toBeNull();
     });
@@ -811,32 +643,20 @@ describe("lib/games", () => {
 
   describe("groupGamesByBaseGame", () => {
     // Helper to create mock games with relationships
-    const createMockGameData = (overrides: Partial<GameData> = {}): GameData => ({
-      id: "1",
-      name: "Test Game",
-      yearPublished: 2020,
-      image: "image.jpg",
-      thumbnail: "thumb.jpg",
-      selectedThumbnail: null,
-      description: null,
-      minPlayers: 2,
-      maxPlayers: 4,
-      minPlaytime: 30,
-      maxPlaytime: 60,
-      rating: 7.5,
-      minAge: 10,
-      categories: [],
-      mechanics: [],
-      isExpansion: false,
-      availableImages: [],
-      componentImages: [],
-      lastScraped: new Date().toISOString(),
-      expandsGames: [],
-      requiredGames: [],
-      expansions: [],
-      requiredBy: [],
-      ...overrides,
-    });
+    const createMockGameData = (overrides: Partial<GameData> = {}): GameData =>
+      gameData({
+        yearPublished: 2020,
+        image: "image.jpg",
+        thumbnail: "thumb.jpg",
+        minPlayers: 2,
+        maxPlayers: 4,
+        minPlaytime: 30,
+        maxPlaytime: 60,
+        rating: 7.5,
+        minAge: 10,
+        lastScraped: new Date().toISOString(),
+        ...overrides,
+      });
 
     it("should group base games without expansions", () => {
       const games = [

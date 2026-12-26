@@ -24,6 +24,7 @@ vi.mock("@/lib/scrape-queue", () => ({
 
 import { requireAdmin } from "@/lib/auth";
 import { enqueueScrape } from "@/lib/scrape-queue";
+import { dbGame, scrapeJob } from "@/test/factories";
 
 describe("Game Scrape API Route", () => {
   beforeEach(() => {
@@ -77,38 +78,8 @@ describe("Game Scrape API Route", () => {
     });
 
     it("should queue scrape job successfully and return immediately", async () => {
-      const mockGame = {
-        id: "123",
-        name: "Wingspan",
-        yearPublished: 2019,
-        image: null,
-        thumbnail: null,
-        selectedThumbnail: null,
-        description: null,
-        minPlayers: null,
-        maxPlayers: null,
-        minPlaytime: null,
-        maxPlaytime: null,
-        rating: null,
-        minAge: null,
-        categories: null,
-        mechanics: null,
-        isExpansion: false,
-        baseGameId: null,
-        isActive: true,
-        lastScraped: null,
-        availableImages: null,
-        componentImages: null,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      };
-      const mockJob = {
-        id: "job-1",
-        gameId: "123",
-        gameName: "Wingspan",
-        status: "pending" as const,
-        createdAt: new Date(),
-      };
+      const mockGame = dbGame({ id: "123", name: "Wingspan", yearPublished: 2019 });
+      const mockJob = scrapeJob({ gameId: "123", gameName: "Wingspan", status: "pending" });
 
       vi.mocked(requireAdmin).mockResolvedValue({
         id: "admin-1",
@@ -140,39 +111,14 @@ describe("Game Scrape API Route", () => {
     });
 
     it("should return existing job if game is already in queue", async () => {
-      const mockGame = {
-        id: "123",
-        name: "Wingspan",
-        yearPublished: 2019,
-        image: null,
-        thumbnail: null,
-        selectedThumbnail: null,
-        description: null,
-        minPlayers: null,
-        maxPlayers: null,
-        minPlaytime: null,
-        maxPlaytime: null,
-        rating: null,
-        minAge: null,
-        categories: null,
-        mechanics: null,
-        isExpansion: false,
-        baseGameId: null,
-        isActive: true,
-        lastScraped: null,
-        availableImages: null,
-        componentImages: null,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      };
-      const existingJob = {
+      const mockGame = dbGame({ id: "123", name: "Wingspan", yearPublished: 2019 });
+      const existingJob = scrapeJob({
         id: "existing-job",
         gameId: "123",
         gameName: "Wingspan",
-        status: "processing" as const,
-        createdAt: new Date(),
+        status: "processing",
         startedAt: new Date(),
-      };
+      });
 
       vi.mocked(requireAdmin).mockResolvedValue({
         id: "admin-1",

@@ -4,6 +4,7 @@ import { HomeClient } from "./HomeClient";
 import { ShareTokenProvider } from "./ShareTokenProvider";
 import type { GameData } from "@/lib/games";
 import { SidebarProvider } from "@/components/ui/sidebar";
+import { gameData } from "@/test/factories";
 
 // Mock next/link
 vi.mock("next/link", () => ({
@@ -61,32 +62,20 @@ describe("HomeClient", () => {
     mockFetch.mockResolvedValue({ ok: true, json: async () => ({}) });
   });
 
-  const createMockGame = (overrides: Partial<GameData> = {}): GameData => ({
-    id: "1",
-    name: "Test Game",
-    yearPublished: 2020,
-    image: "https://example.com/test.jpg",
-    thumbnail: null,
-    selectedThumbnail: null,
-    description: "A test game",
-    minPlayers: 2,
-    maxPlayers: 4,
-    minPlaytime: 30,
-    maxPlaytime: 60,
-    rating: 7.5,
-    minAge: 10,
-    categories: [],
-    mechanics: [],
-    isExpansion: false,
-    availableImages: [],
-    componentImages: [],
-    lastScraped: "2024-01-01T00:00:00Z",
-    expandsGames: [],
-    requiredGames: [],
-    expansions: [],
-    requiredBy: [],
-    ...overrides,
-  });
+  const createMockGame = (overrides: Partial<GameData> = {}): GameData =>
+    gameData({
+      yearPublished: 2020,
+      image: "https://example.com/test.jpg",
+      description: "A test game",
+      minPlayers: 2,
+      maxPlayers: 4,
+      minPlaytime: 30,
+      maxPlaytime: 60,
+      rating: 7.5,
+      minAge: 10,
+      lastScraped: "2024-01-01T00:00:00Z",
+      ...overrides,
+    });
 
   const mockGames: GameData[] = [
     createMockGame({ id: "1", name: "Wingspan", yearPublished: 2019, rating: 8.1 }),

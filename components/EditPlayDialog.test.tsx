@@ -81,6 +81,7 @@ const mockPlay: GamePlayData = {
     { id: "p1", name: "Alice", isWinner: true },
     { id: "p2", name: "Bob", isWinner: false },
   ],
+  expansionsUsed: [],
 };
 
 describe("EditPlayDialog", () => {

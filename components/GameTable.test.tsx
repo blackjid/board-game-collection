@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { GameTable } from "./GameTable";
 import type { GameData } from "@/lib/games";
+import { gameData } from "@/test/factories";
 
 // Mock Next.js components
 const mockPush = vi.fn();
@@ -19,34 +20,25 @@ vi.mock("next/image", () => ({
 }));
 
 // Create mock game data
-const createMockGame = (overrides: Partial<GameData> = {}): GameData => ({
-  id: "1",
-  name: "Test Game",
-  yearPublished: 2020,
-  image: "https://example.com/image.jpg",
-  thumbnail: "https://example.com/thumb.jpg",
-  selectedThumbnail: null,
-  description: "A test game",
-  minPlayers: 2,
-  maxPlayers: 4,
-  minPlaytime: 30,
-  maxPlaytime: 60,
-  rating: 7.5,
-  minAge: 10,
-  categories: ["Strategy"],
-  mechanics: ["Dice Rolling"],
-  isExpansion: false,
-  availableImages: [],
-  componentImages: [],
-  lastScraped: "2024-01-01T00:00:00Z",
-  collections: [{ id: "col-1", name: "Primary", type: "bgg_sync" }],
-  isInPrimaryCollection: true,
-  expandsGames: [],
-  requiredGames: [],
-  expansions: [],
-  requiredBy: [],
-  ...overrides,
-});
+const createMockGame = (overrides: Partial<GameData> = {}): GameData =>
+  gameData({
+    yearPublished: 2020,
+    image: "https://example.com/image.jpg",
+    thumbnail: "https://example.com/thumb.jpg",
+    description: "A test game",
+    minPlayers: 2,
+    maxPlayers: 4,
+    minPlaytime: 30,
+    maxPlaytime: 60,
+    rating: 7.5,
+    minAge: 10,
+    categories: ["Strategy"],
+    mechanics: ["Dice Rolling"],
+    lastScraped: "2024-01-01T00:00:00Z",
+    collections: [{ id: "col-1", name: "Primary", type: "bgg_sync" }],
+    isInPrimaryCollection: true,
+    ...overrides,
+  });
 
 describe("GameTable", () => {
   describe("rendering", () => {
