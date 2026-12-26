@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useMemo, useCallback, useEffect, useRef } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -13,18 +12,13 @@ import {
   List,
   Table2,
   LogIn,
-  Printer,
-  ExternalLink,
   Plus,
   MoreVertical,
   Pencil,
   Trash2,
-  Loader2,
   FolderPlus,
-  ChevronDown,
   Share2,
   Layers,
-  User,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -42,8 +36,6 @@ import { NO_FILTERS, filterGames, sortGames } from "@/lib/list-view";
 
 import { SiteHeader } from "@/components/SiteHeader";
 import { GameTable, type SortField } from "@/components/GameTable";
-import { EditListDialog, DeleteListDialog, DuplicateListDialog, ShareListDialog } from "@/components/ListDialogs";
-import { AddGamesToListDialog } from "@/components/AddGamesToListDialog";
 import { EditContributorDialog } from "@/components/EditContributorDialog";
 import { BulkEditContributorDialog } from "@/components/BulkEditContributorDialog";
 import type { Contributor } from "@/components/ContributorSelector";
@@ -57,6 +49,9 @@ import { ApiError, apiFetch, explainBggError, settleEach } from "@/lib/api-clien
 import { toastError } from "@/lib/toast-error";
 import { addToCollection, removeFromCollection } from "@/lib/collection-requests";
 import { AddToListDialog } from "@/components/home/AddToListDialog";
+import { HomeFooter } from "@/components/home/HomeFooter";
+import { ListManagementDialogs, type ListDialog } from "@/components/home/ListManagementDialogs";
+import { SelectionBar } from "@/components/home/SelectionBar";
 import { CardGrid, RowList, type SharedRowProps } from "@/components/home/GameViews";
 import { ImageEditorDialog } from "@/components/home/ImageEditorDialog";
 import { Onboarding } from "@/components/home/Onboarding";
@@ -156,11 +151,7 @@ export function HomeClient({
   const [syncing, setSyncing] = useState(false);
 
   // Admin list management state
-  const [showEditDialog, setShowEditDialog] = useState(false);
-  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
-  const [showDuplicateDialog, setShowDuplicateDialog] = useState(false);
-  const [showShareDialog, setShowShareDialog] = useState(false);
-  const [showAddGamesDialog, setShowAddGamesDialog] = useState(false);
+  const [listDialog, setListDialog] = useState<ListDialog | null>(null);
   const [gameForContributorEdit, setGameForContributorEdit] = useState<GameListData | null>(null);
   const [showBulkContributorDialog, setShowBulkContributorDialog] = useState(false);
 
@@ -516,7 +507,6 @@ export function HomeClient({
 
   // Selection state derived values
   const allSelected = actionIds.length === filteredAndSortedGames.length && actionIds.length > 0;
-  const someSelected = selectedGameIds.size > 0;
 
   // Header actions
   const headerActions = isSharedView ? (
@@ -537,7 +527,7 @@ export function HomeClient({
         <Button
           variant="outline"
           size="sm"
-          onClick={() => setShowAddGamesDialog(true)}
+          onClick={() => setListDialog("addGames")}
           className="gap-2"
         >
           <Plus className="size-4" />
@@ -571,21 +561,21 @@ export function HomeClient({
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <DropdownMenuItem onClick={() => setShowEditDialog(true)}>
+            <DropdownMenuItem onClick={() => setListDialog("edit")}>
               <Pencil className="size-4" />
               Edit List
             </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => setShowShareDialog(true)}>
+            <DropdownMenuItem onClick={() => setListDialog("share")}>
               <Share2 className="size-4" />
               Share List
             </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => setShowDuplicateDialog(true)}>
+            <DropdownMenuItem onClick={() => setListDialog("duplicate")}>
               <FolderPlus className="size-4" />
               Duplicate List
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem
-              onClick={() => setShowDeleteDialog(true)}
+              onClick={() => setListDialog("delete")}
               className="text-destructive focus:text-destructive"
             >
               <Trash2 className="size-4" />
@@ -694,69 +684,19 @@ export function HomeClient({
                 </div>
               )}
 
-              {/* Selection action bar */}
-              {isAdmin && someSelected && (
-                <>
-                  <div className="h-4 w-px bg-border" />
-                  {hiddenSelected > 0 && (
-                    <span className="text-xs text-amber-600 dark:text-amber-500">
-                      {actionIds.length > 0
-                        ? `${hiddenSelected} more selected but hidden by filters: not affected`
-                        : `${hiddenSelected} selected, hidden by filters`}
-                    </span>
-                  )}
-                  {actionIds.length > 0 && (
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button variant="outline" size="sm" className="gap-2" disabled={bulkRunning}>
-                        Actions ({actionIds.length})
-                        <ChevronDown className="size-4" />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="start">
-                      <DropdownMenuItem onClick={handleBulkScrape}>
-                        <RefreshCw className="size-4" />
-                        Scrape Selected
-                      </DropdownMenuItem>
-                      {hasManualLists && (
-                        <DropdownMenuItem onClick={() => openAddToListDialog(actionIds)}>
-                          <FolderPlus className="size-4" />
-                          Add to List
-                        </DropdownMenuItem>
-                      )}
-                      {isViewingList && (
-                        <>
-                          <DropdownMenuSeparator />
-                          <DropdownMenuItem onClick={() => setShowBulkContributorDialog(true)}>
-                            <User className="size-4" />
-                            Change Contributor
-                          </DropdownMenuItem>
-                          <DropdownMenuItem
-                            onClick={handleRemoveSelected}
-                            disabled={bulkRunning}
-                            className="text-destructive focus:text-destructive"
-                          >
-                            {bulkRunning ? (
-                              <Loader2 className="size-4 animate-spin" />
-                            ) : (
-                              <Trash2 className="size-4" />
-                            )}
-                            Remove from List
-                          </DropdownMenuItem>
-                        </>
-                      )}
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                  )}
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={clearSelection}
-                    className="text-xs"
-                  >
-                    Clear
-                  </Button>
-                </>
+              {isAdmin && actionIds.length + hiddenSelected > 0 && (
+                <SelectionBar
+                  count={actionIds.length}
+                  hidden={hiddenSelected}
+                  running={bulkRunning}
+                  isViewingList={!!isViewingList}
+                  hasManualLists={hasManualLists}
+                  onScrape={handleBulkScrape}
+                  onAddToList={() => openAddToListDialog(actionIds)}
+                  onChangeContributor={() => setShowBulkContributorDialog(true)}
+                  onRemove={handleRemoveSelected}
+                  onClear={clearSelection}
+                />
               )}
 
               {/* Separator between selection and view controls */}
@@ -867,7 +807,7 @@ export function HomeClient({
               Add games to &quot;{selectedCollection.name}&quot; to get started.
             </p>
             {isAdmin && isViewingList && (
-              <Button onClick={() => setShowAddGamesDialog(true)} className="gap-2">
+              <Button onClick={() => setListDialog("addGames")} className="gap-2">
                 <Plus className="size-4" />
                 Add Games
               </Button>
@@ -933,116 +873,20 @@ export function HomeClient({
         )}
       </main>
 
-      {/* Footer */}
-      <footer className="border-t border-border py-6 px-6 print:hidden">
-        <div className="max-w-7xl mx-auto lg:mx-0 lg:max-w-none flex flex-col items-center gap-4">
-          <a
-            href="https://boardgamegeek.com"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="group px-4 py-2 rounded-lg hover:bg-muted/50 transition-all"
-          >
-            {/* Light mode logo */}
-            <Image
-              src="/powered-by-bgg-rgb.svg"
-              alt="Powered by BoardGameGeek"
-              width={200}
-              height={40}
-              className="h-10 w-auto opacity-80 group-hover:opacity-100 transition-opacity dark:hidden"
-            />
-            {/* Dark mode logo */}
-            <Image
-              src="/powered-by-bgg.svg"
-              alt="Powered by BoardGameGeek"
-              width={200}
-              height={40}
-              className="h-10 w-auto opacity-80 group-hover:opacity-100 transition-opacity hidden dark:block"
-            />
-          </a>
-          <div className="flex items-center gap-3 text-muted-foreground text-xs">
-            {bggUsername && !selectedCollection && (
-              <>
-                <a
-                  href={`https://boardgamegeek.com/collection/user/${bggUsername}`}
-                  className="hover:text-primary transition-colors inline-flex items-center gap-1"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  View on BGG
-                  <ExternalLink className="size-3" />
-                </a>
-                <span>•</span>
-              </>
-            )}
-            {games.length > 0 && (
-              <button
-                onClick={() => window.print()}
-                className="hover:text-primary transition-colors inline-flex items-center gap-1"
-              >
-                <Printer className="size-3" />
-                Print {selectedCollection ? "List" : "Collection"}
-              </button>
-            )}
-          </div>
-        </div>
-      </footer>
+      <HomeFooter
+        bggUsername={selectedCollection ? null : bggUsername}
+        printLabel={games.length > 0 ? (selectedCollection ? "Print List" : "Print Collection") : null}
+      />
 
       {/* Dialogs */}
       {selectedCollection && (
-        <>
-          <EditListDialog
-            open={showEditDialog}
-            onOpenChange={setShowEditDialog}
-            list={{
-              id: selectedCollection.id,
-              name: selectedCollection.name,
-              slug: selectedCollection.slug ?? null,
-              description: selectedCollection.description,
-            }}
-          />
-          <DuplicateListDialog
-            open={showDuplicateDialog}
-            onOpenChange={setShowDuplicateDialog}
-            list={{
-              id: selectedCollection.id,
-              name: selectedCollection.name,
-              slug: selectedCollection.slug ?? null,
-              description: selectedCollection.description,
-            }}
-          />
-          <ShareListDialog
-            open={showShareDialog}
-            onOpenChange={setShowShareDialog}
-            list={{
-              id: selectedCollection.id,
-              name: selectedCollection.name,
-              slug: selectedCollection.slug ?? null,
-              description: selectedCollection.description,
-              isPublic: selectedCollection.isPublic,
-              shareToken: selectedCollection.shareToken,
-            }}
-            onUpdated={() => router.refresh()}
-          />
-          <DeleteListDialog
-            open={showDeleteDialog}
-            onOpenChange={setShowDeleteDialog}
-            list={{
-              id: selectedCollection.id,
-              name: selectedCollection.name,
-              slug: selectedCollection.slug ?? null,
-              description: selectedCollection.description,
-            }}
-          />
-          <AddGamesToListDialog
-            open={showAddGamesDialog}
-            onOpenChange={setShowAddGamesDialog}
-            listId={selectedCollection.id}
-            listName={selectedCollection.name}
-            existingGameIds={existingGameIds}
-            showContributor={!!isViewingList}
-            onGamesAdded={() => router.refresh()}
-          />
-        </>
+        <ListManagementDialogs
+          list={selectedCollection}
+          open={listDialog}
+          onClose={() => setListDialog(null)}
+          existingGameIds={existingGameIds}
+          showContributor={!!isViewingList}
+        />
       )}
 
       {confirmDialog}
