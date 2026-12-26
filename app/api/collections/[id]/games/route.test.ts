@@ -3,6 +3,12 @@ import { NextRequest } from "next/server";
 import prisma from "@/lib/prisma";
 
 // Mock dependencies
+// Authorization is covered in app/api/authorization.test.ts
+vi.mock("@/lib/auth", () => ({
+  requireAuth: vi.fn(),
+  requireAdmin: vi.fn(),
+}));
+
 vi.mock("@/lib/prisma", () => ({
   default: {
     collection: {
@@ -28,6 +34,7 @@ vi.mock("@/lib/scrape-queue", () => ({
 }));
 
 import { POST, DELETE } from "./route";
+import { dbCollection, dbCollectionGame, dbGame } from "@/test/factories";
 
 describe("/api/collections/[id]/games", () => {
   beforeEach(() => {
@@ -45,105 +52,21 @@ describe("/api/collections/[id]/games", () => {
       const gameName = "New BGG Game";
 
       // Setup: Game already exists (created by POST /api/games)
-      vi.mocked(prisma.game.findUnique).mockResolvedValue({
-        id: gameId,
-        name: gameName,
-        yearPublished: 2023,
-        isExpansion: false,
-        baseGameId: null,
-        rating: null,
-        description: null,
-        image: null,
-        thumbnail: null,
-        selectedThumbnail: null,
-        minPlayers: null,
-        maxPlayers: null,
-        minPlaytime: null,
-        maxPlaytime: null,
-        minAge: null,
-        categories: null,
-        mechanics: null,
-        availableImages: null,
-        componentImages: null,
-        lastScraped: null,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      });
+      vi.mocked(prisma.game.findUnique).mockResolvedValue(dbGame({ id: gameId, name: gameName, yearPublished: 2023 }));
 
       // Setup: List (non-primary collection) exists
-      vi.mocked(prisma.collection.findUnique).mockResolvedValue({
-        id: listId,
-        name: "Trip to Mountains",
-        slug: "trip-to-mountains",
-        description: null,
-        type: "manual",
-        isPrimary: false, // This is a list, NOT the primary collection
-        isPublic: false,
-        shareToken: null,
-        bggUsername: null,
-        syncSchedule: "manual",
-        autoScrapeNewGames: false,
-        autoRuleType: null,
-        autoRuleConfig: null,
-        lastSyncedAt: null,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      });
+      vi.mocked(prisma.collection.findUnique).mockResolvedValue(dbCollection({ id: listId, name: "Trip to Mountains", slug: "trip-to-mountains" }));
 
       // Setup: Game is not yet in the list
       vi.mocked(prisma.collectionGame.findUnique).mockResolvedValue(null);
 
       // Setup: CollectionGame.create returns the link
       vi.mocked(prisma.collectionGame.create).mockResolvedValue({
-        id: "cg-1",
-        collectionId: listId,
-        gameId: gameId,
-        addedBy: "manual",
-        addedAt: new Date(),
-        game: {
-          id: gameId,
-          name: gameName,
-          yearPublished: 2023,
-          isExpansion: false,
-        baseGameId: null,
-          rating: null,
-          description: null,
-          image: null,
-          thumbnail: null,
-          selectedThumbnail: null,
-          minPlayers: null,
-          maxPlayers: null,
-          minPlaytime: null,
-          maxPlaytime: null,
-          minAge: null,
-          categories: null,
-          mechanics: null,
-          availableImages: null,
-          componentImages: null,
-          lastScraped: null,
-          createdAt: new Date(),
-          updatedAt: new Date(),
-        },
+        ...dbCollectionGame({ collectionId: listId, gameId: gameId }),
+        game: dbGame({ id: gameId, name: gameName, yearPublished: 2023 }),
       } as any);
 
-      vi.mocked(prisma.collection.update).mockResolvedValue({
-        id: listId,
-        name: "Trip to Mountains",
-        slug: "trip-to-mountains",
-        description: null,
-        type: "manual",
-        isPrimary: false,
-        isPublic: false,
-        shareToken: null,
-        bggUsername: null,
-        syncSchedule: "manual",
-        autoScrapeNewGames: false,
-        autoRuleType: null,
-        autoRuleConfig: null,
-        lastSyncedAt: null,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      });
+      vi.mocked(prisma.collection.update).mockResolvedValue(dbCollection({ id: listId, name: "Trip to Mountains", slug: "trip-to-mountains" }));
 
       const request = new NextRequest("http://localhost:3000/api/collections/list-1/games", {
         method: "POST",
@@ -152,7 +75,6 @@ describe("/api/collections/[id]/games", () => {
           name: gameName,
           yearPublished: 2023,
           isExpansion: false,
-        baseGameId: null,
         }),
       });
 
@@ -196,105 +118,21 @@ describe("/api/collections/[id]/games", () => {
       vi.mocked(prisma.game.findUnique).mockResolvedValue(null);
 
       // Setup: List exists
-      vi.mocked(prisma.collection.findUnique).mockResolvedValue({
-        id: listId,
-        name: "Trip to Mountains",
-        slug: "trip-to-mountains",
-        description: null,
-        type: "manual",
-        isPrimary: false,
-        isPublic: false,
-        shareToken: null,
-        bggUsername: null,
-        syncSchedule: "manual",
-        autoScrapeNewGames: false,
-        autoRuleType: null,
-        autoRuleConfig: null,
-        lastSyncedAt: null,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      });
+      vi.mocked(prisma.collection.findUnique).mockResolvedValue(dbCollection({ id: listId, name: "Trip to Mountains", slug: "trip-to-mountains" }));
 
       // Setup: Game not in list yet
       vi.mocked(prisma.collectionGame.findUnique).mockResolvedValue(null);
 
       // Setup: Game.create creates the game
-      vi.mocked(prisma.game.create).mockResolvedValue({
-        id: gameId,
-        name: gameName,
-        yearPublished: 2024,
-        isExpansion: false,
-        baseGameId: null,
-        rating: null,
-        description: null,
-        image: null,
-        thumbnail: null,
-        selectedThumbnail: null,
-        minPlayers: null,
-        maxPlayers: null,
-        minPlaytime: null,
-        maxPlaytime: null,
-        minAge: null,
-        categories: null,
-        mechanics: null,
-        availableImages: null,
-        componentImages: null,
-        lastScraped: null,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      });
+      vi.mocked(prisma.game.create).mockResolvedValue(dbGame({ id: gameId, name: gameName, yearPublished: 2024 }));
 
       // Setup: CollectionGame.create adds to list
       vi.mocked(prisma.collectionGame.create).mockResolvedValue({
-        id: "cg-1",
-        collectionId: listId,
-        gameId: gameId,
-        addedBy: "manual",
-        addedAt: new Date(),
-        game: {
-          id: gameId,
-          name: gameName,
-          yearPublished: 2024,
-          isExpansion: false,
-        baseGameId: null,
-          rating: null,
-          description: null,
-          image: null,
-          thumbnail: null,
-          selectedThumbnail: null,
-          minPlayers: null,
-          maxPlayers: null,
-          minPlaytime: null,
-          maxPlaytime: null,
-          minAge: null,
-          categories: null,
-          mechanics: null,
-          availableImages: null,
-          componentImages: null,
-          lastScraped: null,
-          createdAt: new Date(),
-          updatedAt: new Date(),
-        },
+        ...dbCollectionGame({ collectionId: listId, gameId: gameId }),
+        game: dbGame({ id: gameId, name: gameName, yearPublished: 2024 }),
       } as any);
 
-      vi.mocked(prisma.collection.update).mockResolvedValue({
-        id: listId,
-        name: "Trip to Mountains",
-        slug: "trip-to-mountains",
-        description: null,
-        type: "manual",
-        isPrimary: false,
-        isPublic: false,
-        shareToken: null,
-        bggUsername: null,
-        syncSchedule: "manual",
-        autoScrapeNewGames: false,
-        autoRuleType: null,
-        autoRuleConfig: null,
-        lastSyncedAt: null,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      });
+      vi.mocked(prisma.collection.update).mockResolvedValue(dbCollection({ id: listId, name: "Trip to Mountains", slug: "trip-to-mountains" }));
 
       const request = new NextRequest("http://localhost:3000/api/collections/list-1/games", {
         method: "POST",
@@ -303,7 +141,6 @@ describe("/api/collections/[id]/games", () => {
           name: gameName,
           yearPublished: 2024,
           isExpansion: false,
-        baseGameId: null,
         }),
       });
 
@@ -345,33 +182,10 @@ describe("/api/collections/[id]/games", () => {
       const listId = "list-1";
       const gameId = "123";
 
-      vi.mocked(prisma.collection.findUnique).mockResolvedValue({
-        id: listId,
-        name: "Trip to Mountains",
-        slug: "trip-to-mountains",
-        description: null,
-        type: "manual",
-        isPrimary: false,
-        isPublic: false,
-        shareToken: null,
-        bggUsername: null,
-        syncSchedule: "manual",
-        autoScrapeNewGames: false,
-        autoRuleType: null,
-        autoRuleConfig: null,
-        lastSyncedAt: null,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      });
+      vi.mocked(prisma.collection.findUnique).mockResolvedValue(dbCollection({ id: listId, name: "Trip to Mountains", slug: "trip-to-mountains" }));
 
       // Game already in collection
-      vi.mocked(prisma.collectionGame.findUnique).mockResolvedValue({
-        id: "cg-existing",
-        collectionId: listId,
-        gameId: gameId,
-        addedBy: "manual",
-        addedAt: new Date(),
-      });
+      vi.mocked(prisma.collectionGame.findUnique).mockResolvedValue(dbCollectionGame({ id: "cg-existing", collectionId: listId, gameId: gameId }));
 
       const request = new NextRequest("http://localhost:3000/api/collections/list-1/games", {
         method: "POST",
@@ -395,58 +209,12 @@ describe("/api/collections/[id]/games", () => {
       const listId = "list-1";
       const gameId = "123";
 
-      vi.mocked(prisma.collection.findUnique).mockResolvedValue({
-        id: listId,
-        name: "Trip to Mountains",
-        slug: "trip-to-mountains",
-        description: null,
-        type: "manual",
-        isPrimary: false,
-        isPublic: false,
-        shareToken: null,
-        bggUsername: null,
-        syncSchedule: "manual",
-        autoScrapeNewGames: false,
-        autoRuleType: null,
-        autoRuleConfig: null,
-        lastSyncedAt: null,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      });
+      vi.mocked(prisma.collection.findUnique).mockResolvedValue(dbCollection({ id: listId, name: "Trip to Mountains", slug: "trip-to-mountains" }));
 
-      vi.mocked(prisma.collectionGame.findUnique).mockResolvedValue({
-        id: "cg-1",
-        collectionId: listId,
-        gameId: gameId,
-        addedBy: "manual",
-        addedAt: new Date(),
-      });
+      vi.mocked(prisma.collectionGame.findUnique).mockResolvedValue(dbCollectionGame({ collectionId: listId, gameId: gameId }));
 
-      vi.mocked(prisma.collectionGame.delete).mockResolvedValue({
-        id: "cg-1",
-        collectionId: listId,
-        gameId: gameId,
-        addedBy: "manual",
-        addedAt: new Date(),
-      });
-      vi.mocked(prisma.collection.update).mockResolvedValue({
-        id: listId,
-        name: "Trip to Mountains",
-        slug: "trip-to-mountains",
-        description: null,
-        type: "manual",
-        isPrimary: false,
-        isPublic: false,
-        shareToken: null,
-        bggUsername: null,
-        syncSchedule: "manual",
-        autoScrapeNewGames: false,
-        autoRuleType: null,
-        autoRuleConfig: null,
-        lastSyncedAt: null,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      });
+      vi.mocked(prisma.collectionGame.delete).mockResolvedValue(dbCollectionGame({ collectionId: listId, gameId: gameId }));
+      vi.mocked(prisma.collection.update).mockResolvedValue(dbCollection({ id: listId, name: "Trip to Mountains", slug: "trip-to-mountains" }));
 
       const request = new NextRequest("http://localhost:3000/api/collections/list-1/games", {
         method: "DELETE",

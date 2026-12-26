@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { randomBytes } from "crypto";
 import prisma from "@/lib/prisma";
+import { denyUnlessAdmin } from "@/lib/api-auth";
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -14,6 +15,9 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
   const { id } = await params;
 
   try {
+    const denied = await denyUnlessAdmin();
+    if (denied) return denied;
+
     // Check collection exists
     const existing = await prisma.collection.findUnique({ where: { id } });
     if (!existing) {
@@ -52,6 +56,9 @@ export async function DELETE(request: NextRequest, { params }: RouteParams) {
   const { id } = await params;
 
   try {
+    const denied = await denyUnlessAdmin();
+    if (denied) return denied;
+
     // Check collection exists
     const existing = await prisma.collection.findUnique({ where: { id } });
     if (!existing) {

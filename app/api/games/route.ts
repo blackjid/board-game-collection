@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
+import { chunk } from "@/lib/chunk";
 import { enqueueScrape } from "@/lib/scrape-queue";
 import type { Prisma } from "@prisma/client";
+import { denyUnlessUser } from "@/lib/api-auth";
+import { getCurrentUser } from "@/lib/auth";
+import { getVisibility } from "@/lib/visibility";
 
 export async function GET(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams;
@@ -24,6 +28,9 @@ export async function GET(request: NextRequest) {
     : [];
   const primaryGameIds = new Set(primaryCollectionGames.map((cg) => cg.gameId));
 
+  // null for logged-in users; anonymous viewers only learn of visible games
+  const visibility = await getVisibility(await getCurrentUser());
+
   let games;
 
   if (activeOnly) {
@@ -32,19 +39,11 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ games: [] });
     }
 
-    // First get game IDs in the primary collection
-    const collectionGameIds = await prisma.collectionGame.findMany({
-      where: {
-        collectionId: primaryCollectionId,
-      },
-      select: { gameId: true },
-    });
-    const gameIds = collectionGameIds.map((cg) => cg.gameId);
-
-    // Then query games
+    // A relation filter, not a list of ids: with orderBy, a long `in` exceeds
+    // SQLite's parameter limit
     games = await prisma.game.findMany({
       where: {
-        id: { in: gameIds },
+        collections: { some: { collectionId: primaryCollectionId } },
         ...(scrapedOnly ? { lastScraped: { not: null } } : {}),
       },
       orderBy: { name: "asc" },
@@ -54,6 +53,9 @@ export async function GET(request: NextRequest) {
     if (scrapedOnly) {
       where.lastScraped = { not: null };
     }
+    if (visibility) {
+      where.id = { in: [...visibility.gameIds] };
+    }
     games = await prisma.game.findMany({
       where,
       orderBy: { name: "asc" },
@@ -62,23 +64,29 @@ export async function GET(request: NextRequest) {
 
   // Fetch "expands" relationships for expansion games
   const expansionGameIds = games.filter(g => g.isExpansion).map(g => g.id);
-  const expandsRelations = expansionGameIds.length > 0
-    ? await prisma.gameRelationship.findMany({
-        where: {
-          fromGameId: { in: expansionGameIds },
-          type: "expands",
-        },
-        include: {
-          toGame: {
-            select: { id: true, name: true, thumbnail: true, selectedThumbnail: true, image: true },
+  // In chunks: with a second condition, a long `in` exceeds SQLite's limit
+  const expandsRelations = (
+    await Promise.all(
+      chunk(expansionGameIds).map((ids) =>
+        prisma.gameRelationship.findMany({
+          where: {
+            fromGameId: { in: ids },
+            type: "expands",
           },
-        },
-      })
-    : [];
+          include: {
+            toGame: {
+              select: { id: true, name: true, thumbnail: true, selectedThumbnail: true, image: true },
+            },
+          },
+        })
+      )
+    )
+  ).flat();
 
   // Build a map of gameId -> array of base games it expands
   const expandsGamesMap = new Map<string, typeof expandsRelations[number]["toGame"][]>();
   for (const relation of expandsRelations) {
+    if (visibility && !visibility.gameIds.has(relation.toGame.id)) continue;
     if (!expandsGamesMap.has(relation.fromGameId)) {
       expandsGamesMap.set(relation.fromGameId, []);
     }
@@ -93,7 +101,7 @@ export async function GET(request: NextRequest) {
       id: bg.id,
       name: bg.name,
       thumbnail: bg.selectedThumbnail || bg.thumbnail || bg.image,
-      inCollection: primaryGameIds.has(bg.id),
+      inCollection: visibility ? true : primaryGameIds.has(bg.id),
     }));
 
     return {
@@ -121,6 +129,9 @@ export async function GET(request: NextRequest) {
  */
 export async function POST(request: NextRequest) {
   try {
+    const denied = await denyUnlessUser();
+    if (denied) return denied;
+
     const body = await request.json();
     const { gameId, name, yearPublished, isExpansion } = body;
 

@@ -245,3 +245,116 @@ describe("AddGamesToListDialog", () => {
   });
 
 });
+
+describe("AddGamesToListDialog selection", () => {
+  const owned = { id: "1", name: "Wingspan", isExpansion: false, yearPublished: 2019 };
+  const bgg = (id: string, name: string) => ({
+    id,
+    name,
+    yearPublished: 2000,
+    thumbnail: null,
+    isInMainCollection: false,
+    isExpansion: false,
+  });
+  let failing: string[] = [];
+
+  const posts = () => mockFetch.mock.calls.filter(([, init]) => init?.method === "POST");
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    failing = [];
+    mockFetch.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url.startsWith("/api/bgg/search")) {
+        const results = url.endsWith("azul") ? [bgg("10", "Azul")] : [bgg("20", "Brass")];
+        return { ok: true, json: async () => ({ results }) };
+      }
+      if (init?.method === "POST") {
+        const ok = !failing.includes(JSON.parse(init.body as string).gameId);
+        return { ok, json: async () => (ok ? {} : { error: "boom" }) };
+      }
+      return { ok: true, json: async () => ({ games: [owned] }) };
+    });
+  });
+
+  const props = {
+    open: true,
+    onOpenChange: vi.fn(),
+    listId: "list-1",
+    listName: "My List",
+    existingGameIds: new Set<string>(),
+  };
+
+  const searchAndTick = async (query: string, name: string) => {
+    fireEvent.change(screen.getByPlaceholderText("Search BoardGameGeek..."), {
+      target: { value: query },
+    });
+    fireEvent.keyDown(screen.getByPlaceholderText("Search BoardGameGeek..."), {
+      key: "Enter",
+    });
+    fireEvent.click(await screen.findByRole("button", { name: new RegExp(`^${name}`) }));
+  };
+
+  const pickTwoFromTwoSearches = async () => {
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "Search BGG" }), { button: 0 });
+    await searchAndTick("azul", "Azul");
+    await searchAndTick("brass", "Brass");
+  };
+
+  it("keeps picks from earlier searches and writes nothing until confirm", async () => {
+    render(<AddGamesToListDialog {...props} />);
+    await pickTwoFromTwoSearches();
+
+    const chosen = screen.getByRole("list", { name: "Selected games" });
+    expect(chosen).toHaveTextContent("Azul");
+    expect(chosen).toHaveTextContent("Brass");
+    expect(posts()).toHaveLength(0);
+
+    fireEvent.click(screen.getByRole("button", { name: "Add 2 Games" }));
+    await waitFor(() => expect(props.onOpenChange).toHaveBeenCalledWith(false));
+    expect(posts().map(([url, init]) => [url, JSON.parse(init.body).gameId])).toEqual([
+      ["/api/collections/list-1/games", "10"],
+      ["/api/collections/list-1/games", "20"],
+    ]);
+  });
+
+  it("keeps the games that failed selected", async () => {
+    failing = ["20"];
+    render(<AddGamesToListDialog {...props} />);
+    await pickTwoFromTwoSearches();
+    fireEvent.click(screen.getByRole("button", { name: "Add 2 Games" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't add: Brass");
+    expect(props.onOpenChange).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Add 1 Game" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(screen.getByRole("list", { name: "Selected games" })).toHaveTextContent("Brass");
+  });
+
+  it("retries only the games that failed", async () => {
+    failing = ["20"];
+    render(<AddGamesToListDialog {...props} />);
+    await pickTwoFromTwoSearches();
+    fireEvent.click(screen.getByRole("button", { name: "Add 2 Games" }));
+    await screen.findByRole("alert");
+
+    failing = [];
+    mockFetch.mockClear();
+    fireEvent.click(screen.getByRole("button", { name: "Add 1 Game" }));
+
+    await waitFor(() => expect(props.onOpenChange).toHaveBeenCalledWith(false));
+    expect(posts().map(([, init]) => JSON.parse(init.body).gameId)).toEqual(["20"]);
+  });
+
+  it("cannot be closed while adding", async () => {
+    render(<AddGamesToListDialog {...props} />);
+    await pickTwoFromTwoSearches();
+    mockFetch.mockImplementation(() => new Promise(() => {}));
+    fireEvent.click(screen.getByRole("button", { name: "Add 2 Games" }));
+
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+
+    expect(props.onOpenChange).not.toHaveBeenCalled();
+  });
+});

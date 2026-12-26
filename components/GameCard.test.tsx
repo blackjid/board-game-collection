@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { GameCard } from "./GameCard";
 import type { GameData } from "@/lib/games";
+import { gameData } from "@/test/factories";
 
 // Mock next/link
 vi.mock("next/link", () => ({
@@ -11,13 +12,12 @@ vi.mock("next/link", () => ({
 }));
 
 describe("GameCard", () => {
-  const mockGame: GameData = {
+  const mockGame: GameData = gameData({
     id: "123",
     name: "Wingspan",
     yearPublished: 2019,
     image: "https://example.com/wingspan.jpg",
     thumbnail: "https://example.com/thumb.jpg",
-    selectedThumbnail: null,
     description: "A bird-themed game",
     minPlayers: 1,
     maxPlayers: 5,
@@ -27,15 +27,8 @@ describe("GameCard", () => {
     minAge: 10,
     categories: ["Card Game", "Animals"],
     mechanics: ["Hand Management"],
-    isExpansion: false,
-    availableImages: [],
-    componentImages: [],
     lastScraped: "2024-01-01T00:00:00Z",
-    expandsGames: [],
-    requiredGames: [],
-    expansions: [],
-    requiredBy: [],
-  };
+  });
 
   it("should render game name", () => {
     render(<GameCard game={mockGame} />);
@@ -154,31 +147,14 @@ describe("GameCard", () => {
 
 // Test getRatingColor function behavior through component rendering
 describe("GameCard rating colors", () => {
-  const createGameWithRating = (rating: number): GameData => ({
-    id: "1",
-    name: "Test",
-    yearPublished: 2020,
-    image: "https://example.com/test.jpg",
-    thumbnail: null,
-    selectedThumbnail: null,
-    description: null,
-    minPlayers: null,
-    maxPlayers: null,
-    minPlaytime: null,
-    maxPlaytime: null,
-    rating,
-    minAge: null,
-    categories: [],
-    mechanics: [],
-    isExpansion: false,
-    availableImages: [],
-    componentImages: [],
-    lastScraped: "2024-01-01T00:00:00Z",
-    expandsGames: [],
-    requiredGames: [],
-    expansions: [],
-    requiredBy: [],
-  });
+  const createGameWithRating = (rating: number): GameData =>
+    gameData({
+      name: "Test",
+      yearPublished: 2020,
+      image: "https://example.com/test.jpg",
+      rating,
+      lastScraped: "2024-01-01T00:00:00Z",
+    });
 
   it("should render low rating (below 6) with reddish color", () => {
     const game = createGameWithRating(5.0);
@@ -205,31 +181,16 @@ describe("GameCard rating colors", () => {
 
 // Test expansion warning display
 describe("GameCard expansion warnings", () => {
-  const createExpansionGame = (expandsGames: { id: string; name: string; inCollection: boolean }[]): GameData => ({
-    id: "1",
-    name: "Test Expansion",
-    yearPublished: 2020,
-    image: "https://example.com/test.jpg",
-    thumbnail: null,
-    selectedThumbnail: null,
-    description: null,
-    minPlayers: null,
-    maxPlayers: null,
-    minPlaytime: null,
-    maxPlaytime: null,
-    rating: 7.5,
-    minAge: null,
-    categories: [],
-    mechanics: [],
-    isExpansion: true,
-    availableImages: [],
-    componentImages: [],
-    lastScraped: "2024-01-01T00:00:00Z",
-    expandsGames: expandsGames.map(g => ({ ...g, thumbnail: null })),
-    requiredGames: [],
-    expansions: [],
-    requiredBy: [],
-  });
+  const createExpansionGame = (expandsGames: { id: string; name: string; inCollection: boolean }[]): GameData =>
+    gameData({
+      name: "Test Expansion",
+      yearPublished: 2020,
+      image: "https://example.com/test.jpg",
+      rating: 7.5,
+      isExpansion: true,
+      lastScraped: "2024-01-01T00:00:00Z",
+      expandsGames: expandsGames.map(g => ({ ...g, thumbnail: null })),
+    });
 
   it("should show warning when expansion has no base games in collection", () => {
     const game = createExpansionGame([
@@ -271,31 +232,13 @@ describe("GameCard expansion warnings", () => {
   });
 
   it("should NOT show warning for base games (non-expansions)", () => {
-    const baseGame: GameData = {
-      id: "1",
+    const baseGame: GameData = gameData({
       name: "Catan",
       yearPublished: 2020,
       image: "https://example.com/test.jpg",
-      thumbnail: null,
-      selectedThumbnail: null,
-      description: null,
-      minPlayers: null,
-      maxPlayers: null,
-      minPlaytime: null,
-      maxPlaytime: null,
       rating: 7.5,
-      minAge: null,
-      categories: [],
-      mechanics: [],
-      isExpansion: false,
-      availableImages: [],
-      componentImages: [],
       lastScraped: "2024-01-01T00:00:00Z",
-      expandsGames: [],
-      requiredGames: [],
-      expansions: [],
-      requiredBy: [],
-    };
+    });
     render(<GameCard game={baseGame} />);
 
     expect(screen.queryByText("Missing base")).not.toBeInTheDocument();

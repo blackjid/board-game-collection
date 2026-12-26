@@ -29,6 +29,9 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import type { SavedLocationData } from "@/types/play";
+import { toast } from "sonner";
+import { ErrorNote } from "@/components/ErrorNote";
+import { apiFetch } from "@/lib/api-client";
 
 // ============================================================================
 // Types
@@ -38,6 +41,8 @@ interface LocationInputProps {
   value: string;
   savedLocationId?: string | null;
   onChange: (locationName: string, savedLocationId?: string | null) => void;
+  /** Fill in a nearby saved location. Only for new plays, never when editing. */
+  autoDetect?: boolean;
   className?: string;
 }
 
@@ -107,6 +112,7 @@ export function LocationInput({
   value,
   savedLocationId,
   onChange,
+  autoDetect = false,
   className,
 }: LocationInputProps) {
   const [open, setOpen] = useState(false);
@@ -120,13 +126,36 @@ export function LocationInput({
   const [pendingCoords, setPendingCoords] = useState<Coordinates | null>(null);
   const [newLocationName, setNewLocationName] = useState("");
   const [savingLocation, setSavingLocation] = useState(false);
+  const [loadError, setLoadError] = useState<unknown>(null);
+  const [saveError, setSaveError] = useState<unknown>(null);
 
   // Use ref to avoid onChange in dependency array (it may change on every render)
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
 
+  // A detection result arrives late: drop it if the user changed the field or
+  // the dialog closed in the meantime
+  const editedRef = useRef(false);
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  const valueRef = useRef(value);
+  valueRef.current = value;
+
+  // Every change made by the user goes through here
+  const change = (name: string, locationId: string | null) => {
+    editedRef.current = true;
+    onChange(name, locationId);
+  };
+
   // Stable callback for auto-detection
   const autoSelectLocation = useCallback((location: SavedLocationData) => {
+    if (editedRef.current || !mountedRef.current) return;
     onChangeRef.current(location.name, location.id);
   }, []);
 
@@ -138,7 +167,14 @@ export function LocationInput({
   // Auto-detect nearby location when locations are loaded
   useEffect(() => {
     // Only attempt once, and only if no location is already selected
-    if (autoDetectAttempted || savedLocationId || value || locations.length === 0) {
+    if (
+      !autoDetect ||
+      autoDetectAttempted ||
+      editedRef.current ||
+      savedLocationId ||
+      value ||
+      locations.length === 0
+    ) {
       return;
     }
 
@@ -171,18 +207,16 @@ export function LocationInput({
         maximumAge: 300000, // Accept cached location up to 5 minutes old
       }
     );
-  }, [locations, autoDetectAttempted, savedLocationId, value, autoSelectLocation]);
+  }, [autoDetect, locations, autoDetectAttempted, savedLocationId, value, autoSelectLocation]);
 
   const loadLocations = async () => {
     setLoading(true);
+    setLoadError(null);
     try {
-      const response = await fetch("/api/locations");
-      if (response.ok) {
-        const data = await response.json();
-        setLocations(data.locations || []);
-      }
+      const data = await apiFetch<{ locations?: SavedLocationData[] }>("/api/locations");
+      setLocations(data.locations || []);
     } catch (error) {
-      console.error("Failed to load locations:", error);
+      setLoadError(error);
     } finally {
       setLoading(false);
     }
@@ -190,61 +224,69 @@ export function LocationInput({
 
   // Handle selecting an existing location
   const handleSelectLocation = (location: SavedLocationData) => {
-    onChange(location.name, location.id);
+    change(location.name, location.id);
     setOpen(false);
   };
 
   // Handle clearing location
   const handleClear = () => {
-    onChange("", null);
+    change("", null);
     setOpen(false);
   };
 
   // Handle manual text input (no saved location reference)
   const handleManualInput = (name: string) => {
-    onChange(name, null);
+    change(name, null);
   };
 
   // Get current location using browser's location services
   const getCurrentLocation = () => {
     if (!navigator.geolocation) {
-      alert("Geolocation is not supported by your browser");
+      toast.error("Geolocation is not supported by your browser");
       return;
     }
 
     setGettingLocation(true);
+    const valueAtClick = valueRef.current;
+    // Closing the dialog unmounts this component, so a result that arrives
+    // after a close (and reopen) finds mountedRef false
+    const isStale = () => {
+      if (!mountedRef.current) return true;
+      setGettingLocation(false);
+      return valueRef.current !== valueAtClick;
+    };
 
     navigator.geolocation.getCurrentPosition(
       (position) => {
+        if (isStale()) return;
         const coords = {
           latitude: position.coords.latitude,
           longitude: position.coords.longitude,
         };
         const nearbyLocation = findNearbyLocation(coords, locations, NEARBY_RADIUS_METERS);
         if (nearbyLocation) {
-          onChange(nearbyLocation.name, nearbyLocation.id);
-          setGettingLocation(false);
+          change(nearbyLocation.name, nearbyLocation.id);
           return;
         }
         setPendingCoords(coords);
         setNewLocationName("");
+        setSaveError(null);
         setShowSaveDialog(true);
-        setGettingLocation(false);
       },
       (error) => {
-        setGettingLocation(false);
+        if (isStale()) return;
         switch (error.code) {
           case error.PERMISSION_DENIED:
-            alert("Location permission denied. Please enable location access in your browser settings.");
+            toast.error("Location permission denied. Please enable location access in your browser settings.");
             break;
           case error.POSITION_UNAVAILABLE:
-            alert("Location information is unavailable.");
+            toast.error("Location information is unavailable.");
             break;
           case error.TIMEOUT:
-            alert("Location request timed out.");
+            toast.error("Location request timed out.");
             break;
           default:
-            alert("An error occurred while getting your location.");
+            toast.error("An error occurred while getting your location.");
         }
       },
       {
@@ -260,33 +302,25 @@ export function LocationInput({
     if (!pendingCoords || !newLocationName.trim()) return;
 
     setSavingLocation(true);
+    setSaveError(null);
     try {
-      const response = await fetch("/api/locations", {
+      const data = await apiFetch<{ location: SavedLocationData }>("/api/locations", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+        body: {
           name: newLocationName.trim(),
           latitude: pendingCoords.latitude,
           longitude: pendingCoords.longitude,
-        }),
+        },
       });
-
-      if (response.ok) {
-        const data = await response.json();
-        // Refresh locations list
-        await loadLocations();
-        // Select the new location
-        onChange(data.location.name, data.location.id);
-        setShowSaveDialog(false);
-        setPendingCoords(null);
-        setNewLocationName("");
-      } else {
-        const error = await response.json();
-        alert(error.error || "Failed to save location");
-      }
+      // Refresh locations list
+      await loadLocations();
+      // Select the new location
+      change(data.location.name, data.location.id);
+      setShowSaveDialog(false);
+      setPendingCoords(null);
+      setNewLocationName("");
     } catch (error) {
-      console.error("Failed to save location:", error);
-      alert("Failed to save location");
+      setSaveError(error);
     } finally {
       setSavingLocation(false);
     }
@@ -328,7 +362,13 @@ export function LocationInput({
                     Loading locations...
                   </div>
                 )}
-                {!loading && locations.length === 0 && (
+                <ErrorNote
+                  error={loadError}
+                  fallback="Failed to load locations"
+                  onRetry={() => void loadLocations()}
+                  className="m-2"
+                />
+                {!loading && !loadError && locations.length === 0 && (
                   <CommandEmpty>
                     No saved locations yet.
                     <br />
@@ -408,6 +448,7 @@ export function LocationInput({
                 autoFocus
               />
             </div>
+            <ErrorNote error={saveError} fallback="Failed to save location" />
           </div>
 
           <DialogFooter>

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { generateUniqueSlug } from "@/lib/slug";
+import { denyUnlessAdmin } from "@/lib/api-auth";
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -15,6 +16,9 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
   const { id: sourceCollectionId } = await params;
 
   try {
+    const denied = await denyUnlessAdmin();
+    if (denied) return denied;
+
     const body = await request.json();
     const { name } = body;
 
@@ -94,6 +98,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
           collectionId: newCollection.id,
           gameId: cg.gameId,
           addedBy: "manual",
+          contributorId: cg.contributorId,
         })),
       });
     }

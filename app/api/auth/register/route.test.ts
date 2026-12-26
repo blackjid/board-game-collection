@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { NextRequest } from "next/server";
 import { POST } from "./route";
 import prisma from "@/lib/prisma";
@@ -6,8 +6,8 @@ import prisma from "@/lib/prisma";
 // Mock Prisma
 vi.mock("@/lib/prisma", () => ({
   default: {
+    $transaction: vi.fn(),
     user: {
-      findUnique: vi.fn(),
       create: vi.fn(),
       count: vi.fn(),
     },
@@ -36,13 +36,37 @@ import { hashPassword, createSession, isFirstUser, getSessionCookieOptions } fro
 describe("Register API Route", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(prisma.$transaction).mockImplementation(async (run) => run(prisma));
+    vi.mocked(prisma.user.count).mockResolvedValue(0);
   });
+
+  afterEach(() => vi.unstubAllEnvs());
 
   // ============================================================================
   // POST /api/auth/register
   // ============================================================================
 
   describe("POST /api/auth/register", () => {
+    it("should ignore a SETUP_TOKEN that is too short", async () => {
+      vi.stubEnv("NODE_ENV", "production");
+      vi.stubEnv("SETUP_TOKEN", "short");
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+      vi.spyOn(console, "log").mockImplementation(() => {});
+      vi.mocked(isFirstUser).mockResolvedValue(true);
+
+      const response = await POST(
+        new NextRequest("http://localhost:3000/api/auth/register", {
+          method: "POST",
+          body: JSON.stringify({ email: "a@x.com", password: "password123", setupToken: "short" }),
+        })
+      );
+
+      expect(response.status).toBe(403);
+      expect(console.warn).toHaveBeenCalledWith(expect.stringContaining("at least 20"));
+      vi.restoreAllMocks();
+    });
+
+
     it("should return 400 when email is missing", async () => {
       vi.mocked(isFirstUser).mockResolvedValue(true);
 
@@ -85,7 +109,7 @@ describe("Register API Route", () => {
       const data = await response.json();
 
       expect(response.status).toBe(400);
-      expect(data.error).toBe("Password must be at least 6 characters");
+      expect(data.error).toBe("Password must be at least 10 characters");
     });
 
     it("should return 403 when not first user (registration disabled)", async () => {
@@ -103,17 +127,9 @@ describe("Register API Route", () => {
       expect(data.error).toBe("Registration is disabled. Please contact an administrator.");
     });
 
-    it("should return 400 when email already exists", async () => {
+    it("should return 403 when another request created the first user meanwhile", async () => {
       vi.mocked(isFirstUser).mockResolvedValue(true);
-      vi.mocked(prisma.user.findUnique).mockResolvedValue({
-        id: "existing-user",
-        email: "test@example.com",
-        passwordHash: "hash",
-        name: null,
-        role: "admin",
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      });
+      vi.mocked(prisma.user.count).mockResolvedValue(1);
 
       const request = new NextRequest("http://localhost:3000/api/auth/register", {
         method: "POST",
@@ -121,15 +137,34 @@ describe("Register API Route", () => {
       });
 
       const response = await POST(request);
-      const data = await response.json();
 
-      expect(response.status).toBe(400);
-      expect(data.error).toBe("Email already in use");
+      expect(response.status).toBe(403);
+      expect(prisma.user.create).not.toHaveBeenCalled();
+    });
+
+    it("should require the setup token in production", async () => {
+      vi.stubEnv("NODE_ENV", "production");
+      vi.stubEnv("SETUP_TOKEN", "let-me-in-to-the-admin-account");
+      vi.mocked(isFirstUser).mockResolvedValue(true);
+      vi.mocked(prisma.user.create).mockResolvedValue({ id: "u1" } as never);
+      vi.mocked(createSession).mockResolvedValue("token");
+      vi.mocked(hashPassword).mockResolvedValue("hash");
+      const register = (setupToken?: string) =>
+        POST(
+          new NextRequest("http://localhost:3000/api/auth/register", {
+            method: "POST",
+            body: JSON.stringify({ email: "a@x.com", password: "password123", setupToken }),
+          })
+        );
+
+      expect((await register()).status).toBe(403);
+      expect((await register("wrong")).status).toBe(403);
+      expect(prisma.user.create).not.toHaveBeenCalled();
+      expect((await register("let-me-in-to-the-admin-account")).status).toBe(200);
     });
 
     it("should create first user as admin", async () => {
       vi.mocked(isFirstUser).mockResolvedValue(true);
-      vi.mocked(prisma.user.findUnique).mockResolvedValue(null);
       vi.mocked(hashPassword).mockResolvedValue("hashed-password");
       vi.mocked(prisma.user.create).mockResolvedValue({
         id: "new-user-1",
@@ -171,7 +206,6 @@ describe("Register API Route", () => {
 
     it("should normalize email to lowercase", async () => {
       vi.mocked(isFirstUser).mockResolvedValue(true);
-      vi.mocked(prisma.user.findUnique).mockResolvedValue(null);
       vi.mocked(hashPassword).mockResolvedValue("hashed-password");
       vi.mocked(prisma.user.create).mockResolvedValue({
         id: "new-user-1",
@@ -191,9 +225,6 @@ describe("Register API Route", () => {
 
       await POST(request);
 
-      expect(prisma.user.findUnique).toHaveBeenCalledWith({
-        where: { email: "test@example.com" },
-      });
       expect(prisma.user.create).toHaveBeenCalledWith(
         expect.objectContaining({
           data: expect.objectContaining({

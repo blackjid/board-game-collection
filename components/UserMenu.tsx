@@ -3,6 +3,8 @@
 import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { apiFetch } from "@/lib/api-client";
+import { toastError } from "@/lib/toast-error";
 
 interface UserMenuProps {
   user: {
@@ -31,7 +33,12 @@ export function UserMenu({ user }: UserMenuProps) {
   }, []);
 
   const handleLogout = async () => {
-    await fetch("/api/auth/logout", { method: "POST" });
+    try {
+      await apiFetch("/api/auth/logout", { method: "POST" });
+    } catch (error) {
+      toastError(error, "Sign out failed");
+      return;
+    }
     router.refresh();
   };
 

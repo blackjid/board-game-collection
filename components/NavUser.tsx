@@ -2,13 +2,12 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronsUpDown, LogIn, LogOut, User } from "lucide-react";
+import { ChevronsUpDown, LogIn, LogOut } from "lucide-react";
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -20,6 +19,8 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar";
+import { apiFetch } from "@/lib/api-client";
+import { toastError } from "@/lib/toast-error";
 
 export interface NavUserProps {
   user: {
@@ -60,15 +61,13 @@ export function NavUser({ user }: NavUserProps) {
   const initials = displayName.charAt(0).toUpperCase();
 
   const handleLogout = async () => {
-    await fetch("/api/auth/logout", { method: "POST" });
-    router.refresh();
-    if (isMobile) {
-      setOpenMobile(false);
+    try {
+      await apiFetch("/api/auth/logout", { method: "POST" });
+    } catch (error) {
+      toastError(error, "Sign out failed");
+      return;
     }
-  };
-
-  const handleNavigate = (path: string) => {
-    router.push(path);
+    router.refresh();
     if (isMobile) {
       setOpenMobile(false);
     }
@@ -121,13 +120,6 @@ export function NavUser({ user }: NavUserProps) {
                 </span>
               </div>
             </DropdownMenuLabel>
-            <DropdownMenuSeparator />
-            <DropdownMenuGroup>
-              <DropdownMenuItem onClick={() => handleNavigate("/profile")}>
-                <User className="size-4" />
-                Profile
-              </DropdownMenuItem>
-            </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={handleLogout}>
               <LogOut className="size-4" />

@@ -53,6 +53,12 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { toast } from "sonner";
+import { ErrorNote } from "@/components/ErrorNote";
+import { apiFetch } from "@/lib/api-client";
+import { addToCollection, removeFromCollection } from "@/lib/collection-requests";
+import { toastError } from "@/lib/toast-error";
+import { useGameHref } from "@/components/ShareTokenProvider";
 
 // Calculate rating color: red (4) -> yellow (6) -> green (8+)
 function getRatingColor(rating: number): string {
@@ -92,12 +98,14 @@ interface GameDetailClientProps {
 
 export function GameDetailClient({ game, currentUser, lists, plays: initialPlays }: GameDetailClientProps) {
   const router = useRouter();
+  const gameHref = useGameHref();
   const [plays, setPlays] = useSyncedState(initialPlays);
   const [showCreateListDialog, setShowCreateListDialog] = useState(false);
   const [showLogPlayDialog, setShowLogPlayDialog] = useState(false);
   const [editingPlay, setEditingPlay] = useState<GamePlayData | null>(null);
   const [deletingPlay, setDeletingPlay] = useState<GamePlayData | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<unknown>(null);
   const [togglingListId, setTogglingListId] = useState<string | null>(null);
   const [localListMembership, setLocalListMembership] = useState<Map<string, boolean>>(() => {
     // Initialize with current membership from lists prop
@@ -136,6 +144,13 @@ export function GameDetailClient({ game, currentUser, lists, plays: initialPlays
     [localListMembership]
   );
 
+  const gameBody = {
+    gameId: game.id,
+    name: game.name,
+    yearPublished: game.yearPublished,
+    isExpansion: game.isExpansion,
+  };
+
   // Toggle game in/out of a list
   const toggleListMembership = async (listId: string) => {
     const currentlyInList = isInList(listId);
@@ -143,33 +158,13 @@ export function GameDetailClient({ game, currentUser, lists, plays: initialPlays
 
     try {
       if (currentlyInList) {
-        // Remove from list
-        const response = await fetch(`/api/collections/${listId}/games`, {
-          method: "DELETE",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ gameId: game.id }),
-        });
-        if (response.ok) {
-          setLocalListMembership((prev) => new Map(prev).set(listId, false));
-        }
+        await removeFromCollection(listId, game.id);
       } else {
-        // Add to list
-        const response = await fetch(`/api/collections/${listId}/games`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            gameId: game.id,
-            name: game.name,
-            yearPublished: game.yearPublished,
-            isExpansion: game.isExpansion,
-          }),
-        });
-        if (response.ok) {
-          setLocalListMembership((prev) => new Map(prev).set(listId, true));
-        }
+        await addToCollection(listId, gameBody);
       }
+      setLocalListMembership((prev) => new Map(prev).set(listId, !currentlyInList));
     } catch (error) {
-      console.error("Failed to toggle list membership:", error);
+      toastError(error, currentlyInList ? "Failed to remove from list" : "Failed to add to list");
     } finally {
       setTogglingListId(null);
     }
@@ -180,21 +175,13 @@ export function GameDetailClient({ game, currentUser, lists, plays: initialPlays
     if (!deletingPlay) return;
 
     setDeleting(true);
+    setDeleteError(null);
     try {
-      const response = await fetch(`/api/plays/${deletingPlay.id}`, {
-        method: "DELETE",
-      });
-
-      if (response.ok) {
-        setPlays(plays.filter((p) => p.id !== deletingPlay.id));
-        setDeletingPlay(null);
-      } else {
-        const error = await response.json();
-        alert(error.error || "Failed to delete play");
-      }
+      await apiFetch(`/api/plays/${deletingPlay.id}`, { method: "DELETE" });
+      setPlays(plays.filter((p) => p.id !== deletingPlay.id));
+      setDeletingPlay(null);
     } catch (error) {
-      console.error("Failed to delete play:", error);
-      alert("Failed to delete play");
+      setDeleteError(error);
     } finally {
       setDeleting(false);
     }
@@ -208,22 +195,14 @@ export function GameDetailClient({ game, currentUser, lists, plays: initialPlays
   const handleListCreated = async (newList: { id: string; name: string }) => {
     // Add the game to the newly created list
     try {
-      await fetch(`/api/collections/${newList.id}/games`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          gameId: game.id,
-          name: game.name,
-          yearPublished: game.yearPublished,
-          isExpansion: game.isExpansion,
-        }),
-      });
+      await addToCollection(newList.id, gameBody);
       // Update local state
       setLocalListMembership((prev) => new Map(prev).set(newList.id, true));
-      router.refresh();
     } catch (error) {
-      console.error("Failed to add game to new list:", error);
+      toastError(error, "List created, but the game was not added");
     }
+    // The list exists either way
+    router.refresh();
   };
 
   // Header actions for SiteHeader
@@ -296,7 +275,7 @@ export function GameDetailClient({ game, currentUser, lists, plays: initialPlays
       ) : isLoggedIn && game.isExpansion ? null : (
         <Button
           onClick={() => {
-            alert(`Tonight you're playing ${game.name}! 🎲`);
+            toast(`Tonight you're playing ${game.name}! 🎲`);
           }}
           className="rounded-full font-bold gap-2 shadow-lg shadow-primary/20"
           size="sm"
@@ -474,7 +453,7 @@ export function GameDetailClient({ game, currentUser, lists, plays: initialPlays
               {game.description && (
                 <div className="mb-6 sm:mb-8">
                   <h2 className="text-base sm:text-lg font-semibold text-muted-foreground mb-2 sm:mb-3">About</h2>
-                  <p className="text-muted-foreground leading-relaxed text-sm sm:text-base">
+                  <p className="text-muted-foreground leading-relaxed text-sm sm:text-base whitespace-pre-line">
                     {game.description}
                   </p>
                 </div>
@@ -491,7 +470,7 @@ export function GameDetailClient({ game, currentUser, lists, plays: initialPlays
                     {game.expandsGames.map((baseGame) => (
                       <Link
                         key={baseGame.id}
-                        href={`/game/${baseGame.id}`}
+                        href={gameHref(baseGame.id)}
                         className="flex items-center gap-3 p-3 rounded-lg border border-border bg-muted/30 hover:bg-muted/50 hover:border-primary/50 transition-all group"
                       >
                         {baseGame.thumbnail ? (
@@ -538,7 +517,7 @@ export function GameDetailClient({ game, currentUser, lists, plays: initialPlays
                     {game.requiredGames.map((required) => (
                       <Link
                         key={required.id}
-                        href={`/game/${required.id}`}
+                        href={gameHref(required.id)}
                         className={cn(
                           "flex items-center gap-3 p-3 rounded-lg border transition-all group",
                           required.inCollection
@@ -600,7 +579,7 @@ export function GameDetailClient({ game, currentUser, lists, plays: initialPlays
                     {game.expansions.map((expansion) => (
                       <Link
                         key={expansion.id}
-                        href={`/game/${expansion.id}`}
+                        href={gameHref(expansion.id)}
                         className="flex items-center gap-3 p-3 rounded-lg border border-border bg-muted/30 hover:bg-muted/50 hover:border-primary/50 transition-all group"
                       >
                         {expansion.thumbnail ? (
@@ -842,7 +821,11 @@ export function GameDetailClient({ game, currentUser, lists, plays: initialPlays
       {/* Delete Confirmation Dialog */}
       <AlertDialog
         open={!!deletingPlay}
-        onOpenChange={(open) => !open && setDeletingPlay(null)}
+        onOpenChange={(open) => {
+          if (open) return;
+          setDeletingPlay(null);
+          setDeleteError(null);
+        }}
       >
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -852,10 +835,15 @@ export function GameDetailClient({ game, currentUser, lists, plays: initialPlays
               undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
+          <ErrorNote error={deleteError} fallback="Failed to delete play" />
           <AlertDialogFooter>
             <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
             <AlertDialogAction
-              onClick={handleDeletePlay}
+              onClick={(e) => {
+                // Stay open until the server has answered
+                e.preventDefault();
+                handleDeletePlay();
+              }}
               disabled={deleting}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >

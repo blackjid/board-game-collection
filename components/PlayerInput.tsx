@@ -20,6 +20,8 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import type { PlayerSearchResult } from "@/types/player";
+import { ErrorNote } from "@/components/ErrorNote";
+import { apiFetch } from "@/lib/api-client";
 
 // ============================================================================
 // Types
@@ -49,6 +51,8 @@ export function PlayerInput({
   const [open, setOpen] = useState(false);
   const [players, setPlayers] = useState<PlayerSearchResult[]>([]);
   const [loading, setLoading] = useState(false);
+  const [searchError, setSearchError] = useState<unknown>(null);
+  const [createError, setCreateError] = useState<unknown>(null);
   const searchTimeoutRef = useRef<NodeJS.Timeout | undefined>(undefined);
 
   // Search for players
@@ -59,14 +63,16 @@ export function PlayerInput({
     }
 
     setLoading(true);
+    setSearchError(null);
+    setCreateError(null);
     try {
-      const response = await fetch(`/api/players?search=${encodeURIComponent(query)}`);
-      if (response.ok) {
-        const data = await response.json();
-        setPlayers(data.players || []);
-      }
+      const data = await apiFetch<{ players?: PlayerSearchResult[] }>(
+        `/api/players?search=${encodeURIComponent(query)}`
+      );
+      setPlayers(data.players || []);
     } catch (error) {
-      console.error("Failed to search players:", error);
+      setPlayers([]);
+      setSearchError(error);
     } finally {
       setLoading(false);
     }
@@ -84,6 +90,8 @@ export function PlayerInput({
       }, 300);
     } else {
       setPlayers([]);
+      setSearchError(null);
+      setCreateError(null);
     }
 
     return () => {
@@ -103,20 +111,16 @@ export function PlayerInput({
   const handleCreateNew = async () => {
     if (!value.trim()) return;
 
+    setCreateError(null);
     try {
-      const response = await fetch("/api/players", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ displayName: value.trim() }),
-      });
-
-      if (response.ok) {
-        const data = await response.json();
-        onChange(data.player.displayName, data.player.id, false);
-        setOpen(false);
-      }
+      const data = await apiFetch<{ player: { id: string; displayName: string } }>(
+        "/api/players",
+        { method: "POST", body: { displayName: value.trim() } }
+      );
+      onChange(data.player.displayName, data.player.id, false);
+      setOpen(false);
     } catch (error) {
-      console.error("Failed to create player:", error);
+      setCreateError(error);
     }
   };
 
@@ -145,7 +149,15 @@ export function PlayerInput({
   const typeLabel = getTypeLabel();
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next) setCreateError(null);
+        // An old search error is replaced by a fresh answer
+        else if (searchError) void searchPlayers(value);
+      }}
+    >
       <PopoverTrigger asChild>
         <Button
           variant="outline"
@@ -181,9 +193,16 @@ export function PlayerInput({
                 Searching...
               </div>
             )}
-            {!loading && players.length === 0 && value.trim() && (
+            {!loading && !searchError && players.length === 0 && value.trim() && (
               <CommandEmpty>No players found.</CommandEmpty>
             )}
+            <ErrorNote
+              error={searchError}
+              fallback="Failed to search players"
+              onRetry={() => void searchPlayers(value)}
+              className="m-2"
+            />
+            <ErrorNote error={createError} fallback="Failed to create player" className="m-2" />
             {!loading && players.length > 0 && (
               <CommandGroup heading="Existing Players">
                 {players.map((player) => (

@@ -51,7 +51,7 @@ import {
   DuplicateListDialog,
   ShareListDialog,
 } from "@/components/ListDialogs";
-import type { CollectionSummary } from "@/lib/games";
+import type { SidebarCollection } from "@/lib/games";
 
 // ============================================================================
 // Types
@@ -65,7 +65,7 @@ export interface CurrentUser {
 }
 
 export interface AppSidebarProps {
-  collections: CollectionSummary[];
+  collections: SidebarCollection[];
   allGamesCount: number;
   user: CurrentUser | null;
 }
@@ -83,9 +83,13 @@ export function AppSidebar({ collections, allGamesCount, user }: AppSidebarProps
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [showDuplicateDialog, setShowDuplicateDialog] = useState(false);
   const [showShareDialog, setShowShareDialog] = useState(false);
-  const [selectedList, setSelectedList] = useState<CollectionSummary | null>(null);
+  const [selectedList, setSelectedList] = useState<SidebarCollection | null>(null);
 
   const isAdmin = user?.role === "admin";
+
+  // The dialogs follow refreshed data, not the copy taken when the menu opened
+  const dialogList =
+    collections.find((c) => c.id === selectedList?.id) ?? selectedList;
 
   // Separate primary collection from different list types
   const primaryCollection = collections.find((c) => c.isPrimary);
@@ -101,22 +105,22 @@ export function AppSidebar({ collections, allGamesCount, user }: AppSidebarProps
     setOpenMobile(false);
   };
 
-  const handleEdit = (collection: CollectionSummary) => {
+  const handleEdit = (collection: SidebarCollection) => {
     setSelectedList(collection);
     setShowEditDialog(true);
   };
 
-  const handleDuplicate = (collection: CollectionSummary) => {
+  const handleDuplicate = (collection: SidebarCollection) => {
     setSelectedList(collection);
     setShowDuplicateDialog(true);
   };
 
-  const handleShare = (collection: CollectionSummary) => {
+  const handleShare = (collection: SidebarCollection) => {
     setSelectedList(collection);
     setShowShareDialog(true);
   };
 
-  const handleDelete = (collection: CollectionSummary) => {
+  const handleDelete = (collection: SidebarCollection) => {
     setSelectedList(collection);
     setShowDeleteDialog(true);
   };
@@ -370,16 +374,16 @@ export function AppSidebar({ collections, allGamesCount, user }: AppSidebarProps
         open={showCreateDialog}
         onOpenChange={setShowCreateDialog}
       />
-      {selectedList && (
+      {dialogList && (
         <>
           <EditListDialog
             open={showEditDialog}
             onOpenChange={setShowEditDialog}
             list={{
-              id: selectedList.id,
-              name: selectedList.name,
-              slug: selectedList.slug,
-              description: null,
+              id: dialogList.id,
+              name: dialogList.name,
+              slug: dialogList.slug,
+              description: dialogList.description,
             }}
             onUpdated={handleListUpdated}
           />
@@ -387,20 +391,20 @@ export function AppSidebar({ collections, allGamesCount, user }: AppSidebarProps
             open={showDuplicateDialog}
             onOpenChange={setShowDuplicateDialog}
             list={{
-              id: selectedList.id,
-              name: selectedList.name,
-              slug: selectedList.slug,
-              description: null,
+              id: dialogList.id,
+              name: dialogList.name,
+              slug: dialogList.slug,
+              description: dialogList.description,
             }}
           />
           <DeleteListDialog
             open={showDeleteDialog}
             onOpenChange={setShowDeleteDialog}
             list={{
-              id: selectedList.id,
-              name: selectedList.name,
-              slug: selectedList.slug,
-              description: null,
+              id: dialogList.id,
+              name: dialogList.name,
+              slug: dialogList.slug,
+              description: dialogList.description,
             }}
             onDeleted={handleListDeleted}
           />
@@ -408,12 +412,12 @@ export function AppSidebar({ collections, allGamesCount, user }: AppSidebarProps
             open={showShareDialog}
             onOpenChange={setShowShareDialog}
             list={{
-              id: selectedList.id,
-              name: selectedList.name,
-              slug: selectedList.slug,
-              description: selectedList.description,
-              isPublic: selectedList.isPublic,
-              shareToken: selectedList.shareToken,
+              id: dialogList.id,
+              name: dialogList.name,
+              slug: dialogList.slug,
+              description: dialogList.description,
+              isPublic: dialogList.isPublic,
+              shareToken: dialogList.shareToken,
             }}
             onUpdated={handleListUpdated}
           />

@@ -29,6 +29,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { ErrorNote } from "@/components/ErrorNote";
+import { apiFetch } from "@/lib/api-client";
 
 interface SessionData {
   id: string;
@@ -63,6 +65,8 @@ export function SessionsSection() {
   const [deleting, setDeleting] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+  const [loadError, setLoadError] = useState<unknown>(null);
+  const [deleteError, setDeleteError] = useState<unknown>(null);
 
   // Filters
   const [typeFilter, setTypeFilter] = useState<string>("all");
@@ -76,15 +80,15 @@ export function SessionsSection() {
       if (statusFilter !== "all") params.set("status", statusFilter);
       params.set("limit", "50");
 
-      const response = await fetch(`/api/pick/sessions/admin?${params}`);
-      if (response.ok) {
-        const data = await response.json();
-        setSessions(data.sessions);
-        setPagination(data.pagination);
-        setSelectedIds(new Set());
-      }
+      const data = await apiFetch<{ sessions: SessionData[]; pagination: PaginationData }>(
+        `/api/pick/sessions/admin?${params}`
+      );
+      setSessions(data.sessions);
+      setPagination(data.pagination);
+      setSelectedIds(new Set());
+      setLoadError(null);
     } catch (error) {
-      console.error("Failed to fetch sessions:", error);
+      setLoadError(error);
     } finally {
       setLoading(false);
     }
@@ -116,26 +120,24 @@ export function SessionsSection() {
 
   const handleDeleteClick = () => {
     if (selectedIds.size === 0) return;
+    setDeleteError(null);
     setShowDeleteDialog(true);
   };
 
   const confirmDelete = async () => {
     setDeleting(true);
+    setDeleteError(null);
     try {
-      const response = await fetch("/api/pick/sessions/admin", {
+      await apiFetch("/api/pick/sessions/admin", {
         method: "DELETE",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ sessionIds: Array.from(selectedIds) }),
+        body: { sessionIds: Array.from(selectedIds) },
       });
-
-      if (response.ok) {
-        await fetchSessions();
-      }
+      setShowDeleteDialog(false);
+      await fetchSessions();
     } catch (error) {
-      console.error("Failed to delete sessions:", error);
+      setDeleteError(error);
     } finally {
       setDeleting(false);
-      setShowDeleteDialog(false);
     }
   };
 
@@ -256,6 +258,13 @@ export function SessionsSection() {
             <div className="py-12 text-center text-muted-foreground">
               Loading sessions...
             </div>
+          ) : loadError ? (
+            <ErrorNote
+              error={loadError}
+              fallback="Failed to load sessions"
+              onRetry={fetchSessions}
+              className="mt-4"
+            />
           ) : sessions.length === 0 ? (
             <div className="py-12 text-center text-muted-foreground">
               <Gamepad2 className="size-12 mx-auto mb-4 opacity-50" />
@@ -435,6 +444,7 @@ export function SessionsSection() {
               session{selectedIds.size !== 1 ? "s" : ""}? This action cannot be undone.
             </DialogDescription>
           </DialogHeader>
+          <ErrorNote error={deleteError} fallback="Failed to delete sessions" />
           <DialogFooter className="gap-2 sm:gap-0">
             <Button
               variant="outline"

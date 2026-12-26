@@ -1,0 +1,174 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { XmlApi2Client } from "./xmlapi2-client";
+
+const EMPTY = `<?xml version="1.0" encoding="utf-8"?>
+<items totalitems="0" termsofuse="https://boardgamegeek.com/xmlapi/termsofuse" pubdate="Thu, 01 Jan 2026 00:00:00 +0000">
+</items>`;
+const QUEUED = `<?xml version="1.0" encoding="utf-8"?>
+<message>
+  Your request for this collection has been accepted and will be processed. Please try again later for access.
+</message>`;
+const INVALID_USER = `<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<errors>
+  <error>
+    <message>Invalid username specified</message>
+  </error>
+</errors>`;
+const TRUNCATED = `<?xml version="1.0"?><items totalitems="2"><item objectid="1" subtype="boardgame"><name>A</name>`;
+
+const respond = (status: number, body = "", headers: Record<string, string> = {}) =>
+  ({
+    status,
+    text: () => Promise.resolve(body),
+    headers: { get: (name: string) => headers[name] ?? null },
+  }) as unknown as Response;
+
+describe("XmlApi2Client errors", () => {
+  let client: XmlApi2Client;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    client = new XmlApi2Client("token", 0);
+    global.fetch = vi.fn();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** Run a call to completion, skipping over retry delays */
+  async function settle<T>(promise: Promise<T>) {
+    const result = promise.then(
+      (value) => ({ value, error: undefined }),
+      (error) => ({ value: undefined, error })
+    );
+    await vi.runAllTimersAsync();
+    return result;
+  }
+
+  it("returns [] for a valid empty collection", async () => {
+    vi.mocked(fetch).mockResolvedValue(respond(200, EMPTY));
+    expect((await settle(client.getCollection("u"))).value).toEqual([]);
+  });
+
+  it.each([
+    ["202 forever", respond(202, QUEUED), "BGG_QUEUED", 8],
+    ["429 forever", respond(429), "BGG_RATE_LIMITED", 4],
+    ["503 forever", respond(503), "BGG_UPSTREAM", 4],
+    ["401", respond(401), "BGG_AUTH", 1],
+    ["invalid username", respond(200, INVALID_USER), "BGG_INVALID_USER", 1],
+    ["HTML page", respond(200, "<html><body>Oops</body></html>"), "BGG_UPSTREAM", 1],
+    ["truncated XML", respond(200, TRUNCATED), "BGG_UPSTREAM", 1],
+  ])("throws on %s", async (_name, response, code, calls) => {
+    vi.mocked(fetch).mockResolvedValue(response);
+
+    const { error } = await settle(client.getCollection("u"));
+
+    expect(error).toMatchObject({ name: "BggError", code });
+    expect(fetch).toHaveBeenCalledTimes(calls);
+  });
+
+  it("retries network errors, then reports upstream", async () => {
+    vi.mocked(fetch).mockRejectedValue(new Error("ECONNRESET"));
+
+    const { error } = await settle(client.getCollection("u"));
+
+    expect(error).toMatchObject({ code: "BGG_UPSTREAM" });
+    expect(error.message).toContain("ECONNRESET");
+    expect(fetch).toHaveBeenCalledTimes(4);
+  });
+
+  it("waits out a queued export for longer than three tries", async () => {
+    for (let i = 0; i < 6; i++) {
+      vi.mocked(fetch).mockResolvedValueOnce(respond(202, QUEUED));
+    }
+    vi.mocked(fetch).mockResolvedValueOnce(respond(200, EMPTY));
+
+    expect((await settle(client.getCollection("u"))).value).toEqual([]);
+    expect(fetch).toHaveBeenCalledTimes(7);
+  });
+
+  it("honours Retry-After", async () => {
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(respond(429, "", { "Retry-After": "30" }))
+      .mockResolvedValueOnce(respond(200, EMPTY));
+
+    const promise = client.getCollection("u");
+    await vi.advanceTimersByTimeAsync(29_000);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    await expect(promise).resolves.toEqual([]);
+  });
+
+  it("gives up at once on a very long Retry-After and passes it on", async () => {
+    vi.mocked(fetch).mockResolvedValue(respond(429, "", { "Retry-After": "3600" }));
+
+    const { error } = await settle(client.getCollection("u"));
+
+    expect(error).toMatchObject({ code: "BGG_RATE_LIMITED", retryAfterMs: 3_600_000 });
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["details", (c: XmlApi2Client) => c.getGameDetails("1")],
+    ["gallery", (c: XmlApi2Client) => c.getGalleryImages("1")],
+    ["search", (c: XmlApi2Client) => c.search("x")],
+    ["hot", (c: XmlApi2Client) => c.getHotGames()],
+  ])("%s throws instead of returning empty", async (_name, call) => {
+    vi.mocked(fetch).mockResolvedValue(respond(401));
+    expect((await settle<unknown>(call(client))).error).toMatchObject({ code: "BGG_AUTH" });
+  });
+
+  it("throws when totalitems promises games that are missing", async () => {
+    vi.mocked(fetch).mockResolvedValue(respond(200, `<items totalitems="50"></items>`));
+
+    expect((await settle(client.getCollection("u"))).error).toMatchObject({
+      code: "BGG_UPSTREAM",
+    });
+  });
+
+  describe("time budget", () => {
+    /** A request that only ends when aborted */
+    const hang = (_url: unknown, init?: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => {
+        init!.signal!.addEventListener("abort", () => reject(new Error("aborted")));
+      });
+
+    it.each([
+      ["a collection", 60_000, (c: XmlApi2Client) => c.getCollection("u")],
+      ["a search", 10_000, (c: XmlApi2Client) => c.search("x")],
+    ])("gives up on a hung request for %s after %i ms", async (_name, budget, call) => {
+      vi.mocked(fetch).mockImplementation(hang);
+
+      const start = Date.now();
+      const { error } = await settle<unknown>(call(client));
+
+      expect(error).toMatchObject({ code: "BGG_UPSTREAM" });
+      expect(Date.now() - start).toBe(budget);
+    });
+
+    it("does not sleep past the budget of a search", async () => {
+      vi.mocked(fetch).mockResolvedValue(respond(429, "", { "Retry-After": "15" }));
+
+      const { error } = await settle(client.search("x"));
+
+      expect(error).toMatchObject({ code: "BGG_RATE_LIMITED", retryAfterMs: 15_000 });
+      expect(fetch).toHaveBeenCalledTimes(1);
+    });
+
+    it("returns search results without thumbnails when they take too long", async () => {
+      vi.mocked(fetch)
+        .mockResolvedValueOnce(
+          respond(200, `<items><item type="boardgame" id="1"><name value="A"/></item></items>`)
+        )
+        .mockImplementation(hang);
+
+      const start = Date.now();
+      const { value } = await settle(client.search("x"));
+
+      expect(value).toMatchObject([{ id: "1", thumbnail: null }]);
+      expect(Date.now() - start).toBe(10_000);
+    });
+  });
+});

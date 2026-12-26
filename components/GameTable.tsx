@@ -6,7 +6,6 @@ import {
   Dice6,
   MoreVertical,
   Eye,
-  EyeOff,
   RefreshCw,
   ImageIcon,
   FolderPlus,
@@ -46,6 +45,7 @@ import {
 } from "@/components/ui/context-menu";
 import { cn } from "@/lib/utils";
 import type { GameData } from "@/lib/games";
+import { useGameHref } from "@/components/ShareTokenProvider";
 
 // Calculate rating color: red (4) -> yellow (6) -> green (8+)
 function getRatingColor(rating: number): string {
@@ -154,6 +154,7 @@ export function GameTable({
   showContributorEdit = false,
 }: GameTableProps) {
   const router = useRouter();
+  const gameHref = useGameHref();
 
   // Render dropdown menu items
   const renderDropdownItems = (game: GameData) => {
@@ -163,19 +164,10 @@ export function GameTable({
 
     return (
       <>
-        {onToggleVisibility && (
+        {onToggleVisibility && !isVisible && (
           <DropdownMenuItem onClick={() => onToggleVisibility(game)} className="gap-2">
-            {isVisible ? (
-              <>
-                <EyeOff className="size-4" />
-                Hide from Collection
-              </>
-            ) : (
-              <>
-                <Eye className="size-4" />
-                Show in Collection
-              </>
-            )}
+            <Eye className="size-4" />
+            Show in Collection
           </DropdownMenuItem>
         )}
 
@@ -249,19 +241,10 @@ export function GameTable({
 
     return (
       <>
-        {onToggleVisibility && (
+        {onToggleVisibility && !isVisible && (
           <ContextMenuItem onClick={() => onToggleVisibility(game)} className="gap-2">
-            {isVisible ? (
-              <>
-                <EyeOff className="size-4" />
-                Hide from Collection
-              </>
-            ) : (
-              <>
-                <Eye className="size-4" />
-                Show in Collection
-              </>
-            )}
+            <Eye className="size-4" />
+            Show in Collection
           </ContextMenuItem>
         )}
 
@@ -457,7 +440,7 @@ export function GameTable({
               onClick={(e) => {
                 // If user clicked a button or link inside the row, don't navigate
                 if ((e.target as HTMLElement).closest('button, a')) return;
-                router.push(`/game/${game.id}`);
+                router.push(gameHref(game.id));
               }}
             >
               {isAdmin && onSelectGame && (

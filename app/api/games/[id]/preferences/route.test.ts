@@ -19,6 +19,7 @@ vi.mock("@/lib/auth", () => ({
 }));
 
 import { requireAdmin } from "@/lib/auth";
+import { dbGame } from "@/test/factories";
 
 describe("Game Preferences API Route", () => {
   beforeEach(() => {
@@ -35,31 +36,14 @@ describe("Game Preferences API Route", () => {
 
   describe("GET /api/games/[id]/preferences", () => {
     it("should return game preferences", async () => {
-      vi.mocked(prisma.game.findUnique).mockResolvedValue({
+      vi.mocked(prisma.game.findUnique).mockResolvedValue(dbGame({
         id: "123",
-        name: "Test Game",
         yearPublished: 2020,
         image: "https://example.com/main.jpg",
-        thumbnail: null,
         selectedThumbnail: "https://example.com/selected.jpg",
-        description: null,
-        minPlayers: null,
-        maxPlayers: null,
-        minPlaytime: null,
-        maxPlaytime: null,
-        rating: null,
-        minAge: null,
-        categories: null,
-        mechanics: null,
-        isExpansion: false,
-        baseGameId: null,
-        
-        lastScraped: null,
         availableImages: '["img1.jpg", "img2.jpg", "img3.jpg"]',
         componentImages: '["comp1.jpg", "comp2.jpg"]',
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      });
+      }));
 
       const request = new NextRequest("http://localhost:3000/api/games/123/preferences");
       const response = await GET(request, createMockParams("123"));
@@ -85,31 +69,7 @@ describe("Game Preferences API Route", () => {
     });
 
     it("should handle null JSON fields", async () => {
-      vi.mocked(prisma.game.findUnique).mockResolvedValue({
-        id: "123",
-        name: "Test Game",
-        yearPublished: 2020,
-        image: null,
-        thumbnail: null,
-        selectedThumbnail: null,
-        description: null,
-        minPlayers: null,
-        maxPlayers: null,
-        minPlaytime: null,
-        maxPlaytime: null,
-        rating: null,
-        minAge: null,
-        categories: null,
-        mechanics: null,
-        isExpansion: false,
-        baseGameId: null,
-        
-        lastScraped: null,
-        availableImages: null,
-        componentImages: null,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      });
+      vi.mocked(prisma.game.findUnique).mockResolvedValue(dbGame({ id: "123", yearPublished: 2020 }));
 
       const request = new NextRequest("http://localhost:3000/api/games/123/preferences");
       const response = await GET(request, createMockParams("123"));
@@ -176,56 +136,13 @@ describe("Game Preferences API Route", () => {
         createdAt: new Date(),
         updatedAt: new Date(),
       });
-      vi.mocked(prisma.game.findUnique).mockResolvedValue({
+      vi.mocked(prisma.game.findUnique).mockResolvedValue(dbGame({ id: "123", yearPublished: 2020 }));
+      vi.mocked(prisma.game.update).mockResolvedValue(dbGame({
         id: "123",
-        name: "Test Game",
         yearPublished: 2020,
-        image: null,
-        thumbnail: null,
-        selectedThumbnail: null,
-        description: null,
-        minPlayers: null,
-        maxPlayers: null,
-        minPlaytime: null,
-        maxPlaytime: null,
-        rating: null,
-        minAge: null,
-        categories: null,
-        mechanics: null,
-        isExpansion: false,
-        baseGameId: null,
-        
-        lastScraped: null,
-        availableImages: null,
-        componentImages: null,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      });
-      vi.mocked(prisma.game.update).mockResolvedValue({
-        id: "123",
-        name: "Test Game",
-        yearPublished: 2020,
-        image: null,
-        thumbnail: null,
         selectedThumbnail: "https://example.com/new-thumb.jpg",
-        description: null,
-        minPlayers: null,
-        maxPlayers: null,
-        minPlaytime: null,
-        maxPlaytime: null,
-        rating: null,
-        minAge: null,
-        categories: null,
-        mechanics: null,
-        isExpansion: false,
-        baseGameId: null,
-        
-        lastScraped: null,
-        availableImages: null,
         componentImages: "[]",
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      });
+      }));
 
       const request = new NextRequest("http://localhost:3000/api/games/123/preferences", {
         method: "PATCH",
@@ -254,56 +171,12 @@ describe("Game Preferences API Route", () => {
         createdAt: new Date(),
         updatedAt: new Date(),
       });
-      vi.mocked(prisma.game.findUnique).mockResolvedValue({
+      vi.mocked(prisma.game.findUnique).mockResolvedValue(dbGame({ id: "123", yearPublished: 2020 }));
+      vi.mocked(prisma.game.update).mockResolvedValue(dbGame({
         id: "123",
-        name: "Test Game",
         yearPublished: 2020,
-        image: null,
-        thumbnail: null,
-        selectedThumbnail: null,
-        description: null,
-        minPlayers: null,
-        maxPlayers: null,
-        minPlaytime: null,
-        maxPlaytime: null,
-        rating: null,
-        minAge: null,
-        categories: null,
-        mechanics: null,
-        isExpansion: false,
-        baseGameId: null,
-        
-        lastScraped: null,
-        availableImages: null,
-        componentImages: null,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      });
-      vi.mocked(prisma.game.update).mockResolvedValue({
-        id: "123",
-        name: "Test Game",
-        yearPublished: 2020,
-        image: null,
-        thumbnail: null,
-        selectedThumbnail: null,
-        description: null,
-        minPlayers: null,
-        maxPlayers: null,
-        minPlaytime: null,
-        maxPlaytime: null,
-        rating: null,
-        minAge: null,
-        categories: null,
-        mechanics: null,
-        isExpansion: false,
-        baseGameId: null,
-        
-        lastScraped: null,
-        availableImages: null,
         componentImages: '["comp1.jpg", "comp2.jpg", "comp3.jpg"]',
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      });
+      }));
 
       const request = new NextRequest("http://localhost:3000/api/games/123/preferences", {
         method: "PATCH",
@@ -331,56 +204,13 @@ describe("Game Preferences API Route", () => {
         createdAt: new Date(),
         updatedAt: new Date(),
       });
-      vi.mocked(prisma.game.findUnique).mockResolvedValue({
+      vi.mocked(prisma.game.findUnique).mockResolvedValue(dbGame({ id: "123", yearPublished: 2020 }));
+      vi.mocked(prisma.game.update).mockResolvedValue(dbGame({
         id: "123",
-        name: "Test Game",
         yearPublished: 2020,
-        image: null,
-        thumbnail: null,
-        selectedThumbnail: null,
-        description: null,
-        minPlayers: null,
-        maxPlayers: null,
-        minPlaytime: null,
-        maxPlaytime: null,
-        rating: null,
-        minAge: null,
-        categories: null,
-        mechanics: null,
-        isExpansion: false,
-        baseGameId: null,
-        
-        lastScraped: null,
-        availableImages: null,
-        componentImages: null,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      });
-      vi.mocked(prisma.game.update).mockResolvedValue({
-        id: "123",
-        name: "Test Game",
-        yearPublished: 2020,
-        image: null,
-        thumbnail: null,
         selectedThumbnail: "thumb.jpg",
-        description: null,
-        minPlayers: null,
-        maxPlayers: null,
-        minPlaytime: null,
-        maxPlaytime: null,
-        rating: null,
-        minAge: null,
-        categories: null,
-        mechanics: null,
-        isExpansion: false,
-        baseGameId: null,
-        
-        lastScraped: null,
-        availableImages: null,
         componentImages: '["comp.jpg"]',
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      });
+      }));
 
       const request = new NextRequest("http://localhost:3000/api/games/123/preferences", {
         method: "PATCH",

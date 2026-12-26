@@ -1,8 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, within, waitFor } from "@testing-library/react";
 import { HomeClient } from "./HomeClient";
+import { ShareTokenProvider } from "./ShareTokenProvider";
 import type { GameData } from "@/lib/games";
 import { SidebarProvider } from "@/components/ui/sidebar";
+import { gameData } from "@/test/factories";
 
 // Mock next/link
 vi.mock("next/link", () => ({
@@ -60,32 +62,20 @@ describe("HomeClient", () => {
     mockFetch.mockResolvedValue({ ok: true, json: async () => ({}) });
   });
 
-  const createMockGame = (overrides: Partial<GameData> = {}): GameData => ({
-    id: "1",
-    name: "Test Game",
-    yearPublished: 2020,
-    image: "https://example.com/test.jpg",
-    thumbnail: null,
-    selectedThumbnail: null,
-    description: "A test game",
-    minPlayers: 2,
-    maxPlayers: 4,
-    minPlaytime: 30,
-    maxPlaytime: 60,
-    rating: 7.5,
-    minAge: 10,
-    categories: [],
-    mechanics: [],
-    isExpansion: false,
-    availableImages: [],
-    componentImages: [],
-    lastScraped: "2024-01-01T00:00:00Z",
-    expandsGames: [],
-    requiredGames: [],
-    expansions: [],
-    requiredBy: [],
-    ...overrides,
-  });
+  const createMockGame = (overrides: Partial<GameData> = {}): GameData =>
+    gameData({
+      yearPublished: 2020,
+      image: "https://example.com/test.jpg",
+      description: "A test game",
+      minPlayers: 2,
+      maxPlayers: 4,
+      minPlaytime: 30,
+      maxPlaytime: 60,
+      rating: 7.5,
+      minAge: 10,
+      lastScraped: "2024-01-01T00:00:00Z",
+      ...overrides,
+    });
 
   const mockGames: GameData[] = [
     createMockGame({ id: "1", name: "Wingspan", yearPublished: 2019, rating: 8.1 }),
@@ -407,5 +397,148 @@ describe("HomeClient", () => {
       const slider = screen.getByRole("slider");
       expect(slider).toHaveValue("4");
     });
+  });
+});
+
+describe("HomeClient list dialogs", () => {
+  it("shows the share link for the list being viewed", async () => {
+    // The admin view reads the scrape queue on mount
+    mockFetch.mockResolvedValue({ ok: true, json: async () => ({ recentJobs: [] }) });
+    renderWithSidebar(
+      <HomeClient
+        games={[]}
+        totalGames={0}
+        collectionName="Owner"
+        bggUsername={null}
+        lastSyncedAt={null}
+        currentUser={{ id: "u", name: "A", email: "a@b.c", role: "admin" }}
+        selectedCollection={{
+          id: "l1",
+          name: "Party",
+          slug: "party",
+          description: null,
+          type: "manual",
+          isPrimary: false,
+          isPublic: true,
+          bggUsername: null,
+          gameCount: 0,
+        }}
+      />
+    );
+
+    const header = screen.getByRole("banner");
+    const buttons = within(header).getAllByRole("button");
+    fireEvent.keyDown(buttons[buttons.length - 1], { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: /share list/i }));
+
+    expect(screen.getByDisplayValue(/\/lists\/party$/)).toBeInTheDocument();
+  });
+});
+
+describe("HomeClient remove from list", () => {
+  const game = {
+    id: "1",
+    name: "Azul",
+    collections: [{ id: "main", name: "Main", type: "bgg_sync" }],
+    categories: [],
+    mechanics: [],
+    expandsGames: [],
+    availableImages: [],
+  } as unknown as GameData;
+
+  const view = (isList: boolean) => (
+    <HomeClient
+      games={[game]}
+      totalGames={1}
+      collectionName="Owner"
+      bggUsername={null}
+      lastSyncedAt={null}
+      currentUser={{ id: "u", name: "A", email: "a@b.c", role: "admin" }}
+      initialViewMode="list"
+      selectedCollection={
+        isList
+          ? {
+              id: "l1",
+              name: "Party",
+              slug: "party",
+              description: null,
+              type: "manual",
+              isPrimary: false,
+              bggUsername: null,
+              gameCount: 1,
+            }
+          : null
+      }
+    />
+  );
+
+  const openRowMenu = () =>
+    fireEvent.keyDown(screen.getByRole("button", { name: "Open menu" }), {
+      key: "Enter",
+    });
+  const deletes = () =>
+    mockFetch.mock.calls.filter(([, init]) => init?.method === "DELETE");
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    // The admin view reads the scrape queue on mount
+    mockFetch.mockResolvedValue({ ok: true, json: async () => ({ recentJobs: [] }) });
+  });
+
+  it("asks for confirmation before removing from a manual list", async () => {
+    renderWithSidebar(view(true));
+    openRowMenu();
+    expect(screen.queryByText("Hide from Collection")).not.toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Remove from List" }));
+    expect(deletes()).toHaveLength(0);
+
+    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+    // The request follows the confirm promise
+    await waitFor(() =>
+      expect(deletes()).toEqual([
+        ["/api/collections/l1/games", expect.objectContaining({ method: "DELETE" })],
+      ])
+    );
+  });
+
+  it("offers no removal on the home page", () => {
+    renderWithSidebar(view(false));
+    openRowMenu();
+    expect(
+      screen.queryByRole("menuitem", { name: /hide from|remove from/i })
+    ).not.toBeInTheDocument();
+  });
+});
+
+describe("HomeClient shared view", () => {
+  it("offers the picker, carrying the share token", () => {
+    renderWithSidebar(
+      <ShareTokenProvider token="tok">
+        <HomeClient
+          games={[]}
+          totalGames={0}
+          collectionName="Party"
+          bggUsername={null}
+          lastSyncedAt={null}
+          currentUser={null}
+          isSharedView
+          selectedCollection={{
+            id: "l1",
+            name: "Party",
+            slug: "party",
+            description: null,
+            type: "manual",
+            isPrimary: false,
+            bggUsername: null,
+            gameCount: 0,
+          }}
+        />
+      </ShareTokenProvider>
+    );
+
+    expect(screen.getByRole("link", { name: /pick a game/i })).toHaveAttribute(
+      "href",
+      "/pick/lists/party?token=tok"
+    );
   });
 });

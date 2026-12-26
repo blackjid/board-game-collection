@@ -11,8 +11,14 @@ export default async function SettingsLayout({
 }) {
   const currentUser = await getCurrentUser();
 
+  // proxy.ts only sees that a cookie exists: a dead one ends up here.
+  // /login does not redirect back unless the session is valid, so no loop.
+  if (!currentUser) {
+    redirect("/login?redirect=/settings");
+  }
+
   // Redirect non-admin users to home
-  if (!currentUser || currentUser.role !== "admin") {
+  if (currentUser.role !== "admin") {
     redirect("/?error=unauthorized");
   }
 

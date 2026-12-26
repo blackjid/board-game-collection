@@ -1,5 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
+import { getCurrentUser } from "@/lib/auth";
+import { canViewCollection } from "@/lib/visibility";
+import { getCollectionBySlug } from "@/lib/games";
 
 interface RouteParams {
   params: Promise<{ slug: string }>;
@@ -26,15 +29,6 @@ interface GameData {
   availableImages: string[];
 }
 
-function parseJsonField(value: string | null): string[] {
-  if (!value) return [];
-  try {
-    return JSON.parse(value);
-  } catch {
-    return [];
-  }
-}
-
 /**
  * GET /api/lists/[slug]/pick
  * Get collection data formatted for the picker, accessed by slug
@@ -45,50 +39,40 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
   try {
     const collection = await prisma.collection.findUnique({
       where: { slug },
-      include: {
-        games: {
-          include: {
-            game: true,
-          },
-        },
-      },
     });
 
-    if (!collection) {
+    // 404 for private lists too, so slugs cannot be probed
+    const token = request.nextUrl.searchParams.get("token");
+    if (!collection || !canViewCollection(collection, await getCurrentUser(), token)) {
       return NextResponse.json(
         { error: "Collection not found" },
         { status: 404 }
       );
     }
 
-    // Filter to only scraped games (have details) and transform
-    const games: GameData[] = collection.games
-      .filter((cg) => cg.game.lastScraped !== null)
-      .map((cg) => {
-        const game = cg.game;
-        const mainImage = game.selectedThumbnail || game.image || game.thumbnail;
-
-        return {
-          id: game.id,
-          name: game.name,
-          yearPublished: game.yearPublished,
-          image: mainImage,
-          thumbnail: game.thumbnail,
-          selectedThumbnail: game.selectedThumbnail,
-          description: game.description,
-          minPlayers: game.minPlayers,
-          maxPlayers: game.maxPlayers,
-          minPlaytime: game.minPlaytime,
-          maxPlaytime: game.maxPlaytime,
-          rating: game.rating,
-          minAge: game.minAge,
-          isExpansion: game.isExpansion,
-          categories: parseJsonField(game.categories),
-          mechanics: parseJsonField(game.mechanics),
-          componentImages: parseJsonField(game.componentImages),
-          availableImages: parseJsonField(game.availableImages),
-        };
-      });
+    // Automatic lists compute their games, so don't read stored rows here.
+    // Only scraped games (with details) are returned.
+    const list = await getCollectionBySlug(slug);
+    const games: GameData[] = (list?.games ?? []).map((game) => ({
+      id: game.id,
+      name: game.name,
+      yearPublished: game.yearPublished,
+      image: game.selectedThumbnail || game.image || game.thumbnail,
+      thumbnail: game.thumbnail,
+      selectedThumbnail: game.selectedThumbnail,
+      description: game.description,
+      minPlayers: game.minPlayers,
+      maxPlayers: game.maxPlayers,
+      minPlaytime: game.minPlaytime,
+      maxPlaytime: game.maxPlaytime,
+      rating: game.rating,
+      minAge: game.minAge,
+      isExpansion: game.isExpansion,
+      categories: game.categories,
+      mechanics: game.mechanics,
+      componentImages: game.componentImages,
+      availableImages: game.availableImages,
+    }));
 
     return NextResponse.json({
       collectionId: collection.id,

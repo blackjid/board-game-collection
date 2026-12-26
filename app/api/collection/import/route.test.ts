@@ -71,6 +71,7 @@ describe("Collection Import API Route", () => {
         gamesFound: 42,
         status: "success",
         username: "testuser",
+        error: null,
       });
 
       vi.mocked(prisma.game.count)
@@ -313,6 +314,32 @@ describe("Collection Import API Route", () => {
       expect(response.status).toBe(200);
       expect(data.autoScraped).toBe(3);
       expect(data.autoScrapeFailed).toBe(2);
+    });
+
+    it.each([
+      ["BGG_QUEUED", 503],
+      ["BGG_AUTH", 502],
+      ["BGG_RATE_LIMITED", 429],
+      ["BGG_INVALID_USER", 400],
+      ["BGG_UPSTREAM", 502],
+    ] as const)("maps %s to HTTP %i", async (errorCode, status) => {
+      vi.mocked(requireAdmin).mockResolvedValue(mockAdminUser);
+      vi.mocked(performSyncWithAutoScrape).mockResolvedValue({
+        success: false,
+        total: 0,
+        created: 0,
+        updated: 0,
+        newGameIds: [],
+        autoScraped: 0,
+        autoScrapeFailed: 0,
+        error: "nope",
+        errorCode,
+      });
+
+      const response = await POST(createRequest());
+
+      expect(response.status).toBe(status);
+      expect(await response.json()).toMatchObject({ code: errorCode, error: "nope" });
     });
   });
 });

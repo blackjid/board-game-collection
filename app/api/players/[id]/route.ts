@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireAdmin } from "@/lib/auth";
+import { denyUnlessAdmin, denyUnlessUser } from "@/lib/api-auth";
 import { getPlayerById, updatePlayer, deletePlayer } from "@/lib/players";
 import type { UpdatePlayerInput } from "@/types/player";
 
@@ -12,6 +12,9 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const denied = await denyUnlessUser();
+    if (denied) return denied;
+
     const { id } = await params;
     const player = await getPlayerById(id);
 
@@ -42,7 +45,8 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    await requireAdmin();
+    const denied = await denyUnlessAdmin();
+    if (denied) return denied;
     const { id } = await params;
     const body: UpdatePlayerInput = await request.json();
 
@@ -64,13 +68,6 @@ export async function PATCH(
   } catch (error) {
     console.error("Error updating player:", error);
 
-    if (error instanceof Error && error.message === "Unauthorized") {
-      return NextResponse.json(
-        { error: "Unauthorized" },
-        { status: 401 }
-      );
-    }
-
     return NextResponse.json(
       { error: "Failed to update player" },
       { status: 500 }
@@ -87,7 +84,8 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    await requireAdmin();
+    const denied = await denyUnlessAdmin();
+    if (denied) return denied;
     const { id } = await params;
 
     await deletePlayer(id);
@@ -95,13 +93,6 @@ export async function DELETE(
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("Error deleting player:", error);
-
-    if (error instanceof Error && error.message === "Unauthorized") {
-      return NextResponse.json(
-        { error: "Unauthorized" },
-        { status: 401 }
-      );
-    }
 
     return NextResponse.json(
       { error: "Failed to delete player" },

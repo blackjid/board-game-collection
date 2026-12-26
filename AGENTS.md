@@ -93,6 +93,9 @@ npm run test:coverage # With coverage
 
 # Linting
 npm run lint
+
+# Type checking (generates route types, then tsc)
+npm run typecheck
 ```
 
 ---
@@ -323,6 +326,32 @@ export async function getActiveGames(): Promise<GameData[]> {
 
 ---
 
+## Requests, Errors & Confirmations
+
+Never call `fetch` on our API from client code, and never use `alert()` / `confirm()`.
+
+```tsx
+import { apiFetch } from "@/lib/api-client";      // throws ApiError on non-2xx
+import { toastError } from "@/lib/toast-error";   // failure with no dialog to show it in
+import { ErrorNote } from "@/components/ErrorNote"; // inline: dialogs, forms, failed loads
+import { useConfirm } from "@/components/useConfirm";
+
+const [confirm, confirmDialog] = useConfirm();    // render {confirmDialog} once
+if (!(await confirm({ title: "Delete?", destructive: true }))) return;
+await apiFetch(`/api/x/${id}`, { method: "DELETE" }); // inside try/catch
+```
+
+- Dialogs close only on success; otherwise they show `<ErrorNote error={error} />`
+- Optimistic updates roll back on failure
+- Bulk actions use `settleEach`: report "2 of 5 failed", keep the failed ones selected
+- A failed load shows `<ErrorNote onRetry>`, never an empty state
+- A 401 shows "session expired" with a login link (handled by both helpers)
+- Typed BGG errors go through `explainBggError`
+- No success toasts for trivial actions
+- Don't add a `loading.tsx` (or Suspense boundary) above a page that calls `notFound()`: Next streams a 200 instead of a 404
+
+---
+
 ## Database Patterns
 
 ### Prisma Schema Conventions
@@ -447,7 +476,9 @@ await prisma.collectionGame.deleteMany({
 ### Session Flow
 
 1. User logs in via `/api/auth/login`
-2. Server creates session in DB, sets `session_id` cookie
+2. Server puts a random token in the `session_id` cookie; `Session.id` stores only
+   its SHA-256 (`hashSessionToken`). A password change deletes the user's other
+   sessions
 3. Middleware checks cookie for protected routes
 4. API routes validate session and check admin role
 
@@ -455,6 +486,8 @@ await prisma.collectionGame.deleteMany({
 
 ```tsx
 // Get current user (returns null if not logged in)
+// Never writes cookies (read-only during rendering): proxy.ts renews the
+// session cookie, getSessionFromCookie only extends the DB row
 const user = await getCurrentUser();
 
 // Require authentication (throws if not logged in)
@@ -466,8 +499,25 @@ const admin = await requireAdmin();
 
 ### Middleware Protection
 
+**The proxy (`proxy.ts`) is NOT authentication.** It only checks that a
+`session_id` cookie exists; any value passes. Every protected route handler
+(and server page) must validate the session itself:
+
 ```tsx
-// middleware.ts
+import { denyUnlessAdmin } from "@/lib/api-auth"; // or denyUnlessUser
+
+export async function DELETE() {
+  const denied = await denyUnlessAdmin(); // 401 no valid session, 403 not admin
+  if (denied) return denied;
+  // ...
+}
+```
+
+`requireAuth()` throws `Unauthorized`; `requireAdmin()` throws `Unauthorized`
+without a valid session and `Forbidden` for non-admins.
+
+```tsx
+// proxy.ts
 const ADMIN_PAGES = ["/settings"];
 const PROTECTED_API_PREFIXES = ["/api/games", "/api/collection", "/api/settings"];
 
@@ -476,9 +526,51 @@ const PROTECTED_API_PREFIXES = ["/api/games", "/api/collection", "/api/settings"
 // GET requests are public (collection viewing)
 ```
 
+### Visibility (lib/visibility.ts)
+
+Never serve collections or games without checking the viewer:
+
+- `canViewCollection(collection, user, token)` - any logged-in user sees
+  everything; anonymous sees public, primary, or the share-token collection.
+- `getVisibility(user, token)` - collection/game ids an anonymous viewer may
+  see (`null` = unrestricted); use it for game queries.
+- `shareToken` is sent to admins only (API responses and client props).
+- Server pages must not pass anonymous users data they may not read (props are
+  serialized to the browser).
+- In-app game links use `useGameHref()` so share-token visitors keep access.
+
+### Login hardening
+
+- New passwords: `passwordError()` (`lib/password-policy.ts`): 10+ characters, at
+  most 72 bytes. Login never applies it, older shorter passwords keep working.
+- Look users up with `findUserByEmail()` (`lib/users.ts`), store `normalizeEmail()`.
+- Login is rate limited in memory (`lib/rate-limit.ts`, single pod). Per IP: 20
+  failures / 15 min. Per account: after 10 failures one shared attempt per 10s,
+  plus the first 5 of each IP (IPv6 /48; 100 such extra tries per account). A
+  browser that logged in before (`login_device` cookie, `lib/login-device.ts`)
+  has its own budget. Others can still be kept out while an attack lasts.
+- Password checks in flight are capped (`lib/password-gate.ts`): 503 when full.
+  Hash and compare with `lib/auth.ts` (`@node-rs/bcrypt`, async, off the main
+  thread), never a JS bcrypt.
+- `createSession(userId, passwordHash)` returns null if the password changed
+  since it was verified. Demoting or deleting a user calls `assertAdminRemains()`
+  in the same transaction.
+- Client IPs come only from `getClientIp()` (`lib/client-ip.ts`), which needs
+  `TRUST_PROXY`.
+
+### Security Headers
+
+Set in `next.config.ts` for every Next response. `Referrer-Policy` is
+`same-origin` because share tokens are in URLs; map tiles send the origin
+(OpenStreetMap requires a Referer). The full CSP is **Report-Only**: add new
+external image/script/API hosts there.
+
 ### First User Flow
 
-The first registered user automatically becomes admin. Registration is then disabled; admins create additional users.
+The first registered user automatically becomes admin. Registration is then
+disabled; admins create additional users. In production, creating the first admin
+needs a setup token (`lib/setup-token.ts`): `SETUP_TOKEN`, else a random one
+printed to the server log when the login page is first opened.
 
 ---
 
@@ -521,6 +613,16 @@ describe("module", () => {
     });
   });
 });
+```
+
+### Shared Fixtures
+
+Build database rows and `GameData` with the factories in `test/factories.ts` (`dbGame`, `gameData`, `dbCollection`, `dbCollectionGame`, `scrapeJob`, `queueStatus`) and pass only the fields the test cares about. A new model field then changes one file.
+
+```tsx
+import { dbGame } from "@/test/factories";
+
+vi.mocked(prisma.game.findUnique).mockResolvedValue(dbGame({ id: "123", name: "Wingspan" }));
 ```
 
 ### Component Testing
@@ -597,6 +699,7 @@ Currently installed components in `components/ui/`:
 - `sheet.tsx` - Slide-out panels/drawers (mobile navigation)
 - `breadcrumb.tsx` - Breadcrumb navigation
 - `tabs.tsx` - Tab navigation
+- `sonner.tsx` - Toasts (mounted once in `app/layout.tsx`)
 - `multi-select.tsx` - Custom multi-select component (uses Command + Popover)
 
 ### Custom Components
@@ -902,43 +1005,28 @@ import { GameThumbnail, GameThumbnailIcons } from "@/components/GameThumbnail";
 
 ### Server Setup (server.ts)
 
-Socket.IO runs on the same port as Next.js via custom server:
+Socket.IO runs on the same port as Next.js via custom server, at `/api/socketio`.
+On shutdown call `io.close()` first (it also closes the HTTP server), then
+`closeIdleConnections()`; closing HTTP first hangs on open sockets.
 
-```tsx
-const io = new Server(httpServer, {
-  path: "/api/socketio",
-  cors: { origin: dev ? ["http://localhost:3000"] : [] },
-});
-```
+### Pick sessions
 
-### Event Types (lib/socket-events.ts)
-
-Shared TypeScript interfaces for client/server events:
-
-```tsx
-export interface ClientToServerEvents {
-  "join-session": (data: { sessionCode: string; playerId: string }) => void;
-  "player-progress": (data: { sessionCode: string; progress: number }) => void;
-}
-
-export interface ServerToClientEvents {
-  "session-update": (data: SessionInfo) => void;
-  "player-joined": (data: PlayerInfo) => void;
-}
-```
-
-### Client Usage (lib/socket-client.ts)
-
-```tsx
-import { io, Socket } from "socket.io-client";
-
-const socket: Socket<ServerToClientEvents, ClientToServerEvents> = io({
-  path: "/api/socketio",
-});
-
-socket.emit("join-session", { sessionCode, playerId });
-socket.on("session-update", (data) => { ... });
-```
+- **The socket only subscribes.** Every state change is a REST call
+  (`/api/pick/sessions/[code]/*`) handled by one transaction in
+  `lib/pick-sessions.ts`, followed by `broadcastSession()`. Never trust or relay a
+  client payload.
+- **Events** (`lib/socket-events.ts`): `join-session` from the client;
+  `session-update` (full public snapshot) and `error` from the server.
+- **Identity**: a random per-player secret in the httpOnly `pick_<CODE>` cookie,
+  only its SHA-256 stored (`PickSessionPlayer.secretHash`). `playerId` is public:
+  it selects a secret, never proves identity. Never return `secretHash`.
+- **UI phase** is derived from server state (`status`, `startedAt`, player
+  `status`, voted games); refetch on every socket `connect`.
+- A disconnected host's role passes to the longest-joined connected player after
+  `PICK_HOST_GRACE_MS` (default 60s). Socket handlers live in `lib/pick-socket.ts`.
+- Session creation keeps only game ids the caller can see (`getVisibility`);
+  list pickers must send their `shareToken`.
+- `server.ts` imports `./lib/load-env` first so `.env*` applies to Prisma.
 
 ---
 
@@ -1072,19 +1160,22 @@ npm run test:run -- path/to/file.test.ts
 
 ### 3. Check for TypeScript Errors
 
-If the linter doesn't catch type issues, run a type check:
+The linter and tests don't type check, so **always run**:
 
 ```bash
-npx tsc --noEmit
+npm run typecheck
 ```
+
+CI runs it, and `next build` fails on type errors (tests included). Don't silence errors with `any`, `@ts-ignore` or `ignoreBuildErrors`.
 
 ### Workflow Summary
 
 Before committing any code changes:
 1. ✅ Run `npm run lint` - fix all errors
 2. ✅ Run `npm run test:run` - ensure all tests pass
-3. ✅ Fix any linter warnings if reasonable
-4. ✅ Commit with a descriptive message
+3. ✅ Run `npm run typecheck` - fix all errors
+4. ✅ Fix any linter warnings if reasonable
+5. ✅ Commit with a descriptive message
 
 ---
 
@@ -1195,6 +1286,8 @@ Before committing any code changes:
 | `PORT` | `3000` | Server port |
 | `NEXT_PUBLIC_BASE_URL` | (auto) | Base URL for QR codes/share links |
 | `BGG_TOKEN` | **required** | BGG XML API v2 bearer token |
+| `TRUST_PROXY` | `0` | Reverse proxies in front of the app (e.g. `1` behind one ingress). The client IP is then read from `X-Forwarded-For`. `0` ignores the header, so there is no per-IP login limit. Set it only if the app is reachable through those proxies alone and they append the header. |
+| `SETUP_TOKEN` | (generated) | Secret required to create the first admin in production. Unset or under 20 characters: generated and printed to the server log. Ignored once a user exists. |
 | `SESSION_EXPIRY_DAYS` | `30` | Auth session lifetime in days. Uses sliding expiration. |
 
 ---

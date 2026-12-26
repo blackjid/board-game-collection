@@ -24,20 +24,12 @@ vi.mock("@/lib/scrape-queue", () => ({
 
 import { requireAdmin } from "@/lib/auth";
 import { enqueueScrapeMany, getQueueStatus } from "@/lib/scrape-queue";
+import { queueStatus, scrapeJob } from "@/test/factories";
 
 describe("Scrape Active Games API Route", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(getQueueStatus).mockResolvedValue({
-      isProcessing: true,
-      isStopping: false,
-      currentJob: null,
-      pendingCount: 0,
-      completedCount: 0,
-      failedCount: 0,
-      cancelledCount: 0,
-      recentJobs: [],
-    });
+    vi.mocked(getQueueStatus).mockResolvedValue(queueStatus({ isProcessing: true }));
   });
 
   // ============================================================================
@@ -83,9 +75,14 @@ describe("Scrape Active Games API Route", () => {
         { game: { id: "3", name: "Game Three" } },
       ];
       const mockJobs = [
-        { id: "job-1", gameId: "1", gameName: "Game One", status: "pending" as const, createdAt: new Date() },
-        { id: "job-2", gameId: "2", gameName: "Game Two", status: "pending" as const, createdAt: new Date() },
-        { id: "job-3", gameId: "3", gameName: "Game Three", status: "pending" as const, createdAt: new Date() },
+        scrapeJob({ gameName: "Game One", status: "pending" }),
+        scrapeJob({ id: "job-2", gameId: "2", gameName: "Game Two", status: "pending" }),
+        scrapeJob({
+          id: "job-3",
+          gameId: "3",
+          gameName: "Game Three",
+          status: "pending",
+        }),
       ];
 
       vi.mocked(requireAdmin).mockResolvedValue({
@@ -99,16 +96,12 @@ describe("Scrape Active Games API Route", () => {
       });
       vi.mocked(prisma.collectionGame.findMany).mockResolvedValue(mockCollectionGames as never);
       vi.mocked(enqueueScrapeMany).mockResolvedValue(mockJobs);
-      vi.mocked(getQueueStatus).mockResolvedValue({
+      vi.mocked(getQueueStatus).mockResolvedValue(queueStatus({
         isProcessing: true,
-        isStopping: false,
         currentJob: mockJobs[0],
         pendingCount: 2,
-        completedCount: 0,
-        failedCount: 0,
-        cancelledCount: 0,
         recentJobs: mockJobs,
-      });
+      }));
 
       const response = await POST();
       const data = await response.json();
@@ -155,7 +148,7 @@ describe("Scrape Active Games API Route", () => {
         { game: { id: "1", name: "Game One" } },
       ];
       const mockJobs = [
-        { id: "job-1", gameId: "1", gameName: "Game One", status: "pending" as const, createdAt: new Date() },
+        scrapeJob({ gameName: "Game One", status: "pending" }),
       ];
 
       vi.mocked(requireAdmin).mockResolvedValue({

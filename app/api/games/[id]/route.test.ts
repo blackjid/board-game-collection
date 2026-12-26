@@ -23,6 +23,7 @@ vi.mock("@/lib/prisma", () => ({
 // Mock auth
 vi.mock("@/lib/auth", () => ({
   requireAdmin: vi.fn(),
+  getCurrentUser: vi.fn(async () => ({ id: "u", role: "user" })),
 }));
 
 import { requireAdmin } from "@/lib/auth";

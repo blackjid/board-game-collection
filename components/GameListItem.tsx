@@ -8,6 +8,7 @@ import type { GameData } from "@/lib/games";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
+import { useGameHref } from "@/components/ShareTokenProvider";
 
 interface GameListItemProps {
   game: GameData;
@@ -36,6 +37,7 @@ function getRatingColor(rating: number): string {
 }
 
 export function GameListItem({ game }: GameListItemProps) {
+  const gameHref = useGameHref();
   const imageUrl = game.selectedThumbnail || game.image || game.thumbnail || null;
 
   const playerCount = game.minPlayers && game.maxPlayers
@@ -56,7 +58,7 @@ export function GameListItem({ game }: GameListItemProps) {
   const ageDisplay = game.minAge;
 
   return (
-    <Link href={`/game/${game.id}`} className="block">
+    <Link href={gameHref(game.id)} className="block">
       <Card className={cn(
         "flex items-start gap-4 p-4 py-4 border-0",
         "hover:bg-accent hover:ring-1 hover:ring-primary/50 transition-all cursor-pointer group"

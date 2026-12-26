@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
-import { requireAdmin } from "@/lib/auth";
+import { denyUnlessAdmin } from "@/lib/api-auth";
+import { getCurrentUser } from "@/lib/auth";
+import { getVisibility } from "@/lib/visibility";
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -38,18 +40,31 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
     },
   });
 
-  if (!game) {
+  const visibility = await getVisibility(
+    await getCurrentUser(),
+    request.nextUrl.searchParams.get("token")
+  );
+
+  if (!game || (visibility && !visibility.gameIds.has(id))) {
     return NextResponse.json({ error: "Game not found" }, { status: 404 });
   }
 
+  const memberOf = visibility
+    ? game.collections.filter((cg) => visibility.collectionIds.has(cg.collection.id))
+    : game.collections;
+
+  const relationshipsTo = visibility
+    ? game.relationshipsTo.filter((r) => visibility.gameIds.has(r.fromGameId))
+    : game.relationshipsTo;
+
   // Get expansion IDs that are scraped
-  const expansionIds = game.relationshipsTo
+  const expansionIds = relationshipsTo
     .filter((r) => r.fromGame.lastScraped !== null)
     .map((r) => r.fromGame.id);
 
   // Check which expansions are in a collection
-  const expansionsInCollection = new Set<string>();
-  if (expansionIds.length > 0) {
+  const expansionsInCollection = new Set<string>(visibility?.gameIds);
+  if (!visibility && expansionIds.length > 0) {
     const memberships = await prisma.collectionGame.findMany({
       where: { gameId: { in: expansionIds } },
       select: { gameId: true },
@@ -59,7 +74,7 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
   }
 
   // Build expansions array with inCollection status
-  const expansions = game.relationshipsTo
+  const expansions = relationshipsTo
     .filter((r) => r.fromGame.lastScraped !== null)
     .map((r) => ({
       id: r.fromGame.id,
@@ -72,12 +87,12 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
   // Parse JSON fields
   const parsedGame = {
     ...game,
-    isActive: game.collections.length > 0, // Active if in any collection
+    isActive: memberOf.length > 0, // Active if in any collection
     categories: game.categories ? JSON.parse(game.categories) : [],
     mechanics: game.mechanics ? JSON.parse(game.mechanics) : [],
     availableImages: game.availableImages ? JSON.parse(game.availableImages) : [],
     componentImages: game.componentImages ? JSON.parse(game.componentImages) : [],
-    collections: game.collections.map((cg) => ({
+    collections: memberOf.map((cg) => ({
       id: cg.collection.id,
       name: cg.collection.name,
       type: cg.collection.type,
@@ -92,11 +107,8 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
 }
 
 export async function PATCH(request: NextRequest, { params }: RouteParams) {
-  try {
-    await requireAdmin();
-  } catch {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
+  const denied = await denyUnlessAdmin();
+  if (denied) return denied;
 
   const { id } = await params;
   const body = await request.json();

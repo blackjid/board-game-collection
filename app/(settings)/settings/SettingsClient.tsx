@@ -12,6 +12,8 @@ import { UsersSection } from "./sections/UsersSection";
 import { PlayersSection } from "./sections/PlayersSection";
 import { LocationsSection } from "./sections/LocationsSection";
 import { AboutSection } from "./sections/AboutSection";
+import { ErrorNote } from "@/components/ErrorNote";
+import { apiFetch } from "@/lib/api-client";
 
 // ============================================================================
 // Types and Context
@@ -95,11 +97,11 @@ function SettingsContent() {
 export function SettingsClient() {
   const [currentUser, setCurrentUser] = useState<CurrentUser | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<unknown>(null);
 
   const fetchCurrentUser = useCallback(async () => {
     try {
-      const response = await fetch("/api/auth/me");
-      const data = await response.json();
+      const data = await apiFetch<{ user: CurrentUser | null }>("/api/auth/me");
 
       // Check if user is admin
       if (!data.user || data.user.role !== "admin") {
@@ -109,10 +111,9 @@ export function SettingsClient() {
       }
 
       setCurrentUser(data.user);
+      setLoadError(null);
     } catch (error) {
-      console.error("Failed to fetch user:", error);
-      // Redirect on error
-      window.location.href = "/login?redirect=/settings";
+      setLoadError(error);
     } finally {
       setLoading(false);
     }
@@ -131,6 +132,20 @@ export function SettingsClient() {
           </div>
         </div>
       </div>
+    );
+  }
+
+  if (loadError && !currentUser) {
+    return (
+      <ErrorNote
+        error={loadError}
+        fallback="Failed to load settings"
+        onRetry={() => {
+          setLoading(true);
+          fetchCurrentUser();
+        }}
+        className="m-4"
+      />
     );
   }
 

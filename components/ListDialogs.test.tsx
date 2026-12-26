@@ -1,6 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
-import { CreateListDialog, EditListDialog, DeleteListDialog } from "./ListDialogs";
+import {
+  CreateListDialog,
+  EditListDialog,
+  DeleteListDialog,
+  DuplicateListDialog,
+  ShareListDialog,
+} from "./ListDialogs";
 
 // Mock next/navigation
 const mockPush = vi.fn();
@@ -116,7 +122,7 @@ describe("ListDialogs", () => {
     });
 
     it("should call onCreated callback when provided", async () => {
-      const createdList = { id: "1", name: "New List", description: null };
+      const createdList = { id: "1", name: "New List", slug: null, description: null };
       mockFetch.mockResolvedValueOnce({
         ok: true,
         json: async () => ({ collection: createdList }),
@@ -190,6 +196,7 @@ describe("ListDialogs", () => {
     const mockList = {
       id: "1",
       name: "Test List",
+      slug: null,
       description: "A test description",
     };
 
@@ -221,6 +228,7 @@ describe("ListDialogs", () => {
         <EditListDialog open={true} onOpenChange={onOpenChange} list={mockList} />
       );
 
+      fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Renamed" } });
       const saveButton = screen.getByRole("button", { name: "Save" });
       fireEvent.click(saveButton);
 
@@ -285,6 +293,7 @@ describe("ListDialogs", () => {
     const mockList = {
       id: "1",
       name: "List to Delete",
+      slug: null,
       description: null,
     };
 
@@ -392,3 +401,97 @@ describe("ListDialogs", () => {
   });
 });
 
+
+// ============================================================================
+// Form state across parent re-renders
+// ============================================================================
+
+describe("ListDialogs re-renders and partial updates", () => {
+  // A new object every call, like the parents build it
+  const list = () => ({
+    id: "l1",
+    name: "My List",
+    slug: "my-list",
+    description: "Keep me",
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockFetch.mockResolvedValue({
+      ok: true,
+      json: async () => ({ collection: list() }),
+    });
+  });
+
+  it.each([
+    ["Edit", EditListDialog, "Name"],
+    ["Duplicate", DuplicateListDialog, "New List Name"],
+  ])("%s keeps typed text when the parent re-renders", (_, Component, label) => {
+    const { rerender } = render(
+      <Component open onOpenChange={vi.fn()} list={list()} />
+    );
+    fireEvent.change(screen.getByLabelText(label), { target: { value: "Typed" } });
+    rerender(<Component open onOpenChange={vi.fn()} list={list()} />);
+    expect(screen.getByLabelText(label)).toHaveValue("Typed");
+  });
+
+  it("Edit starts from fresh values when reopened", () => {
+    const { rerender } = render(
+      <EditListDialog open onOpenChange={vi.fn()} list={list()} />
+    );
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Typed" } });
+    rerender(<EditListDialog open={false} onOpenChange={vi.fn()} list={list()} />);
+    rerender(<EditListDialog open onOpenChange={vi.fn()} list={list()} />);
+    expect(screen.getByLabelText("Name")).toHaveValue("My List");
+  });
+
+  it("Edit sends only the changed fields", async () => {
+    render(<EditListDialog open onOpenChange={vi.fn()} list={list()} />);
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Renamed" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(mockFetch).toHaveBeenCalled());
+    expect(JSON.parse(mockFetch.mock.calls[0][1].body)).toEqual({ name: "Renamed" });
+  });
+
+  it("Edit saves nothing when nothing changed", () => {
+    const onOpenChange = vi.fn();
+    render(<EditListDialog open onOpenChange={onOpenChange} list={list()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(mockFetch).not.toHaveBeenCalled();
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it("Share keeps a newly generated link when the parent re-renders", async () => {
+    mockFetch.mockResolvedValue({
+      ok: true,
+      json: async () => ({ shareToken: "tok" }),
+    });
+    const { rerender } = render(
+      <ShareListDialog open onOpenChange={vi.fn()} list={list()} />
+    );
+    fireEvent.click(screen.getByRole("button", { name: /generate share link/i }));
+    await screen.findByDisplayValue(/\/lists\/my-list\?token=tok$/);
+    rerender(<ShareListDialog open onOpenChange={vi.fn()} list={list()} />);
+    expect(screen.getByDisplayValue(/token=tok$/)).toBeInTheDocument();
+  });
+
+  it("Share picks up a token that arrives after reopening", () => {
+    const props = { onOpenChange: vi.fn() };
+    const { rerender } = render(
+      <ShareListDialog open {...props} list={list()} />
+    );
+    rerender(<ShareListDialog open={false} {...props} list={list()} />);
+    // Reopened before the refresh landed, then it lands
+    rerender(<ShareListDialog open {...props} list={list()} />);
+    rerender(
+      <ShareListDialog open {...props} list={{ ...list(), shareToken: "tok" }} />
+    );
+
+    expect(screen.getByDisplayValue(/token=tok$/)).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /generate share link/i })
+    ).not.toBeInTheDocument();
+  });
+});

@@ -1,5 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
+import { getCurrentUser } from "@/lib/auth";
+import { denyUnlessAdmin } from "@/lib/api-auth";
+import { getVisibility } from "@/lib/visibility";
+import { cleanName, createSessionWithHost } from "@/lib/pick-sessions";
+import { setSecretCookie } from "./http";
 
 // Generate a 6-character alphanumeric code
 function generateSessionCode(): string {
@@ -37,6 +42,8 @@ interface CreateSessionBody {
   gameIds: string[];
   // For solo sessions that are already complete
   winnerGameId?: string;
+  // Share token of the list the games come from
+  shareToken?: string;
 }
 
 /**
@@ -46,12 +53,25 @@ interface CreateSessionBody {
 export async function POST(request: NextRequest) {
   try {
     const body: CreateSessionBody = await request.json();
-    const { hostName, type = "collaborative", filters, gameIds, winnerGameId } = body;
+    const { type = "collaborative", filters, winnerGameId, shareToken } = body;
+    const hostName = cleanName(body.hostName);
 
-    if (!hostName || !gameIds || gameIds.length === 0) {
+    if (!hostName || !Array.isArray(body.gameIds) || body.gameIds.length === 0) {
       return NextResponse.json(
         { error: "Missing required fields: hostName, gameIds" },
         { status: 400 }
+      );
+    }
+
+    // Reading a session returns its games, so only take ones the caller can see
+    const visibility = await getVisibility(await getCurrentUser(), shareToken);
+    const gameIds = [...new Set(body.gameIds)].filter(
+      (id) => typeof id === "string" && (visibility?.gameIds.has(id) ?? true)
+    );
+    if (gameIds.length === 0 || (winnerGameId && !gameIds.includes(winnerGameId))) {
+      return NextResponse.json(
+        { error: "These games are not available to you" },
+        { status: 403 }
       );
     }
 
@@ -60,9 +80,8 @@ export async function POST(request: NextRequest) {
     // For solo sessions with a winner already selected, mark as completed
     const isSoloComplete = type === "solo" && winnerGameId;
 
-    // Create the session
-    const session = await prisma.pickSession.create({
-      data: {
+    const { session, playerId, secret } = await createSessionWithHost(
+      {
         code,
         type,
         hostName,
@@ -72,20 +91,13 @@ export async function POST(request: NextRequest) {
         winnerGameId: winnerGameId || null,
         completedAt: isSoloComplete ? new Date() : null,
       },
-    });
-
-    // Create the host/player as the first player
-    const hostPlayer = await prisma.pickSessionPlayer.create({
-      data: {
-        sessionId: session.id,
-        name: hostName,
-        isHost: true,
+      {
         status: isSoloComplete ? "done" : "picking",
         progress: isSoloComplete ? gameIds.length : 0,
-      },
-    });
+      }
+    );
 
-    return NextResponse.json({
+    const response = NextResponse.json({
       session: {
         id: session.id,
         code: session.code,
@@ -94,9 +106,12 @@ export async function POST(request: NextRequest) {
         status: session.status,
         winnerGameId: session.winnerGameId,
       },
-      playerId: hostPlayer.id,
+      playerId,
       totalGames: gameIds.length,
     });
+    // Solo history entries are never rejoined
+    if (!isSoloComplete) setSecretCookie(request, response, session.code, secret);
+    return response;
   } catch (error) {
     console.error("Error creating session:", error);
     return NextResponse.json(
@@ -108,14 +123,17 @@ export async function POST(request: NextRequest) {
 
 /**
  * GET /api/pick/sessions
- * List active sessions (for debugging/admin)
+ * List active sessions (admin only)
  */
 export async function GET() {
+  const denied = await denyUnlessAdmin();
+  if (denied) return denied;
+
   try {
     const sessions = await prisma.pickSession.findMany({
       where: { status: "active" },
       include: {
-        players: true,
+        players: { omit: { secretHash: true } },
         _count: { select: { votes: true } },
       },
       orderBy: { createdAt: "desc" },

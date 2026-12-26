@@ -6,7 +6,6 @@ import {
   Dice6,
   MoreVertical,
   Eye,
-  EyeOff,
   RefreshCw,
   ImageIcon,
   FolderPlus,
@@ -37,6 +36,7 @@ import {
 } from "@/components/ui/context-menu";
 import { cn } from "@/lib/utils";
 import type { GameData } from "@/lib/games";
+import { useGameHref } from "@/components/ShareTokenProvider";
 
 // Calculate rating color: red (4) -> yellow (6) -> green (8+)
 function getRatingColor(rating: number): string {
@@ -98,6 +98,7 @@ export function GameRowItem({
   hasManualLists = false,
   showContributorEdit = false,
 }: GameRowItemProps) {
+  const gameHref = useGameHref();
   const imageUrl = game.selectedThumbnail || game.thumbnail || game.image || null;
   const ratingColor = game.rating ? getRatingColor(game.rating) : undefined;
 
@@ -107,19 +108,10 @@ export function GameRowItem({
   // Render dropdown menu items
   const renderDropdownItems = () => (
     <>
-      {onToggleVisibility && (
+      {onToggleVisibility && !isVisible && (
         <DropdownMenuItem onClick={() => onToggleVisibility(game)} className="gap-2">
-          {isVisible ? (
-            <>
-              <EyeOff className="size-4" />
-              Hide from Collection
-            </>
-          ) : (
-            <>
-              <Eye className="size-4" />
-              Show in Collection
-            </>
-          )}
+          <Eye className="size-4" />
+          Show in Collection
         </DropdownMenuItem>
       )}
 
@@ -187,19 +179,10 @@ export function GameRowItem({
   // Render context menu items
   const renderContextItems = () => (
     <>
-      {onToggleVisibility && (
+      {onToggleVisibility && !isVisible && (
         <ContextMenuItem onClick={() => onToggleVisibility(game)} className="gap-2">
-          {isVisible ? (
-            <>
-              <EyeOff className="size-4" />
-              Hide from Collection
-            </>
-          ) : (
-            <>
-              <Eye className="size-4" />
-              Show in Collection
-            </>
-          )}
+          <Eye className="size-4" />
+          Show in Collection
         </ContextMenuItem>
       )}
 
@@ -303,7 +286,18 @@ export function GameRowItem({
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2">
           <h4 className="font-medium text-foreground truncate text-sm sm:text-base">
-            {game.name}
+            {/* Non-admins get the whole row as a link instead */}
+            {isAdmin ? (
+              <Link
+                href={`/game/${game.id}`}
+                className="hover:underline focus-visible:underline"
+                onClick={(e) => e.stopPropagation()}
+              >
+                {game.name}
+              </Link>
+            ) : (
+              game.name
+            )}
           </h4>
           {game.isExpansion && (
             <Badge variant="secondary" className="text-[10px] sm:text-xs bg-purple-600/20 text-purple-400 border-purple-500/30">
@@ -422,7 +416,7 @@ export function GameRowItem({
   }
 
   return (
-    <Link href={`/game/${game.id}`} className="block">
+    <Link href={gameHref(game.id)} className="block">
       {rowContent}
     </Link>
   );

@@ -16,12 +16,13 @@ out
 *.swo
 
 # Test files
-*.test.ts
-*.test.tsx
-*.spec.ts
-*.spec.tsx
+**/*.test.ts
+**/*.test.tsx
+**/*.spec.ts
+**/*.spec.tsx
 vitest.config.ts
 vitest.setup.ts
+test
 coverage
 
 # Development files

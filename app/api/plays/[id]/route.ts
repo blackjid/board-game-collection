@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth";
+import { denyUnlessUser } from "@/lib/api-auth";
 import { getGamePlayById, updateGamePlay, deleteGamePlay } from "@/lib/plays";
 import type { UpdateGamePlayInput } from "@/types/play";
 
@@ -16,6 +17,9 @@ export async function GET(
   { params }: RouteParams
 ) {
   try {
+    const denied = await denyUnlessUser();
+    if (denied) return denied;
+
     const { id } = await params;
     const play = await getGamePlayById(id);
 
@@ -91,6 +95,13 @@ export async function PATCH(
         return NextResponse.json(
           { error: "Unauthorized" },
           { status: 401 }
+        );
+      }
+
+      if (error.message === "Invalid date") {
+        return NextResponse.json(
+          { error: "Invalid date" },
+          { status: 400 }
         );
       }
 

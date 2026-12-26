@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
-import { requireAdmin } from "@/lib/auth";
+import { denyUnlessAdmin } from "@/lib/api-auth";
 import { enqueueScrapeMany, getQueueStatus } from "@/lib/scrape-queue";
 
 /**
@@ -8,11 +8,8 @@ import { enqueueScrapeMany, getQueueStatus } from "@/lib/scrape-queue";
  * Queue all games in any collection for scraping (fire-and-forget)
  */
 export async function POST() {
-  try {
-    await requireAdmin();
-  } catch {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
+  const denied = await denyUnlessAdmin();
+  if (denied) return denied;
 
   // Get all games that are in at least one collection
   const collectionGames = await prisma.collectionGame.findMany({

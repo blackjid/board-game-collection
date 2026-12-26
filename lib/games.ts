@@ -1,5 +1,7 @@
 import prisma from "./prisma";
+import { chunk } from "./chunk";
 import type { Collection, CollectionGame, Game } from "@prisma/client";
+import type { Visibility } from "./visibility";
 
 // ============================================================================
 // Prisma Result Types (for callback type annotations)
@@ -129,37 +131,52 @@ function transformGame(game: Awaited<ReturnType<typeof prisma.game.findFirst>>):
  * Populate relationships for a list of games
  * This is more efficient than fetching relationships for each game individually
  */
-async function populateGameRelationships(games: GameData[]): Promise<void> {
+async function populateGameRelationships(
+  games: GameData[],
+  visibility: Visibility | null
+): Promise<void> {
   if (games.length === 0) return;
 
   const gameIds = games.map((g) => g.id);
   const gameMap = new Map(games.map((g) => [g.id, g]));
 
   // Fetch all "expands" relationships where these games are the "from" side
-  const expandsRelations = await prisma.gameRelationship.findMany({
-    where: {
-      fromGameId: { in: gameIds },
-      type: "expands",
-    },
-    include: {
-      toGame: {
-        select: {
-          id: true,
-          name: true,
-          thumbnail: true,
-          selectedThumbnail: true,
-          image: true,
-        },
-      },
-    },
-  });
+  // In chunks: with a second condition, a long `in` exceeds SQLite's limit
+  const allExpandsRelations = (
+    await Promise.all(
+      chunk(gameIds).map((ids) =>
+        prisma.gameRelationship.findMany({
+          where: {
+            fromGameId: { in: ids },
+            type: "expands",
+          },
+          include: {
+            toGame: {
+              select: {
+                id: true,
+                name: true,
+                thumbnail: true,
+                selectedThumbnail: true,
+                image: true,
+              },
+            },
+          },
+        })
+      )
+    )
+  ).flat();
+
+  // Anonymous viewers never learn of games they cannot see
+  const expandsRelations = visibility
+    ? allExpandsRelations.filter((r) => visibility.gameIds.has(r.toGameId))
+    : allExpandsRelations;
 
   // Check which related games are in any collection
   const relatedGameIds = new Set<string>();
   expandsRelations.forEach((r) => relatedGameIds.add(r.toGameId));
 
-  const gamesInCollections = new Set<string>();
-  if (relatedGameIds.size > 0) {
+  const gamesInCollections = new Set<string>(visibility?.gameIds);
+  if (!visibility && relatedGameIds.size > 0) {
     const memberships = await prisma.collectionGame.findMany({
       where: { gameId: { in: Array.from(relatedGameIds) } },
       select: { gameId: true },
@@ -198,7 +215,9 @@ async function populateGameRelationships(games: GameData[]): Promise<void> {
  * Get games from the primary collection (default view)
  * This replaces the old `isVisible: true` query
  */
-export async function getActiveGames(): Promise<GameData[]> {
+export async function getActiveGames(
+  visibility: Visibility | null = null
+): Promise<GameData[]> {
   // Get the primary collection
   const primaryCollection = await prisma.collection.findFirst({
     where: { isPrimary: true },
@@ -253,12 +272,18 @@ export async function getActiveGames(): Promise<GameData[]> {
   const result = Array.from(gameMap.values()).sort((a, b) => a.name.localeCompare(b.name));
 
   // Populate relationships for grouping
-  await populateGameRelationships(result);
+  await populateGameRelationships(result, visibility);
 
   return result;
 }
 
-export async function getGameById(id: string): Promise<GameData | null> {
+/**
+ * @param visibility restricts what an anonymous viewer learns (null = no limit)
+ */
+export async function getGameById(
+  id: string,
+  visibility: Visibility | null = null
+): Promise<GameData | null> {
   const game = await prisma.game.findUnique({
     where: { id },
     include: {
@@ -301,11 +326,23 @@ export async function getGameById(id: string): Promise<GameData | null> {
     },
   });
 
-  if (!game) return null;
+  if (!game || (visibility && !visibility.gameIds.has(id))) return null;
+
+  if (visibility) {
+    game.relationshipsFrom = game.relationshipsFrom.filter((r) =>
+      visibility.gameIds.has(r.toGameId)
+    );
+    game.relationshipsTo = game.relationshipsTo.filter((r) =>
+      visibility.gameIds.has(r.fromGameId)
+    );
+  }
 
   const gameData = transformGame(game);
   if (gameData) {
-    gameData.collections = game.collections.map((cg: CollectionGameWithCollection) => ({
+    const memberOf = game.collections.filter(
+      (cg) => !visibility || visibility.collectionIds.has(cg.collection.id)
+    );
+    gameData.collections = memberOf.map((cg: CollectionGameWithCollection) => ({
       id: cg.collection.id,
       name: cg.collection.name,
       type: cg.collection.type,
@@ -317,8 +354,8 @@ export async function getGameById(id: string): Promise<GameData | null> {
     game.relationshipsTo.forEach((r) => relatedGameIds.add(r.fromGameId));
 
     // Check which related games are in any collection
-    const gamesInCollections = new Set<string>();
-    if (relatedGameIds.size > 0) {
+    const gamesInCollections = new Set<string>(visibility?.gameIds);
+    if (!visibility && relatedGameIds.size > 0) {
       const memberships = await prisma.collectionGame.findMany({
         where: { gameId: { in: Array.from(relatedGameIds) } },
         select: { gameId: true },
@@ -375,13 +412,16 @@ export async function getGameById(id: string): Promise<GameData | null> {
   return gameData;
 }
 
-export async function getGameCount(): Promise<{ total: number; active: number }> {
+export async function getGameCount(
+  visibility: Visibility | null = null
+): Promise<{ total: number; active: number }> {
   // Total: all games in the database
   const total = await prisma.game.count();
 
   // Active: games that are in at least one collection and have been scraped
   const activeGames = await prisma.collectionGame.findMany({
     where: {
+      ...(visibility && { gameId: { in: [...visibility.gameIds] } }),
       game: {
         lastScraped: { not: null },
       },
@@ -646,6 +686,21 @@ export interface CollectionSummary {
   previewImages: string[];
 }
 
+/** The collection fields the sidebar needs */
+export type SidebarCollection = Pick<
+  CollectionSummary,
+  | "id"
+  | "name"
+  | "slug"
+  | "description"
+  | "type"
+  | "isPrimary"
+  | "isPublic"
+  | "shareToken"
+  | "autoRuleType"
+  | "gameCount"
+>;
+
 export interface CollectionWithGames extends CollectionSummary {
   games: GameData[];
 }
@@ -863,7 +918,10 @@ export async function getManualLists(): Promise<ManualListSummary[]> {
 /**
  * Get a specific collection with all its games
  */
-export async function getCollectionWithGames(collectionId: string): Promise<CollectionWithGames | null> {
+export async function getCollectionWithGames(
+  collectionId: string,
+  visibility: Visibility | null = null
+): Promise<CollectionWithGames | null> {
   const collection = await prisma.collection.findUnique({
     where: { id: collectionId },
     include: {
@@ -899,13 +957,16 @@ export async function getCollectionWithGames(collectionId: string): Promise<Coll
     const gameIds = games.map(g => g.id);
     if (gameIds.length > 0 && primaryCollection) {
       // Only fetch memberships for the primary collection (much more efficient)
-      const primaryMemberships = await prisma.collectionGame.findMany({
-        where: {
-          collectionId: primaryCollection.id,
-          gameId: { in: gameIds },
-        },
-        select: { gameId: true },
-      });
+      const primaryMemberships = (
+        await Promise.all(
+          chunk(gameIds).map((part) =>
+            prisma.collectionGame.findMany({
+              where: { collectionId: primaryCollection.id, gameId: { in: part } },
+              select: { gameId: true },
+            })
+          )
+        )
+      ).flat();
 
       // Create a Set for O(1) lookup
       const gamesInPrimaryCollection = new Set(primaryMemberships.map(m => m.gameId));
@@ -924,7 +985,7 @@ export async function getCollectionWithGames(collectionId: string): Promise<Coll
     }
 
     // Populate relationships for grouping
-    await populateGameRelationships(games);
+    await populateGameRelationships(games, visibility);
 
     return {
       id: collection.id,
@@ -958,13 +1019,16 @@ export async function getCollectionWithGames(collectionId: string): Promise<Coll
   let gamesInPrimaryById = new Set<string>();
   
   if (gameIdsById.length > 0 && primaryCollection) {
-    const primaryMemberships = await prisma.collectionGame.findMany({
-      where: {
-        collectionId: primaryCollection.id,
-        gameId: { in: gameIdsById },
-      },
-      select: { gameId: true },
-    });
+    const primaryMemberships = (
+      await Promise.all(
+        chunk(gameIdsById).map((part) =>
+          prisma.collectionGame.findMany({
+            where: { collectionId: primaryCollection.id, gameId: { in: part } },
+            select: { gameId: true },
+          })
+        )
+      )
+    ).flat();
     gamesInPrimaryById = new Set(primaryMemberships.map(m => m.gameId));
   }
 
@@ -988,7 +1052,7 @@ export async function getCollectionWithGames(collectionId: string): Promise<Coll
     .filter((g: GameData | null): g is GameData => g !== null);
 
   // Populate relationships for grouping
-  await populateGameRelationships(games);
+  await populateGameRelationships(games, visibility);
 
   return {
     id: collection.id,
@@ -1017,7 +1081,8 @@ export async function getCollectionWithGames(collectionId: string): Promise<Coll
  * Get a specific collection by its slug with all its games
  */
 export async function getCollectionBySlug(
-  slug: string
+  slug: string,
+  visibility: Visibility | null = null
 ): Promise<CollectionWithGames | null> {
   const collection = await prisma.collection.findUnique({
     where: { slug },
@@ -1054,13 +1119,16 @@ export async function getCollectionBySlug(
     const gameIds = games.map(g => g.id);
     if (gameIds.length > 0 && primaryCollection) {
       // Only fetch memberships for the primary collection (much more efficient)
-      const primaryMemberships = await prisma.collectionGame.findMany({
-        where: {
-          collectionId: primaryCollection.id,
-          gameId: { in: gameIds },
-        },
-        select: { gameId: true },
-      });
+      const primaryMemberships = (
+        await Promise.all(
+          chunk(gameIds).map((part) =>
+            prisma.collectionGame.findMany({
+              where: { collectionId: primaryCollection.id, gameId: { in: part } },
+              select: { gameId: true },
+            })
+          )
+        )
+      ).flat();
 
       // Create a Set for O(1) lookup
       const gamesInPrimaryCollection = new Set(primaryMemberships.map(m => m.gameId));
@@ -1079,7 +1147,7 @@ export async function getCollectionBySlug(
     }
 
     // Populate relationships for grouping
-    await populateGameRelationships(games);
+    await populateGameRelationships(games, visibility);
 
     return {
       id: collection.id,
@@ -1113,13 +1181,16 @@ export async function getCollectionBySlug(
   let gamesInPrimaryBySlug = new Set<string>();
   
   if (gameIdsBySlug.length > 0 && primaryCollection) {
-    const primaryMemberships = await prisma.collectionGame.findMany({
-      where: {
-        collectionId: primaryCollection.id,
-        gameId: { in: gameIdsBySlug },
-      },
-      select: { gameId: true },
-    });
+    const primaryMemberships = (
+      await Promise.all(
+        chunk(gameIdsBySlug).map((part) =>
+          prisma.collectionGame.findMany({
+            where: { collectionId: primaryCollection.id, gameId: { in: part } },
+            select: { gameId: true },
+          })
+        )
+      )
+    ).flat();
     gamesInPrimaryBySlug = new Set(primaryMemberships.map(m => m.gameId));
   }
 
@@ -1143,7 +1214,7 @@ export async function getCollectionBySlug(
     .filter((g: GameData | null): g is GameData => g !== null);
 
   // Populate relationships for grouping
-  await populateGameRelationships(games);
+  await populateGameRelationships(games, visibility);
 
   return {
     id: collection.id,

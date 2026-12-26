@@ -1,5 +1,5 @@
 import prisma from "./prisma";
-import type { GamePlayData, CreateGamePlayInput, UpdateGamePlayInput, SavedLocationData } from "@/types/play";
+import type { GamePlayData, CreateGamePlayInput, UpdateGamePlayInput } from "@/types/play";
 import type { GamePlay, GamePlayPlayer, GamePlayExpansion, Game, User, SavedLocation } from "@prisma/client";
 
 type PrismaExpansionUsed = GamePlayExpansion & {
@@ -10,8 +10,8 @@ type PrismaGamePlay = GamePlay & {
   players?: GamePlayPlayer[];
   expansionsUsed?: PrismaExpansionUsed[];
   game?: Pick<Game, "id" | "name" | "thumbnail"> | null;
-  loggedBy?: Pick<User, "id" | "name" | "email"> | null;
-  savedLocation?: SavedLocation | null;
+  loggedBy?: Pick<User, "id" | "name"> | null;
+  savedLocation?: SavedLocation | Pick<SavedLocation, "id" | "name"> | null;
 };
 
 type PrismaPlayer = Pick<GamePlayPlayer, "id" | "name" | "playerId" | "isWinner">;
@@ -19,7 +19,13 @@ type PrismaPlayer = Pick<GamePlayPlayer, "id" | "name" | "playerId" | "isWinner"
 /**
  * Transform Prisma SavedLocation to external interface
  */
-function transformSavedLocation(location: SavedLocation): SavedLocationData {
+function transformSavedLocation(
+  location: SavedLocation | Pick<SavedLocation, "id" | "name">
+): GamePlayData["savedLocation"] {
+  // List queries select only id and name: coordinates stay on the server
+  if (!("latitude" in location)) {
+    return { id: location.id, name: location.name };
+  }
   return {
     id: location.id,
     name: location.name,
@@ -62,10 +68,20 @@ function transformGamePlay(play: PrismaGamePlay): GamePlayData {
     loggedBy: play.loggedBy ? {
       id: play.loggedBy.id,
       name: play.loggedBy.name,
-      email: play.loggedBy.email,
     } : undefined,
     savedLocation: play.savedLocation ? transformSavedLocation(play.savedLocation) : null,
   };
+}
+
+/**
+ * Parse a client-supplied play date, rejecting anything that isn't one
+ */
+function parsePlayedAt(value: Date | string): Date {
+  const date = new Date(value);
+  if (value === null || Number.isNaN(date.getTime())) {
+    throw new Error("Invalid date");
+  }
+  return date;
 }
 
 /**
@@ -79,7 +95,7 @@ export async function createGamePlay(
     data: {
       gameId: input.gameId,
       loggedById: userId,
-      playedAt: input.playedAt ? new Date(input.playedAt) : new Date(),
+      playedAt: input.playedAt ? parsePlayedAt(input.playedAt) : new Date(),
       location: input.location || null,
       savedLocationId: input.savedLocationId || null,
       duration: input.duration || null,
@@ -121,7 +137,6 @@ export async function createGamePlay(
         select: {
           id: true,
           name: true,
-          email: true,
         },
       },
       savedLocation: true,
@@ -161,7 +176,6 @@ export async function getGamePlayById(playId: string): Promise<GamePlayData | nu
         select: {
           id: true,
           name: true,
-          email: true,
         },
       },
       savedLocation: true,
@@ -209,10 +223,9 @@ export async function listGamePlays(filters?: {
         select: {
           id: true,
           name: true,
-          email: true,
         },
       },
-      savedLocation: true,
+      savedLocation: { select: { id: true, name: true } },
     },
     orderBy: { playedAt: "desc" },
     take: filters?.limit || 100,
@@ -244,30 +257,19 @@ export async function updateGamePlay(
     throw new Error("Unauthorized: You can only edit your own plays");
   }
 
-  // If updating players, delete old ones and create new ones
-  if (input.players) {
-    await prisma.gamePlayPlayer.deleteMany({
-      where: { playId },
-    });
-  }
-
-  // If updating expansions, delete old ones and create new ones
-  if (input.expansionIds !== undefined) {
-    await prisma.gamePlayExpansion.deleteMany({
-      where: { playId },
-    });
-  }
-
+  // Nested writes make this one transaction: if anything fails, the existing
+  // players and expansions are kept
   const play = await prisma.gamePlay.update({
     where: { id: playId },
     data: {
-      ...(input.playedAt !== undefined && { playedAt: new Date(input.playedAt) }),
+      ...(input.playedAt !== undefined && { playedAt: parsePlayedAt(input.playedAt) }),
       ...(input.location !== undefined && { location: input.location || null }),
       ...(input.savedLocationId !== undefined && { savedLocationId: input.savedLocationId || null }),
       ...(input.duration !== undefined && { duration: input.duration || null }),
       ...(input.notes !== undefined && { notes: input.notes || null }),
       ...(input.players && {
         players: {
+          deleteMany: {},
           create: input.players.map(p => ({
             name: p.name,
             playerId: p.playerId || null,
@@ -275,8 +277,9 @@ export async function updateGamePlay(
           })),
         },
       }),
-      ...(input.expansionIds !== undefined && input.expansionIds.length > 0 && {
+      ...(input.expansionIds !== undefined && {
         expansionsUsed: {
+          deleteMany: {},
           create: input.expansionIds.map(gameId => ({ gameId })),
         },
       }),
@@ -305,7 +308,6 @@ export async function updateGamePlay(
         select: {
           id: true,
           name: true,
-          email: true,
         },
       },
       savedLocation: true,

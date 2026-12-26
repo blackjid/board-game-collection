@@ -102,12 +102,12 @@ describe("lib/bgg/xmlapi2-client", () => {
       expect(result?.isExpansion).toBe(false);
     });
 
-    it("should return null when API returns error", async () => {
+    it("should throw when API returns error", async () => {
       vi.mocked(global.fetch).mockResolvedValue(createMockResponse(404, "Not Found"));
 
-      const result = await client.getGameDetails("invalid-id");
-
-      expect(result).toBeNull();
+      await expect(client.getGameDetails("invalid-id")).rejects.toMatchObject({
+        code: "BGG_UPSTREAM",
+      });
     });
 
     it("should retry on 202 (queued) response", async () => {

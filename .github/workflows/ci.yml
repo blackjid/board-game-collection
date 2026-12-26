@@ -4,7 +4,6 @@ on:
   push:
     branches: [master, main]
   pull_request:
-    branches: [master, main]
 
 # Cancel in-progress runs when a new push is made to the same branch
 concurrency:
@@ -41,6 +40,9 @@ jobs:
 
       - name: Run linting
         run: npm run lint
+
+      - name: Type check
+        run: npm run typecheck
 
       - name: Run tests with coverage
         run: npm run test:coverage

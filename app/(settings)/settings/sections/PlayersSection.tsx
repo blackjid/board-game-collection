@@ -40,10 +40,15 @@ import {
 import { useRowSelection } from "@/components/ui/multi-select";
 import { cn } from "@/lib/utils";
 import type { PlayerData } from "@/types/player";
+import { ErrorNote } from "@/components/ErrorNote";
+import { useConfirm } from "@/components/useConfirm";
+import { apiFetch, settleEach } from "@/lib/api-client";
+import { toastError } from "@/lib/toast-error";
 
 export function PlayersSection() {
   const [players, setPlayers] = useState<PlayerData[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<unknown>(null);
   const [showPlayerModal, setShowPlayerModal] = useState(false);
   const [editingPlayer, setEditingPlayer] = useState<PlayerData | null>(null);
   const [playerFormData, setPlayerFormData] = useState({
@@ -52,7 +57,9 @@ export function PlayersSection() {
     lastName: "",
   });
   const [savingPlayer, setSavingPlayer] = useState(false);
-  const [playerError, setPlayerError] = useState("");
+  const [playerError, setPlayerError] = useState<unknown>("");
+  const [confirm, confirmDialog] = useConfirm();
+  const [bulkRunning, setBulkRunning] = useState(false);
 
   // Row selection for bulk actions
   const {
@@ -60,6 +67,7 @@ export function PlayersSection() {
     toggleItem,
     toggleAll,
     clearSelection,
+    setSelection,
     isSelected,
     allSelected,
     someSelected,
@@ -71,13 +79,11 @@ export function PlayersSection() {
 
   const fetchPlayers = useCallback(async () => {
     try {
-      const response = await fetch("/api/players");
-      if (response.ok) {
-        const data = await response.json();
-        setPlayers(data.players);
-      }
+      const data = await apiFetch<{ players: PlayerData[] }>("/api/players");
+      setPlayers(data.players);
+      setLoadError(null);
     } catch (error) {
-      console.error("Failed to fetch players:", error);
+      setLoadError(error);
     } finally {
       setLoading(false);
     }
@@ -109,74 +115,75 @@ export function PlayersSection() {
 
     try {
       if (editingPlayer) {
-        const response = await fetch(`/api/players/${editingPlayer.id}`, {
+        await apiFetch(`/api/players/${editingPlayer.id}`, {
           method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
+          body: {
             displayName: playerFormData.displayName || undefined,
             firstName: playerFormData.firstName || undefined,
             lastName: playerFormData.lastName || undefined,
-          }),
+          },
         });
-
-        if (!response.ok) {
-          const data = await response.json();
-          setPlayerError(data.error || "Failed to update player");
-          return;
-        }
       } else {
         if (!playerFormData.displayName) {
           setPlayerError("Display name is required");
           return;
         }
 
-        const response = await fetch("/api/players", {
+        await apiFetch("/api/players", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
+          body: {
             displayName: playerFormData.displayName,
             firstName: playerFormData.firstName || undefined,
             lastName: playerFormData.lastName || undefined,
-          }),
+          },
         });
-
-        if (!response.ok) {
-          const data = await response.json();
-          setPlayerError(data.error || "Failed to create player");
-          return;
-        }
       }
 
       await fetchPlayers();
       setShowPlayerModal(false);
+    } catch (error) {
+      setPlayerError(error);
     } finally {
       setSavingPlayer(false);
     }
   };
 
   const handleDeletePlayer = async (playerId: string) => {
-    if (!confirm("Are you sure you want to delete this player? This will not delete associated plays.")) return;
+    const confirmed = await confirm({
+      title: "Delete player?",
+      description: "Are you sure you want to delete this player? This will not delete associated plays.",
+      confirmLabel: "Delete",
+      destructive: true,
+    });
+    if (!confirmed) return;
 
-    const response = await fetch(`/api/players/${playerId}`, { method: "DELETE" });
-    if (response.ok) {
+    try {
+      await apiFetch(`/api/players/${playerId}`, { method: "DELETE" });
       await fetchPlayers();
-    } else {
-      const data = await response.json();
-      alert(data.error || "Failed to delete player");
+    } catch (error) {
+      toastError(error, "Failed to delete player");
     }
   };
 
   // Bulk actions
   const handleBulkDelete = async () => {
-    if (!confirm(`Are you sure you want to delete ${selectedCount} player(s)? This will not delete associated plays.`)) return;
+    const confirmed = await confirm({
+      title: "Delete players?",
+      description: `Are you sure you want to delete ${selectedCount} player(s)? This will not delete associated plays.`,
+      confirmLabel: "Delete",
+      destructive: true,
+    });
+    if (!confirmed) return;
 
-    await Promise.all(
-      selectedItems.map((player) =>
-        fetch(`/api/players/${player.id}`, { method: "DELETE" })
-      )
+    setBulkRunning(true);
+    const { failed, error } = await settleEach(selectedItems, (player) =>
+      apiFetch(`/api/players/${player.id}`, { method: "DELETE" })
     );
-    clearSelection();
+    // What failed stays selected, for a retry
+    setSelection(failed.map((player) => player.id));
+    if (failed.length) toastError(error, `${failed.length} of ${selectedItems.length} failed`);
     await fetchPlayers();
+    setBulkRunning(false);
   };
 
   if (loading) {
@@ -184,6 +191,19 @@ export function PlayersSection() {
       <div className="flex items-center justify-center py-12">
         <div className="text-muted-foreground">Loading players...</div>
       </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <ErrorNote
+        error={loadError}
+        fallback="Failed to load players"
+        onRetry={() => {
+          setLoading(true);
+          fetchPlayers();
+        }}
+      />
     );
   }
 
@@ -217,6 +237,7 @@ export function PlayersSection() {
               <Checkbox
                 checked={allSelected}
                 onCheckedChange={toggleAll}
+                disabled={bulkRunning}
                 aria-label="Select all"
                 {...(someSelected ? { "data-state": "indeterminate" } : {})}
               />
@@ -229,7 +250,7 @@ export function PlayersSection() {
                 <div className="flex items-center gap-2">
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                      <Button variant="outline" size="sm">
+                      <Button variant="outline" size="sm" disabled={bulkRunning}>
                         Actions
                         <ChevronDown className="size-4" />
                       </Button>
@@ -244,7 +265,7 @@ export function PlayersSection() {
                       </DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
-                  <Button variant="ghost" size="sm" onClick={clearSelection}>
+                  <Button variant="ghost" size="sm" onClick={clearSelection} disabled={bulkRunning}>
                     Clear
                   </Button>
                 </div>
@@ -290,6 +311,7 @@ export function PlayersSection() {
                       <Checkbox
                         checked={isSelected(player.id)}
                         onCheckedChange={() => toggleItem(player.id)}
+                        disabled={bulkRunning}
                         aria-label={`Select ${player.displayName}`}
                       />
 
@@ -409,11 +431,7 @@ export function PlayersSection() {
               />
             </div>
 
-            {playerError && (
-              <div className="p-3 bg-destructive/10 border border-destructive/30 rounded-lg text-destructive text-sm">
-                {playerError}
-              </div>
-            )}
+            <ErrorNote error={playerError} fallback="Failed to save player" />
           </div>
 
           <DialogFooter>
@@ -426,6 +444,8 @@ export function PlayersSection() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {confirmDialog}
     </div>
   );
 }

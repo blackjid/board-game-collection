@@ -9,6 +9,7 @@ import {
   Check,
   Plus,
   Dice6,
+  X,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -26,6 +27,8 @@ import {
 } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn, normalizeForSearch } from "@/lib/utils";
+import { ErrorNote } from "@/components/ErrorNote";
+import { apiFetch, explainBggError } from "@/lib/api-client";
 
 // ============================================================================
 // Types
@@ -68,6 +71,8 @@ interface GameSelectorDialogProps {
   description?: string;
   collectionGames?: GameOption[];
   existingGameIds?: Set<string>;
+  /** Selection to start from when the dialog opens (multi mode) */
+  initialSelected?: SelectedGame[];
 }
 
 // ============================================================================
@@ -83,6 +88,7 @@ export function GameSelectorDialog({
   description = "Choose games from your collection or search BoardGameGeek.",
   collectionGames: providedGames,
   existingGameIds = new Set(),
+  initialSelected,
 }: GameSelectorDialogProps) {
   const [activeTab, setActiveTab] = useState<"collection" | "bgg">("collection");
 
@@ -90,29 +96,37 @@ export function GameSelectorDialog({
   const [collectionGames, setCollectionGames] = useState<GameOption[]>(providedGames || []);
   const [collectionLoading, setCollectionLoading] = useState(false);
   const [collectionFilter, setCollectionFilter] = useState("");
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  // Keeps the whole game, so picks survive a new search or filter
+  const [selected, setSelected] = useState<Map<string, SelectedGame>>(new Map());
 
   // BGG search tab state
   const [bggQuery, setBggQuery] = useState("");
   const [bggResults, setBggResults] = useState<BggSearchResult[]>([]);
   const [bggSearching, setBggSearching] = useState(false);
   const [processingGameId, setProcessingGameId] = useState<string | null>(null);
+  const [collectionError, setCollectionError] = useState<unknown>(null);
+  const [searchError, setSearchError] = useState<unknown>(null);
+  const [addError, setAddError] = useState<unknown>(null);
 
   // Reset state when dialog opens/closes
   useEffect(() => {
     if (open) {
       setActiveTab("collection");
-      setSelectedIds(new Set());
+      setSelected(new Map((initialSelected ?? []).map((g) => [g.id, g])));
       setCollectionFilter("");
       setBggQuery("");
       setBggResults([]);
+      setSearchError(null);
+      setAddError(null);
 
       // Fetch games if not provided
       if (!providedGames) {
         fetchCollectionGames();
       }
     }
-  }, [open, providedGames]);
+    // Only on open: a parent re-render must not wipe the selection
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
 
   // Update collection games when providedGames changes
   useEffect(() => {
@@ -124,14 +138,12 @@ export function GameSelectorDialog({
   // Fetch games from primary collection
   const fetchCollectionGames = async () => {
     setCollectionLoading(true);
+    setCollectionError(null);
     try {
-      const response = await fetch("/api/games?active=true");
-      if (response.ok) {
-        const data = await response.json();
-        setCollectionGames(data.games || []);
-      }
+      const data = await apiFetch<{ games?: GameOption[] }>("/api/games?active=true");
+      setCollectionGames(data.games || []);
     } catch (error) {
-      console.error("Failed to fetch collection games:", error);
+      setCollectionError(error);
     } finally {
       setCollectionLoading(false);
     }
@@ -146,70 +158,36 @@ export function GameSelectorDialog({
     );
   }, [collectionGames, collectionFilter]);
 
+  const toSelectedGame = (game: GameOption, isFromBgg: boolean): SelectedGame => ({
+    id: game.id,
+    name: game.name,
+    yearPublished: game.yearPublished ?? null,
+    thumbnail: game.selectedThumbnail || game.thumbnail || game.image || null,
+    isExpansion: game.isExpansion ?? false,
+    isFromBgg,
+  });
+
   // Toggle game selection (multi mode only)
-  const toggleSelection = useCallback((gameId: string) => {
-    setSelectedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(gameId)) {
-        next.delete(gameId);
-      } else {
-        next.add(gameId);
+  const toggleSelection = (game: GameOption, isFromBgg = false) => {
+    setSelected((prev) => {
+      const next = new Map(prev);
+      if (!next.delete(game.id)) {
+        next.set(game.id, toSelectedGame(game, isFromBgg));
       }
       return next;
     });
-  }, []);
+  };
 
   // Handle game selection (single mode)
   const handleSingleSelect = (game: GameOption, isFromBgg = false) => {
-    const selectedGame: SelectedGame = {
-      id: game.id,
-      name: game.name,
-      yearPublished: game.yearPublished ?? null,
-      thumbnail: game.selectedThumbnail || game.thumbnail || game.image || null,
-      isExpansion: game.isExpansion ?? false,
-      isFromBgg,
-    };
-    onSelect([selectedGame]);
+    onSelect([toSelectedGame(game, isFromBgg)]);
     onOpenChange(false);
   };
 
   // Handle multi-select confirm
   const handleMultiSelectConfirm = () => {
-    if (selectedIds.size === 0) return;
-
-    const selectedGames = Array.from(selectedIds).map((gameId) => {
-      // Try to find game in collection first
-      let game = collectionGames.find((g) => g.id === gameId);
-      let isFromBgg = false;
-
-      // If not found in collection, try BGG results
-      if (!game) {
-        const bggGame = bggResults.find((g) => g.id === gameId);
-        if (bggGame) {
-          game = {
-            id: bggGame.id,
-            name: bggGame.name,
-            yearPublished: bggGame.yearPublished,
-            thumbnail: bggGame.thumbnail,
-            isExpansion: bggGame.isExpansion,
-          };
-          isFromBgg = true;
-        }
-      }
-
-      if (!game) return null;
-
-      return {
-        id: game.id,
-        name: game.name,
-        yearPublished: game.yearPublished ?? null,
-        thumbnail: game.selectedThumbnail || game.thumbnail || game.image || null,
-        isExpansion: game.isExpansion ?? false,
-        isFromBgg,
-      };
-    }).filter((g): g is SelectedGame => g !== null);
-
-    onSelect(selectedGames);
+    if (selected.size === 0) return;
+    onSelect(Array.from(selected.values()));
     onOpenChange(false);
   };
 
@@ -217,70 +195,55 @@ export function GameSelectorDialog({
   const handleBggSearch = async () => {
     if (bggQuery.length < 2) return;
     setBggSearching(true);
+    setSearchError(null);
+    setAddError(null);
     try {
-      const response = await fetch(
+      const data = await apiFetch<{ results?: BggSearchResult[] }>(
         `/api/bgg/search?q=${encodeURIComponent(bggQuery)}`
       );
-      if (response.ok) {
-        const data = await response.json();
-        setBggResults(data.results || []);
-      }
+      setBggResults(data.results || []);
     } catch (error) {
-      console.error("BGG search failed:", error);
+      setBggResults([]);
+      setSearchError(explainBggError(error));
     } finally {
       setBggSearching(false);
     }
   };
 
-  // Handle BGG game selection - ensure it exists in DB first (only when selecting, not deselecting)
+  // Handle BGG game selection
   const handleBggSelect = async (game: BggSearchResult) => {
-    // If already selected, just toggle off (no API call needed)
-    if (selectedIds.has(game.id)) {
-      toggleSelection(game.id);
+    // Multi mode only marks the game: nothing is written until confirm
+    if (mode === "multi") {
+      toggleSelection(game, !collectionGames.some((g) => g.id === game.id));
       return;
     }
 
-    // Selecting a new game - need to ensure it exists in DB
+    // In single mode picking is confirming, so make sure the game exists
     setProcessingGameId(game.id);
+    setAddError(null);
     try {
       // Ensure game exists in database
-      const response = await fetch("/api/games", {
+      const data = await apiFetch<{ game: GameOption }>("/api/games", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+        body: {
           gameId: game.id,
           name: game.name,
           yearPublished: game.yearPublished,
           isExpansion: game.isExpansion,
-        }),
+        },
       });
-
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({ error: "Unknown error" }));
-        console.error("Failed to create game:", errorData);
-        alert(`Failed to add game: ${errorData.error || "Unknown error"}`);
-        setProcessingGameId(null);
-        return;
-      }
-
-      const data = await response.json();
-      const gameData: GameOption = {
-        id: data.game.id,
-        name: data.game.name,
-        yearPublished: data.game.yearPublished,
-        thumbnail: data.game.thumbnail,
-        isExpansion: data.game.isExpansion,
-      };
-
-      if (mode === "single") {
-        handleSingleSelect(gameData, true);
-      } else {
-        // In multi mode, add to selection
-        toggleSelection(game.id);
-      }
+      handleSingleSelect(
+        {
+          id: data.game.id,
+          name: data.game.name,
+          yearPublished: data.game.yearPublished,
+          thumbnail: data.game.thumbnail,
+          isExpansion: data.game.isExpansion,
+        },
+        true
+      );
     } catch (error) {
-      console.error("Failed to process BGG game:", error);
-      alert(`Failed to add game: ${error instanceof Error ? error.message : "Network error"}`);
+      setAddError(error);
     } finally {
       setProcessingGameId(null);
     }
@@ -318,6 +281,7 @@ export function GameSelectorDialog({
               Search BGG
             </TabsTrigger>
           </TabsList>
+          <ErrorNote error={addError} fallback="Failed to add game" className="mt-2" />
 
           {/* From Collection Tab */}
           <TabsContent value="collection" className="flex-1 flex flex-col min-h-0 mt-4">
@@ -338,6 +302,13 @@ export function GameSelectorDialog({
                 <div className="flex items-center justify-center h-[300px]">
                   <Loader2 className="size-6 animate-spin text-muted-foreground" />
                 </div>
+              ) : collectionError ? (
+                <ErrorNote
+                  error={collectionError}
+                  fallback="Failed to load your collection"
+                  onRetry={() => void fetchCollectionGames()}
+                  className="m-3"
+                />
               ) : filteredCollectionGames.length === 0 ? (
                 <div className="flex flex-col items-center justify-center h-[300px] text-muted-foreground">
                   <ImageIcon className="size-10 mb-2" />
@@ -352,7 +323,7 @@ export function GameSelectorDialog({
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 p-3">
                   {filteredCollectionGames.map((game) => {
                     const inExisting = isInExisting(game.id);
-                    const selected = selectedIds.has(game.id);
+                    const isSelected = selected.has(game.id);
                     const thumbnail =
                       game.selectedThumbnail || game.thumbnail || game.image;
 
@@ -362,18 +333,18 @@ export function GameSelectorDialog({
                         role="button"
                         tabIndex={inExisting ? -1 : 0}
                         aria-disabled={inExisting}
-                        onClick={() => !inExisting && toggleSelection(game.id)}
+                        onClick={() => !inExisting && toggleSelection(game)}
                         onKeyDown={(e) => {
                           if (e.key === "Enter" || e.key === " ") {
                             e.preventDefault();
-                            if (!inExisting) toggleSelection(game.id);
+                            if (!inExisting) toggleSelection(game);
                           }
                         }}
                         className={cn(
                           "relative flex flex-col items-center p-2 rounded-lg border transition-colors text-left cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
                           inExisting
                             ? "opacity-50 cursor-not-allowed bg-muted"
-                            : selected
+                            : isSelected
                             ? "border-primary bg-primary/10"
                             : "hover:bg-muted/50 border-transparent"
                         )}
@@ -386,8 +357,8 @@ export function GameSelectorDialog({
                             </div>
                           ) : (
                             <Checkbox
-                              checked={selected}
-                              onCheckedChange={() => toggleSelection(game.id)}
+                              checked={isSelected}
+                              onCheckedChange={() => toggleSelection(game)}
                               onClick={(e) => e.stopPropagation()}
                             />
                           )}
@@ -471,30 +442,6 @@ export function GameSelectorDialog({
                 </div>
               )}
             </ScrollArea>
-
-            {/* Footer for multi-select mode */}
-            {mode === "multi" && (
-              <div className="flex items-center justify-between mt-3 pt-3 border-t flex-shrink-0">
-                <span className="text-sm text-muted-foreground">
-                  {selectedIds.size > 0
-                    ? `${selectedIds.size} game${selectedIds.size !== 1 ? "s" : ""} selected`
-                    : `${selectableCount} game${selectableCount !== 1 ? "s" : ""} available`}
-                </span>
-                <div className="flex gap-2">
-                  <Button variant="ghost" onClick={() => onOpenChange(false)}>
-                    Cancel
-                  </Button>
-                  <Button
-                    onClick={handleMultiSelectConfirm}
-                    disabled={selectedIds.size === 0}
-                  >
-                    <Plus className="size-4 mr-2" />
-                    Add {selectedIds.size > 0 ? selectedIds.size : ""} Game
-                    {selectedIds.size !== 1 ? "s" : ""}
-                  </Button>
-                </div>
-              </div>
-            )}
           </TabsContent>
 
           {/* Search BGG Tab */}
@@ -520,6 +467,13 @@ export function GameSelectorDialog({
               </Button>
             </div>
 
+            <ErrorNote
+              error={searchError}
+              fallback="BoardGameGeek search failed"
+              onRetry={() => void handleBggSearch()}
+              className="mb-3"
+            />
+
             {/* Results list */}
             <ScrollArea className="flex-1 border rounded-lg min-h-0">
               <div className="w-full">
@@ -537,7 +491,7 @@ export function GameSelectorDialog({
                   {bggResults.map((game) => {
                     const inExisting = isInExisting(game.id);
                     const isProcessing = processingGameId === game.id;
-                    const selected = selectedIds.has(game.id);
+                    const isSelected = selected.has(game.id);
 
                     // In single mode, make the entire row clickable
                     if (mode === "single") {
@@ -625,7 +579,7 @@ export function GameSelectorDialog({
                           inExisting
                             ? "opacity-50 cursor-not-allowed"
                             : "cursor-pointer hover:bg-muted/50",
-                          selected && "bg-primary/10"
+                          isSelected && "bg-primary/10"
                         )}
                       >
                         {/* Checkbox */}
@@ -638,7 +592,7 @@ export function GameSelectorDialog({
                             </div>
                           ) : (
                             <Checkbox
-                              checked={selected}
+                              checked={isSelected}
                               onCheckedChange={() => handleBggSelect(game)}
                               onClick={(e) => e.stopPropagation()}
                             />
@@ -701,32 +655,54 @@ export function GameSelectorDialog({
                 </Button>
               </DialogFooter>
             )}
-
-            {/* Footer for multi mode */}
-            {mode === "multi" && (
-              <div className="flex items-center justify-between mt-3 pt-3 border-t flex-shrink-0">
-                <span className="text-sm text-muted-foreground">
-                  {selectedIds.size > 0
-                    ? `${selectedIds.size} game${selectedIds.size !== 1 ? "s" : ""} selected`
-                    : "Search and add games from BGG"}
-                </span>
-                <div className="flex gap-2">
-                  <Button variant="ghost" onClick={() => onOpenChange(false)}>
-                    Cancel
-                  </Button>
-                  <Button
-                    onClick={handleMultiSelectConfirm}
-                    disabled={selectedIds.size === 0}
-                  >
-                    <Plus className="size-4 mr-2" />
-                    Add {selectedIds.size > 0 ? selectedIds.size : ""} Game
-                    {selectedIds.size !== 1 ? "s" : ""}
-                  </Button>
-                </div>
-              </div>
-            )}
           </TabsContent>
         </Tabs>
+
+        {mode === "multi" && (
+          <div className="flex-shrink-0 border-t pt-3 space-y-2">
+            {selected.size > 0 && (
+              <ul
+                aria-label="Selected games"
+                className="flex flex-wrap gap-1 max-h-20 overflow-y-auto"
+              >
+                {Array.from(selected.values()).map((game) => (
+                  <li key={game.id}>
+                    <Badge variant="secondary" className="gap-1">
+                      {game.name}
+                      <button
+                        type="button"
+                        aria-label={`Remove ${game.name}`}
+                        onClick={() => toggleSelection(game)}
+                        className="pointer-events-auto rounded-sm hover:text-destructive"
+                      >
+                        <X className="size-3" />
+                      </button>
+                    </Badge>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div className="flex items-center justify-between">
+              <span className="text-sm text-muted-foreground">
+                {selected.size > 0
+                  ? `${selected.size} game${selected.size !== 1 ? "s" : ""} selected`
+                  : activeTab === "bgg"
+                  ? "Search and add games from BGG"
+                  : `${selectableCount} game${selectableCount !== 1 ? "s" : ""} available`}
+              </span>
+              <div className="flex gap-2">
+                <Button variant="ghost" onClick={() => onOpenChange(false)}>
+                  Cancel
+                </Button>
+                <Button onClick={handleMultiSelectConfirm} disabled={selected.size === 0}>
+                  <Plus className="size-4 mr-2" />
+                  Add {selected.size > 0 ? selected.size : ""} Game
+                  {selected.size !== 1 ? "s" : ""}
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
       </DialogContent>
     </Dialog>
   );

@@ -216,6 +216,10 @@ export function useRowSelection<T>({ items, getItemId }: UseRowSelectionOptions<
     setSelectedIds(new Set())
   }, [])
 
+  const setSelection = React.useCallback((ids: string[]) => {
+    setSelectedIds(new Set(ids))
+  }, [])
+
   const isSelected = React.useCallback(
     (id: string) => selectedIds.has(id),
     [selectedIds]
@@ -236,6 +240,7 @@ export function useRowSelection<T>({ items, getItemId }: UseRowSelectionOptions<
     toggleItem,
     toggleAll,
     clearSelection,
+    setSelection,
     isSelected,
     allSelected,
     someSelected,

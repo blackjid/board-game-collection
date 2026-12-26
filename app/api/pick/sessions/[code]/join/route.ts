@@ -1,104 +1,47 @@
 import { NextRequest, NextResponse } from "next/server";
-import prisma from "@/lib/prisma";
+import { broadcastSession, cleanName, joinSession } from "@/lib/pick-sessions";
+import { pickErrorResponse, readSecrets, setSecretCookie } from "../../http";
 
 interface Params {
   params: Promise<{ code: string }>;
 }
 
-interface JoinSessionBody {
-  playerName: string;
-}
-
 /**
  * POST /api/pick/sessions/[code]/join
- * Join an existing session as a new player
+ * Join as a new player, or rejoin with the secret cookie of that name
  */
 export async function POST(request: NextRequest, { params }: Params) {
   try {
     const { code } = await params;
-    const body: JoinSessionBody = await request.json();
-    const { playerName } = body;
+    const body = await request.json().catch(() => null);
+    const playerName = cleanName(body?.playerName);
 
-    if (!playerName || playerName.trim().length === 0) {
+    if (!playerName) {
       return NextResponse.json(
         { error: "Player name is required" },
         { status: 400 }
       );
     }
 
-    const session = await prisma.pickSession.findUnique({
-      where: { code: code.toUpperCase() },
-      include: { players: true },
-    });
-
-    if (!session) {
-      return NextResponse.json(
-        { error: "Session not found" },
-        { status: 404 }
-      );
-    }
-
-    if (session.status !== "active") {
-      return NextResponse.json(
-        { error: "Session is no longer active" },
-        { status: 400 }
-      );
-    }
-
-    // Check if player name already exists in session
-    const existingPlayer = session.players.find(
-      (p) => p.name.toLowerCase() === playerName.trim().toLowerCase()
+    const { session, player, secret, isRejoining } = await joinSession(
+      code,
+      playerName,
+      readSecrets(request, code)
     );
-    if (existingPlayer) {
-      // Return existing player instead of creating a new one
-      return NextResponse.json({
-        player: {
-          id: existingPlayer.id,
-          name: existingPlayer.name,
-          isHost: existingPlayer.isHost,
-          status: existingPlayer.status,
-          progress: existingPlayer.progress,
-        },
-        session: {
-          code: session.code,
-          hostName: session.hostName,
-          status: session.status,
-        },
-        isRejoining: true,
-      });
-    }
+    await broadcastSession(code);
 
-    // Create new player
-    const player = await prisma.pickSessionPlayer.create({
-      data: {
-        sessionId: session.id,
-        name: playerName.trim(),
-        isHost: false,
-        status: "picking",
-        progress: 0,
-      },
-    });
-
-    return NextResponse.json({
-      player: {
-        id: player.id,
-        name: player.name,
-        isHost: player.isHost,
-        status: player.status,
-        progress: player.progress,
-      },
+    const response = NextResponse.json({
+      player,
       session: {
         code: session.code,
         hostName: session.hostName,
         status: session.status,
       },
-      isRejoining: false,
+      isRejoining,
     });
+    setSecretCookie(request, response, session.code, secret);
+    return response;
   } catch (error) {
-    console.error("Error joining session:", error);
-    return NextResponse.json(
-      { error: "Failed to join session" },
-      { status: 500 }
-    );
+    return pickErrorResponse(error, "Failed to join session");
   }
 }

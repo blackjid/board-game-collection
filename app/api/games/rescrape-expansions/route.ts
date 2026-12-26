@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
-import { requireAdmin } from "@/lib/auth";
+import { denyUnlessAdmin } from "@/lib/api-auth";
 import { enqueueScrapeMany, getQueueStatus } from "@/lib/scrape-queue";
 
 /**
@@ -13,11 +13,8 @@ import { enqueueScrapeMany, getQueueStatus } from "@/lib/scrape-queue";
  * - Default: Only re-scrape expansions that don't have any "expands" relationships
  */
 export async function POST(request: Request) {
-  try {
-    await requireAdmin();
-  } catch {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
+  const denied = await denyUnlessAdmin();
+  if (denied) return denied;
 
   const { searchParams } = new URL(request.url);
   const rescrapeAll = searchParams.get("all") === "true";
@@ -81,11 +78,8 @@ export async function POST(request: Request) {
  * Get stats about expansions and their base game relationships
  */
 export async function GET() {
-  try {
-    await requireAdmin();
-  } catch {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
+  const denied = await denyUnlessAdmin();
+  if (denied) return denied;
 
   // Count total expansions
   const totalExpansions = await prisma.game.count({ where: { isExpansion: true } });
@@ -100,11 +94,10 @@ export async function GET() {
   const withoutBaseGame = totalExpansions - withBaseGame;
 
   // Get sample of expansions without any relationships
-  const idsWithRelations = new Set(expansionsWithRelations.map(r => r.fromGameId));
   const sampleWithoutBaseGame = await prisma.game.findMany({
     where: { 
       isExpansion: true,
-      id: { notIn: Array.from(idsWithRelations) },
+      relationshipsFrom: { none: { type: "expands" } },
     },
     select: { id: true, name: true },
     take: 10,

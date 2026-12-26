@@ -83,6 +83,7 @@ model SyncLog {
   syncedAt   DateTime @default(now())
   gamesFound Int
   status     String   // 'success', 'failed'
+  error      String?  // Why a failed sync failed
 }
 
 model Settings {
@@ -103,7 +104,7 @@ model User {
 }
 
 model Session {
-  id        String   @id @default(cuid())
+  id        String   @id // SHA-256 of the token in the cookie
   userId    String
   expiresAt DateTime
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -148,6 +149,7 @@ model PickSession {
   winnerGameId     String?  // The final picked game (quick access, avoids parsing JSON)
 
   createdAt     DateTime @default(now())
+  startedAt     DateTime?  // null = still in the lobby
   completedAt   DateTime?
 
   players       PickSessionPlayer[]
@@ -166,7 +168,8 @@ model PickSessionPlayer {
   name        String
   isHost      Boolean  @default(false)
   status      String   @default("picking")  // picking, done
-  progress    Int      @default(0)  // current card index
+  progress    Int      @default(0)  // number of games voted
+  secretHash  String?  // SHA-256 of the player's secret (see lib/pick-sessions.ts)
   joinedAt    DateTime @default(now())
 
   session     PickSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
@@ -209,7 +212,10 @@ model Collection {
   bggUsername        String?
   syncSchedule       String   @default("manual")  // "manual" | "daily" | "weekly"
   autoScrapeNewGames Boolean  @default(false)
-  lastSyncedAt       DateTime?
+  lastSyncedAt       DateTime?               // Last successful sync
+  lastAttemptAt      DateTime?               // Last sync attempt, successful or not
+  nextAttemptAt      DateTime?               // Scheduler waits until then after a failure
+  syncFailureCount   Int       @default(0)   // Consecutive failures, drives scheduler backoff
 
   // Automatic list configuration (only used when type = "automatic")
   autoRuleType    String?   // "top_played" | "recently_played" | "highest_rated" etc.
@@ -281,7 +287,7 @@ model SavedLocation {
 model GamePlay {
   id              String   @id @default(cuid())
   gameId          String
-  loggedById      String
+  loggedById      String?  // null = logging user was deleted
   playedAt        DateTime @default(now())
   location        String?  // Display name (backward compatible, or manual entry)
   savedLocationId String?  // Optional link to saved location with coords
@@ -291,7 +297,7 @@ model GamePlay {
   updatedAt       DateTime @updatedAt
 
   game          Game           @relation(fields: [gameId], references: [id], onDelete: Cascade)
-  loggedBy      User           @relation(fields: [loggedById], references: [id], onDelete: Cascade)
+  loggedBy      User?          @relation(fields: [loggedById], references: [id], onDelete: SetNull)
   savedLocation SavedLocation? @relation(fields: [savedLocationId], references: [id], onDelete: SetNull)
   players       GamePlayPlayer[]
   expansionsUsed GamePlayExpansion[]

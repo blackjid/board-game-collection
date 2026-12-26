@@ -39,7 +39,7 @@ export interface GamePlayExpansionUsed {
 export interface GamePlayData {
   id: string;
   gameId: string;
-  loggedById: string;
+  loggedById: string | null; // null = logging user was deleted
   playedAt: Date | string;
   location: string | null;
   savedLocationId: string | null;
@@ -56,9 +56,11 @@ export interface GamePlayData {
   loggedBy?: {
     id: string;
     name: string | null;
-    email: string;
   };
-  savedLocation?: SavedLocationData | null;
+  // List responses carry only id and name (no coordinates)
+  savedLocation?:
+    | (Pick<SavedLocationData, "id" | "name"> & Partial<SavedLocationData>)
+    | null;
 }
 
 export interface CreateGamePlayInput {

@@ -1,14 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
-import { requireAdmin } from "@/lib/auth";
+import { denyUnlessAdmin } from "@/lib/api-auth";
 import { performSyncWithAutoScrape, getBggUsername } from "@/lib/sync";
+import { bggErrorStatus } from "@/lib/bgg/errors";
 
 export async function POST(request: NextRequest) {
-  try {
-    await requireAdmin();
-  } catch {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
+  const denied = await denyUnlessAdmin();
+  if (denied) return denied;
 
   // Check for skipAutoScrape and collectionId in request body
   let skipAutoScrape = false;
@@ -25,8 +23,8 @@ export async function POST(request: NextRequest) {
 
   if (!result.success) {
     return NextResponse.json(
-      { success: false, error: result.error },
-      { status: 500 }
+      { success: false, error: result.error, code: result.errorCode },
+      { status: result.errorCode ? bggErrorStatus(result.errorCode) : 500 }
     );
   }
 
@@ -42,6 +40,9 @@ export async function POST(request: NextRequest) {
 }
 
 export async function GET() {
+  const denied = await denyUnlessAdmin();
+  if (denied) return denied;
+
   // Return the last sync status
   const lastSync = await prisma.syncLog.findFirst({
     orderBy: { syncedAt: "desc" },

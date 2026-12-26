@@ -6,7 +6,10 @@ import prisma from "@/lib/prisma";
 // Mock Prisma
 vi.mock("@/lib/prisma", () => ({
   default: {
+    $transaction: vi.fn(),
     user: {
+      findUnique: vi.fn(),
+      count: vi.fn(),
       update: vi.fn(),
       delete: vi.fn(),
     },
@@ -20,6 +23,7 @@ vi.mock("@/lib/prisma", () => ({
 vi.mock("@/lib/auth", () => ({
   requireAdmin: vi.fn(),
   hashPassword: vi.fn(),
+  getCurrentSessionId: vi.fn(),
   getCurrentUser: vi.fn(),
 }));
 
@@ -28,6 +32,9 @@ import { requireAdmin, hashPassword } from "@/lib/auth";
 describe("User [id] API Route", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(prisma.$transaction).mockImplementation(async (run) => run(prisma));
+    vi.mocked(prisma.user.findUnique).mockResolvedValue({ role: "admin" } as never);
+    vi.mocked(prisma.user.count).mockResolvedValue(1);
   });
 
   const createMockParams = (id: string) => ({
@@ -120,7 +127,7 @@ describe("User [id] API Route", () => {
       const data = await response.json();
 
       expect(response.status).toBe(400);
-      expect(data.error).toBe("Password must be at least 6 characters");
+      expect(data.error).toBe("Password must be at least 10 characters");
     });
 
     it("should update user name", async () => {

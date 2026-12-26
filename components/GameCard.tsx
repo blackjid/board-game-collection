@@ -8,6 +8,7 @@ import type { GameData } from "@/lib/games";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
+import { useGameHref } from "@/components/ShareTokenProvider";
 
 interface GameCardProps {
   game: GameData;
@@ -41,6 +42,7 @@ function getRatingColor(rating: number): string {
 }
 
 export function GameCard({ game }: GameCardProps) {
+  const gameHref = useGameHref();
   // Use selectedThumbnail if available, otherwise fall back to image/thumbnail
   const imageUrl = game.selectedThumbnail || game.image || game.thumbnail || null;
 
@@ -73,7 +75,7 @@ export function GameCard({ game }: GameCardProps) {
   };
 
   return (
-    <Link href={`/game/${game.id}`} className="block">
+    <Link href={gameHref(game.id)} className="block">
       <Card className={cn(
         "overflow-hidden flex flex-col py-0 gap-0 border-0",
         "print:shadow-none print:border-stone-300 print:break-inside-avoid",

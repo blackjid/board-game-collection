@@ -3,6 +3,12 @@ import { POST } from "./route";
 import { NextRequest } from "next/server";
 
 // Mock prisma
+// Authorization is covered in app/api/authorization.test.ts
+vi.mock("@/lib/auth", () => ({
+  requireAuth: vi.fn(),
+  requireAdmin: vi.fn(),
+}));
+
 vi.mock("@/lib/prisma", () => ({
   default: {
     collection: {
@@ -330,6 +336,36 @@ describe("POST /api/collections/[id]/duplicate", () => {
         isPrimary: false,
         slug: expect.any(String),
       }),
+    });
+  });
+
+  it("should copy each game's contributor", async () => {
+    vi.mocked(prisma.collection.findUnique).mockResolvedValue({
+      id: "source-id",
+      games: [{ gameId: "game-1", contributorId: "player-1" }],
+    } as any);
+    vi.mocked(prisma.collection.findFirst).mockResolvedValue({
+      games: [{ gameId: "game-1" }],
+    } as any);
+    vi.mocked(prisma.collection.create).mockResolvedValue({ id: "new-id" } as any);
+
+    await POST(
+      new NextRequest("http://localhost/api/collections/123/duplicate", {
+        method: "POST",
+        body: JSON.stringify({ name: "Copy" }),
+      }),
+      { params: Promise.resolve({ id: "source-id" }) }
+    );
+
+    expect(prisma.collectionGame.createMany).toHaveBeenCalledWith({
+      data: [
+        {
+          collectionId: "new-id",
+          gameId: "game-1",
+          addedBy: "manual",
+          contributorId: "player-1",
+        },
+      ],
     });
   });
 });

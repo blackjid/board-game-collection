@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth";
+import { denyUnlessUser } from "@/lib/api-auth";
 import { createGamePlay, listGamePlays } from "@/lib/plays";
 import type { CreateGamePlayInput } from "@/types/play";
 
@@ -10,6 +11,9 @@ import type { CreateGamePlayInput } from "@/types/play";
  */
 export async function GET(request: NextRequest) {
   try {
+    const denied = await denyUnlessUser();
+    if (denied) return denied;
+
     const searchParams = request.nextUrl.searchParams;
     const gameId = searchParams.get("gameId") || undefined;
     const userId = searchParams.get("userId") || undefined;
@@ -84,6 +88,13 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         { error: "Unauthorized" },
         { status: 401 }
+      );
+    }
+
+    if (error instanceof Error && error.message === "Invalid date") {
+      return NextResponse.json(
+        { error: "Invalid date" },
+        { status: 400 }
       );
     }
 

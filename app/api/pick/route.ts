@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { getSettings } from "@/lib/sync";
+import { getCurrentUser } from "@/lib/auth";
+import { getVisibility } from "@/lib/visibility";
 
 interface GameData {
   id: string;
@@ -136,7 +138,10 @@ export async function GET() {
 
   // Deduplicate by game ID and collect unique games
   const gameMap = new Map<string, typeof collectionGames[0]["game"]>();
+  const user = await getCurrentUser();
+  const visibility = await getVisibility(user);
   for (const cg of collectionGames) {
+    if (visibility && !visibility.gameIds.has(cg.game.id)) continue;
     if (!gameMap.has(cg.game.id)) {
       gameMap.set(cg.game.id, cg.game);
     }
@@ -218,7 +223,8 @@ export async function GET() {
   };
 
   return NextResponse.json({
-    collectionName: settings.collectionName || settings.bggUsername || "My",
+    // The BGG username is not for anonymous visitors
+    collectionName: settings.collectionName || (user && settings.bggUsername) || "My",
     games,
     stats,
     topGames: games.slice(0, 12), // Top 12 for showcases
