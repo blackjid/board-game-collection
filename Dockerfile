@@ -37,7 +37,7 @@ COPY . .
 ENV DATA_PATH="/data"
 ENV DATABASE_URL="file:/data/games.db"
 
-# Build-time ARG for app version (git tag or "latest" for CI builds)
+# Build-time ARG for app version (`git describe` in CI, the tag on releases)
 # Pass with: docker build --build-arg APP_VERSION=v1.0.0
 ARG APP_VERSION="dev"
 ENV NEXT_PUBLIC_APP_VERSION=${APP_VERSION}

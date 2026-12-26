@@ -22,10 +22,19 @@ jobs:
     permissions:
       contents: read
       pull-requests: write
+    outputs:
+      version: ${{ steps.version.outputs.version }}
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # tags, for the version
+
+      # v1.2.0 on a tag, v1.2.0-3-gabc1234 after it, the short SHA with no tags
+      - name: Version
+        id: version
+        run: echo "version=$(git describe --tags --match 'v*' --always)" >> "$GITHUB_OUTPUT"
 
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -92,7 +101,7 @@ jobs:
           platforms: linux/amd64
           labels: ${{ steps.meta.outputs.labels }}
           build-args: |
-            APP_VERSION=latest
+            APP_VERSION=${{ needs.test.outputs.version }}
             APP_COMMIT_SHA=${{ github.sha }}
           cache-from: type=gha,scope=amd64
           cache-to: type=gha,mode=max,scope=amd64
@@ -157,7 +166,7 @@ jobs:
           platforms: linux/arm64
           labels: ${{ steps.meta.outputs.labels }}
           build-args: |
-            APP_VERSION=latest
+            APP_VERSION=${{ needs.test.outputs.version }}
             APP_COMMIT_SHA=${{ github.sha }}
           cache-from: type=gha,scope=arm64
           cache-to: type=gha,mode=max,scope=arm64
