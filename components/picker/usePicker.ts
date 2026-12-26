@@ -43,7 +43,9 @@ const STEPS: WizardStep[] = [
  */
 export function usePicker(url: string, shareToken?: string | null) {
   const router = useRouter();
-  const [games, setGames] = useState<PickGame[]>([]);
+  const [allGames, setAllGames] = useState<PickGame[]>([]);
+  // Null until the player touches the switch
+  const [othersChoice, setIncludeOthers] = useState<boolean | null>(null);
   const [collectionName, setCollectionName] = useState<string>();
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<unknown>(null);
@@ -65,7 +67,7 @@ export function usePicker(url: string, shareToken?: string | null) {
   const load = useCallback(async () => {
     try {
       const data = await apiFetch<{ games?: PickGame[]; collectionName?: string }>(url);
-      setGames(data.games || []);
+      setAllGames(data.games || []);
       setCollectionName(data.collectionName);
       setLoadError(null);
     } catch (error) {
@@ -84,6 +86,20 @@ export function usePicker(url: string, shareToken?: string | null) {
   const retry = () => {
     setLoading(true);
     load();
+  };
+
+  // With nothing owned, the default would leave a dead start screen
+  const includeOthers = othersChoice ?? allGames.every((g) => g.owned === false);
+  const games = useMemo(
+    () => (includeOthers ? allGames : allGames.filter((g) => g.owned !== false)),
+    [allGames, includeOthers]
+  );
+  const otherCount = allGames.filter((g) => g.owned === false).length;
+
+  const toggleOthers = (include: boolean) => {
+    setIncludeOthers(include);
+    // A mood only the other games had would silently match nothing
+    setFilters((f) => ({ ...f, categories: [] }));
   };
 
   const availableCategories = useMemo(() => {
@@ -239,6 +255,9 @@ export function usePicker(url: string, shareToken?: string | null) {
 
   return {
     games,
+    otherCount,
+    includeOthers,
+    toggleOthers,
     collectionName,
     loading,
     loadError,

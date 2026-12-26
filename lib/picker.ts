@@ -15,6 +15,8 @@ export interface PickGame {
   isExpansion: boolean;
   categories: string[];
   mechanics: string[];
+  /** False for a game only other lists have; a list's own picker leaves it out */
+  owned?: boolean;
 }
 
 export const TIME_RANGES = {

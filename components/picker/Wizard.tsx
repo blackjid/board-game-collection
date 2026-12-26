@@ -2,6 +2,8 @@
 
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { PLAYER_OPTIONS, TIME_RANGES, playersLabel, type TimeRange } from "@/lib/picker";
 import { Icons } from "./icons";
 import { ScrollScreen } from "./ScrollScreen";
@@ -55,6 +57,19 @@ export function Wizard({
             subtitle={subtitle}
           >
             {/* Name input for collaborative mode */}
+            {picker.otherCount > 0 && (
+              <div className="flex items-center justify-center gap-3 mb-6">
+                <Switch
+                  id="include-others"
+                  checked={picker.includeOthers}
+                  onCheckedChange={picker.toggleOthers}
+                />
+                <Label htmlFor="include-others" className="text-stone-400 font-normal">
+                  Include games from other lists ({picker.otherCount})
+                </Label>
+              </div>
+            )}
+
             {picker.showNameInput ? (
               <form
                 className="max-w-sm mx-auto mb-8"
@@ -95,7 +110,8 @@ export function Wizard({
                 {/* Solo mode button */}
                 <button
                   onClick={picker.startSolo}
-                  className="w-full max-w-xs bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-black px-10 py-5 rounded-full text-xl font-black transition-all transform hover:scale-105 active:scale-95 shadow-lg shadow-amber-500/30 flex items-center justify-center gap-3 mx-auto"
+                    disabled={picker.games.length === 0}
+                  className="disabled:opacity-40 disabled:pointer-events-none w-full max-w-xs bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-black px-10 py-5 rounded-full text-xl font-black transition-all transform hover:scale-105 active:scale-95 shadow-lg shadow-amber-500/30 flex items-center justify-center gap-3 mx-auto"
                 >
                   Let&apos;s Find Out <span className="text-amber-900 w-8 h-8">{Icons.dice}</span>
                 </button>
@@ -104,7 +120,8 @@ export function Wizard({
                 <div className="mt-4">
                   <button
                     onClick={picker.startTogether}
-                    className="w-full max-w-xs bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-400 hover:to-purple-500 text-white px-10 py-5 rounded-full text-xl font-black transition-all transform hover:scale-105 active:scale-95 shadow-lg shadow-blue-500/30 flex items-center justify-center gap-3 mx-auto"
+                    disabled={picker.games.length === 0}
+                    className="disabled:opacity-40 disabled:pointer-events-none w-full max-w-xs bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-400 hover:to-purple-500 text-white px-10 py-5 rounded-full text-xl font-black transition-all transform hover:scale-105 active:scale-95 shadow-lg shadow-blue-500/30 flex items-center justify-center gap-3 mx-auto"
                   >
                     Pick Together <span className="text-blue-200 w-8 h-8">{Icons.userGroup}</span>
                   </button>
@@ -117,7 +134,8 @@ export function Wizard({
                 <div className="mt-6">
                   <button
                     onClick={picker.feelingLucky}
-                    className="text-stone-500 hover:text-amber-400 transition-colors text-sm flex items-center gap-2 mx-auto"
+                    disabled={picker.games.length === 0}
+                    className="disabled:opacity-40 disabled:pointer-events-none text-stone-500 hover:text-amber-400 transition-colors text-sm flex items-center gap-2 mx-auto"
                   >
                     <span className="w-4 h-4">{Icons.dice}</span>
                     Feeling lucky? Pick random

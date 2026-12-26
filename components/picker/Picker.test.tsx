@@ -236,6 +236,71 @@ describe("Picker", () => {
     });
   });
 
+  it("offers only owned games until asked for the others", async () => {
+    const fetchMock = stubFetch({
+      "GET /api/pick": response({
+        games: [game("1", { owned: true }), game("2", { owned: false })],
+      }),
+    });
+    await act(async () => {
+      render(<Picker />);
+    });
+    expect(screen.getByText(/Choose from 1 games/)).toBeInTheDocument();
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("switch", { name: /other lists \(1\)/ }));
+    });
+    expect(screen.getByText("Choose from 2 games across all lists")).toBeInTheDocument();
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("switch"));
+    });
+    await click(/Feeling lucky/);
+    expect(screen.getByRole("heading", { name: "Game 1" })).toBeInTheDocument();
+    expect(posted(fetchMock)[0].gameIds).toEqual(["1"]);
+  });
+
+  it("includes the other lists from the start when nothing is owned", async () => {
+    stubFetch({ "GET /api/pick": response({ games: [game("2", { owned: false })] }) });
+    await act(async () => {
+      render(<Picker />);
+    });
+
+    expect(screen.getByRole("switch")).toBeChecked();
+    expect(screen.getByRole("button", { name: /Let's Find Out/ })).toBeEnabled();
+  });
+
+  it("forgets the chosen mood when the set of games changes", async () => {
+    stubFetch({
+      "GET /api/pick": response({
+        games: [
+          game("1", { owned: true, categories: ["Family"] }),
+          game("2", { owned: false, categories: ["Party"] }),
+        ],
+      }),
+    });
+    await act(async () => {
+      render(<Picker />);
+    });
+    const toMood = async () => {
+      await click(/Let's Find Out/);
+      for (const name of ["Any number", "Any age", "Any duration"]) await click(name);
+    };
+    const toggle = () =>
+      act(async () => {
+        fireEvent.click(screen.getByRole("switch"));
+      });
+
+    await toggle();
+    await toMood();
+    await click("Party");
+    for (let i = 0; i < 4; i++) await click("Back");
+    await toggle();
+    await toMood();
+
+    expect(screen.getByRole("button", { name: "Surprise Me!" })).toBeInTheDocument();
+  });
+
   it("says when a list does not exist", async () => {
     stubFetch({ "GET /api/lists/gone/pick": failure("Not found", 404) });
     await act(async () => {

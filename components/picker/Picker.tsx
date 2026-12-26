@@ -134,7 +134,7 @@ export function Picker({ list }: { list?: { slug: string; token: string | null }
     );
   }
 
-  if (games.length === 0) {
+  if (games.length === 0 && picker.otherCount === 0) {
     return list ? (
       <Notice
         title="No Games Ready"
@@ -206,7 +206,9 @@ export function Picker({ list }: { list?: { slug: string; token: string | null }
           subtitle={
             list
               ? `${games.length} games ready to choose from`
-              : `Choose from ${games.length} games in ${name} Collection`
+              : picker.includeOthers
+                ? `Choose from ${games.length} games across all lists`
+                : `Choose from ${games.length} games in ${name} Collection`
           }
         />
         {step === "swipe" && <SwipeDeck picker={picker} />}
