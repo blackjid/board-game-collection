@@ -160,40 +160,6 @@ it("LogPlayDialog cannot be closed while saving", async () => {
   expect(onOpenChange).not.toHaveBeenCalled();
 });
 
-it("creates players one at a time and never twice", async () => {
-  const f = stubFetch();
-  const created: string[] = [];
-  let failBo = true;
-  f.mockImplementation(async (url, init) => {
-    if (init?.method !== "POST") return response({ players: [], locations: [] });
-    if (url === "/api/plays") return response({});
-    const { displayName } = JSON.parse(String(init.body));
-    created.push(displayName);
-    if (displayName === "Bo" && failBo) return failure("Busy");
-    return response({ player: { id: displayName, displayName } });
-  });
-  const onOpenChange = vi.fn();
-  render(<LogPlayDialog open onOpenChange={onOpenChange} gameId="g" gameName="Azul" />);
-  const name = (placeholder: string, value: string) => {
-    fireEvent.click(screen.getByText(placeholder));
-    fireEvent.change(screen.getByPlaceholderText("Search players..."), { target: { value } });
-    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
-  };
-  name("Player 1 name", "Bo");
-  click(/add player/i);
-  name("Player 2 name", "Cy");
-
-  click("Log Play");
-  await screen.findByText("Busy");
-  // Nothing after the failure was attempted
-  expect(created).toEqual(["Bo"]);
-
-  failBo = false;
-  click("Log Play");
-  await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
-  expect(created).toEqual(["Bo", "Bo", "Cy"]);
-});
-
 function ConfirmFromMenu() {
   const [confirm, dialog] = useConfirm();
   return (

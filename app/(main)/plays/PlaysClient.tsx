@@ -4,7 +4,8 @@ import { useState, useCallback } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useSyncedState } from "@/lib/hooks";
+import { usePagedPlays } from "@/lib/use-paged-plays";
+import { LoadMore } from "@/components/LoadMore";
 import { format } from "date-fns";
 import {
   Trophy,
@@ -38,7 +39,7 @@ import {
 import { ErrorNote } from "@/components/ErrorNote";
 import { apiFetch } from "@/lib/api-client";
 import { toastError } from "@/lib/toast-error";
-import type { GamePlayData } from "@/types/play";
+import type { GamePlayData, GamePlayPage } from "@/types/play";
 
 // ============================================================================
 // Types
@@ -58,7 +59,7 @@ interface GameOption {
 }
 
 interface PlaysClientProps {
-  plays: GamePlayData[];
+  plays: GamePlayPage;
   games: GameOption[];
   currentUser: CurrentUser;
 }
@@ -201,7 +202,8 @@ function PlayCard({
 
 export function PlaysClient({ plays: initialPlays, games, currentUser }: PlaysClientProps) {
   const router = useRouter();
-  const [plays, setPlays] = useSyncedState(initialPlays);
+  const { plays, total, hasMore, loading, error, loadMore, remove } =
+    usePagedPlays(initialPlays, 100);
   const [editingPlay, setEditingPlay] = useState<GamePlayData | null>(null);
   const [editExpansions, setEditExpansions] = useState<
     { id: string; name: string; thumbnail: string | null }[]
@@ -277,7 +279,7 @@ export function PlaysClient({ plays: initialPlays, games, currentUser }: PlaysCl
     setDeleteError(null);
     try {
       await apiFetch(`/api/plays/${deletingPlay.id}`, { method: "DELETE" });
-      setPlays(plays.filter((p) => p.id !== deletingPlay.id));
+      remove(deletingPlay.id);
       setDeletingPlay(null);
     } catch (error) {
       setDeleteError(error);
@@ -314,7 +316,7 @@ export function PlaysClient({ plays: initialPlays, games, currentUser }: PlaysCl
           </p>
         </div>
 
-        {plays.length === 0 ? (
+        {total === 0 ? (
           <div className="text-center py-16">
             <Dice6 className="size-12 mx-auto text-muted-foreground/50 mb-4" />
             <h2 className="text-xl font-semibold text-foreground mb-2">
@@ -339,6 +341,15 @@ export function PlaysClient({ plays: initialPlays, games, currentUser }: PlaysCl
                 onDelete={() => setDeletingPlay(play)}
               />
             ))}
+            <LoadMore
+              shown={plays.length}
+              total={total}
+              noun="plays"
+              hasMore={hasMore}
+              loading={loading}
+              error={error}
+              onLoadMore={loadMore}
+            />
           </div>
         )}
       </main>

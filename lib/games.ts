@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import prisma from "./prisma";
 import { chunk } from "./chunk";
 import type { Collection, CollectionGame, Game } from "@prisma/client";
@@ -212,19 +213,26 @@ async function populateGameRelationships(
 // ============================================================================
 
 /**
+ * The set the home page lists: scraped games of the primary collection. The
+ * home header and sidebar count the same set. Null without a primary collection.
+ */
+async function homeGamesWhere(): Promise<Prisma.CollectionGameWhereInput | null> {
+  const primary = await prisma.collection.findFirst({
+    where: { isPrimary: true },
+    select: { id: true },
+  });
+  return primary && { collectionId: primary.id, game: { lastScraped: { not: null } } };
+}
+
+/**
  * Get games from the primary collection (default view)
  * This replaces the old `isVisible: true` query
  */
 export async function getActiveGames(
   visibility: Visibility | null = null
 ): Promise<GameData[]> {
-  // Get the primary collection
-  const primaryCollection = await prisma.collection.findFirst({
-    where: { isPrimary: true },
-    select: { id: true },
-  });
-
-  if (!primaryCollection) {
+  const where = await homeGamesWhere();
+  if (!where) {
     return [];
   }
 
@@ -236,12 +244,7 @@ export async function getActiveGames(
         select: { id: true, name: true, type: true },
       },
     },
-    where: {
-      collectionId: primaryCollection.id,
-      game: {
-        lastScraped: { not: null },
-      },
-    },
+    where,
   });
 
   // Group by game ID to deduplicate and collect collection memberships
@@ -418,19 +421,15 @@ export async function getGameCount(
   // Total: all games in the database
   const total = await prisma.game.count();
 
-  // Active: games that are in at least one collection and have been scraped
-  const activeGames = await prisma.collectionGame.findMany({
-    where: {
-      ...(visibility && { gameId: { in: [...visibility.gameIds] } }),
-      game: {
-        lastScraped: { not: null },
-      },
-    },
-    select: {
-      gameId: true,
-    },
-    distinct: ["gameId"],
-  });
+  // Active: the games the home page lists
+  const where = await homeGamesWhere();
+  const activeGames = where
+    ? await prisma.collectionGame.findMany({
+        where: { ...where, ...(visibility && { gameId: { in: [...visibility.gameIds] } }) },
+        select: { gameId: true },
+        distinct: ["gameId"],
+      })
+    : [];
 
   return { total, active: activeGames.length };
 }

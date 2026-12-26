@@ -98,6 +98,25 @@ describe("Settings API Route", () => {
       expect(response.status).toBe(401);
     });
 
+    it.each([null, "", "  "])("should go back to the default name for %j", async (collectionName) => {
+      vi.mocked(requireAdmin).mockResolvedValue({ id: "admin-1", role: "admin" } as never);
+      const collection = { id: "c1", name: "Custom", bggUsername: "someone" };
+      vi.mocked(prisma.collection.findFirst).mockResolvedValue(collection as never);
+      vi.mocked(prisma.collection.update).mockResolvedValue(collection as never);
+
+      const response = await PATCH(
+        new NextRequest("http://localhost/api/settings", {
+          method: "PATCH",
+          body: JSON.stringify({ collectionName }),
+        })
+      );
+
+      expect(response.status).toBe(200);
+      expect(prisma.collection.update).toHaveBeenCalledWith(
+        expect.objectContaining({ data: expect.objectContaining({ name: "someone" }) })
+      );
+    });
+
     it("should update collection name", async () => {
       vi.mocked(requireAdmin).mockResolvedValue({
         id: "admin-1",

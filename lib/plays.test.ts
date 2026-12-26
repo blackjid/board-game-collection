@@ -14,6 +14,10 @@ import {
 describe("lib/plays", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    // Transactions run against the same mocked client
+    Object.assign(prisma, {
+      $transaction: (run: (tx: typeof prisma) => unknown) => run(prisma),
+    });
   });
 
   const mockGame = {
@@ -104,7 +108,7 @@ describe("lib/plays", () => {
             },
           }),
           include: expect.objectContaining({
-            players: true,
+            players: { include: { player: { select: { displayName: true } } } },
             expansionsUsed: expect.any(Object),
             game: { select: { id: true, name: true, thumbnail: true } },
             loggedBy: { select: { id: true, name: true } },
@@ -288,7 +292,7 @@ describe("lib/plays", () => {
         expect.objectContaining({
           where: { id: "play1" },
           include: expect.objectContaining({
-            players: true,
+            players: { include: { player: { select: { displayName: true } } } },
             expansionsUsed: expect.any(Object),
             game: { select: { id: true, name: true, thumbnail: true } },
             loggedBy: { select: { id: true, name: true } },
@@ -339,13 +343,13 @@ describe("lib/plays", () => {
         expect.objectContaining({
           where: {},
           include: expect.objectContaining({
-            players: true,
+            players: { include: { player: { select: { displayName: true } } } },
             expansionsUsed: expect.any(Object),
             game: { select: { id: true, name: true, thumbnail: true } },
             loggedBy: { select: { id: true, name: true } },
             savedLocation: { select: { id: true, name: true } },
           }),
-          orderBy: { playedAt: "desc" },
+          orderBy: [{ playedAt: "desc" }, { id: "desc" }],
           take: 100,
         })
       );

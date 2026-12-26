@@ -90,7 +90,7 @@ describe("API input limits against a real database", () => {
 
     const responses = [
       await collections.POST(request("/api/collections", "POST", { name: "A", description: 5 })),
-      await settings.PATCH(request("/api/settings", "PATCH", { collectionName: null })),
+      await settings.PATCH(request("/api/settings", "PATCH", { collectionName: 5 })),
       await settings.PATCH(request("/api/settings", "PATCH", { syncSchedule: "hourly" })),
       await players.POST(request("/api/players", "POST", { displayName: "x".repeat(101) })),
     ];

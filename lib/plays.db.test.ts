@@ -24,6 +24,7 @@ describe("lib/plays against a real database", () => {
   let dir: string;
   let prisma: typeof import("./prisma").default;
   let plays: typeof import("./plays");
+  let players: typeof import("./players");
 
   beforeAll(async () => {
     dir = mkdtempSync(path.join(tmpdir(), "plays-db-"));
@@ -41,6 +42,7 @@ describe("lib/plays against a real database", () => {
     vi.stubEnv("DATABASE_URL", url);
     prisma = (await import("./prisma")).default;
     plays = await import("./plays");
+    players = await import("./players");
   });
 
   afterAll(async () => {
@@ -86,5 +88,195 @@ describe("lib/plays against a real database", () => {
     ).rejects.toThrow();
 
     expect(await plays.getGamePlayById("p1")).toEqual(before);
+  });
+
+  const save = (input: Parameters<typeof plays.createGamePlay>[1]["players"], playedAt?: string) =>
+    plays.createGamePlay("u1", { gameId: "g1", players: input, playedAt });
+  const named = (displayName: string) => prisma.player.findMany({ where: { displayName } });
+
+  describe("tracked players", () => {
+    it("should reuse a player, ignoring case and spaces but not accents", async () => {
+      const ana = await prisma.player.create({ data: { displayName: "Ána" } });
+
+      const play = await save([
+        { name: "  áNA ", track: true, isWinner: true },
+        { name: "Ana", track: true },
+      ]);
+
+      expect(play.players.map((p) => [p.name, p.playerId === ana.id, p.isWinner]).sort()).toEqual([
+        ["Ana", false, false],
+        ["Ána", true, true],
+      ]);
+      expect(await named("Ána")).toHaveLength(1);
+    });
+
+    it("should refuse the same player twice and save nothing", async () => {
+      const ana = (await named("Ána"))[0];
+      const before = await prisma.gamePlay.count();
+
+      for (const twice of [
+        [{ name: "Ána", playerId: ana.id }, { name: "a\u0301na", track: true }],
+        [{ name: "Ána", playerId: ana.id }, { name: "Ána", playerId: ana.id }],
+        [{ name: "Twin", track: true }, { name: " twin", track: true }],
+      ]) {
+        await expect(save(twice)).rejects.toMatchObject({
+          status: 400,
+          message: expect.stringContaining("is listed twice"),
+        });
+      }
+
+      expect(await prisma.gamePlay.count()).toBe(before);
+      expect(await named("Twin")).toHaveLength(0);
+    });
+
+    it("should ask which one when several players share the name", async () => {
+      const [one] = await Promise.all(
+        ["Sam", "sam "].map((displayName) => prisma.player.create({ data: { displayName } }))
+      );
+
+      await expect(save([{ name: "SAM", track: true }])).rejects.toMatchObject({
+        status: 400,
+        message: expect.stringContaining("more than one player"),
+      });
+      const play = await save([{ name: "Sam", playerId: one.id }]);
+      expect(play.players[0].playerId).toBe(one.id);
+    });
+
+    it("should let an old play that holds a player twice be fixed by removing a row", async () => {
+      const player = await players.createPlayer({ displayName: "Twice" });
+      const row = { name: "Twice", playerId: player.id };
+      const { id } = await prisma.gamePlay.create({
+        data: { gameId: "g1", loggedById: "u1", players: { create: [row, row] } },
+      });
+
+      // Edits that leave the players alone still work
+      await plays.updateGamePlay(id, "u1", { notes: "n" });
+      await expect(plays.updateGamePlay(id, "u1", { players: [row, row] })).rejects.toThrow("listed twice");
+      const fixed = await plays.updateGamePlay(id, "u1", { players: [row] });
+
+      expect(fixed.players).toHaveLength(1);
+    });
+
+    it("should answer 409 for a player that no longer exists and keep the play", async () => {
+      const before = await plays.getGamePlayById("p1");
+
+      await expect(
+        plays.updateGamePlay("p1", "u1", { players: [{ name: "Gone", playerId: "nope" }] }, true)
+      ).rejects.toMatchObject({ status: 409, message: "That player no longer exists. Pick them again." });
+      await expect(save([{ name: "Gone", playerId: "nope" }])).rejects.toMatchObject({ status: 409 });
+
+      expect(await plays.getGamePlayById("p1")).toEqual(before);
+    });
+
+    it("should leave guests unlinked and create one player for concurrent saves", async () => {
+      const [a] = await Promise.all([
+        save([{ name: "Neo", track: true }, { name: "Guesty" }]),
+        save([{ name: "neo", track: true }]),
+      ]);
+
+      expect(a.players.find((p) => p.name === "Guesty")?.playerId).toBeNull();
+      expect(await named("Guesty")).toHaveLength(0);
+      expect(await prisma.player.count({ where: { displayName: { in: ["Neo", "neo"] } } })).toBe(1);
+    });
+
+    it("should leave no player behind when the save fails", async () => {
+      await expect(
+        plays.createGamePlay("u1", { gameId: "nope", players: [{ name: "Orphan", track: true }] })
+      ).rejects.toThrow();
+      await expect(
+        plays.updateGamePlay("p1", "u1", { players: [{ name: "Orphan", track: true }], savedLocationId: "nope" }, true)
+      ).rejects.toThrow();
+
+      expect(await named("Orphan")).toHaveLength(0);
+    });
+
+    it("should show a renamed player's new name on past plays, also once deleted", async () => {
+      const { id, players: [row] } = await save([{ name: "Old", track: true }]);
+      await players.updatePlayer(row.playerId!, { displayName: "New" });
+
+      expect((await plays.getGamePlayById(id))?.players[0].name).toBe("New");
+      expect((await plays.listGamePlays({ limit: 100 })).find((p) => p.id === id)?.players[0].name).toBe("New");
+
+      await players.deletePlayer(row.playerId!);
+      expect((await plays.getGamePlayById(id))?.players[0]).toMatchObject({ name: "New", playerId: null });
+    });
+
+    it("should clear first and last name with null", async () => {
+      const player = await players.createPlayer({ displayName: "Cl", firstName: "F", lastName: "L" });
+
+      const updated = await players.updatePlayer(player.id, { firstName: null, lastName: null });
+
+      expect([updated.firstName, updated.lastName]).toEqual([null, null]);
+    });
+  });
+
+  describe("mergePlayers", () => {
+    it("should move plays and contributions, keep one row per play and delete the source", async () => {
+      const from = await players.createPlayer({ displayName: "Dup" });
+      const into = await players.createPlayer({ displayName: "Real" });
+      const bystander = await players.createPlayer({ displayName: "Other" });
+      const only = await save([{ name: "Dup", playerId: from.id, isWinner: true }]);
+      const both = await save([
+        { name: "Dup", playerId: from.id, isWinner: true },
+        { name: "Real", playerId: into.id },
+        { name: "Other", playerId: bystander.id },
+      ]);
+      await prisma.collection.create({
+        data: { id: "c1", name: "c1", games: { create: { gameId: "g1", contributorId: from.id } } },
+      });
+
+      expect(await players.mergePlayers(from.id, into.id)).toEqual({ plays: 2 });
+
+      const rows = async (id: string) =>
+        (await plays.getGamePlayById(id))!.players.map((p) => [p.name, p.playerId, p.isWinner]).sort();
+      expect(await rows(only.id)).toEqual([["Real", into.id, true]]);
+      expect(await rows(both.id)).toEqual([
+        ["Other", bystander.id, false],
+        ["Real", into.id, true],
+      ]);
+      expect(await prisma.player.findUnique({ where: { id: from.id } })).toBeNull();
+      expect((await prisma.collectionGame.findFirst({ where: { collectionId: "c1" } }))?.contributorId).toBe(into.id);
+    });
+
+    it("should change nothing for an unknown or identical target", async () => {
+      const from = await players.createPlayer({ displayName: "Stay" });
+      const play = await save([{ name: "Stay", playerId: from.id }]);
+
+      await expect(players.mergePlayers(from.id, "nope")).rejects.toThrow("Player not found");
+      await expect(players.mergePlayers(from.id, from.id)).rejects.toThrow();
+
+      expect((await plays.getGamePlayById(play.id))?.players[0].playerId).toBe(from.id);
+    });
+  });
+
+  describe("paging", () => {
+    it("should walk every play once, newest first, across equal dates and deletes", async () => {
+      await prisma.gamePlay.deleteMany();
+      for (const day of [1, 2, 2, 2, 2, 3, 4]) {
+        await save([{ name: "x" }], `2026-02-0${day}T12:00:00Z`);
+      }
+      const expected = (await plays.listGamePlays()).map((p) => p.id);
+
+      const first = await plays.getGamePlaysPage({ limit: 3 });
+      expect(first.total).toBe(7);
+      // The row the cursor came from goes away
+      await prisma.gamePlay.delete({ where: { id: first.items[2].id } });
+
+      const seen = first.items.map((p) => p.id);
+      let cursor = first.nextCursor;
+      while (cursor) {
+        const next = await plays.getGamePlaysPage({ limit: 2, cursor });
+        expect(next.total).toBe(6);
+        seen.push(...next.items.map((p) => p.id));
+        cursor = next.nextCursor;
+      }
+
+      expect(seen).toEqual(expected);
+    });
+
+    it("should have no next page when the last one is exactly full", async () => {
+      expect((await plays.getGamePlaysPage({ limit: 6 })).nextCursor).toBeNull();
+      expect((await plays.getGamePlaysPage({ limit: 5, gameId: "e1" })).total).toBe(0);
+    });
   });
 });

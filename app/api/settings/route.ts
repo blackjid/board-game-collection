@@ -43,17 +43,14 @@ async function updateSettings(request: NextRequest) {
   if (denied) return denied;
 
   const body = await readJson<{
-    collectionName?: string;
+    collectionName?: string | null;
     bggUsername?: string | null;
     syncSchedule?: string;
     autoScrapeNewGames?: boolean;
   }>(request);
-  const { collectionName, syncSchedule, autoScrapeNewGames } = body;
-  checkLength(collectionName, "Collection name", 100);
-  check(
-    collectionName === undefined || (typeof collectionName === "string" && collectionName.trim()),
-    "Collection name cannot be empty"
-  );
+  const { syncSchedule, autoScrapeNewGames } = body;
+  checkLength(body.collectionName, "Collection name", 100);
+  check(isOptionalText(body.collectionName, 100), "Invalid collection name");
   check(isOptionalText(body.bggUsername, 100), "Invalid BGG username");
   check(
     syncSchedule === undefined || ["manual", "daily", "weekly"].includes(syncSchedule),
@@ -67,6 +64,9 @@ async function updateSettings(request: NextRequest) {
   const bggUsername: string | null | undefined =
     body.bggUsername === undefined ? undefined : String(body.bggUsername ?? "").trim() || null;
 
+  // undefined = not sent, "" = back to the default name
+  const collectionName = body.collectionName === null ? "" : body.collectionName?.trim();
+
   // Get or create the primary collection
   let primaryCollection = await prisma.collection.findFirst({
     where: { isPrimary: true },
@@ -75,7 +75,7 @@ async function updateSettings(request: NextRequest) {
   if (!primaryCollection) {
     primaryCollection = await prisma.collection.create({
       data: {
-        name: collectionName || "My Collection",
+        name: collectionName || bggUsername || "My Collection",
         type: bggUsername ? "bgg_sync" : "manual",
         isPrimary: true,
         bggUsername: bggUsername || null,
@@ -89,7 +89,9 @@ async function updateSettings(request: NextRequest) {
       bggUsername !== undefined && !sameBggUsername(oldUsername, bggUsername);
 
     const data = {
-      ...(collectionName !== undefined && { name: collectionName }),
+      ...(collectionName !== undefined && {
+        name: collectionName || (bggUsername === undefined ? oldUsername : bggUsername) || "My Collection",
+      }),
       ...(bggUsername !== undefined && {
         bggUsername,
         type: bggUsername ? "bgg_sync" : "manual",

@@ -60,8 +60,9 @@ export const PATCH = apiRoute(
 
     const player = await updatePlayer(id, {
       ...(body.displayName !== undefined && { displayName: body.displayName.trim() }),
-      ...(body.firstName !== undefined && { firstName: body.firstName?.trim() }),
-      ...(body.lastName !== undefined && { lastName: body.lastName?.trim() }),
+      // null (or blank) clears the name
+      ...(body.firstName !== undefined && { firstName: body.firstName?.trim() || null }),
+      ...(body.lastName !== undefined && { lastName: body.lastName?.trim() || null }),
     });
 
     return NextResponse.json({ player });

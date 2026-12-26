@@ -6,13 +6,13 @@ vi.mock("next/navigation", () => ({
   }),
 }));
 vi.mock("@/lib/auth", () => ({ getCurrentUser: vi.fn() }));
-vi.mock("@/lib/plays", () => ({ listGamePlays: vi.fn(async () => []) }));
+vi.mock("@/lib/plays", () => ({ getGamePlaysPage: vi.fn(async () => ({ items: [], nextCursor: null, total: 0 })) }));
 vi.mock("@/lib/games", () => ({ getActiveGames: vi.fn(async () => []) }));
 vi.mock("./(main)/plays/PlaysClient", () => ({ PlaysClient: () => null }));
 vi.mock("@/components/SettingsLayoutClient", () => ({ SettingsLayoutClient: () => null }));
 
 import { getCurrentUser } from "@/lib/auth";
-import { listGamePlays } from "@/lib/plays";
+import { getGamePlaysPage } from "@/lib/plays";
 import PlaysPage from "./(main)/plays/page";
 import SettingsLayout from "./(settings)/layout";
 
@@ -28,7 +28,7 @@ describe("server page guards", () => {
     as(null);
 
     await expect(PlaysPage()).rejects.toThrow("REDIRECT /login");
-    expect(listGamePlays).not.toHaveBeenCalled();
+    expect(getGamePlaysPage).not.toHaveBeenCalled();
   });
 
   it("shows /plays to a user", async () => {

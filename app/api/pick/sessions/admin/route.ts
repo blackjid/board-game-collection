@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { denyUnlessAdmin } from "@/lib/api-auth";
 import { apiRoute, intParam, isText, readJson } from "@/lib/api-route";
+import { decodeCursor, encodeCursor } from "@/lib/cursor";
 
 interface SessionWithDetails {
   id: string;
@@ -24,7 +25,8 @@ interface SessionWithDetails {
 
 /**
  * GET /api/pick/sessions/admin
- * List all pick sessions (admin only)
+ * List pick sessions, newest first (admin only)
+ * Query params: type, status, limit (1-100), cursor (a previous nextCursor)
  */
 export const GET = apiRoute(
   "Failed to list sessions",
@@ -35,28 +37,46 @@ export const GET = apiRoute(
     const searchParams = request.nextUrl.searchParams;
     const type = searchParams.get("type"); // "solo" | "collaborative" | null (all)
     const status = searchParams.get("status"); // "active" | "completed" | "cancelled" | null (all)
-    const limit = intParam(searchParams, "limit", { min: 1, max: 200, fallback: 50 });
-    const offset = intParam(searchParams, "offset", { max: 1_000_000, fallback: 0 });
+    const limit = intParam(searchParams, "limit", { min: 1, max: 100, fallback: 50 });
+    const cursor = searchParams.get("cursor");
+    const after = cursor ? decodeCursor(cursor) : null;
 
     // Build where clause
     const where: Record<string, unknown> = {};
     if (type) where.type = type;
     if (status) where.status = status;
 
-    // Get total count for pagination
-    const totalCount = await prisma.pickSession.count({ where });
+    // Counted in the database, over every session that matches the filters
+    const countWhere = (extra: Record<string, unknown>) =>
+      prisma.pickSession.count({ where: { AND: [where, extra] } });
+    const [total, solo, collaborative, completed] = await Promise.all([
+      prisma.pickSession.count({ where }),
+      countWhere({ type: "solo" }),
+      countWhere({ type: "collaborative" }),
+      countWhere({ status: "completed" }),
+    ]);
 
     // Fetch sessions with related data
-    const sessions = await prisma.pickSession.findMany({
-      where,
+    const found = await prisma.pickSession.findMany({
+      where: after
+        ? {
+            ...where,
+            OR: [
+              { createdAt: { lt: after.date } },
+              { createdAt: after.date, id: { lt: after.id } },
+            ],
+          }
+        : where,
       include: {
         players: { select: { id: true } },
         votes: { select: { id: true } },
       },
-      orderBy: { createdAt: "desc" },
-      take: limit,
-      skip: offset,
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      // One extra row tells whether there is a next page
+      take: limit + 1,
     });
+    const sessions = found.slice(0, limit);
+    const last = sessions[sessions.length - 1];
 
     // Get winner game details for sessions with winners
     const winnerGameIds = sessions
@@ -108,12 +128,9 @@ export const GET = apiRoute(
 
     return NextResponse.json({
       sessions: sessionList,
-      pagination: {
-        total: totalCount,
-        limit,
-        offset,
-        hasMore: offset + sessions.length < totalCount,
-      },
+      nextCursor: found.length > limit ? encodeCursor(last.createdAt, last.id) : null,
+      total,
+      stats: { solo, collaborative, completed },
     });
   }
 );

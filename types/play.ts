@@ -63,6 +63,20 @@ export interface GamePlayData {
     | null;
 }
 
+export interface GamePlayPage {
+  items: GamePlayData[];
+  nextCursor: string | null;
+  total: number; // all matching plays, not just this page
+}
+
+export interface GamePlayPlayerInput {
+  name: string;
+  playerId?: string;
+  isWinner?: boolean;
+  /** Without a playerId: link the player of this name, creating it if needed */
+  track?: boolean;
+}
+
 export interface CreateGamePlayInput {
   gameId: string;
   playedAt?: Date | string;
@@ -70,11 +84,7 @@ export interface CreateGamePlayInput {
   savedLocationId?: string;
   duration?: number;
   notes?: string;
-  players: {
-    name: string;
-    playerId?: string;
-    isWinner?: boolean;
-  }[];
+  players: GamePlayPlayerInput[];
   expansionIds?: string[];
 }
 
@@ -84,10 +94,6 @@ export interface UpdateGamePlayInput {
   savedLocationId?: string | null;
   duration?: number;
   notes?: string;
-  players?: {
-    name: string;
-    playerId?: string;
-    isWinner?: boolean;
-  }[];
+  players?: GamePlayPlayerInput[];
   expansionIds?: string[];
 }

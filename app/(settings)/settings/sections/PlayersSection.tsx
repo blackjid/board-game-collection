@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { Trash2, Edit, UserPlus, ChevronDown, MoreVertical } from "lucide-react";
+import { Trash2, Edit, UserPlus, ChevronDown, Merge, MoreVertical } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -38,6 +38,13 @@ import {
   ContextMenuSeparator,
 } from "@/components/ui/context-menu";
 import { useRowSelection } from "@/components/ui/multi-select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import type { PlayerData } from "@/types/player";
 import { ErrorNote } from "@/components/ErrorNote";
@@ -60,6 +67,10 @@ export function PlayersSection() {
   const [playerError, setPlayerError] = useState<unknown>("");
   const [confirm, confirmDialog] = useConfirm();
   const [bulkRunning, setBulkRunning] = useState(false);
+  const [mergeSource, setMergeSource] = useState<PlayerData | null>(null);
+  const [mergeTargetId, setMergeTargetId] = useState("");
+  const [merging, setMerging] = useState(false);
+  const [mergeError, setMergeError] = useState<unknown>(null);
 
   // Row selection for bulk actions
   const {
@@ -119,8 +130,9 @@ export function PlayersSection() {
           method: "PATCH",
           body: {
             displayName: playerFormData.displayName || undefined,
-            firstName: playerFormData.firstName || undefined,
-            lastName: playerFormData.lastName || undefined,
+            // null clears the name
+            firstName: playerFormData.firstName.trim() || null,
+            lastName: playerFormData.lastName.trim() || null,
           },
         });
       } else {
@@ -162,6 +174,51 @@ export function PlayersSection() {
       await fetchPlayers();
     } catch (error) {
       toastError(error, "Failed to delete player");
+    }
+  };
+
+  const openMerge = (player: PlayerData) => {
+    setMergeSource(player);
+    setMergeTargetId("");
+    setMergeError(null);
+  };
+
+  const playsLabel = (count = 0) => `${count} play${count === 1 ? "" : "s"}`;
+
+  // Names can repeat: tell same-named players apart
+  const playerLabel = (player: PlayerData) => {
+    const fullName = [player.firstName, player.lastName].filter(Boolean).join(" ");
+    return fullName ? `${player.displayName} (${fullName})` : player.displayName;
+  };
+
+  const handleMerge = async () => {
+    const target = players.find((p) => p.id === mergeTargetId);
+    if (!mergeSource || !target) return;
+
+    const from = playerLabel(mergeSource);
+    const into = playerLabel(target);
+    const confirmed = await confirm({
+      title: `Merge ${from} into ${into}?`,
+      description: `${playsLabel(mergeSource.playCount)} will move from ${from} to ${into}, then ${from} is deleted. This cannot be undone.`,
+      confirmLabel: "Merge",
+      destructive: true,
+    });
+    if (!confirmed) return;
+
+    setMerging(true);
+    setMergeError(null);
+    try {
+      await apiFetch(`/api/players/${mergeSource.id}/merge`, {
+        method: "POST",
+        body: { intoId: target.id },
+      });
+      setMergeSource(null);
+      clearSelection();
+      await fetchPlayers();
+    } catch (error) {
+      setMergeError(error);
+    } finally {
+      setMerging(false);
     }
   };
 
@@ -286,6 +343,12 @@ export function PlayersSection() {
                       <Edit className="size-4" />
                       Edit
                     </MenuItem>
+                    {players.length > 1 && (
+                      <MenuItem onClick={() => openMerge(player)}>
+                        <Merge className="size-4" />
+                        Merge into…
+                      </MenuItem>
+                    )}
                     <MenuSeparator />
                     <MenuItem
                       className="text-destructive focus:text-destructive"
@@ -443,6 +506,46 @@ export function PlayersSection() {
             </Button>
             <Button onClick={handleSavePlayer} disabled={savingPlayer}>
               {savingPlayer ? "Saving..." : editingPlayer ? "Update" : "Create"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Merge Modal */}
+      <Dialog open={!!mergeSource} onOpenChange={(open) => !open && !merging && setMergeSource(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Merge {mergeSource && playerLabel(mergeSource)}</DialogTitle>
+            <DialogDescription>
+              Move their plays to another player, then delete {mergeSource?.displayName}.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-2">
+            <Label htmlFor="mergeInto">Merge into</Label>
+            <Select value={mergeTargetId} onValueChange={setMergeTargetId}>
+              <SelectTrigger id="mergeInto" className="w-full">
+                <SelectValue placeholder="Choose a player" />
+              </SelectTrigger>
+              <SelectContent>
+                {players
+                  .filter((p) => p.id !== mergeSource?.id)
+                  .map((p) => (
+                    <SelectItem key={p.id} value={p.id}>
+                      {playerLabel(p)}, {playsLabel(p.playCount)}
+                    </SelectItem>
+                  ))}
+              </SelectContent>
+            </Select>
+            <ErrorNote error={mergeError} fallback="Failed to merge players" />
+          </div>
+
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setMergeSource(null)} disabled={merging}>
+              Cancel
+            </Button>
+            <Button onClick={handleMerge} disabled={!mergeTargetId || merging}>
+              {merging ? "Merging..." : "Merge"}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -58,6 +58,8 @@ const SEED = `
 `;
 
 const ANONYMOUS = ["base", "open", "open-exp", "shared-exp"];
+// Home lists the primary collection only: "base"
+const PRIMARY_COUNT = 1;
 const ALL = ["base", "gift", "hidden", "hidden-exp", "open", "open-exp", "shared-exp"];
 
 let dir: string;
@@ -249,12 +251,12 @@ describe("home page and sidebar", () => {
     return element.props;
   }
 
-  it("counts only visible games for anonymous", async () => {
-    expect((await home()).totalGames).toBe(ANONYMOUS.length);
-    expect((await sidebar()).allGamesCount).toBe(ANONYMOUS.length);
+  it("counts the games home lists, not those of every collection", async () => {
+    expect((await home()).totalGames).toBe(PRIMARY_COUNT);
+    expect((await sidebar()).allGamesCount).toBe(PRIMARY_COUNT);
     as("user");
-    expect((await home()).totalGames).toBe(ALL.length);
-    expect((await sidebar()).allGamesCount).toBe(ALL.length);
+    expect((await home()).totalGames).toBe(PRIMARY_COUNT);
+    expect((await sidebar()).allGamesCount).toBe(PRIMARY_COUNT);
   });
 
   it("keeps the BGG username from anonymous", async () => {

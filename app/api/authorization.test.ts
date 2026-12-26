@@ -62,6 +62,7 @@ import * as collectionImport from "./collection/import/route";
 import * as scrapeStatus from "./scrape-status/route";
 import * as players from "./players/route";
 import * as player from "./players/[id]/route";
+import * as playerMerge from "./players/[id]/merge/route";
 import * as locations from "./locations/route";
 import * as location from "./locations/[id]/route";
 import * as plays from "./plays/route";
@@ -101,6 +102,7 @@ const adminOnly: Entry[] = [
   ["scrape-status", "DELETE", scrapeStatus],
   ["players/[id]", "PATCH", player],
   ["players/[id]", "DELETE", player],
+  ["players/[id]/merge", "POST", playerMerge],
   ["auth/users", "GET", users],
   ["auth/users", "POST", users],
   ["auth/users/[id]", "PATCH", user],

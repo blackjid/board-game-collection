@@ -118,44 +118,6 @@ export function EditPlayDialog({
     setSaving(true);
     setError(null);
     try {
-      // Process players - only create Player entities for non-guests without playerId
-      // One at a time: after a failure, everyone created so far is remembered
-      const toPlayer = async (player: Player) => {
-        // If player already has an ID (linked to existing player), keep it
-        if (player.playerId) {
-          return {
-            name: player.name.trim(),
-            playerId: player.playerId,
-            isWinner: player.isWinner,
-          };
-        }
-
-        // If player is a guest, don't create a Player entity
-        if (player.isGuest) {
-          return {
-            name: player.name.trim(),
-            playerId: undefined,
-            isWinner: player.isWinner,
-          };
-        }
-
-        // Otherwise, create a new tracked player
-        const data = await apiFetch<{ player: { id: string; displayName: string } }>(
-          "/api/players",
-          { method: "POST", body: { displayName: player.name.trim() } }
-        );
-        const { id: playerId, displayName: name } = data.player;
-        // Remember it, so a retry after a failed save does not create it twice
-        setPlayers((prev) =>
-          prev.map((p) => (p.id === player.id ? { ...p, name, playerId } : p))
-        );
-        return { name, playerId, isWinner: player.isWinner };
-      };
-      const playersWithIds = [];
-      for (const player of validPlayers) {
-        playersWithIds.push(await toPlayer(player));
-      }
-
       await apiFetch(`/api/plays/${play.id}`, {
         method: "PATCH",
         body: {
@@ -164,7 +126,13 @@ export function EditPlayDialog({
           savedLocationId: savedLocationId,
           duration: duration ? parseInt(duration, 10) : null,
           notes: notes.trim() || null,
-          players: playersWithIds,
+          // The server finds or creates tracked players as part of the save
+          players: validPlayers.map((p) => ({
+            name: p.name.trim(),
+            playerId: p.playerId || undefined,
+            isWinner: p.isWinner,
+            track: !p.playerId && !p.isGuest,
+          })),
           expansionIds: selectedExpansionIds,
         },
       });

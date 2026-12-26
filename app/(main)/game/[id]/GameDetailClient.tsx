@@ -4,7 +4,8 @@ import { useState, useCallback } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useSyncedState } from "@/lib/hooks";
+import { usePagedPlays } from "@/lib/use-paged-plays";
+import { LoadMore } from "@/components/LoadMore";
 import {
   ExternalLink,
   Dice6,
@@ -27,7 +28,7 @@ import {
   Star,
 } from "lucide-react";
 import type { GameData, ManualListSummary } from "@/lib/games";
-import type { GamePlayData } from "@/types/play";
+import type { GamePlayData, GamePlayPage } from "@/types/play";
 
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -93,13 +94,21 @@ interface GameDetailClientProps {
   game: GameData;
   currentUser: CurrentUser | null;
   lists: ManualListSummary[];
-  plays: GamePlayData[];
+  plays: GamePlayPage;
 }
 
 export function GameDetailClient({ game, currentUser, lists, plays: initialPlays }: GameDetailClientProps) {
   const router = useRouter();
   const gameHref = useGameHref();
-  const [plays, setPlays] = useSyncedState(initialPlays);
+  const {
+    plays,
+    total: totalPlays,
+    hasMore,
+    loading: loadingPlays,
+    error: playsError,
+    loadMore,
+    remove,
+  } = usePagedPlays(initialPlays, 20, game.id);
   const [showCreateListDialog, setShowCreateListDialog] = useState(false);
   const [showLogPlayDialog, setShowLogPlayDialog] = useState(false);
   const [editingPlay, setEditingPlay] = useState<GamePlayData | null>(null);
@@ -178,7 +187,7 @@ export function GameDetailClient({ game, currentUser, lists, plays: initialPlays
     setDeleteError(null);
     try {
       await apiFetch(`/api/plays/${deletingPlay.id}`, { method: "DELETE" });
-      setPlays(plays.filter((p) => p.id !== deletingPlay.id));
+      remove(deletingPlay.id);
       setDeletingPlay(null);
     } catch (error) {
       setDeleteError(error);
@@ -649,10 +658,10 @@ export function GameDetailClient({ game, currentUser, lists, plays: initialPlays
               )}
 
               {/* Play History */}
-              {plays.length > 0 && (
+              {totalPlays > 0 && (
                 <div className="mb-6 sm:mb-8">
                   <h2 className="text-base sm:text-lg font-semibold text-muted-foreground mb-2 sm:mb-3">
-                    Play History ({plays.length} {plays.length === 1 ? "play" : "plays"})
+                    Play History ({totalPlays} {totalPlays === 1 ? "play" : "plays"})
                   </h2>
                   <div className="space-y-3">
                     {plays.map((play) => {
@@ -747,6 +756,17 @@ export function GameDetailClient({ game, currentUser, lists, plays: initialPlays
                       );
                     })}
                   </div>
+                  {plays.length < totalPlays && (
+                    <LoadMore
+                      shown={plays.length}
+                      total={totalPlays}
+                      noun="plays"
+                      hasMore={hasMore}
+                      loading={loadingPlays}
+                      error={playsError}
+                      onLoadMore={loadMore}
+                    />
+                  )}
                 </div>
               )}
 

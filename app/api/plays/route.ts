@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth";
 import { denyUnlessUser } from "@/lib/api-auth";
-import { createGamePlay, listGamePlays } from "@/lib/plays";
+import { createGamePlay, getGamePlaysPage } from "@/lib/plays";
 import type { CreateGamePlayInput } from "@/types/play";
 import { apiRoute, errorResponse, intParam, isText, readJson } from "@/lib/api-route";
 import { checkPlayInput } from "@/lib/play-input";
@@ -9,7 +9,7 @@ import { checkPlayInput } from "@/lib/play-input";
 /**
  * GET /api/plays
  * List game plays with optional filters
- * Query params: gameId, userId, limit
+ * Query params: gameId, userId, limit (1-100), cursor (a previous nextCursor)
  */
 export const GET = apiRoute(
   "Failed to list plays",
@@ -20,11 +20,17 @@ export const GET = apiRoute(
     const searchParams = request.nextUrl.searchParams;
     const gameId = searchParams.get("gameId") || undefined;
     const userId = searchParams.get("userId") || undefined;
-    const limit = intParam(searchParams, "limit", { min: 1, max: 500, fallback: undefined });
+    const cursor = searchParams.get("cursor") || undefined;
+    const limit = intParam(searchParams, "limit", { min: 1, max: 100, fallback: 100 });
 
-    const plays = await listGamePlays({ gameId, userId, limit });
+    const { items: plays, nextCursor, total } = await getGamePlaysPage({
+      gameId,
+      userId,
+      cursor,
+      limit,
+    });
 
-    return NextResponse.json({ plays });
+    return NextResponse.json({ plays, nextCursor, total });
   }
 );
 

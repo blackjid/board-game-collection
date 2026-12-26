@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { getGameById, getManualLists } from "@/lib/games";
 import { getCurrentUser } from "@/lib/auth";
-import { listGamePlays } from "@/lib/plays";
+import { getGamePlaysPage } from "@/lib/plays";
 import { GameDetailClient } from "./GameDetailClient";
 import { getVisibility } from "@/lib/visibility";
 import { ShareTokenProvider } from "@/components/ShareTokenProvider";
@@ -25,7 +25,9 @@ export default async function GameDetailPage({ params, searchParams }: PageProps
   const [game, lists, plays] = await Promise.all([
     getGameById(id, visibility),
     currentUser?.role === "admin" ? getManualLists() : [],
-    currentUser ? listGamePlays({ gameId: id, limit: 5 }) : [],
+    currentUser
+      ? getGamePlaysPage({ gameId: id, limit: 5 })
+      : { items: [], nextCursor: null, total: 0 },
   ]);
 
   // Missing and hidden games answer the same 404
