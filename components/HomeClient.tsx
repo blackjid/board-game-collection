@@ -36,8 +36,7 @@ import { NO_FILTERS, filterGames, sortGames } from "@/lib/list-view";
 
 import { SiteHeader } from "@/components/SiteHeader";
 import { GameTable, type SortField } from "@/components/GameTable";
-import { EditContributorDialog } from "@/components/EditContributorDialog";
-import { BulkEditContributorDialog } from "@/components/BulkEditContributorDialog";
+import { ContributorDialog } from "@/components/ContributorDialog";
 import type { Contributor } from "@/components/ContributorSelector";
 import { groupGamesByBaseGame, type GameGroup, type GameListData } from "@/lib/game-data";
 import { saveUIPreference } from "@/lib/cookies";
@@ -45,9 +44,9 @@ import { useShareToken } from "@/components/ShareTokenProvider";
 import { withShareToken } from "@/lib/share";
 import { toast } from "sonner";
 import { useConfirm } from "@/components/useConfirm";
-import { ApiError, apiFetch, explainBggError, settleEach } from "@/lib/api-client";
+import { apiFetch, explainBggError, settleEach } from "@/lib/api-client";
 import { toastError } from "@/lib/toast-error";
-import { addToCollection, removeFromCollection } from "@/lib/collection-requests";
+import { updateListGames } from "@/lib/collection-requests";
 import { AddToListDialog } from "@/components/home/AddToListDialog";
 import { HomeFooter } from "@/components/home/HomeFooter";
 import { ListManagementDialogs, type ListDialog } from "@/components/home/ListManagementDialogs";
@@ -161,16 +160,14 @@ export function HomeClient({
 
   // Admin list management state
   const [listDialog, setListDialog] = useState<ListDialog | null>(null);
-  const [gameForContributorEdit, setGameForContributorEdit] = useState<GameListData | null>(null);
-  const [showBulkContributorDialog, setShowBulkContributorDialog] = useState(false);
+  // Whose contributor is being changed: one game, or the selected ones
+  const [contributorFor, setContributorFor] = useState<GameListData | "selection" | null>(null);
 
   // Bulk selection state
   const [selectedGameIds, setSelectedGameIds] = useState<Set<string>>(new Set());
   // A bulk request is running: no second run, no ticking under its feet
   const [bulkRunning, setBulkRunning] = useState(false);
   const bulkRunningRef = useRef(false);
-  // Game awaiting confirmation before it is removed from the list
-
 
   // Admin game management state
   const [scrapingIds, setScrapingIds] = useState<Set<string>>(new Set());
@@ -332,21 +329,29 @@ export function HomeClient({
     setSelectedGameIds(new Set());
   }, []);
 
-  const listGamesRequest = (method: string, body: object) =>
-    apiFetch(`/api/collections/${selectedCollection?.id}/games`, { method, body });
+  const deselect = (ids: string[]) =>
+    setSelectedGameIds((prev) => new Set([...prev].filter((id) => !ids.includes(id))));
 
-  /** Run over the selected games; what fails stays selected */
-  const runBulk = async (ids: string[], run: (gameId: string) => Promise<unknown>) => {
+  const whileRunning = async (run: () => Promise<void>) => {
     bulkRunningRef.current = true;
     setBulkRunning(true);
-    const result = await settleEach(ids, run);
-    // Hidden games were not touched: they stay selected, as do the failures
-    setSelectedGameIds(
-      (prev) => new Set([...prev].filter((id) => !ids.includes(id) || result.failed.includes(id)))
-    );
-    bulkRunningRef.current = false;
-    setBulkRunning(false);
-    return result;
+    try {
+      await run();
+    } finally {
+      bulkRunningRef.current = false;
+      setBulkRunning(false);
+    }
+  };
+
+  const removeFromList = async (ids: string[], fallback: string) => {
+    if (!selectedCollection) return;
+    try {
+      await updateListGames(selectedCollection.id, "remove", ids);
+      deselect(ids);
+      router.refresh();
+    } catch (error) {
+      toastError(error, fallback);
+    }
   };
 
   // Remove selected games from list
@@ -362,12 +367,7 @@ export function HomeClient({
       destructive: true,
     });
     if (!confirmed) return;
-
-    const { failed, error } = await runBulk(ids, (gameId) =>
-      removeFromCollection(selectedCollection.id, gameId)
-    );
-    if (failed.length) toastError(error, `${failed.length} of ${ids.length} failed`);
-    if (failed.length < ids.length) router.refresh();
+    await whileRunning(() => removeFromList(ids, "Failed to remove games"));
   };
 
   // Remove single game from list
@@ -380,38 +380,18 @@ export function HomeClient({
       confirmLabel: "Remove",
     });
     if (!confirmed) return;
-    try {
-      await removeFromCollection(selectedCollection.id, gameId);
-      setSelectedGameIds((prev) => new Set([...prev].filter((id) => id !== gameId)));
+    await removeFromList([gameId], "Failed to remove game");
+  };
+
+  // Errors show in the dialog, which stays open for a retry
+  const handleSaveContributor = async (contributor: Contributor | null) => {
+    if (!selectedCollection || !contributorFor) return;
+    const ids = contributorFor === "selection" ? actionIds : [contributorFor.id];
+    await whileRunning(async () => {
+      await updateListGames(selectedCollection.id, "contributor", ids, contributor?.id ?? null);
+      if (contributorFor === "selection") deselect(ids);
       router.refresh();
-    } catch (error) {
-      toastError(error, "Failed to remove game");
-    }
-  };
-
-  // Update contributor for a game in a list. Errors show in the dialog.
-  const handleUpdateContributor = async (contributor: Contributor | null) => {
-    if (!selectedCollection || !gameForContributorEdit) return;
-    await listGamesRequest("PATCH", {
-      gameId: gameForContributorEdit.id,
-      contributorId: contributor?.id ?? null,
     });
-    router.refresh();
-  };
-
-  // Update contributors for multiple selected games
-  const handleBulkUpdateContributor = async (contributor: Contributor | null) => {
-    if (!selectedCollection || actionIds.length === 0) return;
-    const ids = actionIds;
-    const { failed, error } = await runBulk(ids, (gameId) =>
-      listGamesRequest("PATCH", { gameId, contributorId: contributor?.id ?? null })
-    );
-    if (failed.length < ids.length) router.refresh();
-    if (failed.length) {
-      // Keeps the dialog open, for a retry on what is still selected
-      const { message, status } = error as ApiError;
-      throw new ApiError(`${failed.length} of ${ids.length} failed: ${message}`, status);
-    }
   };
 
   // Admin game management handlers
@@ -424,7 +404,7 @@ export function HomeClient({
     }
     try {
       if (primaryCollection) {
-        await addToCollection(primaryCollection.id, { gameId: game.id });
+        await updateListGames(primaryCollection.id, "add", [game.id]);
       }
       router.refresh();
     } catch (error) {
@@ -450,12 +430,15 @@ export function HomeClient({
     }
   };
 
-  const handleBulkScrape = async () => {
-    const ids = actionIds;
-    const { failed, error } = await runBulk(ids, scrape);
-    if (failed.length) toastError(error, `${failed.length} of ${ids.length} failed`);
-    await fetchQueueStatus();
-  };
+  const handleBulkScrape = () =>
+    whileRunning(async () => {
+      const ids = actionIds;
+      const { failed, error } = await settleEach(ids, scrape);
+      // What failed stays selected, as do the hidden games
+      deselect(ids.filter((id) => !failed.includes(id)));
+      if (failed.length) toastError(error, `${failed.length} of ${ids.length} failed`);
+      await fetchQueueStatus();
+    });
 
   const handleStopQueue = async () => {
     try {
@@ -477,20 +460,13 @@ export function HomeClient({
     setAddingToList(true);
     setAddToListError(null);
     const ids = gameIdsToAddToList;
-    const { failed, error } = await settleEach(ids, (gameId) =>
-      addToCollection(collectionId, { gameId })
-    );
-    // Whatever was added leaves the selection
-    setSelectedGameIds(
-      (prev) => new Set([...prev].filter((id) => !ids.includes(id) || failed.includes(id)))
-    );
-    if (failed.length) {
-      const { message, status } = error as ApiError;
-      setAddToListError(new ApiError(`${failed.length} of ${ids.length} failed: ${message}`, status));
-      setGameIdsToAddToList(failed);
-    } else {
+    try {
+      await updateListGames(collectionId, "add", ids);
+      deselect(ids);
       setShowAddToListDialog(false);
       setGameIdsToAddToList([]);
+    } catch (error) {
+      setAddToListError(error);
     }
     setAddingToList(false);
     // Refresh the game counts
@@ -506,7 +482,7 @@ export function HomeClient({
     onEditImages: setSelectedGameForImages,
     onAddToList: useStableCallback((id: string) => openAddToListDialog([id])),
     onRemoveFromList: useStableCallback(handleRemoveFromList),
-    onEditContributor: setGameForContributorEdit,
+    onEditContributor: setContributorFor,
     showRemoveFromList: !!isViewingList,
     hasManualLists,
     showContributorEdit: !!isViewingList,
@@ -701,7 +677,7 @@ export function HomeClient({
                   hasManualLists={hasManualLists}
                   onScrape={handleBulkScrape}
                   onAddToList={() => openAddToListDialog(actionIds)}
-                  onChangeContributor={() => setShowBulkContributorDialog(true)}
+                  onChangeContributor={() => setContributorFor("selection")}
                   onRemove={handleRemoveSelected}
                   onClear={clearSelection}
                 />
@@ -885,7 +861,7 @@ export function HomeClient({
               onEditImages={setSelectedGameForImages}
               onAddToList={(id) => openAddToListDialog([id])}
               onRemoveFromList={handleRemoveFromList}
-              onEditContributor={setGameForContributorEdit}
+              onEditContributor={setContributorFor}
               scrapingIds={scrapingIds}
               queuedIds={queuedIds}
               showRemoveFromList={!!isViewingList}
@@ -923,24 +899,19 @@ export function HomeClient({
         />
       )}
 
-      {/* Edit Contributor Dialog */}
-      {gameForContributorEdit && (
-        <EditContributorDialog
-          open={!!gameForContributorEdit}
-          onOpenChange={(open) => !open && setGameForContributorEdit(null)}
-          gameName={gameForContributorEdit.name}
-          currentContributor={gameForContributorEdit.contributor ?? null}
-          onSave={handleUpdateContributor}
-        />
-      )}
-
-      {/* Bulk Edit Contributor Dialog */}
-      {isViewingList && showBulkContributorDialog && (
-        <BulkEditContributorDialog
-          open={showBulkContributorDialog}
-          onOpenChange={setShowBulkContributorDialog}
-          gameCount={actionIds.length}
-          onSave={handleBulkUpdateContributor}
+      {contributorFor && (
+        <ContributorDialog
+          open
+          onOpenChange={(open) => !open && setContributorFor(null)}
+          description={
+            contributorFor === "selection"
+              ? `Update the contributor for ${actionIds.length} selected game${actionIds.length !== 1 ? "s" : ""}.`
+              : `Update who contributed "${contributorFor.name}" to this list.`
+          }
+          currentContributor={
+            contributorFor === "selection" ? null : (contributorFor.contributor ?? null)
+          }
+          onSave={handleSaveContributor}
         />
       )}
 

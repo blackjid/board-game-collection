@@ -1,4 +1,5 @@
 import type { Prisma } from "@prisma/client";
+import { chunk } from "@/lib/chunk";
 import prisma from "@/lib/prisma";
 
 /**
@@ -29,6 +30,32 @@ export interface Ownership {
 /** A date or notes: a record worth keeping when the game goes */
 export const hasHistory = (link: { acquisitionDate?: Date | null; notes?: string | null }) =>
   !!(link.acquisitionDate || link.notes);
+
+/** Put back by hand: "manual" from now on, so the sync does not mark it again */
+export const REVIVED = { removedAt: null, addedBy: "manual" } as const;
+
+/**
+ * Take games out of a collection. The primary collection keeps a link with a
+ * date or notes, as previously owned; every other link is deleted
+ */
+export async function removeLinks(
+  db: Prisma.TransactionClient,
+  isPrimary: boolean,
+  links: { id: string; acquisitionDate?: Date | null; notes?: string | null }[]
+) {
+  const kept = isPrimary ? links.filter(hasHistory) : [];
+  const gone = links.filter((link) => !kept.includes(link));
+  for (const part of chunk(kept)) {
+    // Those already marked keep their day
+    await db.collectionGame.updateMany({
+      where: { id: { in: part.map((l) => l.id) }, removedAt: null },
+      data: { removedAt: new Date() },
+    });
+  }
+  for (const part of chunk(gone)) {
+    await db.collectionGame.deleteMany({ where: { id: { in: part.map((l) => l.id) } } });
+  }
+}
 
 export async function findPrimaryLink(gameId: string) {
   return prisma.collectionGame.findFirst({

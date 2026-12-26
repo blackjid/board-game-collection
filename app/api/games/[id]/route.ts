@@ -4,7 +4,7 @@ import { denyUnlessAdmin } from "@/lib/api-auth";
 import { apiRoute, readJson } from "@/lib/api-route";
 import { getCurrentUser } from "@/lib/auth";
 import { getVisibility } from "@/lib/visibility";
-import { hasHistory, OWNED } from "@/lib/ownership";
+import { OWNED, removeLinks, REVIVED } from "@/lib/ownership";
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -158,23 +158,16 @@ async function updateGame(request: NextRequest, { params }: RouteParams) {
           },
           update: {},
         });
-        // Put back by hand: the sync must not mark it again
         await prisma.collectionGame.updateMany({
           where: { collectionId: primaryCollection.id, gameId: id, removedAt: { not: null } },
-          data: { removedAt: null, addedBy: "manual" },
+          data: REVIVED,
         });
       } else {
-        // Remove from primary collection, keeping a record with a date or notes
-        const where = { collectionId: primaryCollection.id, gameId: id };
-        const link = await prisma.collectionGame.findFirst({ where });
-        if (link && hasHistory(link)) {
-          await prisma.collectionGame.update({
-            where: { id: link.id },
-            data: { removedAt: link.removedAt ?? new Date() },
-          });
-        } else {
-          await prisma.collectionGame.deleteMany({ where });
-        }
+        // Remove from primary collection
+        const link = await prisma.collectionGame.findFirst({
+          where: { collectionId: primaryCollection.id, gameId: id },
+        });
+        if (link) await removeLinks(prisma, true, [link]);
       }
     }
   }

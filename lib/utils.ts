@@ -17,6 +17,18 @@ export function normalizeForSearch(str: string): string {
     .toLowerCase();
 }
 
+/**
+ * onSubmit for a dialog's form. It stops there: React bubbles submit out of a
+ * portal into any form around the dialog
+ */
+export function onFormSubmit(save: () => unknown) {
+  return (event: { preventDefault(): void; stopPropagation(): void }) => {
+    event.preventDefault();
+    event.stopPropagation();
+    void save();
+  };
+}
+
 /** Red (4 and below) through yellow (6) to green (8 and above) */
 export function getRatingColor(rating: number): string {
   const normalized = (Math.max(4, Math.min(8, rating)) - 4) / 4;

@@ -229,6 +229,7 @@ describe("Game [id] API Route", () => {
       });
       vi.mocked(prisma.game.findUnique).mockResolvedValue(mockGame as never);
       vi.mocked(prisma.collection.findFirst).mockResolvedValue(mockPrimaryCollection as never);
+      vi.mocked(prisma.collectionGame.findFirst).mockResolvedValue({ id: "cg-1" } as never);
       vi.mocked(prisma.collectionGame.deleteMany).mockResolvedValue({ count: 1 });
 
       const request = new NextRequest("http://localhost:3000/api/games/123", {
@@ -238,11 +239,11 @@ describe("Game [id] API Route", () => {
 
       await PATCH(request, createMockParams("123"));
 
+      expect(prisma.collectionGame.findFirst).toHaveBeenCalledWith({
+        where: { collectionId: "primary-collection", gameId: "123" },
+      });
       expect(prisma.collectionGame.deleteMany).toHaveBeenCalledWith({
-        where: {
-          collectionId: "primary-collection",
-          gameId: "123",
-        },
+        where: { id: { in: ["cg-1"] } },
       });
     });
 

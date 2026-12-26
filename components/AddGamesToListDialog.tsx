@@ -27,8 +27,7 @@ import {
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
 import { ErrorNote } from "@/components/ErrorNote";
-import { ApiError, settleEach } from "@/lib/api-client";
-import { addToCollection } from "@/lib/collection-requests";
+import { updateListGames } from "@/lib/collection-requests";
 
 // ============================================================================
 // Types
@@ -119,34 +118,28 @@ export function AddGamesToListDialog({
     setIsSubmitting(true);
     setError(null);
 
-    const { failed, error: reason } = await settleEach(games, (game) =>
-      addToCollection(listId, {
-        gameId: game.id,
-        name: game.name,
-        yearPublished: game.yearPublished,
-        isExpansion: game.isExpansion,
-        contributorId: contrib?.id ?? null,
-      })
-    );
-    setIsSubmitting(false);
-
-    if (failed.length < games.length) {
-      onGamesAdded?.();
-      router.refresh();
-    }
-    if (failed.length === 0) {
-      onOpenChange(false);
+    try {
+      await updateListGames(
+        listId,
+        "add",
+        games.map(({ id, name, yearPublished, isExpansion }) => ({
+          gameId: id,
+          name,
+          yearPublished,
+          isExpansion,
+        })),
+        contrib?.id ?? null
+      );
+    } catch (error) {
+      // Nothing was added: the selection stays, for a retry
+      setError(error);
       return;
+    } finally {
+      setIsSubmitting(false);
     }
-    // Keep only what still needs adding, so retrying is safe
-    setSelectedGames(failed);
-    const names = failed.map((g) => g.name).join(", ");
-    setError(
-      new ApiError(
-        `${failed.length} of ${games.length} failed. Couldn't add: ${names}`,
-        (reason as ApiError).status
-      )
-    );
+    onGamesAdded?.();
+    router.refresh();
+    onOpenChange(false);
   };
 
   const handleConfirm = () => {

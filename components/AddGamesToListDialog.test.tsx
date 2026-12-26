@@ -256,21 +256,25 @@ describe("AddGamesToListDialog selection", () => {
     isInMainCollection: false,
     isExpansion: false,
   });
-  let failing: string[] = [];
+  let fails = false;
 
   const posts = () => mockFetch.mock.calls.filter(([, init]) => init?.method === "POST");
+  const added = () =>
+    posts().map(([url, init]) => [
+      url,
+      JSON.parse(init.body).games.map((g: { gameId: string }) => g.gameId),
+    ]);
 
   beforeEach(() => {
     vi.clearAllMocks();
-    failing = [];
+    fails = false;
     mockFetch.mockImplementation(async (url: string, init?: RequestInit) => {
       if (url.startsWith("/api/bgg/search")) {
         const results = url.endsWith("azul") ? [bgg("10", "Azul")] : [bgg("20", "Brass")];
         return { ok: true, json: async () => ({ results }) };
       }
       if (init?.method === "POST") {
-        const ok = !failing.includes(JSON.parse(init.body as string).gameId);
-        return { ok, json: async () => (ok ? {} : { error: "boom" }) };
+        return { ok: !fails, json: async () => (fails ? { error: "boom" } : { count: 2 }) };
       }
       return { ok: true, json: async () => ({ games: [owned] }) };
     });
@@ -311,39 +315,24 @@ describe("AddGamesToListDialog selection", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Add 2 Games" }));
     await waitFor(() => expect(props.onOpenChange).toHaveBeenCalledWith(false));
-    expect(posts().map(([url, init]) => [url, JSON.parse(init.body).gameId])).toEqual([
-      ["/api/collections/list-1/games", "10"],
-      ["/api/collections/list-1/games", "20"],
-    ]);
+    expect(added()).toEqual([["/api/collections/list-1/games/bulk", ["10", "20"]]]);
   });
 
-  it("keeps the games that failed selected", async () => {
-    failing = ["20"];
+  it("keeps every pick when adding fails, for a retry", async () => {
+    fails = true;
     render(<AddGamesToListDialog {...props} />);
     await pickTwoFromTwoSearches();
     fireEvent.click(screen.getByRole("button", { name: "Add 2 Games" }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't add: Brass");
+    expect(await screen.findByRole("alert")).toHaveTextContent("boom");
     expect(props.onOpenChange).not.toHaveBeenCalled();
-    expect(screen.getByRole("button", { name: "Add 1 Game" })).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Back" }));
-    expect(screen.getByRole("list", { name: "Selected games" })).toHaveTextContent("Brass");
-  });
-
-  it("retries only the games that failed", async () => {
-    failing = ["20"];
-    render(<AddGamesToListDialog {...props} />);
-    await pickTwoFromTwoSearches();
-    fireEvent.click(screen.getByRole("button", { name: "Add 2 Games" }));
-    await screen.findByRole("alert");
-
-    failing = [];
+    fails = false;
     mockFetch.mockClear();
-    fireEvent.click(screen.getByRole("button", { name: "Add 1 Game" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add 2 Games" }));
 
     await waitFor(() => expect(props.onOpenChange).toHaveBeenCalledWith(false));
-    expect(posts().map(([, init]) => JSON.parse(init.body).gameId)).toEqual(["20"]);
+    expect(added()).toEqual([["/api/collections/list-1/games/bulk", ["10", "20"]]]);
   });
 
   it("cannot be closed while adding", async () => {

@@ -97,10 +97,10 @@ const home = (g: string[]) => (
   </SidebarProvider>
 );
 
-it("drops added games from the selection, also on a one-game retry", async () => {
+it("drops added games from the selection, also on a retry", async () => {
   const f = stubFetch(); let bad = true;
   f.mockImplementation(async (url, init) => {
-    if (init?.method === "POST") return bad && String(init.body).includes("Brass") ? failure("Locked") : response({});
+    if (init?.method === "POST") return bad ? failure("Locked") : response({ count: 2 });
     if (url === "/api/collections") return response({ collections: [{ id: "l2", name: "Other", type: "manual", gameCount: 0 }] });
     return response({ recentJobs: [], pendingCount: 0 });
   });
@@ -110,28 +110,12 @@ it("drops added games from the selection, also on a one-game retry", async () =>
   fireEvent.keyDown(screen.getByRole("button", { name: /Actions \(2\)/ }), { key: "Enter" });
   fireEvent.click(await screen.findByRole("menuitem", { name: /Add to List/ }));
   click(/Other/);
-  await screen.findByText(/1 of 2 failed/);
+  await screen.findByText("Locked");
   bad = false;
   await waitFor(() => expect(screen.getByRole("button", { name: /Other/ })).toBeEnabled());
   click(/Other/);
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(screen.queryByRole("button", { name: /Actions \(/ })).toBeNull();
-});
-
-it("counts an already removed game as removed", async () => {
-  const f = stubFetch();
-  f.mockImplementation(async (_u, init) => init?.method === "DELETE" && String(init.body).includes("Brass")
-    ? failure("Game is not in this collection", 404) : response({ recentJobs: [], pendingCount: 0 }));
-  const v = render(home(["Azul", "Brass", "Catan"]));
-  fireEvent.click(screen.getByRole("checkbox", { name: "Select Azul" }));
-  fireEvent.click(screen.getByRole("checkbox", { name: "Select Brass" }));
-  fireEvent.keyDown(screen.getByRole("button", { name: /Actions \(2\)/ }), { key: "Enter" });
-  fireEvent.click(await screen.findByRole("menuitem", { name: "Remove from List" }));
-  click("Remove");
-  await waitFor(() => expect(router.refresh).toHaveBeenCalled());
-  v.rerender(home(["Catan"]));
-  expect(screen.queryByRole("button", { name: /Actions \(/ })).toBeNull();
-  expect(toast.error).not.toHaveBeenCalled();
 });
 
 it("clears a search error with the search", async () => {

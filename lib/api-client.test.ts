@@ -1,6 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { ApiError, apiFetch, errorMessage, explainBggError, settleEach } from "./api-client";
-import { addToCollection, removeFromCollection } from "./collection-requests";
 
 const stub = (result: unknown) => {
   const fetchMock = vi.fn().mockResolvedValue(result);
@@ -93,22 +92,5 @@ describe("settleEach", () => {
     expect(run).toHaveBeenCalledTimes(4);
     expect(failed).toEqual([1, 3]);
     expect(error).toEqual(new Error("no 3"));
-  });
-});
-
-describe("collection requests", () => {
-  const answer = (error: string, status: number) =>
-    stub(new Response(JSON.stringify({ error }), { status }));
-
-  it("treats an outcome that already holds as done", async () => {
-    answer("Game is not in this collection", 404);
-    await expect(removeFromCollection("c", "g")).resolves.toBeUndefined();
-    answer("Game is already in this collection", 400);
-    await expect(addToCollection("c", { gameId: "g" })).resolves.toBeUndefined();
-  });
-
-  it("passes other failures on", async () => {
-    answer("Collection not found", 404);
-    await expect(removeFromCollection("c", "g")).rejects.toThrow("Collection not found");
   });
 });

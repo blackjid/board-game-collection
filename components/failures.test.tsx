@@ -9,8 +9,7 @@ import {
   EditListDialog,
   ShareListDialog,
 } from "./ListDialogs";
-import { EditContributorDialog } from "./EditContributorDialog";
-import { BulkEditContributorDialog } from "./BulkEditContributorDialog";
+import { ContributorDialog } from "./ContributorDialog";
 import { ContributorSelector } from "./ContributorSelector";
 import { PlayerInput } from "./PlayerInput";
 import { LocationInput } from "./LocationInput";
@@ -114,32 +113,20 @@ describe("list dialogs", () => {
 });
 
 describe("contributor and player pickers", () => {
-  it.each([
-    [
-      "EditContributorDialog",
-      (onOpenChange: () => void, onSave: () => Promise<void>) => (
-        <EditContributorDialog
-          open
-          onOpenChange={onOpenChange}
-          gameName="Azul"
-          currentContributor={null}
-          onSave={onSave}
-        />
-      ),
-    ],
-    [
-      "BulkEditContributorDialog",
-      (onOpenChange: () => void, onSave: () => Promise<void>) => (
-        <BulkEditContributorDialog open onOpenChange={onOpenChange} gameCount={5} onSave={onSave} />
-      ),
-    ],
-  ])("%s stays open and shows why", async (_name, dialog) => {
+  it("ContributorDialog stays open and shows why", async () => {
     const onOpenChange = vi.fn();
-    render(dialog(onOpenChange, () => Promise.reject(new ApiError("2 of 5 failed: x", 500))));
+    render(
+      <ContributorDialog
+        open
+        onOpenChange={onOpenChange}
+        description="Azul"
+        onSave={() => Promise.reject(new ApiError("Locked", 500))}
+      />
+    );
 
     click("Save");
 
-    expect(await alertText()).toContain("2 of 5 failed");
+    expect(await alertText()).toContain("Locked");
     expect(onOpenChange).not.toHaveBeenCalled();
   });
 
@@ -304,27 +291,27 @@ describe("HomeClient", () => {
       </SidebarProvider>
     );
 
-  it("confirms a bulk removal and keeps the failed games selected", async () => {
-    const fetchMock = stubFetch({ "GET /api/scrape-status": response({ recentJobs: [] }) });
-    fetchMock.mockImplementation(async (_url, init) =>
-      init?.method === "DELETE" && String(init.body).includes("Brass")
-        ? failure("Locked")
-        : response({ recentJobs: [] })
-    );
+  it("confirms a bulk removal, sends one request and keeps the selection if it fails", async () => {
+    const fetchMock = stubFetch({
+      "GET /api/scrape-status": response({ recentJobs: [] }),
+      "POST /api/collections/l1/games/bulk": failure("Locked"),
+    });
     renderList();
-    const removals = () => fetchMock.mock.calls.filter(([, init]) => init?.method === "DELETE");
+    const removals = () => fetchMock.mock.calls.filter(([, init]) => init?.method === "POST");
 
     fireEvent.click(screen.getByRole("checkbox", { name: "Select all games" }));
     fireEvent.keyDown(screen.getByRole("button", { name: /Actions \(2\)/ }), { key: "Enter" });
     fireEvent.click(await screen.findByRole("menuitem", { name: "Remove from List" }));
+    const dialog = screen.getByRole("alertdialog");
+    expect(dialog).toHaveTextContent('2 games will be removed from "Party"');
     expect(removals()).toHaveLength(0);
     click("Remove");
 
     await waitFor(() =>
-      expect(toast.error).toHaveBeenCalledWith("1 of 2 failed", { description: "Locked" })
+      expect(toast.error).toHaveBeenCalledWith("Failed to remove games", { description: "Locked" })
     );
-    expect(removals()).toHaveLength(2);
-    expect(screen.getByRole("button", { name: /Actions \(1\)/ })).toBeInTheDocument();
+    expect(removals()).toHaveLength(1);
+    expect(screen.getByRole("button", { name: /Actions \(2\)/ })).toBeInTheDocument();
   });
 
   it("keeps the thumbnail editor open when saving fails", async () => {
