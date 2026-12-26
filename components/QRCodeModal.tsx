@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import QRCode from "qrcode";
+import { useBaseUrl } from "@/components/BaseUrlProvider";
 
 interface QRCodeModalProps {
   sessionCode: string;
@@ -12,8 +13,9 @@ export default function QRCodeModal({ sessionCode, onClose }: QRCodeModalProps) 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [copied, setCopied] = useState(false);
 
-  // Use NEXT_PUBLIC_BASE_URL if set, otherwise fall back to window.location.origin
-  const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || (typeof window !== "undefined" ? window.location.origin : "");
+  // The configured public URL if any, otherwise the address in use
+  const configuredUrl = useBaseUrl();
+  const baseUrl = configuredUrl || (typeof window !== "undefined" ? window.location.origin : "");
   const joinUrl = `${baseUrl}/pick/join?code=${sessionCode}`;
 
   useEffect(() => {

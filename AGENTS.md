@@ -32,6 +32,7 @@ When proposing AGENTS.md updates, add to the relevant section or create a new se
 |-------|------------|
 | Framework | Next.js 16 (App Router) |
 | Language | TypeScript (strict mode) |
+| Runtime | Node 24 (Dockerfile, CI, `mise.toml`, `engines`, `@types/node` move together) |
 | Database | SQLite via Prisma ORM (libSQL adapter in production) |
 | Styling | Tailwind CSS v4 |
 | UI Components | shadcn/ui (New York style) |
@@ -1322,7 +1323,9 @@ Before committing any code changes:
 | `DATABASE_URL` | `file:./dev.db` | SQLite database path |
 | `DATA_PATH` | `/data` | Data directory (Docker) |
 | `PORT` | `3000` | Server port |
-| `NEXT_PUBLIC_BASE_URL` | (auto) | Base URL for QR codes/share links |
+| `BASE_URL` | (auto) | Public URL for QR codes/join links, read at runtime via `getBaseUrl()` (server only; `NEXT_PUBLIC_BASE_URL` is the old name) |
+| `DISABLE_SCHEDULER` | (off) | `1`/`true`/`yes`/`on`: no scheduled syncs or resumed scrape jobs (use for local servers with a token; a scrape started by hand still drains pending jobs) |
+| `PRISMA_QUERY_LOG` | (off) | `1`: log database queries |
 | `BGG_TOKEN` | **required** | BGG XML API v2 bearer token |
 | `TRUST_PROXY` | `0` | Reverse proxies in front of the app (e.g. `1` behind one ingress). The client IP is then read from `X-Forwarded-For`. `0` ignores the header, so there is no per-IP login limit. Set it only if the app is reachable through those proxies alone and they append the header. |
 | `SETUP_TOKEN` | (generated) | Secret required to create the first admin in production. Unset or under 20 characters: generated and printed to the server log. Ignored once a user exists. |
@@ -1337,11 +1340,18 @@ Multi-stage Dockerfile with:
 2. **builder** - Build Next.js, compile TypeScript server
 3. **runner** - Minimal Node.js runtime
 
-Entrypoint runs migrations before starting:
+Entrypoint runs migrations before starting, after copying the database if any are
+pending (`docker-snapshot.mjs`):
 ```bash
+node docker-snapshot.mjs
 npx prisma migrate deploy
 node dist/server.js
 ```
+
+Probes: `/api/health` (liveness), `/api/ready` (readiness).
+
+CI runs the amd64 image of each pull request with `scripts/smoke-image.sh`
+(read-only root, uid 1000, empty volume and upgrade of an old database).
 
 ---
 

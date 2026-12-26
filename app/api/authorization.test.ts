@@ -133,6 +133,8 @@ const loggedIn: Entry[] = [
 // Public on purpose. GET handlers marked "filtered" apply lib/visibility
 // (covered in app/visibility.db.test.tsx). The pick-session flow is for guests.
 const publicHandlers = [
+  "health GET",
+  "ready GET",
   "auth/me GET",
   "collections GET", // filtered
   "collections/[id] GET", // filtered

@@ -2,6 +2,9 @@
   "name": "board-game-geek",
   "version": "0.1.0",
   "private": true,
+  "engines": {
+    "node": "24.x"
+  },
   "scripts": {
     "dev": "tsx watch server.ts",
     "dev:next": "next dev",
@@ -62,7 +65,7 @@
     "@testing-library/dom": "^10.4.1",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.1",
-    "@types/node": "^20",
+    "@types/node": "^24",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@types/xml2js": "^0.4.14",

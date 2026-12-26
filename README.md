@@ -90,23 +90,47 @@ This will:
 | `DATA_PATH` | `/data` | Directory for the SQLite database |
 | `DATABASE_URL` | `file:/data/games.db` | SQLite database connection string |
 | `PORT` | `3000` | Port the server listens on |
-| `NEXT_PUBLIC_BASE_URL` | (auto-detected) | Base URL for share links and QR codes (e.g., `https://games.example.com`). Required for collaborative sessions when testing on other devices. |
+| `BASE_URL` | (the address in use) | Public URL for session QR codes, join links and canonical list URLs (e.g., `https://games.example.com`). Must start with `http://` or `https://`. Read at runtime. `NEXT_PUBLIC_BASE_URL` still works. |
+| `DISABLE_SCHEDULER` | (off) | `1`, `true`, `yes` or `on` stops scheduled syncs and resuming scrape jobs, for local servers. Starting a scrape by hand still works through all pending jobs. |
+| `PRISMA_QUERY_LOG` | (off) | `1` logs every database query. |
 | `SESSION_EXPIRY_DAYS` | `30` | Auth session lifetime in days. Uses sliding expiration — sessions renew automatically on activity. |
 
-### Build-time Configuration (Docker)
+### Health Checks
 
-When building the Docker image, you can set the base URL:
+- `GET /api/health`: the process is up (liveness).
+- `GET /api/ready`: the database answers (readiness).
+
+A database lock can stall the server for up to 5 seconds, so give probes
+`timeoutSeconds: 10` and `failureThreshold: 3` or more. On shutdown the server
+stops accepting connections at once. Behind a load balancer, add a short
+`preStop` sleep (about 5 seconds) so traffic moves away first.
+
+### Backups Before Migrations
+
+When an update has database migrations to apply, the container first copies the
+database to `games.db.pre-migration-<time>.bak` next to it (the latest 3 are
+kept). It does not start if the copy or the migration fails.
+
+To restore a snapshot, stop the app, then in the data directory:
 
 ```bash
-docker build --build-arg NEXT_PUBLIC_BASE_URL=https://games.example.com -t my-bgg-app .
+cp games.db.pre-migration-<time>.bak games.db.restore
+rm -f games.db-wal games.db-shm games.db-journal  # belong to the old database
+mv games.db.restore games.db
 ```
+
+Then run the previous image, or the new one once the cause is fixed.
+
+The app also refuses to start if `games.db` is missing or empty while snapshots
+exist. To start empty on purpose, move the `games.db.pre-migration-*.bak` files
+out of the data directory too.
 
 ### Development with Custom Base URL
 
 For local network testing (e.g., testing on your phone):
 
 ```bash
-NEXT_PUBLIC_BASE_URL=http://192.168.1.100:3000 npm run dev
+BASE_URL=http://192.168.1.100:3000 npm run dev
 ```
 
 ### Using a Custom Data Directory
