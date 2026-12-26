@@ -32,6 +32,7 @@ When proposing AGENTS.md updates, add to the relevant section or create a new se
 |-------|------------|
 | Framework | Next.js 16 (App Router) |
 | Language | TypeScript (strict mode) |
+| Runtime | Node 24 (Dockerfile, CI, `mise.toml`, `engines`, `@types/node` move together) |
 | Database | SQLite via Prisma ORM (libSQL adapter in production) |
 | Styling | Tailwind CSS v4 |
 | UI Components | shadcn/ui (New York style) |
@@ -1348,6 +1349,9 @@ node dist/server.js
 ```
 
 Probes: `/api/health` (liveness), `/api/ready` (readiness).
+
+CI runs the amd64 image of each pull request with `scripts/smoke-image.sh`
+(read-only root, uid 1000, empty volume and upgrade of an old database).
 
 ---
 

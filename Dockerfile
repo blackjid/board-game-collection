@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1.4
 
 # Stage 1: Dependencies (for building)
-FROM node:22-slim AS deps
+FROM node:24-slim AS deps
 WORKDIR /app
 
 # Install build dependencies with apt cache mount
@@ -26,7 +26,7 @@ ENV DATABASE_URL="file:/data/games.db"
 RUN npx prisma generate
 
 # Stage 2: Builder
-FROM node:22-slim AS builder
+FROM node:24-slim AS builder
 WORKDIR /app
 
 # Copy dependencies from deps stage (includes generated Prisma client)
@@ -54,7 +54,7 @@ RUN --mount=type=cache,target=/app/.next/cache \
 
 # Compile custom server using esbuild (much faster than tsc)
 # esbuild is already available via Next.js dependencies
-RUN npx esbuild server.ts --bundle --platform=node --target=node22 --outfile=dist/server.js \
+RUN npx esbuild server.ts --bundle --platform=node --target=node24 --outfile=dist/server.js \
     --external:next --external:socket.io --external:@prisma/client --external:@prisma/adapter-libsql --external:prisma
 
 # Prune dev dependencies to get production-only node_modules
@@ -66,7 +66,7 @@ RUN --mount=type=cache,target=/root/.npm \
 RUN npx prisma generate
 
 # Stage 3: Runner (lightweight Node.js image)
-FROM node:22-slim AS runner
+FROM node:24-slim AS runner
 WORKDIR /app
 
 ENV NODE_ENV=production
