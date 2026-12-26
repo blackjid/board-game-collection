@@ -60,7 +60,7 @@ import { ErrorNote } from "@/components/ErrorNote";
 import { apiFetch } from "@/lib/api-client";
 import { addToCollection, removeFromCollection } from "@/lib/collection-requests";
 import { toastError } from "@/lib/toast-error";
-import { useGameHref } from "@/components/ShareTokenProvider";
+import { useGameHref, useShareToken } from "@/components/ShareTokenProvider";
 
 interface CurrentUser {
   id: string;
@@ -81,6 +81,11 @@ interface GameDetailClientProps {
 export function GameDetailClient({ game, currentUser, lists, plays: initialPlays, stats }: GameDetailClientProps) {
   const router = useRouter();
   const gameHref = useGameHref();
+  // Badges link to the filtered home page: not for share-link visitors, who
+  // would leave their list, nor for anonymous ones if home doesn't have the game
+  const shareToken = useShareToken();
+  const canFilterHome =
+    !shareToken && (!!currentUser || !!game.collections?.some((c) => c.type === "bgg_sync"));
   const {
     plays,
     total: totalPlays,
@@ -429,11 +434,16 @@ export function GameDetailClient({ game, currentUser, lists, plays: initialPlays
                   <div className="flex flex-wrap gap-1.5 sm:gap-2">
                     {game.designers.map((designer: string, i: number) => (
                       <Badge
+                        asChild={canFilterHome}
                         key={i}
                         variant="outline"
                         className="bg-primary/10 text-primary border-primary/30 text-xs sm:text-sm"
                       >
-                        {designer}
+                        {canFilterHome ? (
+                          <Link href={`/?designer=${encodeURIComponent(designer)}`}>{designer}</Link>
+                        ) : (
+                          designer
+                        )}
                       </Badge>
                     ))}
                   </div>
@@ -610,11 +620,16 @@ export function GameDetailClient({ game, currentUser, lists, plays: initialPlays
                   <div className="flex flex-wrap gap-1.5 sm:gap-2">
                     {game.categories.map((cat: string, i: number) => (
                       <Badge
+                        asChild={canFilterHome}
                         key={i}
                         variant="outline"
                         className="bg-blue-500/20 text-blue-300 border-blue-500/30 text-xs sm:text-sm"
                       >
-                        {cat}
+                        {canFilterHome ? (
+                          <Link href={`/?category=${encodeURIComponent(cat)}`}>{cat}</Link>
+                        ) : (
+                          cat
+                        )}
                       </Badge>
                     ))}
                   </div>
@@ -628,11 +643,16 @@ export function GameDetailClient({ game, currentUser, lists, plays: initialPlays
                   <div className="flex flex-wrap gap-1.5 sm:gap-2">
                     {game.mechanics.map((mech: string, i: number) => (
                       <Badge
+                        asChild={canFilterHome}
                         key={i}
                         variant="outline"
                         className="bg-emerald-500/20 text-emerald-300 border-emerald-500/30 text-xs sm:text-sm"
                       >
-                        {mech}
+                        {canFilterHome ? (
+                          <Link href={`/?mechanic=${encodeURIComponent(mech)}`}>{mech}</Link>
+                        ) : (
+                          mech
+                        )}
                       </Badge>
                     ))}
                   </div>

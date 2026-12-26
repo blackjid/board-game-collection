@@ -418,3 +418,65 @@ describe("automatic collections", () => {
     await app.prisma.collection.delete({ where: { id: "smart" } });
   });
 });
+
+describe("play data", () => {
+  beforeAll(async () => {
+    await app.prisma.user.create({ data: { id: "u2", email: "b@x", passwordHash: "h" } });
+    const playedAt = new Date("2025-03-04T12:00:00Z");
+    await app.prisma.gamePlay.create({
+      data: {
+        gameId: "open",
+        loggedById: "u2",
+        playedAt,
+        expansionsUsed: { create: { gameId: "shared-exp" } },
+      },
+    });
+    await app.prisma.gamePlay.create({ data: { gameId: "base", loggedById: "u2", playedAt } });
+  });
+  afterAll(async () => {
+    await app.prisma.user.delete({ where: { id: "u2" } });
+    await app.prisma.gamePlay.deleteMany({});
+  });
+
+  type Listed = { id: string; playCount?: number; lastPlayed?: string | null; addedAt?: string };
+  const home = async () =>
+    ((await app.home()) as ReactElement<{ games: Listed[] }>).props.games;
+  const list = async (slug: string, token?: string) =>
+    (
+      (await app.listPage.default({
+        params: Promise.resolve({ slug }),
+        searchParams: Promise.resolve({ token }),
+      })) as ReactElement<{ children: ReactElement<{ games: Listed[] }> }>
+    ).props.children.props.games;
+
+  it.each([
+    ["home", () => home()],
+    ["a public list", () => list("public")],
+    ["a share-token list", () => list("shared", "tok")],
+  ])("stays off %s for anonymous visitors", async (_, load) => {
+    const games = await load();
+
+    expect(games.length).toBeGreaterThan(0);
+    expect(JSON.stringify(games)).not.toMatch(/playCount|lastPlayed|2025-03-04/);
+  });
+
+  it("reaches signed-in users, plays as an expansion included", async () => {
+    as("user");
+
+    expect((await home())[0]).toMatchObject({
+      id: "base",
+      playCount: 1,
+      lastPlayed: "2025-03-04T12:00:00.000Z",
+      addedAt: expect.any(String),
+    });
+    const games = await list("public");
+    const counts = Object.fromEntries(games.map((g) => [g.id, g.playCount]));
+    expect(counts).toEqual({ open: 1, "shared-exp": 1, "open-exp": 0 });
+  });
+
+  it("sends list pages the slim shape", async () => {
+    for (const games of [await home(), await list("public")]) {
+      expect(JSON.stringify(games)).not.toMatch(/description|availableImages|componentImages/);
+    }
+  });
+});

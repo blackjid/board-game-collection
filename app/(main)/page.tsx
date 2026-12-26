@@ -8,7 +8,8 @@ import { getCurrentUser } from "@/lib/auth";
 import { getServerUIPreferences } from "@/lib/cookies.server";
 import { HomeClient } from "@/components/HomeClient";
 import { getVisibility } from "@/lib/visibility";
-import { toListGame } from "@/lib/game-data";
+import { toListGames } from "@/lib/game-data";
+import { getPlaySummaries } from "@/lib/play-summary";
 
 export const dynamic = "force-dynamic";
 
@@ -17,17 +18,19 @@ export default async function Home() {
   const visibility = await getVisibility(currentUser);
 
   // Fetch data in parallel
-  const [games, counts, settings, lastSync, uiPrefs] = await Promise.all([
+  const [games, counts, settings, lastSync, uiPrefs, plays] = await Promise.all([
     getActiveGames(visibility),
     getGameCount(visibility),
     getCollectionSettings(),
     getLastSyncInfo(),
     getServerUIPreferences(),
+    // Play history is private
+    currentUser ? getPlaySummaries() : null,
   ]);
 
   return (
     <HomeClient
-      games={games.map(toListGame)}
+      games={toListGames(games, plays)}
       totalGames={counts.active}
       collectionName={settings.collectionName}
       bggUsername={currentUser ? settings.bggUsername : null}

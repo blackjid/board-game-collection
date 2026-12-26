@@ -13,7 +13,8 @@ import {
   redactContributors,
 } from "@/lib/visibility";
 import { ShareTokenProvider } from "@/components/ShareTokenProvider";
-import { toListGame } from "@/lib/game-data";
+import { toListGames } from "@/lib/game-data";
+import { getPlaySummaries } from "@/lib/play-summary";
 
 export const dynamic = "force-dynamic";
 
@@ -80,10 +81,11 @@ export default async function ListPage({ params, searchParams }: PageProps) {
   return (
     <ShareTokenProvider token={viewToken}>
       <HomeClient
-        games={redactContributors(
-          collection.games,
-          contributorAccess(collection, currentUser, token)
-        ).map(toListGame)}
+        games={toListGames(
+          redactContributors(collection.games, contributorAccess(collection, currentUser, token)),
+          // Play history is private
+          currentUser ? await getPlaySummaries() : null
+        )}
         totalGames={collection.gameCount}
         collectionName={collection.name}
         bggUsername={null}

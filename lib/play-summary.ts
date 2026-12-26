@@ -1,0 +1,31 @@
+import prisma from "./prisma";
+
+export interface PlaySummary {
+  count: number;
+  lastPlayed: string;
+}
+
+/**
+ * Times each game was played and when last, a play with it as an expansion
+ * included. Private: load it for signed-in viewers only.
+ */
+export async function getPlaySummaries(): Promise<Map<string, PlaySummary>> {
+  const [plays, asExpansion] = await Promise.all([
+    prisma.gamePlay.groupBy({ by: ["gameId"], _count: { _all: true }, _max: { playedAt: true } }),
+    prisma.gamePlayExpansion.findMany({
+      select: { gameId: true, play: { select: { playedAt: true } } },
+    }),
+  ]);
+  const summaries = new Map<string, PlaySummary>();
+  const add = (gameId: string, count: number, playedAt: Date) => {
+    const known = summaries.get(gameId);
+    const last = playedAt.toISOString();
+    summaries.set(gameId, {
+      count: count + (known?.count ?? 0),
+      lastPlayed: known && known.lastPlayed > last ? known.lastPlayed : last,
+    });
+  };
+  plays.forEach((p) => add(p.gameId, p._count._all, p._max.playedAt!));
+  asExpansion.forEach((e) => add(e.gameId, 1, e.play.playedAt));
+  return summaries;
+}

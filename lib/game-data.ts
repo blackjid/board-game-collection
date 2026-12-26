@@ -47,6 +47,8 @@ export interface GameData {
   contributorId?: string | null;
   contributor?: { id: string; displayName: string } | null;
   isInPrimaryCollection?: boolean;
+  /** When it joined the collection being listed (not on automatic lists) */
+  addedAt?: string;
 }
 
 // ============================================================================
@@ -82,9 +84,26 @@ export type GameListData = Pick<
   | "contributorId"
   | "contributor"
   | "isInPrimaryCollection"
+  | "addedAt"
 > & {
+  /** Play data: only present for signed-in viewers */
+  playCount?: number;
+  lastPlayed?: string | null;
   expandsGames: Pick<GameRelationshipRef, "id" | "name" | "inCollection">[];
 };
+
+export function toListGames(
+  games: GameData[],
+  /** Play data by game id; null for viewers who may not see it */
+  plays: Map<string, { count: number; lastPlayed: string }> | null = null
+): GameListData[] {
+  if (!plays) return games.map(toListGame);
+  return games.map((game) => ({
+    ...toListGame(game),
+    playCount: plays.get(game.id)?.count ?? 0,
+    lastPlayed: plays.get(game.id)?.lastPlayed ?? null,
+  }));
+}
 
 export function toListGame(game: GameData): GameListData {
   return {
@@ -115,6 +134,7 @@ export function toListGame(game: GameData): GameListData {
     ...(game.isInPrimaryCollection !== undefined && {
       isInPrimaryCollection: game.isInPrimaryCollection,
     }),
+    ...(game.addedAt !== undefined && { addedAt: game.addedAt }),
   };
 }
 
@@ -143,11 +163,13 @@ export interface GameGroup<G extends GameListData = GameData> {
 /**
  * Groups games by their base game for the grouped view
  * With many-to-many relationships, an expansion may appear under MULTIPLE base games.
+ * `collection` is everything listed, when `games` is a filtered part of it: an
+ * expansion whose base is merely filtered out is not reported as missing it.
  * Returns an array of GameGroups sorted by base game name.
  */
 export function groupGamesByBaseGame<
   G extends GameListData & { requiredGames?: GameRelationshipRef[] },
->(games: G[]): GameGroup<G>[] {
+>(games: G[], collection: G[] = games): GameGroup<G>[] {
   const baseGames: G[] = [];
   const expansions: G[] = [];
 
@@ -159,6 +181,9 @@ export function groupGamesByBaseGame<
       baseGames.push(game);
     }
   }
+
+  const ownedBaseIds = new Set(collection.filter((g) => !g.isExpansion).map((g) => g.id));
+  const loneExpansions: G[] = [];
 
   // Build a map of base game ID -> expansions that work with it
   // Note: we only group expansions under actual BASE GAMES (non-expansions),
@@ -183,6 +208,8 @@ export function groupGamesByBaseGame<
         }
         baseGameExpansionsMap.get(baseGameRef.id)!.push(expansion);
       }
+    } else if (expansion.expandsGames.some((g) => ownedBaseIds.has(g.id))) {
+      loneExpansions.push(expansion);
     } else {
       // No base game in collection - orphaned expansion
       orphanedExpansions.push(expansion);
@@ -193,6 +220,15 @@ export function groupGamesByBaseGame<
   const groups: GameGroup<G>[] = [];
 
   // Add base games with their expansions
+  for (const lone of loneExpansions) {
+    groups.push({
+      baseGame: lone,
+      expansions: [],
+      isOrphanedExpansion: false,
+      missingRequirements: [],
+    });
+  }
+
   for (const baseGame of baseGames) {
     const gameExpansions = baseGameExpansionsMap.get(baseGame.id) || [];
     groups.push({

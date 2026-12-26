@@ -31,23 +31,17 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { cn, normalizeForSearch } from "@/lib/utils";
+import { cn } from "@/lib/utils";
+import { NO_FILTERS, filterGames, sortGames } from "@/lib/list-view";
 
 import { SiteHeader } from "@/components/SiteHeader";
-import { GameTable, SortField, SortDirection } from "@/components/GameTable";
+import { GameTable, type SortField } from "@/components/GameTable";
 import { EditListDialog, DeleteListDialog, DuplicateListDialog, ShareListDialog } from "@/components/ListDialogs";
 import { AddGamesToListDialog } from "@/components/AddGamesToListDialog";
 import { EditContributorDialog } from "@/components/EditContributorDialog";
@@ -69,8 +63,10 @@ import { Onboarding } from "@/components/home/Onboarding";
 import { QueueBanner } from "@/components/home/QueueBanner";
 import { useScrapeQueue } from "@/components/home/scrape-queue";
 import { useStableCallback } from "@/lib/hooks";
+import { FilterSheet, FilterSummary, activeFilters, unknownNote } from "@/components/home/Filters";
+import { SortControl } from "@/components/home/SortControl";
+import { useListView } from "@/components/home/useListView";
 
-type SortOption = "default" | "name" | "year" | "rating";
 type ViewMode = "card" | "list" | "table";
 
 interface CurrentUser {
@@ -152,25 +148,12 @@ export function HomeClient({
   const [columns, setColumns] = useState(initialCardSize);
   const [viewMode, setViewMode] = useState<ViewMode>(initialViewMode);
 
-  // For automatic lists, default to "default" to preserve server-provided order (e.g., play count)
+  // Search, filters, sort and grouping live in the URL
   const isAutomaticList = selectedCollection?.type === "automatic";
-  const [sortBy, setSortBy] = useState<SortOption>("name");
-  const [searchQuery, setSearchQuery] = useState("");
-
-  // Grouped view state - shows expansions nested under base games
-  const [isGroupedView, setIsGroupedView] = useState(false);
-
-  // Set default sort for automatic lists on mount
-  useEffect(() => {
-    if (isAutomaticList) {
-      setSortBy("default");
-    }
-  }, [isAutomaticList]);
+  const canSeePlays = !!currentUser;
+  const viewOptions = { canSeePlays, isAutomatic: isAutomaticList };
+  const { view, update, setQuery } = useListView(viewOptions);
   const [syncing, setSyncing] = useState(false);
-
-  // Table sorting state
-  const [tableSortField, setTableSortField] = useState<SortField>("name");
-  const [tableSortDirection, setTableSortDirection] = useState<SortDirection>("asc");
 
   // Admin list management state
   const [showEditDialog, setShowEditDialog] = useState(false);
@@ -271,91 +254,29 @@ export function HomeClient({
     saveUIPreference("cardSize", columns);
   }, [columns]);
 
-  const filteredAndSortedGames = useMemo(() => {
-    let result = [...games];
+  const { matches, unknown } = useMemo(() => filterGames(games, view), [games, view]);
+  const filteredAndSortedGames = useMemo(
+    () => sortGames(matches, view.sort, view.dir),
+    [matches, view.sort, view.dir]
+  );
+  const filterCount = activeFilters(view).length;
+  const isNarrowed = filterCount > 0 || view.q.trim() !== "";
+  const clearAll = () => update({ ...NO_FILTERS, q: "" });
 
-    // Filter by search query (accent-insensitive)
-    if (searchQuery.trim()) {
-      const query = normalizeForSearch(searchQuery);
-      result = result.filter(game =>
-        normalizeForSearch(game.name).includes(query)
-      );
-    }
-
-    // Sort based on view mode
-    if (viewMode === "table") {
-      return result.sort((a, b) => {
-        const dir = tableSortDirection === "asc" ? 1 : -1;
-        switch (tableSortField) {
-          case "name":
-            return a.name.localeCompare(b.name) * dir;
-          case "year":
-            if (a.yearPublished === null) return 1;
-            if (b.yearPublished === null) return -1;
-            return (a.yearPublished - b.yearPublished) * dir;
-          case "rating":
-            if (a.rating === null) return 1;
-            if (b.rating === null) return -1;
-            return (a.rating - b.rating) * dir;
-          case "players":
-            if (a.maxPlayers === null) return 1;
-            if (b.maxPlayers === null) return -1;
-            return (a.maxPlayers - b.maxPlayers) * dir;
-          case "playtime":
-            if (a.maxPlaytime === null) return 1;
-            if (b.maxPlaytime === null) return -1;
-            return (a.maxPlaytime - b.maxPlaytime) * dir;
-          case "weight":
-            if (a.weight === null) return 1;
-            if (b.weight === null) return -1;
-            return (a.weight - b.weight) * dir;
-          case "rank":
-            if (a.bggRank === null) return 1;
-            if (b.bggRank === null) return -1;
-            return (a.bggRank - b.bggRank) * dir;
-          case "contributor":
-            const aContrib = a.contributor?.displayName || "";
-            const bContrib = b.contributor?.displayName || "";
-            return aContrib.localeCompare(bContrib) * dir;
-          case "inCollection":
-            const aInColl = a.isInPrimaryCollection ? 1 : 0;
-            const bInColl = b.isInPrimaryCollection ? 1 : 0;
-            return (aInColl - bInColl) * dir;
-          default:
-            return 0;
-        }
-      });
-    }
-
-    // Standard sort for card/list views
-    // "default" preserves the original order from the server (important for automatic lists)
-    if (sortBy === "default") {
-      return result;
-    }
-
-    return result.sort((a, b) => {
-      switch (sortBy) {
-        case "name":
-          return a.name.localeCompare(b.name);
-        case "year":
-          if (a.yearPublished === null) return 1;
-          if (b.yearPublished === null) return -1;
-          return b.yearPublished - a.yearPublished;
-        case "rating":
-          if (a.rating === null) return 1;
-          if (b.rating === null) return -1;
-          return b.rating - a.rating;
-        default:
-          return 0;
-      }
-    });
-  }, [games, sortBy, searchQuery, viewMode, tableSortField, tableSortDirection]);
-
-  // Group games by base game for grouped view
+  // Group games by base game for grouped view, in the order of the sort
   const groupedGames = useMemo((): GameGroup<GameListData>[] => {
-    if (!isGroupedView) return [];
-    return groupGamesByBaseGame(filteredAndSortedGames);
-  }, [filteredAndSortedGames, isGroupedView]);
+    if (!view.grouped) return [];
+    const position = new Map(filteredAndSortedGames.map((g, i) => [g.id, i]));
+    return groupGamesByBaseGame(filteredAndSortedGames, games).sort(
+      (a, b) => position.get(a.baseGame.id)! - position.get(b.baseGame.id)!
+    );
+  }, [filteredAndSortedGames, games, view.grouped]);
+
+  // Bulk actions reach only the selected games the filters leave on screen
+  const actionIds = filteredAndSortedGames.filter((g) => selectedGameIds.has(g.id)).map((g) => g.id);
+  // A selected game may have left the list since (removed elsewhere, then refreshed)
+  const hiddenSelected =
+    games.filter((g) => selectedGameIds.has(g.id)).length - actionIds.length;
 
   // ============================================================================
   // Handlers
@@ -382,12 +303,8 @@ export function HomeClient({
   };
 
   const handleTableSort = (field: SortField) => {
-    if (tableSortField === field) {
-      setTableSortDirection(tableSortDirection === "asc" ? "desc" : "asc");
-    } else {
-      setTableSortField(field);
-      setTableSortDirection("asc");
-    }
+    const dir = view.sort === field && view.dir === "asc" ? "desc" : "asc";
+    update({ sort: field, dir });
   };
 
   // Bulk selection handlers
@@ -404,13 +321,14 @@ export function HomeClient({
     });
   }, []);
 
-  const toggleAllGames = useCallback(() => {
-    if (selectedGameIds.size === filteredAndSortedGames.length) {
-      setSelectedGameIds(new Set());
-    } else {
-      setSelectedGameIds(new Set(filteredAndSortedGames.map((g) => g.id)));
-    }
-  }, [filteredAndSortedGames, selectedGameIds.size]);
+  const toggleAllGames = () => {
+    const all = actionIds.length === filteredAndSortedGames.length;
+    setSelectedGameIds((prev) => {
+      const next = new Set(prev);
+      filteredAndSortedGames.forEach((g) => (all ? next.delete(g.id) : next.add(g.id)));
+      return next;
+    });
+  };
 
   const clearSelection = useCallback(() => {
     setSelectedGameIds(new Set());
@@ -424,7 +342,10 @@ export function HomeClient({
     bulkRunningRef.current = true;
     setBulkRunning(true);
     const result = await settleEach(ids, run);
-    setSelectedGameIds(new Set(result.failed));
+    // Hidden games were not touched: they stay selected, as do the failures
+    setSelectedGameIds(
+      (prev) => new Set([...prev].filter((id) => !ids.includes(id) || result.failed.includes(id)))
+    );
     bulkRunningRef.current = false;
     setBulkRunning(false);
     return result;
@@ -432,11 +353,13 @@ export function HomeClient({
 
   // Remove selected games from list
   const handleRemoveSelected = async () => {
-    if (!selectedCollection || selectedGameIds.size === 0) return;
-    const ids = Array.from(selectedGameIds);
+    if (!selectedCollection || actionIds.length === 0) return;
+    const ids = actionIds;
     const confirmed = await confirm({
       title: "Remove from list?",
-      description: `${ids.length} game${ids.length !== 1 ? "s" : ""} will be removed from "${selectedCollection.name}". The games themselves are not deleted.`,
+      description: `${ids.length} game${ids.length !== 1 ? "s" : ""} will be removed from "${selectedCollection.name}". The games themselves are not deleted.${
+        hiddenSelected ? ` Selected games hidden by filters (${hiddenSelected}) stay.` : ""
+      }`,
       confirmLabel: "Remove",
       destructive: true,
     });
@@ -480,8 +403,8 @@ export function HomeClient({
 
   // Update contributors for multiple selected games
   const handleBulkUpdateContributor = async (contributor: Contributor | null) => {
-    if (!selectedCollection || selectedGameIds.size === 0) return;
-    const ids = Array.from(selectedGameIds);
+    if (!selectedCollection || actionIds.length === 0) return;
+    const ids = actionIds;
     const { failed, error } = await runBulk(ids, (gameId) =>
       listGamesRequest("PATCH", { gameId, contributorId: contributor?.id ?? null })
     );
@@ -530,7 +453,7 @@ export function HomeClient({
   };
 
   const handleBulkScrape = async () => {
-    const ids = Array.from(selectedGameIds);
+    const ids = actionIds;
     const { failed, error } = await runBulk(ids, scrape);
     if (failed.length) toastError(error, `${failed.length} of ${ids.length} failed`);
     await fetchQueueStatus();
@@ -592,7 +515,7 @@ export function HomeClient({
   };
 
   // Selection state derived values
-  const allSelected = selectedGameIds.size === filteredAndSortedGames.length && filteredAndSortedGames.length > 0;
+  const allSelected = actionIds.length === filteredAndSortedGames.length && actionIds.length > 0;
   const someSelected = selectedGameIds.size > 0;
 
   // Header actions
@@ -719,15 +642,15 @@ export function HomeClient({
                 <Input
                   type="text"
                   placeholder="Search games..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
+                  value={view.q}
+                  onChange={(e) => setQuery(e.target.value)}
                   className="pl-10 pr-10"
                 />
-                {searchQuery && (
+                {view.q && (
                   <Button
                     variant="ghost"
                     size="icon"
-                    onClick={() => setSearchQuery("")}
+                    onClick={() => update({ q: "" })}
                     className="absolute right-1 top-1/2 -translate-y-1/2 size-7"
                   >
                     <X className="size-4" />
@@ -745,7 +668,9 @@ export function HomeClient({
         <h1 className="text-base font-bold text-stone-800">
           {displayTitle} {!selectedCollection && <span className="font-normal italic">Collection</span>}
         </h1>
-        <p className="text-stone-500 text-[10px]">{displayGameCount} games</p>
+        <p className="text-stone-500 text-[10px]">
+          {isNarrowed ? `${filteredAndSortedGames.length} of ${games.length}` : displayGameCount} games
+        </p>
       </div>
 
       {/* View Controls Bar - Compact strip */}
@@ -753,7 +678,7 @@ export function HomeClient({
         <div className="bg-muted/30 border-b border-border py-2.5 px-4 sm:px-6 print:hidden">
           <div className="max-w-7xl mx-auto lg:mx-0 lg:max-w-none flex items-center justify-between">
             {/* Left: Selection controls and View toggle */}
-            <div className="flex items-center gap-3 sm:gap-4">
+            <div className="flex flex-wrap items-center gap-3 sm:gap-4">
               {/* Select All checkbox for admin */}
               {isAdmin && (
                 <div className="flex items-center gap-2">
@@ -773,10 +698,18 @@ export function HomeClient({
               {isAdmin && someSelected && (
                 <>
                   <div className="h-4 w-px bg-border" />
+                  {hiddenSelected > 0 && (
+                    <span className="text-xs text-amber-600 dark:text-amber-500">
+                      {actionIds.length > 0
+                        ? `${hiddenSelected} more selected but hidden by filters: not affected`
+                        : `${hiddenSelected} selected, hidden by filters`}
+                    </span>
+                  )}
+                  {actionIds.length > 0 && (
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <Button variant="outline" size="sm" className="gap-2" disabled={bulkRunning}>
-                        Actions ({selectedGameIds.size})
+                        Actions ({actionIds.length})
                         <ChevronDown className="size-4" />
                       </Button>
                     </DropdownMenuTrigger>
@@ -786,7 +719,7 @@ export function HomeClient({
                         Scrape Selected
                       </DropdownMenuItem>
                       {hasManualLists && (
-                        <DropdownMenuItem onClick={() => openAddToListDialog(Array.from(selectedGameIds))}>
+                        <DropdownMenuItem onClick={() => openAddToListDialog(actionIds)}>
                           <FolderPlus className="size-4" />
                           Add to List
                         </DropdownMenuItem>
@@ -814,6 +747,7 @@ export function HomeClient({
                       )}
                     </DropdownMenuContent>
                   </DropdownMenu>
+                  )}
                   <Button
                     variant="ghost"
                     size="sm"
@@ -862,35 +796,28 @@ export function HomeClient({
               {/* Grouped view toggle - only for card/list views */}
               {viewMode !== "table" && (
                 <Button
-                  variant={isGroupedView ? "default" : "ghost"}
+                  variant={view.grouped ? "default" : "ghost"}
                   size="sm"
-                  onClick={() => setIsGroupedView(!isGroupedView)}
-                  title={isGroupedView ? "Show flat list" : "Group by base game"}
+                  onClick={() => update({ grouped: !view.grouped })}
+                  title={view.grouped ? "Show flat list" : "Group by base game"}
                   className="gap-1.5"
                 >
                   <Layers className="size-4" />
                   <span className="hidden sm:inline text-xs">
-                    {isGroupedView ? "Grouped" : "Group"}
+                    {view.grouped ? "Grouped" : "Group"}
                   </span>
                 </Button>
               )}
 
-              {/* Sort Dropdown - only for card/list views, hidden for automatic lists */}
-              {viewMode !== "table" && !isAutomaticList && (
-                <div className="flex items-center gap-1.5">
-                  <span className="text-muted-foreground text-xs hidden sm:inline">Sort:</span>
-                  <Select value={sortBy} onValueChange={(value) => setSortBy(value as SortOption)}>
-                    <SelectTrigger size="sm" className="w-24">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="name">Name</SelectItem>
-                      <SelectItem value="year">Year</SelectItem>
-                      <SelectItem value="rating">Rating</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              )}
+              <SortControl view={view} options={viewOptions} onChange={update} />
+
+              <FilterSheet
+                games={games}
+                filters={view}
+                matches={filteredAndSortedGames.length}
+                canSeePlays={canSeePlays}
+                onChange={update}
+              />
             </div>
 
             {/* Right: Size slider (card view only, desktop only) */}
@@ -911,6 +838,17 @@ export function HomeClient({
             )}
           </div>
         </div>
+      )}
+
+      {games.length > 0 && isNarrowed && (
+        <FilterSummary
+          filters={view}
+          matches={filteredAndSortedGames.length}
+          total={games.length}
+          unknown={unknown}
+          onChange={update}
+          onClearAll={clearAll}
+        />
       )}
 
       {/* Games Grid/List/Table */}
@@ -936,21 +874,24 @@ export function HomeClient({
             )}
           </div>
         ) : filteredAndSortedGames.length === 0 ? (
-          // No search results
+          // Nothing matches the search and filters
           <div className="text-center py-16">
             <div className="text-5xl mb-4">🔍</div>
             <h2 className="text-xl font-bold text-foreground mb-2">No games found</h2>
             <p className="text-muted-foreground mb-4">
-              No games match &quot;{searchQuery}&quot;
+              {filterCount === 0
+                ? `No games match "${view.q}"`
+                : "No games match these filters. Try removing one."}
+              {unknown > 0 && <span className="block text-sm">{unknownNote(unknown)}</span>}
             </p>
-            <Button variant="link" onClick={() => setSearchQuery("")} className="text-primary">
-              Clear search
+            <Button variant="link" onClick={clearAll} className="text-primary">
+              {filterCount === 0 ? "Clear search" : "Clear filters"}
             </Button>
           </div>
         ) : viewMode === "card" ? (
           <CardGrid
             games={filteredAndSortedGames}
-            groups={isGroupedView ? groupedGames : null}
+            groups={view.grouped ? groupedGames : null}
             columns={columns}
             isAdmin={isAdmin}
             selectedIds={selectedGameIds}
@@ -959,7 +900,7 @@ export function HomeClient({
         ) : viewMode === "list" ? (
           <RowList
             games={filteredAndSortedGames}
-            groups={isGroupedView ? groupedGames : null}
+            groups={view.grouped ? groupedGames : null}
             rowProps={rowProps}
             selectedIds={selectedGameIds}
             scrapingIds={scrapingIds}
@@ -973,8 +914,8 @@ export function HomeClient({
               isAdmin={isAdmin}
               selectedIds={selectedGameIds}
               onSelectGame={toggleGameSelection}
-              sortField={tableSortField}
-              sortDirection={tableSortDirection}
+              sortField={view.sort as SortField}
+              sortDirection={view.dir}
               onSort={handleTableSort}
               onToggleVisibility={handleShowInCollection}
               onScrape={handleScrape}
@@ -1131,7 +1072,7 @@ export function HomeClient({
         <BulkEditContributorDialog
           open={showBulkContributorDialog}
           onOpenChange={setShowBulkContributorDialog}
-          gameCount={selectedGameIds.size}
+          gameCount={actionIds.length}
           onSave={handleBulkUpdateContributor}
         />
       )}

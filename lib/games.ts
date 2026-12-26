@@ -209,6 +209,7 @@ export async function getActiveGames(
       const gameData = transformGame(cg.game);
       if (gameData) {
         gameData.collections = [];
+        gameData.addedAt = cg.addedAt?.toISOString();
         gameMap.set(gameId, gameData);
       }
     }
@@ -1035,6 +1036,7 @@ export async function getCollectionBySlug(
       const game = transformGame(cg.game);
       if (!game) return null;
       
+      game.addedAt = cg.addedAt?.toISOString();
       game.contributorId = cg.contributorId;
       game.contributor = cg.contributor
         ? { id: cg.contributor.id, displayName: cg.contributor.displayName }
