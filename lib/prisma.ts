@@ -1,5 +1,5 @@
 import { PrismaClient } from "@prisma/client";
-import { PrismaLibSql } from "@prisma/adapter-libsql";
+import { SafePrismaLibSql } from "./libsql-adapter";
 import path from "path";
 
 // Get database URL from environment variables
@@ -16,7 +16,7 @@ const getDatabaseUrl = () => {
 };
 
 // Create libSQL adapter
-const adapter = new PrismaLibSql({
+const adapter = new SafePrismaLibSql({
   url: getDatabaseUrl(),
 });
 
