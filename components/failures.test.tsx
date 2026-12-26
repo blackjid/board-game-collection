@@ -25,7 +25,10 @@ import { failure, response, stubBrowser, stubFetch } from "@/test/http";
 import { ApiError } from "@/lib/api-client";
 
 const router = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
-vi.mock("next/navigation", () => ({ useRouter: () => router }));
+vi.mock("next/navigation", async () => ({
+  useRouter: () => router,
+  useSearchParams: (await import("@/test/search-params")).useSearchParams,
+}));
 vi.mock("sonner", () => ({
   toast: Object.assign(vi.fn(), {
     error: vi.fn(),
@@ -328,6 +331,7 @@ describe("HomeClient", () => {
     stubFetch({
       "GET /api/scrape-status": response({ recentJobs: [] }),
       "PATCH /api/games/Azul/preferences": failure("Read only"),
+      "GET /api/games/Azul": response({ game: { availableImages: [] } }),
     });
     renderList();
 

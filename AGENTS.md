@@ -179,6 +179,13 @@ export function HomeClient({ games }: { games: GameData[] }) {
 }
 ```
 
+### Client Bundle and List Data
+
+- Client components never import a value from `lib/games.ts` (it reaches Prisma). Pure helpers and types live in `lib/game-data.ts`; `lib/client-bundle.test.ts` enforces this.
+- Home and list pages send `GameListData` (`toListGames()`): no descriptions or image arrays. Play data is added for signed-in viewers only.
+- Their search, filters, sort and grouping live in the URL (`lib/list-view.ts`, `useListView`), written with `history.replaceState`: no server round trip. Anything pending must be written before a navigation starts.
+- On these pages a play with a game as an expansion counts as a play of that expansion (`lib/play-summary.ts`).
+
 ### Syncing Local State with Server Data (useSyncedState)
 
 When client components need to:

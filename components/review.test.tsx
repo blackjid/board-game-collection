@@ -15,7 +15,10 @@ import { SidebarProvider } from "@/components/ui/sidebar";
 import { gameData } from "@/test/factories";
 import { failure, response, stubBrowser, stubFetch } from "@/test/http";
 const router = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
-vi.mock("next/navigation", () => ({ useRouter: () => router }));
+vi.mock("next/navigation", async () => ({
+  useRouter: () => router,
+  useSearchParams: (await import("@/test/search-params")).useSearchParams,
+}));
 vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn(), loading: vi.fn(), dismiss: vi.fn() }) }));
 beforeEach(() => { vi.clearAllMocks(); stubBrowser(); });
 afterEach(() => vi.unstubAllGlobals());

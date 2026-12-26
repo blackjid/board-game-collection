@@ -1,10 +1,12 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, within, waitFor } from "@testing-library/react";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { render, screen, fireEvent, within, waitFor, act } from "@testing-library/react";
 import { HomeClient } from "./HomeClient";
 import { ShareTokenProvider } from "./ShareTokenProvider";
 import type { GameData } from "@/lib/games";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { gameData } from "@/test/factories";
+import { toListGame } from "@/lib/game-data";
+import { visit } from "@/test/search-params";
 
 // Mock next/link
 vi.mock("next/link", () => ({
@@ -14,7 +16,8 @@ vi.mock("next/link", () => ({
 }));
 
 // Mock next/navigation
-vi.mock("next/navigation", () => ({
+vi.mock("next/navigation", async () => ({
+  useSearchParams: (await import("@/test/search-params")).useSearchParams,
   useRouter: () => ({
     refresh: vi.fn(),
     push: vi.fn(),
@@ -46,6 +49,9 @@ Object.defineProperty(window, "matchMedia", {
     dispatchEvent: vi.fn(),
   })),
 });
+
+// The view lives in the URL: start every test from a clean one
+beforeEach(() => visit("/"));
 
 // Helper to render with SidebarProvider
 function renderWithSidebar(ui: React.ReactElement) {
@@ -267,7 +273,7 @@ describe("HomeClient", () => {
       renderWithSidebar(<HomeClient {...defaultProps} />);
 
       // shadcn Select uses Radix UI - click to open, then click option
-      const sortTrigger = screen.getByRole("combobox");
+      const sortTrigger = screen.getByRole("combobox", { name: "Sort by" });
       fireEvent.click(sortTrigger);
 
       // Wait for dropdown to open and find the option
@@ -282,7 +288,7 @@ describe("HomeClient", () => {
       renderWithSidebar(<HomeClient {...defaultProps} />);
 
       // shadcn Select uses Radix UI - click to open, then click option
-      const sortTrigger = screen.getByRole("combobox");
+      const sortTrigger = screen.getByRole("combobox", { name: "Sort by" });
       fireEvent.click(sortTrigger);
 
       // Wait for dropdown to open and find the option
@@ -540,5 +546,282 @@ describe("HomeClient shared view", () => {
       "href",
       "/pick/lists/party?token=tok"
     );
+  });
+});
+
+describe("HomeClient image editor", () => {
+  it("fetches the images the list does not carry", async () => {
+    mockFetch.mockImplementation(async (url: string) => ({
+      ok: true,
+      json: async () =>
+        url === "/api/games/1"
+          ? { game: { availableImages: ["https://cf.geekdo-images.com/alt.jpg"] } }
+          : { recentJobs: [] },
+    }));
+    renderWithSidebar(
+      <HomeClient
+        games={[toListGame(gameData({ id: "1", name: "Azul", lastScraped: "2024-01-01" }))]}
+        totalGames={1}
+        collectionName="Owner"
+        bggUsername={null}
+        lastSyncedAt={null}
+        currentUser={{ id: "u", name: "A", email: "a@b.c", role: "admin" }}
+        selectedCollection={null}
+        initialViewMode="list"
+      />
+    );
+
+    fireEvent.keyDown(screen.getByRole("button", { name: "Open menu" }), { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Edit Images" }));
+
+    const dialog = await screen.findByRole("dialog");
+    await waitFor(() => expect(dialog.querySelectorAll("img")).toHaveLength(1));
+  });
+});
+
+describe("HomeClient filters", () => {
+  const games = [
+    toListGame(gameData({ id: "1", name: "Azul", minPlayers: 2, maxPlayers: 4, designers: ["Kiesling"] })),
+    toListGame(gameData({ id: "2", name: "Codenames", minPlayers: 4, maxPlayers: 8 })),
+    toListGame(gameData({ id: "3", name: "Mystery" })),
+  ];
+  const view = (role: string | null) => (
+    <HomeClient
+      games={games}
+      totalGames={3}
+      collectionName="Owner"
+      bggUsername={null}
+      lastSyncedAt={null}
+      currentUser={role ? { id: "u", name: "A", email: "a@b.c", role } : null}
+      selectedCollection={null}
+    />
+  );
+  const shown = () => screen.queryAllByRole("heading", { level: 3 }).map((h) => h.textContent);
+  const openFilters = () => fireEvent.click(screen.getByRole("button", { name: /^Filters/ }));
+  const choose = (label: string, value: string) =>
+    fireEvent.change(screen.getByLabelText(label), { target: { value } });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockFetch.mockResolvedValue({ ok: true, json: async () => ({ recentJobs: [] }) });
+  });
+
+  it("starts from the URL, shows what is active and clears it", () => {
+    visit("/?players=2");
+    renderWithSidebar(view(null));
+
+    expect(shown()).toEqual(["Azul"]);
+    expect(screen.getByRole("status")).toHaveTextContent("1 of 3 games");
+    expect(screen.getByText(/1 more left out: no data/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Remove filter Players: 2" }));
+    expect(shown()).toEqual(["Azul", "Codenames", "Mystery"]);
+    expect(window.location.search).toBe("");
+  });
+
+  it("writes filters to the URL, keeping the share token, without a request", () => {
+    visit("/?token=tok");
+    renderWithSidebar(view(null));
+
+    openFilters();
+    choose("Designer", "Kiesling");
+
+    expect(window.location.search).toBe("?token=tok&designer=Kiesling");
+    expect(mockFetch).not.toHaveBeenCalled();
+  });
+
+  it("searches at once and puts it in the URL after a pause", async () => {
+    renderWithSidebar(view(null));
+
+    fireEvent.change(screen.getByPlaceholderText("Search games..."), { target: { value: "code" } });
+
+    expect(shown()).toEqual(["Codenames"]);
+    expect(window.location.search).toBe("");
+    await waitFor(() => expect(window.location.search).toBe("?q=code"));
+  });
+
+  it("offers a way out when nothing matches", () => {
+    visit("/?players=1");
+    renderWithSidebar(view(null));
+
+    expect(screen.getByText("No games found")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    expect(shown()).toHaveLength(3);
+  });
+
+  it.each([
+    [null, 0],
+    ["user", 1],
+  ])("offers the never-played filter to %s", (role, count) => {
+    visit("/?played=never");
+    renderWithSidebar(view(role));
+
+    openFilters();
+    expect(screen.queryAllByLabelText("Never played")).toHaveLength(count);
+  });
+
+  it("leaves selected games hidden by a filter alone, and says so", async () => {
+    renderWithSidebar(view("admin"));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select all games" }));
+    expect(screen.getByRole("button", { name: /Actions \(3\)/ })).toBeInTheDocument();
+
+    fireEvent.change(screen.getByPlaceholderText("Search games..."), { target: { value: "azul" } });
+
+    expect(screen.getByRole("button", { name: /Actions \(1\)/ })).toBeInTheDocument();
+    expect(screen.getByText(/2 more selected but hidden by filters/)).toBeInTheDocument();
+
+    fireEvent.keyDown(screen.getByRole("button", { name: /Actions/ }), { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Scrape Selected" }));
+    await waitFor(() =>
+      expect(screen.getByText("2 selected, hidden by filters")).toBeInTheDocument()
+    );
+    expect(mockFetch.mock.calls.filter(([url]) => String(url).endsWith("/scrape"))).toEqual([
+      ["/api/games/1/scrape", expect.anything()],
+    ]);
+  });
+});
+
+describe("HomeClient search and navigation", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("writes a pending search on a click, before the navigation, and only once", () => {
+    vi.useFakeTimers();
+    const replace = vi.spyOn(window.history, "replaceState");
+    renderWithSidebar(
+      <HomeClient
+        games={[toListGame(gameData({ id: "1", name: "Azul" }))]}
+        totalGames={1}
+        collectionName="Owner"
+        bggUsername={null}
+        lastSyncedAt={null}
+        currentUser={null}
+        selectedCollection={null}
+      />
+    );
+    fireEvent.change(screen.getByPlaceholderText("Search games..."), { target: { value: "az" } });
+    const link = screen.getByRole("link", { name: /Azul/ });
+    // What the link's own handler, run after the capture phase, finds in the URL
+    let seen = "";
+    link.addEventListener("click", () => (seen = window.location.search));
+
+    // Enter on a focused link reaches the page as this same click
+    fireEvent.click(link);
+
+    expect(seen).toBe("?q=az");
+    act(() => vi.advanceTimersByTime(1000));
+    expect(replace).toHaveBeenCalledTimes(1);
+    replace.mockRestore();
+  });
+});
+
+describe("HomeClient bulk actions under a filter", () => {
+  const games = ["Azul", "Brass", "Cascadia"].map((name, i) =>
+    toListGame(gameData({ id: name, name, minPlayers: 2, maxPlayers: i === 2 ? 6 : 4 }))
+  );
+  const view = (listed = games) => (
+    <SidebarProvider defaultOpen={false}>
+      <HomeClient
+        games={listed}
+        totalGames={listed.length}
+        collectionName="Owner"
+        bggUsername={null}
+        lastSyncedAt={null}
+        currentUser={{ id: "u", name: "A", email: "a@b.c", role: "admin" }}
+        selectedCollection={{
+          id: "l1",
+          name: "Party",
+          slug: "party",
+          description: null,
+          type: "manual",
+          isPrimary: false,
+          bggUsername: null,
+          gameCount: listed.length,
+        }}
+      />
+    </SidebarProvider>
+  );
+
+  /** Select all three, then filter down to Azul and Brass (not for 5 players) */
+  const selectAllThenFilter = () => {
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select all games" }));
+    fireEvent.change(screen.getByPlaceholderText("Search games..."), { target: { value: "a" } });
+    fireEvent.change(screen.getByPlaceholderText("Search games..."), { target: { value: "az" } });
+  };
+  const action = async (name: string) => {
+    fireEvent.keyDown(screen.getByRole("button", { name: /Actions \(1\)/ }), { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name }));
+  };
+  const sent = (method: string) =>
+    mockFetch.mock.calls
+      .filter(([, init]) => init?.method === method)
+      .map(([url, init]) => [url, JSON.parse(String(init.body))]);
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockFetch.mockImplementation(async (url: string) => ({
+      ok: true,
+      json: async () =>
+        url === "/api/collections"
+          ? { collections: [{ id: "l2", name: "Other", type: "manual", gameCount: 0 }] }
+          : { recentJobs: [], players: [{ id: "p1", displayName: "Zoe" }] },
+    }));
+  });
+
+  it("removes only what is on screen, and says how many", async () => {
+    render(view());
+    selectAllThenFilter();
+
+    await action("Remove from List");
+    const dialog = screen.getByRole("alertdialog");
+    expect(dialog).toHaveTextContent('1 game will be removed from "Party"');
+    expect(dialog).toHaveTextContent("Selected games hidden by filters (2) stay.");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Remove" }));
+
+    await waitFor(() =>
+      expect(screen.getByText("2 selected, hidden by filters")).toBeInTheDocument()
+    );
+    expect(sent("DELETE")).toEqual([["/api/collections/l1/games", { gameId: "Azul" }]]);
+  });
+
+  it("changes the contributor of what is on screen only", async () => {
+    render(view());
+    selectAllThenFilter();
+
+    await action("Change Contributor");
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog).toHaveTextContent("for 1 selected game.");
+    fireEvent.click(within(dialog).getByRole("button", { name: /save|update|apply/i }));
+
+    await waitFor(() => expect(sent("PATCH")).toHaveLength(1));
+    expect(sent("PATCH")[0]).toEqual([
+      "/api/collections/l1/games",
+      expect.objectContaining({ gameId: "Azul" }),
+    ]);
+  });
+
+  it("adds to another list what is on screen only", async () => {
+    render(view());
+    selectAllThenFilter();
+
+    await action("Add to List");
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).toHaveTextContent("Add 1 game to a list");
+    fireEvent.click(within(dialog).getByRole("button", { name: /Other/ }));
+
+    await waitFor(() => expect(sent("POST")).toHaveLength(1));
+    expect(sent("POST")[0]).toEqual([
+      "/api/collections/l2/games",
+      expect.objectContaining({ gameId: "Azul" }),
+    ]);
+  });
+
+  it("does not count games that have left the list as hidden", () => {
+    const { rerender } = render(view());
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select all games" }));
+
+    rerender(view(games.slice(0, 2)));
+
+    expect(screen.getByRole("button", { name: /Actions \(2\)/ })).toBeInTheDocument();
+    expect(screen.queryByText(/hidden by filters/)).not.toBeInTheDocument();
   });
 });

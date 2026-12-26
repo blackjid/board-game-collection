@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useMemo, useCallback, useEffect, useRef } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -12,40 +11,19 @@ import {
   LayoutGrid,
   List,
   Table2,
-  Settings as SettingsIcon,
   LogIn,
-  Printer,
-  ExternalLink,
   Plus,
   MoreVertical,
   Pencil,
   Trash2,
-  Loader2,
   FolderPlus,
-  ChevronDown,
-  Clock,
-  CheckCircle,
-  XCircle,
-  Square,
   Share2,
   Layers,
-  Puzzle,
-  AlertTriangle,
-  User,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Badge } from "@/components/ui/badge";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -53,39 +31,37 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { cn, normalizeForSearch } from "@/lib/utils";
+import { cn } from "@/lib/utils";
+import { NO_FILTERS, filterGames, sortGames } from "@/lib/list-view";
 
 import { SiteHeader } from "@/components/SiteHeader";
-import { GameCard } from "@/components/GameCard";
-import { GameRowItem } from "@/components/GameRowItem";
-import { GameTable, SortField, SortDirection } from "@/components/GameTable";
-import { EditListDialog, DeleteListDialog, DuplicateListDialog, ShareListDialog } from "@/components/ListDialogs";
-import { AddGamesToListDialog } from "@/components/AddGamesToListDialog";
+import { GameTable, type SortField } from "@/components/GameTable";
 import { EditContributorDialog } from "@/components/EditContributorDialog";
 import { BulkEditContributorDialog } from "@/components/BulkEditContributorDialog";
 import type { Contributor } from "@/components/ContributorSelector";
-import type { GameData, GameGroup } from "@/lib/games";
-import type { QueueStatus } from "@/lib/scrape-queue";
-import { groupGamesByBaseGame } from "@/lib/games";
+import { groupGamesByBaseGame, type GameGroup, type GameListData } from "@/lib/game-data";
 import { saveUIPreference } from "@/lib/cookies";
 import { useShareToken } from "@/components/ShareTokenProvider";
 import { withShareToken } from "@/lib/share";
 import { toast } from "sonner";
-import { ErrorNote } from "@/components/ErrorNote";
 import { useConfirm } from "@/components/useConfirm";
 import { ApiError, apiFetch, explainBggError, settleEach } from "@/lib/api-client";
 import { toastError } from "@/lib/toast-error";
 import { addToCollection, removeFromCollection } from "@/lib/collection-requests";
+import { AddToListDialog } from "@/components/home/AddToListDialog";
+import { HomeFooter } from "@/components/home/HomeFooter";
+import { ListManagementDialogs, type ListDialog } from "@/components/home/ListManagementDialogs";
+import { SelectionBar } from "@/components/home/SelectionBar";
+import { CardGrid, RowList, type SharedRowProps } from "@/components/home/GameViews";
+import { ImageEditorDialog } from "@/components/home/ImageEditorDialog";
+import { Onboarding } from "@/components/home/Onboarding";
+import { QueueBanner } from "@/components/home/QueueBanner";
+import { useScrapeQueue } from "@/components/home/scrape-queue";
+import { useStableCallback } from "@/lib/hooks";
+import { FilterSheet, FilterSummary, activeFilters, unknownNote } from "@/components/home/Filters";
+import { SortControl } from "@/components/home/SortControl";
+import { useListView } from "@/components/home/useListView";
 
-type SortOption = "default" | "name" | "year" | "rating";
 type ViewMode = "card" | "list" | "table";
 
 interface CurrentUser {
@@ -116,7 +92,7 @@ interface CollectionSummary {
 }
 
 interface HomeClientProps {
-  games: GameData[];
+  games: GameListData[];
   totalGames: number;
   collectionName: string | null;
   bggUsername: string | null;
@@ -146,115 +122,6 @@ function formatRelativeTime(dateString: string | null): string {
 }
 
 // ============================================================================
-// Image Editor Dialog
-// ============================================================================
-
-interface ImageEditorProps {
-  game: GameData;
-  onClose: () => void;
-  onSave: () => void;
-}
-
-function ImageEditor({ game, onClose, onSave }: ImageEditorProps) {
-  const [selectedThumbnail, setSelectedThumbnail] = useState<string | null>(
-    game.selectedThumbnail
-  );
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<unknown>(null);
-
-  // Cover images for thumbnail selection (from versions=1 / official box art)
-  const coverImages = [
-    ...(game.image ? [game.image] : []),
-    ...game.availableImages,
-  ].filter((img, index, self) => self.indexOf(img) === index);
-
-  const handleThumbnailSelect = (url: string) => {
-    setSelectedThumbnail(url === selectedThumbnail ? null : url);
-  };
-
-  const handleSave = async () => {
-    setSaving(true);
-    setError(null);
-    try {
-      await apiFetch(`/api/games/${game.id}/preferences`, {
-        method: "PATCH",
-        body: { selectedThumbnail },
-      });
-      onSave();
-      onClose();
-    } catch (error) {
-      setError(error);
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <Dialog open onOpenChange={onClose}>
-      <DialogContent className="max-w-5xl max-h-[90vh] overflow-hidden flex flex-col">
-        <DialogHeader>
-          <DialogTitle>{game.name}</DialogTitle>
-          <DialogDescription>
-            Select thumbnail and component images
-          </DialogDescription>
-        </DialogHeader>
-
-        <div className="flex-1 overflow-y-auto space-y-6 py-4">
-          {coverImages.length === 0 ? (
-            <div className="text-center py-12 text-muted-foreground">
-              <p>No images available. Scrape this game first to fetch images.</p>
-            </div>
-          ) : (
-            <div>
-              <h3 className="text-base font-semibold text-foreground mb-3">
-                Cover Images
-                <span className="text-muted-foreground font-normal ml-2 text-sm">
-                  (Select as thumbnail)
-                </span>
-              </h3>
-              <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-3">
-                {coverImages.map((img, i) => (
-                  <button
-                    key={i}
-                    onClick={() => handleThumbnailSelect(img)}
-                    className={cn(
-                      "aspect-square rounded-lg overflow-hidden border-2 transition-all relative",
-                      selectedThumbnail === img
-                        ? "border-primary ring-2 ring-primary/50"
-                        : img === game.image && !selectedThumbnail
-                        ? "border-blue-500/50"
-                        : "border-border hover:border-muted-foreground"
-                    )}
-                  >
-                    <Image src={img} alt="" fill sizes="100px" className="object-cover" />
-                    {selectedThumbnail === img && (
-                      <div className="absolute inset-0 bg-primary/20 flex items-center justify-center">
-                        <Badge>THUMB</Badge>
-                      </div>
-                    )}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-
-        <ErrorNote error={error} fallback="Failed to save thumbnail" />
-
-        <DialogFooter>
-          <Button variant="ghost" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button onClick={handleSave} disabled={saving}>
-            {saving ? "Saving..." : "Save"}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-// ============================================================================
 // Main Component
 // ============================================================================
 
@@ -276,33 +143,16 @@ export function HomeClient({
   const [columns, setColumns] = useState(initialCardSize);
   const [viewMode, setViewMode] = useState<ViewMode>(initialViewMode);
 
-  // For automatic lists, default to "default" to preserve server-provided order (e.g., play count)
+  // Search, filters, sort and grouping live in the URL
   const isAutomaticList = selectedCollection?.type === "automatic";
-  const [sortBy, setSortBy] = useState<SortOption>("name");
-  const [searchQuery, setSearchQuery] = useState("");
-
-  // Grouped view state - shows expansions nested under base games
-  const [isGroupedView, setIsGroupedView] = useState(false);
-
-  // Set default sort for automatic lists on mount
-  useEffect(() => {
-    if (isAutomaticList) {
-      setSortBy("default");
-    }
-  }, [isAutomaticList]);
+  const canSeePlays = !!currentUser;
+  const viewOptions = { canSeePlays, isAutomatic: isAutomaticList };
+  const { view, update, setQuery } = useListView(viewOptions);
   const [syncing, setSyncing] = useState(false);
 
-  // Table sorting state
-  const [tableSortField, setTableSortField] = useState<SortField>("name");
-  const [tableSortDirection, setTableSortDirection] = useState<SortDirection>("asc");
-
   // Admin list management state
-  const [showEditDialog, setShowEditDialog] = useState(false);
-  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
-  const [showDuplicateDialog, setShowDuplicateDialog] = useState(false);
-  const [showShareDialog, setShowShareDialog] = useState(false);
-  const [showAddGamesDialog, setShowAddGamesDialog] = useState(false);
-  const [gameForContributorEdit, setGameForContributorEdit] = useState<GameData | null>(null);
+  const [listDialog, setListDialog] = useState<ListDialog | null>(null);
+  const [gameForContributorEdit, setGameForContributorEdit] = useState<GameListData | null>(null);
   const [showBulkContributorDialog, setShowBulkContributorDialog] = useState(false);
 
   // Bulk selection state
@@ -315,8 +165,7 @@ export function HomeClient({
 
   // Admin game management state
   const [scrapingIds, setScrapingIds] = useState<Set<string>>(new Set());
-  const [queueStatus, setQueueStatus] = useState<QueueStatus | null>(null);
-  const [selectedGameForImages, setSelectedGameForImages] = useState<GameData | null>(null);
+  const [selectedGameForImages, setSelectedGameForImages] = useState<GameListData | null>(null);
 
   // Collections for "Add to List" feature
   const [collections, setCollections] = useState<CollectionSummary[]>([]);
@@ -328,6 +177,10 @@ export function HomeClient({
   const [confirm, confirmDialog] = useConfirm();
 
   const isAdmin = currentUser?.role === "admin";
+  const queue = useScrapeQueue(isAdmin);
+  const fetchQueueStatus = queue.refresh;
+  const queuedIds = useMemo(() => new Set(queue.queued.split(",")), [queue.queued]);
+  const pendingIds = useMemo(() => new Set(queue.pending.split(",")), [queue.pending]);
   const isViewingList = selectedCollection && !selectedCollection.isPrimary && selectedCollection.type === "manual";
 
   // Manual collections only (for add to list)
@@ -368,16 +221,6 @@ export function HomeClient({
     ? [{ label: selectedCollection.name }]
     : [{ label: `${displayTitle} Collection` }];
 
-  // Queued game IDs
-  const queuedIds = useMemo(() => {
-    if (!queueStatus) return new Set<string>();
-    return new Set(
-      queueStatus.recentJobs
-        .filter((j) => j.status === "pending" || j.status === "processing")
-        .map((j) => j.gameId)
-    );
-  }, [queueStatus]);
-
   // Fetch collections for "Add to List" feature
   const fetchCollections = useCallback(async () => {
     try {
@@ -393,38 +236,6 @@ export function HomeClient({
     if (isAdmin) void (async () => fetchCollections())();
   }, [isAdmin, fetchCollections]);
 
-  // Fetch queue status. A failed poll keeps the last status: the actions
-  // that start or stop the queue report their own errors.
-  const fetchQueueStatus = useCallback(async () => {
-    try {
-      setQueueStatus(await apiFetch<QueueStatus>("/api/scrape-status"));
-    } catch (error) {
-      console.error("Failed to fetch queue status:", error);
-    }
-  }, []);
-
-  // Show scraped details once the queue drains, without a reload
-  const queueBusy = !!queueStatus && (queueStatus.isProcessing || queueStatus.pendingCount > 0);
-  const wasQueueBusy = useRef(false);
-  useEffect(() => {
-    if (wasQueueBusy.current && !queueBusy) router.refresh();
-    wasQueueBusy.current = queueBusy;
-  }, [queueBusy, router]);
-
-  // Poll queue status while processing
-  useEffect(() => {
-    if (!isAdmin) return;
-
-    fetchQueueStatus();
-
-    if (!queueStatus?.isProcessing && queueStatus?.pendingCount === 0) {
-      return;
-    }
-
-    const interval = setInterval(fetchQueueStatus, 2000);
-    return () => clearInterval(interval);
-  }, [isAdmin, queueStatus?.isProcessing, queueStatus?.pendingCount, fetchQueueStatus]);
-
   // Persist UI preferences to cookies when they change
   useEffect(() => {
     saveUIPreference("viewMode", viewMode);
@@ -434,91 +245,29 @@ export function HomeClient({
     saveUIPreference("cardSize", columns);
   }, [columns]);
 
-  const filteredAndSortedGames = useMemo(() => {
-    let result = [...games];
+  const { matches, unknown } = useMemo(() => filterGames(games, view), [games, view]);
+  const filteredAndSortedGames = useMemo(
+    () => sortGames(matches, view.sort, view.dir),
+    [matches, view.sort, view.dir]
+  );
+  const filterCount = activeFilters(view).length;
+  const isNarrowed = filterCount > 0 || view.q.trim() !== "";
+  const clearAll = () => update({ ...NO_FILTERS, q: "" });
 
-    // Filter by search query (accent-insensitive)
-    if (searchQuery.trim()) {
-      const query = normalizeForSearch(searchQuery);
-      result = result.filter(game =>
-        normalizeForSearch(game.name).includes(query)
-      );
-    }
+  // Group games by base game for grouped view, in the order of the sort
+  const groupedGames = useMemo((): GameGroup<GameListData>[] => {
+    if (!view.grouped) return [];
+    const position = new Map(filteredAndSortedGames.map((g, i) => [g.id, i]));
+    return groupGamesByBaseGame(filteredAndSortedGames, games).sort(
+      (a, b) => position.get(a.baseGame.id)! - position.get(b.baseGame.id)!
+    );
+  }, [filteredAndSortedGames, games, view.grouped]);
 
-    // Sort based on view mode
-    if (viewMode === "table") {
-      return result.sort((a, b) => {
-        const dir = tableSortDirection === "asc" ? 1 : -1;
-        switch (tableSortField) {
-          case "name":
-            return a.name.localeCompare(b.name) * dir;
-          case "year":
-            if (a.yearPublished === null) return 1;
-            if (b.yearPublished === null) return -1;
-            return (a.yearPublished - b.yearPublished) * dir;
-          case "rating":
-            if (a.rating === null) return 1;
-            if (b.rating === null) return -1;
-            return (a.rating - b.rating) * dir;
-          case "players":
-            if (a.maxPlayers === null) return 1;
-            if (b.maxPlayers === null) return -1;
-            return (a.maxPlayers - b.maxPlayers) * dir;
-          case "playtime":
-            if (a.maxPlaytime === null) return 1;
-            if (b.maxPlaytime === null) return -1;
-            return (a.maxPlaytime - b.maxPlaytime) * dir;
-          case "weight":
-            if (a.weight === null) return 1;
-            if (b.weight === null) return -1;
-            return (a.weight - b.weight) * dir;
-          case "rank":
-            if (a.bggRank === null) return 1;
-            if (b.bggRank === null) return -1;
-            return (a.bggRank - b.bggRank) * dir;
-          case "contributor":
-            const aContrib = a.contributor?.displayName || "";
-            const bContrib = b.contributor?.displayName || "";
-            return aContrib.localeCompare(bContrib) * dir;
-          case "inCollection":
-            const aInColl = a.isInPrimaryCollection ? 1 : 0;
-            const bInColl = b.isInPrimaryCollection ? 1 : 0;
-            return (aInColl - bInColl) * dir;
-          default:
-            return 0;
-        }
-      });
-    }
-
-    // Standard sort for card/list views
-    // "default" preserves the original order from the server (important for automatic lists)
-    if (sortBy === "default") {
-      return result;
-    }
-
-    return result.sort((a, b) => {
-      switch (sortBy) {
-        case "name":
-          return a.name.localeCompare(b.name);
-        case "year":
-          if (a.yearPublished === null) return 1;
-          if (b.yearPublished === null) return -1;
-          return b.yearPublished - a.yearPublished;
-        case "rating":
-          if (a.rating === null) return 1;
-          if (b.rating === null) return -1;
-          return b.rating - a.rating;
-        default:
-          return 0;
-      }
-    });
-  }, [games, sortBy, searchQuery, viewMode, tableSortField, tableSortDirection]);
-
-  // Group games by base game for grouped view
-  const groupedGames = useMemo((): GameGroup[] => {
-    if (!isGroupedView) return [];
-    return groupGamesByBaseGame(filteredAndSortedGames);
-  }, [filteredAndSortedGames, isGroupedView]);
+  // Bulk actions reach only the selected games the filters leave on screen
+  const actionIds = filteredAndSortedGames.filter((g) => selectedGameIds.has(g.id)).map((g) => g.id);
+  // A selected game may have left the list since (removed elsewhere, then refreshed)
+  const hiddenSelected =
+    games.filter((g) => selectedGameIds.has(g.id)).length - actionIds.length;
 
   // ============================================================================
   // Handlers
@@ -545,12 +294,8 @@ export function HomeClient({
   };
 
   const handleTableSort = (field: SortField) => {
-    if (tableSortField === field) {
-      setTableSortDirection(tableSortDirection === "asc" ? "desc" : "asc");
-    } else {
-      setTableSortField(field);
-      setTableSortDirection("asc");
-    }
+    const dir = view.sort === field && view.dir === "asc" ? "desc" : "asc";
+    update({ sort: field, dir });
   };
 
   // Bulk selection handlers
@@ -567,13 +312,14 @@ export function HomeClient({
     });
   }, []);
 
-  const toggleAllGames = useCallback(() => {
-    if (selectedGameIds.size === filteredAndSortedGames.length) {
-      setSelectedGameIds(new Set());
-    } else {
-      setSelectedGameIds(new Set(filteredAndSortedGames.map((g) => g.id)));
-    }
-  }, [filteredAndSortedGames, selectedGameIds.size]);
+  const toggleAllGames = () => {
+    const all = actionIds.length === filteredAndSortedGames.length;
+    setSelectedGameIds((prev) => {
+      const next = new Set(prev);
+      filteredAndSortedGames.forEach((g) => (all ? next.delete(g.id) : next.add(g.id)));
+      return next;
+    });
+  };
 
   const clearSelection = useCallback(() => {
     setSelectedGameIds(new Set());
@@ -587,7 +333,10 @@ export function HomeClient({
     bulkRunningRef.current = true;
     setBulkRunning(true);
     const result = await settleEach(ids, run);
-    setSelectedGameIds(new Set(result.failed));
+    // Hidden games were not touched: they stay selected, as do the failures
+    setSelectedGameIds(
+      (prev) => new Set([...prev].filter((id) => !ids.includes(id) || result.failed.includes(id)))
+    );
     bulkRunningRef.current = false;
     setBulkRunning(false);
     return result;
@@ -595,11 +344,13 @@ export function HomeClient({
 
   // Remove selected games from list
   const handleRemoveSelected = async () => {
-    if (!selectedCollection || selectedGameIds.size === 0) return;
-    const ids = Array.from(selectedGameIds);
+    if (!selectedCollection || actionIds.length === 0) return;
+    const ids = actionIds;
     const confirmed = await confirm({
       title: "Remove from list?",
-      description: `${ids.length} game${ids.length !== 1 ? "s" : ""} will be removed from "${selectedCollection.name}". The games themselves are not deleted.`,
+      description: `${ids.length} game${ids.length !== 1 ? "s" : ""} will be removed from "${selectedCollection.name}". The games themselves are not deleted.${
+        hiddenSelected ? ` Selected games hidden by filters (${hiddenSelected}) stay.` : ""
+      }`,
       confirmLabel: "Remove",
       destructive: true,
     });
@@ -643,8 +394,8 @@ export function HomeClient({
 
   // Update contributors for multiple selected games
   const handleBulkUpdateContributor = async (contributor: Contributor | null) => {
-    if (!selectedCollection || selectedGameIds.size === 0) return;
-    const ids = Array.from(selectedGameIds);
+    if (!selectedCollection || actionIds.length === 0) return;
+    const ids = actionIds;
     const { failed, error } = await runBulk(ids, (gameId) =>
       listGamesRequest("PATCH", { gameId, contributorId: contributor?.id ?? null })
     );
@@ -657,7 +408,7 @@ export function HomeClient({
   };
 
   // Admin game management handlers
-  const handleShowInCollection = async (game: GameData) => {
+  const handleShowInCollection = async (game: GameListData) => {
     const primaryCollection = collections.find((c) => c.type === "bgg_sync");
     if (!primaryCollection && collectionsError) {
       toastError(collectionsError, "Failed to add game");
@@ -693,7 +444,7 @@ export function HomeClient({
   };
 
   const handleBulkScrape = async () => {
-    const ids = Array.from(selectedGameIds);
+    const ids = actionIds;
     const { failed, error } = await runBulk(ids, scrape);
     if (failed.length) toastError(error, `${failed.length} of ${ids.length} failed`);
     await fetchQueueStatus();
@@ -739,9 +490,23 @@ export function HomeClient({
     await fetchCollections();
   };
 
+  // Rows are memoized: their callbacks must keep their identity
+  const rowProps: SharedRowProps = {
+    isAdmin,
+    onSelect: toggleGameSelection,
+    onToggleVisibility: useStableCallback(handleShowInCollection),
+    onScrape: useStableCallback(handleScrape),
+    onEditImages: setSelectedGameForImages,
+    onAddToList: useStableCallback((id: string) => openAddToListDialog([id])),
+    onRemoveFromList: useStableCallback(handleRemoveFromList),
+    onEditContributor: setGameForContributorEdit,
+    showRemoveFromList: !!isViewingList,
+    hasManualLists,
+    showContributorEdit: !!isViewingList,
+  };
+
   // Selection state derived values
-  const allSelected = selectedGameIds.size === filteredAndSortedGames.length && filteredAndSortedGames.length > 0;
-  const someSelected = selectedGameIds.size > 0;
+  const allSelected = actionIds.length === filteredAndSortedGames.length && actionIds.length > 0;
 
   // Header actions
   const headerActions = isSharedView ? (
@@ -762,7 +527,7 @@ export function HomeClient({
         <Button
           variant="outline"
           size="sm"
-          onClick={() => setShowAddGamesDialog(true)}
+          onClick={() => setListDialog("addGames")}
           className="gap-2"
         >
           <Plus className="size-4" />
@@ -796,21 +561,21 @@ export function HomeClient({
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <DropdownMenuItem onClick={() => setShowEditDialog(true)}>
+            <DropdownMenuItem onClick={() => setListDialog("edit")}>
               <Pencil className="size-4" />
               Edit List
             </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => setShowShareDialog(true)}>
+            <DropdownMenuItem onClick={() => setListDialog("share")}>
               <Share2 className="size-4" />
               Share List
             </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => setShowDuplicateDialog(true)}>
+            <DropdownMenuItem onClick={() => setListDialog("duplicate")}>
               <FolderPlus className="size-4" />
               Duplicate List
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem
-              onClick={() => setShowDeleteDialog(true)}
+              onClick={() => setListDialog("delete")}
               className="text-destructive focus:text-destructive"
             >
               <Trash2 className="size-4" />
@@ -831,84 +596,7 @@ export function HomeClient({
         showSidebarTrigger={!isSharedView}
       />
 
-      {/* Scrape Queue Status Banner */}
-      {isAdmin && queueStatus && (queueStatus.isProcessing || queueStatus.pendingCount > 0) && (
-        <div className={cn(
-          "border-b px-4 sm:px-6 py-3",
-          queueStatus.isStopping
-            ? "bg-amber-500/10 border-amber-500/30"
-            : "bg-emerald-500/10 border-emerald-500/30"
-        )}>
-          <div className="max-w-7xl mx-auto lg:mx-0 lg:max-w-none flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className={cn(
-                "size-2.5 rounded-full animate-pulse",
-                queueStatus.isStopping ? "bg-amber-500" : "bg-emerald-500"
-              )} />
-              <span className={cn(
-                "text-sm font-medium",
-                queueStatus.isStopping ? "text-amber-300" : "text-emerald-300"
-              )}>
-                {queueStatus.isStopping ? "Stopping..." : "Scraping"}
-                {queueStatus.currentJob && (
-                  <span className="text-muted-foreground ml-2">
-                    {queueStatus.currentJob.gameName}
-                  </span>
-                )}
-              </span>
-              {/* Show batch-specific stats if available, otherwise global stats */}
-              <div className="flex items-center gap-3 text-xs text-muted-foreground">
-                {queueStatus.currentBatch ? (
-                  <>
-                    <span className="flex items-center gap-1">
-                      <CheckCircle className="size-3 text-emerald-500" />
-                      {queueStatus.currentBatch.completed}/{queueStatus.currentBatch.total}
-                    </span>
-                    {queueStatus.currentBatch.pending > 0 && (
-                      <span className="flex items-center gap-1">
-                        <Clock className="size-3" />
-                        {queueStatus.currentBatch.pending} pending
-                      </span>
-                    )}
-                    {queueStatus.currentBatch.failed > 0 && (
-                      <span className="flex items-center gap-1">
-                        <XCircle className="size-3 text-red-500" />
-                        {queueStatus.currentBatch.failed} failed
-                      </span>
-                    )}
-                  </>
-                ) : (
-                  <>
-                    <span className="flex items-center gap-1">
-                      <Clock className="size-3" />
-                      {queueStatus.pendingCount} pending
-                    </span>
-                    <span className="flex items-center gap-1">
-                      <CheckCircle className="size-3 text-emerald-500" />
-                      {queueStatus.completedCount}
-                    </span>
-                    {queueStatus.failedCount > 0 && (
-                      <span className="flex items-center gap-1">
-                        <XCircle className="size-3 text-red-500" />
-                        {queueStatus.failedCount}
-                      </span>
-                    )}
-                  </>
-                )}
-              </div>
-            </div>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleStopQueue}
-              disabled={queueStatus.isStopping}
-            >
-              <Square className="size-3" />
-              Stop
-            </Button>
-          </div>
-        </div>
-      )}
+      {isAdmin && <QueueBanner queue={queue.store} onStop={handleStopQueue} />}
 
       {/* Content Header - Meta info and search */}
       <div className="bg-gradient-to-b from-card to-card/95 border-b border-border print:hidden px-4 sm:px-6 py-3 sm:py-4">
@@ -944,15 +632,15 @@ export function HomeClient({
                 <Input
                   type="text"
                   placeholder="Search games..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
+                  value={view.q}
+                  onChange={(e) => setQuery(e.target.value)}
                   className="pl-10 pr-10"
                 />
-                {searchQuery && (
+                {view.q && (
                   <Button
                     variant="ghost"
                     size="icon"
-                    onClick={() => setSearchQuery("")}
+                    onClick={() => update({ q: "" })}
                     className="absolute right-1 top-1/2 -translate-y-1/2 size-7"
                   >
                     <X className="size-4" />
@@ -970,7 +658,9 @@ export function HomeClient({
         <h1 className="text-base font-bold text-stone-800">
           {displayTitle} {!selectedCollection && <span className="font-normal italic">Collection</span>}
         </h1>
-        <p className="text-stone-500 text-[10px]">{displayGameCount} games</p>
+        <p className="text-stone-500 text-[10px]">
+          {isNarrowed ? `${filteredAndSortedGames.length} of ${games.length}` : displayGameCount} games
+        </p>
       </div>
 
       {/* View Controls Bar - Compact strip */}
@@ -978,7 +668,7 @@ export function HomeClient({
         <div className="bg-muted/30 border-b border-border py-2.5 px-4 sm:px-6 print:hidden">
           <div className="max-w-7xl mx-auto lg:mx-0 lg:max-w-none flex items-center justify-between">
             {/* Left: Selection controls and View toggle */}
-            <div className="flex items-center gap-3 sm:gap-4">
+            <div className="flex flex-wrap items-center gap-3 sm:gap-4">
               {/* Select All checkbox for admin */}
               {isAdmin && (
                 <div className="flex items-center gap-2">
@@ -994,60 +684,19 @@ export function HomeClient({
                 </div>
               )}
 
-              {/* Selection action bar */}
-              {isAdmin && someSelected && (
-                <>
-                  <div className="h-4 w-px bg-border" />
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button variant="outline" size="sm" className="gap-2" disabled={bulkRunning}>
-                        Actions ({selectedGameIds.size})
-                        <ChevronDown className="size-4" />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="start">
-                      <DropdownMenuItem onClick={handleBulkScrape}>
-                        <RefreshCw className="size-4" />
-                        Scrape Selected
-                      </DropdownMenuItem>
-                      {hasManualLists && (
-                        <DropdownMenuItem onClick={() => openAddToListDialog(Array.from(selectedGameIds))}>
-                          <FolderPlus className="size-4" />
-                          Add to List
-                        </DropdownMenuItem>
-                      )}
-                      {isViewingList && (
-                        <>
-                          <DropdownMenuSeparator />
-                          <DropdownMenuItem onClick={() => setShowBulkContributorDialog(true)}>
-                            <User className="size-4" />
-                            Change Contributor
-                          </DropdownMenuItem>
-                          <DropdownMenuItem
-                            onClick={handleRemoveSelected}
-                            disabled={bulkRunning}
-                            className="text-destructive focus:text-destructive"
-                          >
-                            {bulkRunning ? (
-                              <Loader2 className="size-4 animate-spin" />
-                            ) : (
-                              <Trash2 className="size-4" />
-                            )}
-                            Remove from List
-                          </DropdownMenuItem>
-                        </>
-                      )}
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={clearSelection}
-                    className="text-xs"
-                  >
-                    Clear
-                  </Button>
-                </>
+              {isAdmin && actionIds.length + hiddenSelected > 0 && (
+                <SelectionBar
+                  count={actionIds.length}
+                  hidden={hiddenSelected}
+                  running={bulkRunning}
+                  isViewingList={!!isViewingList}
+                  hasManualLists={hasManualLists}
+                  onScrape={handleBulkScrape}
+                  onAddToList={() => openAddToListDialog(actionIds)}
+                  onChangeContributor={() => setShowBulkContributorDialog(true)}
+                  onRemove={handleRemoveSelected}
+                  onClear={clearSelection}
+                />
               )}
 
               {/* Separator between selection and view controls */}
@@ -1087,35 +736,28 @@ export function HomeClient({
               {/* Grouped view toggle - only for card/list views */}
               {viewMode !== "table" && (
                 <Button
-                  variant={isGroupedView ? "default" : "ghost"}
+                  variant={view.grouped ? "default" : "ghost"}
                   size="sm"
-                  onClick={() => setIsGroupedView(!isGroupedView)}
-                  title={isGroupedView ? "Show flat list" : "Group by base game"}
+                  onClick={() => update({ grouped: !view.grouped })}
+                  title={view.grouped ? "Show flat list" : "Group by base game"}
                   className="gap-1.5"
                 >
                   <Layers className="size-4" />
                   <span className="hidden sm:inline text-xs">
-                    {isGroupedView ? "Grouped" : "Group"}
+                    {view.grouped ? "Grouped" : "Group"}
                   </span>
                 </Button>
               )}
 
-              {/* Sort Dropdown - only for card/list views, hidden for automatic lists */}
-              {viewMode !== "table" && !isAutomaticList && (
-                <div className="flex items-center gap-1.5">
-                  <span className="text-muted-foreground text-xs hidden sm:inline">Sort:</span>
-                  <Select value={sortBy} onValueChange={(value) => setSortBy(value as SortOption)}>
-                    <SelectTrigger size="sm" className="w-24">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="name">Name</SelectItem>
-                      <SelectItem value="year">Year</SelectItem>
-                      <SelectItem value="rating">Rating</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              )}
+              <SortControl view={view} options={viewOptions} onChange={update} />
+
+              <FilterSheet
+                games={games}
+                filters={view}
+                matches={filteredAndSortedGames.length}
+                canSeePlays={canSeePlays}
+                onChange={update}
+              />
             </div>
 
             {/* Right: Size slider (card view only, desktop only) */}
@@ -1138,92 +780,24 @@ export function HomeClient({
         </div>
       )}
 
+      {games.length > 0 && isNarrowed && (
+        <FilterSummary
+          filters={view}
+          matches={filteredAndSortedGames.length}
+          total={games.length}
+          unknown={unknown}
+          onChange={update}
+          onClearAll={clearAll}
+        />
+      )}
+
       {/* Games Grid/List/Table */}
       <main className={cn(
         "max-w-7xl mx-auto lg:mx-0 lg:max-w-none print:px-0 print:py-0 print:max-w-none print:mx-0",
         viewMode === "table" ? "px-0 py-4" : "px-6 py-8"
       )}>
         {games.length === 0 && !selectedCollection ? (
-          // Onboarding Empty State (only for main collection)
-          <div className="text-center py-16 sm:py-24">
-            <div className="relative inline-block mb-6">
-              <div className="text-7xl sm:text-8xl animate-bounce">🎲</div>
-              <div className="absolute -top-2 -right-2 w-6 h-6 bg-primary rounded-full animate-ping opacity-75" />
-            </div>
-            <h2 className="text-2xl sm:text-3xl font-bold text-foreground mb-3">
-              Welcome to Your Collection!
-            </h2>
-            <p className="text-muted-foreground mb-8 max-w-md mx-auto">
-              Get started by setting up your BoardGameGeek collection. It only takes a minute!
-            </p>
-
-            {/* Onboarding Steps */}
-            <div className="max-w-sm mx-auto mb-8">
-              <div className="space-y-4 text-left">
-                <Card className={cn("py-0", currentUser && "border-emerald-500/50")}>
-                  <CardContent className="flex items-center gap-4 py-4">
-                    <div className={cn(
-                      "size-8 rounded-full flex items-center justify-center text-sm font-bold",
-                      currentUser ? "bg-emerald-500 text-white" : "bg-muted text-muted-foreground"
-                    )}>
-                      {currentUser ? "✓" : "1"}
-                    </div>
-                    <div className="flex-1">
-                      <p className={cn("font-medium", currentUser ? "text-emerald-400" : "text-foreground")}>
-                        Login as admin
-                      </p>
-                      <p className="text-muted-foreground text-sm">Access the settings panel</p>
-                    </div>
-                  </CardContent>
-                </Card>
-
-                <Card className={cn("py-0", bggUsername && "border-emerald-500/50")}>
-                  <CardContent className="flex items-center gap-4 py-4">
-                    <div className={cn(
-                      "size-8 rounded-full flex items-center justify-center text-sm font-bold",
-                      bggUsername ? "bg-emerald-500 text-white" : "bg-muted text-muted-foreground"
-                    )}>
-                      {bggUsername ? "✓" : "2"}
-                    </div>
-                    <div className="flex-1">
-                      <p className={cn("font-medium", bggUsername ? "text-emerald-400" : "text-foreground")}>
-                        Set your BGG username
-                      </p>
-                      <p className="text-muted-foreground text-sm">Connect to BoardGameGeek</p>
-                    </div>
-                  </CardContent>
-                </Card>
-
-                <Card className="py-0">
-                  <CardContent className="flex items-center gap-4 py-4">
-                    <div className="size-8 rounded-full bg-muted text-muted-foreground flex items-center justify-center text-sm font-bold">
-                      3
-                    </div>
-                    <div className="flex-1">
-                      <p className="font-medium text-foreground">Sync your collection</p>
-                      <p className="text-muted-foreground text-sm">Import games from BGG</p>
-                    </div>
-                  </CardContent>
-                </Card>
-              </div>
-            </div>
-
-            {currentUser ? (
-              <Button asChild size="lg" className="gap-2 shadow-lg shadow-primary/20">
-                <Link href="/settings?section=collection">
-                  <SettingsIcon className="size-5" />
-                  Go to Settings
-                </Link>
-              </Button>
-            ) : (
-              <Button asChild size="lg" className="gap-2 shadow-lg shadow-primary/20">
-                <Link href="/login">
-                  <LogIn className="size-5" />
-                  Login to Get Started
-                </Link>
-              </Button>
-            )}
-          </div>
+          <Onboarding loggedIn={!!currentUser} bggUsername={bggUsername} />
         ) : games.length === 0 && selectedCollection ? (
           // Empty collection state
           <div className="text-center py-16">
@@ -1233,246 +807,46 @@ export function HomeClient({
               Add games to &quot;{selectedCollection.name}&quot; to get started.
             </p>
             {isAdmin && isViewingList && (
-              <Button onClick={() => setShowAddGamesDialog(true)} className="gap-2">
+              <Button onClick={() => setListDialog("addGames")} className="gap-2">
                 <Plus className="size-4" />
                 Add Games
               </Button>
             )}
           </div>
         ) : filteredAndSortedGames.length === 0 ? (
-          // No search results
+          // Nothing matches the search and filters
           <div className="text-center py-16">
             <div className="text-5xl mb-4">🔍</div>
             <h2 className="text-xl font-bold text-foreground mb-2">No games found</h2>
             <p className="text-muted-foreground mb-4">
-              No games match &quot;{searchQuery}&quot;
+              {filterCount === 0
+                ? `No games match "${view.q}"`
+                : "No games match these filters. Try removing one."}
+              {unknown > 0 && <span className="block text-sm">{unknownNote(unknown)}</span>}
             </p>
-            <Button variant="link" onClick={() => setSearchQuery("")} className="text-primary">
-              Clear search
+            <Button variant="link" onClick={clearAll} className="text-primary">
+              {filterCount === 0 ? "Clear search" : "Clear filters"}
             </Button>
           </div>
         ) : viewMode === "card" ? (
-          // Card Grid View
-          <>
-            <style>{`
-              @media (min-width: 640px) {
-                .game-grid-custom {
-                  grid-template-columns: repeat(${columns}, minmax(0, 1fr)) !important;
-                }
-              }
-            `}</style>
-            {isGroupedView ? (
-              // Grouped view - show base games with their expansions nested
-              <div className="space-y-6">
-                {groupedGames.map((group) => (
-                  <div key={group.baseGame.id} className="space-y-3">
-                    {/* Base game or orphaned expansion header */}
-                    <div className="flex items-center gap-2">
-                      {group.isOrphanedExpansion ? (
-                        <div className="flex items-center gap-2 text-amber-500">
-                          <AlertTriangle className="size-4" />
-                          <span className="text-sm font-medium">
-                            {group.missingRequirements.length > 0
-                              ? `Requires: ${group.missingRequirements.join(", ")}`
-                              : "Expansion (base game not in collection)"}
-                          </span>
-                        </div>
-                      ) : group.expansions.length > 0 ? (
-                        <div className="flex items-center gap-2 text-muted-foreground">
-                          <Puzzle className="size-4" />
-                          <span className="text-sm font-medium">
-                            {group.expansions.length} expansion{group.expansions.length !== 1 ? "s" : ""} in collection
-                          </span>
-                        </div>
-                      ) : null}
-                    </div>
-
-                    {/* Base game card */}
-                    <div className="game-grid-custom grid gap-3 sm:gap-4 grid-cols-2 print:grid-cols-6 print:gap-2">
-                      <div className="relative">
-                        {isAdmin && (
-                          <div
-                            className="absolute top-2 left-2 z-20"
-                            onClick={(e) => e.stopPropagation()}
-                            onMouseDown={(e) => e.stopPropagation()}
-                          >
-                            <Checkbox
-                              checked={selectedGameIds.has(group.baseGame.id)}
-                              onCheckedChange={() => toggleGameSelection(group.baseGame.id)}
-                              className="bg-background/80 backdrop-blur-sm"
-                            />
-                          </div>
-                        )}
-                        <GameCard game={group.baseGame} />
-                      </div>
-                    </div>
-
-                    {/* Expansion cards - indented */}
-                    {group.expansions.length > 0 && (
-                      <div className="ml-6 border-l-2 border-purple-500/30 pl-4">
-                        <div className="game-grid-custom grid gap-3 sm:gap-4 grid-cols-2 print:grid-cols-6 print:gap-2">
-                          {group.expansions.map((expansion) => (
-                            <div key={expansion.id} className="relative">
-                              {isAdmin && (
-                                <div
-                                  className="absolute top-2 left-2 z-20"
-                                  onClick={(e) => e.stopPropagation()}
-                                  onMouseDown={(e) => e.stopPropagation()}
-                                >
-                                  <Checkbox
-                                    checked={selectedGameIds.has(expansion.id)}
-                                    onCheckedChange={() => toggleGameSelection(expansion.id)}
-                                    className="bg-background/80 backdrop-blur-sm"
-                                  />
-                                </div>
-                              )}
-                              <GameCard game={expansion} />
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
-            ) : (
-              // Flat view - original grid
-              <div className="game-grid-custom grid gap-3 sm:gap-4 grid-cols-2 print:grid-cols-6 print:gap-2">
-                {filteredAndSortedGames.map((game) => (
-                  <div key={game.id} className="relative">
-                    {/* Selection checkbox for admin */}
-                    {isAdmin && (
-                      <div
-                        className="absolute top-2 left-2 z-20"
-                        onClick={(e) => e.stopPropagation()}
-                        onMouseDown={(e) => e.stopPropagation()}
-                      >
-                        <Checkbox
-                          checked={selectedGameIds.has(game.id)}
-                          onCheckedChange={() => toggleGameSelection(game.id)}
-                          className="bg-background/80 backdrop-blur-sm"
-                        />
-                      </div>
-                    )}
-                    <GameCard game={game} />
-                  </div>
-                ))}
-              </div>
-            )}
-          </>
+          <CardGrid
+            games={filteredAndSortedGames}
+            groups={view.grouped ? groupedGames : null}
+            columns={columns}
+            isAdmin={isAdmin}
+            selectedIds={selectedGameIds}
+            onSelect={toggleGameSelection}
+          />
         ) : viewMode === "list" ? (
-          // List View (compact rows)
-          isGroupedView ? (
-            // Grouped list view
-            <div className="space-y-4">
-              {groupedGames.map((group) => (
-                <div key={group.baseGame.id} className="space-y-1">
-                  {/* Group header */}
-                  {(group.isOrphanedExpansion || group.expansions.length > 0) && (
-                    <div className="flex items-center gap-2 px-3 py-1">
-                      {group.isOrphanedExpansion ? (
-                        <div className="flex items-center gap-2 text-amber-500 text-xs">
-                          <AlertTriangle className="size-3" />
-                          <span>
-                            {group.missingRequirements.length > 0
-                              ? `Requires: ${group.missingRequirements.slice(0, 2).join(", ")}${group.missingRequirements.length > 2 ? "..." : ""}`
-                              : "Base game not in collection"}
-                          </span>
-                        </div>
-                      ) : (
-                        <div className="flex items-center gap-2 text-muted-foreground text-xs">
-                          <Puzzle className="size-3" />
-                          <span>{group.expansions.length} expansion{group.expansions.length !== 1 ? "s" : ""}</span>
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  {/* Base game */}
-                  <div className="divide-y divide-border rounded-lg border border-border overflow-hidden">
-                    <GameRowItem
-                      game={group.baseGame}
-                      isAdmin={isAdmin}
-                      isSelected={selectedGameIds.has(group.baseGame.id)}
-                      onSelect={toggleGameSelection}
-                      onToggleVisibility={handleShowInCollection}
-                      onScrape={handleScrape}
-                      onEditImages={setSelectedGameForImages}
-                      onAddToList={(id) => openAddToListDialog([id])}
-                      onRemoveFromList={handleRemoveFromList}
-                      onEditContributor={setGameForContributorEdit}
-                      isScraping={scrapingIds.has(group.baseGame.id)}
-                      isInQueue={queuedIds.has(group.baseGame.id)}
-                      isPending={queueStatus?.recentJobs.some(
-                        (j) => j.gameId === group.baseGame.id && j.status === "pending"
-                      )}
-                      showRemoveFromList={!!isViewingList}
-                      hasManualLists={hasManualLists}
-                      showContributorEdit={!!isViewingList}
-                    />
-                  </div>
-
-                  {/* Expansions - indented */}
-                  {group.expansions.length > 0 && (
-                    <div className="ml-6 border-l-2 border-purple-500/30 pl-4">
-                      <div className="divide-y divide-border rounded-lg border border-border overflow-hidden">
-                        {group.expansions.map((expansion) => (
-                          <GameRowItem
-                            key={expansion.id}
-                            game={expansion}
-                            isAdmin={isAdmin}
-                            isSelected={selectedGameIds.has(expansion.id)}
-                            onSelect={toggleGameSelection}
-                            onToggleVisibility={handleShowInCollection}
-                            onScrape={handleScrape}
-                            onEditImages={setSelectedGameForImages}
-                            onAddToList={(id) => openAddToListDialog([id])}
-                            onRemoveFromList={handleRemoveFromList}
-                            onEditContributor={setGameForContributorEdit}
-                            isScraping={scrapingIds.has(expansion.id)}
-                            isInQueue={queuedIds.has(expansion.id)}
-                            isPending={queueStatus?.recentJobs.some(
-                              (j) => j.gameId === expansion.id && j.status === "pending"
-                            )}
-                            showRemoveFromList={!!isViewingList}
-                            hasManualLists={hasManualLists}
-                            showContributorEdit={!!isViewingList}
-                          />
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          ) : (
-            // Flat list view
-            <div className="divide-y divide-border rounded-lg border border-border overflow-hidden">
-              {filteredAndSortedGames.map((game) => (
-                <GameRowItem
-                  key={game.id}
-                  game={game}
-                  isAdmin={isAdmin}
-                  isSelected={selectedGameIds.has(game.id)}
-                  onSelect={toggleGameSelection}
-                  onToggleVisibility={handleShowInCollection}
-                  onScrape={handleScrape}
-                  onEditImages={setSelectedGameForImages}
-                  onAddToList={(id) => openAddToListDialog([id])}
-                  onRemoveFromList={handleRemoveFromList}
-                  onEditContributor={setGameForContributorEdit}
-                  isScraping={scrapingIds.has(game.id)}
-                  isInQueue={queuedIds.has(game.id)}
-                  isPending={queueStatus?.recentJobs.some(
-                    (j) => j.gameId === game.id && j.status === "pending"
-                  )}
-                  showRemoveFromList={!!isViewingList}
-                  hasManualLists={hasManualLists}
-                  showContributorEdit={!!isViewingList}
-                />
-              ))}
-            </div>
-          )
+          <RowList
+            games={filteredAndSortedGames}
+            groups={view.grouped ? groupedGames : null}
+            rowProps={rowProps}
+            selectedIds={selectedGameIds}
+            scrapingIds={scrapingIds}
+            queuedIds={queuedIds}
+            pendingIds={pendingIds}
+          />
         ) : (
           // Table View - no container styling, full width
           <GameTable
@@ -1480,8 +854,8 @@ export function HomeClient({
               isAdmin={isAdmin}
               selectedIds={selectedGameIds}
               onSelectGame={toggleGameSelection}
-              sortField={tableSortField}
-              sortDirection={tableSortDirection}
+              sortField={view.sort as SortField}
+              sortDirection={view.dir}
               onSort={handleTableSort}
               onToggleVisibility={handleShowInCollection}
               onScrape={handleScrape}
@@ -1499,123 +873,27 @@ export function HomeClient({
         )}
       </main>
 
-      {/* Footer */}
-      <footer className="border-t border-border py-6 px-6 print:hidden">
-        <div className="max-w-7xl mx-auto lg:mx-0 lg:max-w-none flex flex-col items-center gap-4">
-          <a
-            href="https://boardgamegeek.com"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="group px-4 py-2 rounded-lg hover:bg-muted/50 transition-all"
-          >
-            {/* Light mode logo */}
-            <Image
-              src="/powered-by-bgg-rgb.svg"
-              alt="Powered by BoardGameGeek"
-              width={200}
-              height={40}
-              className="h-10 w-auto opacity-80 group-hover:opacity-100 transition-opacity dark:hidden"
-            />
-            {/* Dark mode logo */}
-            <Image
-              src="/powered-by-bgg.svg"
-              alt="Powered by BoardGameGeek"
-              width={200}
-              height={40}
-              className="h-10 w-auto opacity-80 group-hover:opacity-100 transition-opacity hidden dark:block"
-            />
-          </a>
-          <div className="flex items-center gap-3 text-muted-foreground text-xs">
-            {bggUsername && !selectedCollection && (
-              <>
-                <a
-                  href={`https://boardgamegeek.com/collection/user/${bggUsername}`}
-                  className="hover:text-primary transition-colors inline-flex items-center gap-1"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  View on BGG
-                  <ExternalLink className="size-3" />
-                </a>
-                <span>•</span>
-              </>
-            )}
-            {games.length > 0 && (
-              <button
-                onClick={() => window.print()}
-                className="hover:text-primary transition-colors inline-flex items-center gap-1"
-              >
-                <Printer className="size-3" />
-                Print {selectedCollection ? "List" : "Collection"}
-              </button>
-            )}
-          </div>
-        </div>
-      </footer>
+      <HomeFooter
+        bggUsername={selectedCollection ? null : bggUsername}
+        printLabel={games.length > 0 ? (selectedCollection ? "Print List" : "Print Collection") : null}
+      />
 
       {/* Dialogs */}
       {selectedCollection && (
-        <>
-          <EditListDialog
-            open={showEditDialog}
-            onOpenChange={setShowEditDialog}
-            list={{
-              id: selectedCollection.id,
-              name: selectedCollection.name,
-              slug: selectedCollection.slug ?? null,
-              description: selectedCollection.description,
-            }}
-          />
-          <DuplicateListDialog
-            open={showDuplicateDialog}
-            onOpenChange={setShowDuplicateDialog}
-            list={{
-              id: selectedCollection.id,
-              name: selectedCollection.name,
-              slug: selectedCollection.slug ?? null,
-              description: selectedCollection.description,
-            }}
-          />
-          <ShareListDialog
-            open={showShareDialog}
-            onOpenChange={setShowShareDialog}
-            list={{
-              id: selectedCollection.id,
-              name: selectedCollection.name,
-              slug: selectedCollection.slug ?? null,
-              description: selectedCollection.description,
-              isPublic: selectedCollection.isPublic,
-              shareToken: selectedCollection.shareToken,
-            }}
-            onUpdated={() => router.refresh()}
-          />
-          <DeleteListDialog
-            open={showDeleteDialog}
-            onOpenChange={setShowDeleteDialog}
-            list={{
-              id: selectedCollection.id,
-              name: selectedCollection.name,
-              slug: selectedCollection.slug ?? null,
-              description: selectedCollection.description,
-            }}
-          />
-          <AddGamesToListDialog
-            open={showAddGamesDialog}
-            onOpenChange={setShowAddGamesDialog}
-            listId={selectedCollection.id}
-            listName={selectedCollection.name}
-            existingGameIds={existingGameIds}
-            showContributor={!!isViewingList}
-            onGamesAdded={() => router.refresh()}
-          />
-        </>
+        <ListManagementDialogs
+          list={selectedCollection}
+          open={listDialog}
+          onClose={() => setListDialog(null)}
+          existingGameIds={existingGameIds}
+          showContributor={!!isViewingList}
+        />
       )}
 
       {confirmDialog}
 
       {/* Image Editor Dialog */}
       {selectedGameForImages && (
-        <ImageEditor
+        <ImageEditorDialog
           game={selectedGameForImages}
           onClose={() => setSelectedGameForImages(null)}
           onSave={() => router.refresh()}
@@ -1638,71 +916,25 @@ export function HomeClient({
         <BulkEditContributorDialog
           open={showBulkContributorDialog}
           onOpenChange={setShowBulkContributorDialog}
-          gameCount={selectedGameIds.size}
+          gameCount={actionIds.length}
           onSave={handleBulkUpdateContributor}
         />
       )}
 
-      {/* Add to List Dialog */}
-      <Dialog
+      <AddToListDialog
         open={showAddToListDialog}
         onOpenChange={(open) => {
           setShowAddToListDialog(open);
           if (!open) setGameIdsToAddToList([]);
         }}
-      >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-3">
-              <div className="size-12 rounded-full bg-primary/20 flex items-center justify-center">
-                <FolderPlus className="size-6 text-primary" />
-              </div>
-              Add to List
-            </DialogTitle>
-            <DialogDescription>
-              Add {gameIdsToAddToList.length} game{gameIdsToAddToList.length !== 1 ? "s" : ""} to a list
-            </DialogDescription>
-          </DialogHeader>
-
-          <div className="space-y-2 py-4">
-            <ErrorNote error={addToListError} fallback="Failed to add to list" />
-            <ErrorNote
-              error={collectionsError}
-              fallback="Failed to load your lists"
-              onRetry={() => void fetchCollections()}
-            />
-            {collectionsError ? null : manualCollections.length === 0 ? (
-              <p className="text-muted-foreground text-sm text-center py-4">
-                No lists available. Create a list first.
-              </p>
-            ) : (
-              manualCollections.map((collection) => (
-                <button
-                  key={collection.id}
-                  onClick={() => handleDialogAddToList(collection.id)}
-                  disabled={addingToList}
-                  className={cn(
-                    "w-full flex items-center justify-between p-3 rounded-lg text-left transition-colors",
-                    "bg-muted/50 hover:bg-muted",
-                    addingToList && "opacity-50 cursor-not-allowed"
-                  )}
-                >
-                  <span className="font-medium text-foreground">{collection.name}</span>
-                  <span className="text-sm text-muted-foreground">
-                    {collection.gameCount} game{collection.gameCount !== 1 ? "s" : ""}
-                  </span>
-                </button>
-              ))
-            )}
-          </div>
-
-          <DialogFooter>
-            <Button variant="ghost" onClick={() => setShowAddToListDialog(false)}>
-              Cancel
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        gameCount={gameIdsToAddToList.length}
+        lists={manualCollections}
+        adding={addingToList}
+        addError={addToListError}
+        loadError={collectionsError}
+        onRetryLoad={() => void fetchCollections()}
+        onAdd={handleDialogAddToList}
+      />
     </div>
   );
 }

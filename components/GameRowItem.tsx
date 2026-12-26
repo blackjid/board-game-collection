@@ -1,5 +1,6 @@
 "use client";
 
+import { memo } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -35,20 +36,20 @@ import {
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
 import { cn, getRatingColor } from "@/lib/utils";
-import type { GameData } from "@/lib/games";
+import type { GameListData } from "@/lib/game-data";
 import { useGameHref } from "@/components/ShareTokenProvider";
 
 export interface GameRowItemProps {
-  game: GameData;
+  game: GameListData;
   isAdmin?: boolean;
   isSelected?: boolean;
   onSelect?: (gameId: string) => void;
-  onToggleVisibility?: (game: GameData) => void;
+  onToggleVisibility?: (game: GameListData) => void;
   onScrape?: (gameId: string) => void;
-  onEditImages?: (game: GameData) => void;
+  onEditImages?: (game: GameListData) => void;
   onAddToList?: (gameId: string) => void;
   onRemoveFromList?: (gameId: string) => void;
-  onEditContributor?: (game: GameData) => void;
+  onEditContributor?: (game: GameListData) => void;
   isScraping?: boolean;
   isInQueue?: boolean;
   isPending?: boolean;
@@ -58,7 +59,7 @@ export interface GameRowItemProps {
   showContributorEdit?: boolean;
 }
 
-export function GameRowItem({
+export const GameRowItem = memo(function GameRowItem({
   game,
   isAdmin = false,
   isSelected = false,
@@ -398,4 +399,4 @@ export function GameRowItem({
       {rowContent}
     </Link>
   );
-}
+});

@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
+import { cache } from "react";
 import { getCollectionBySlug } from "@/lib/games";
 import { getCurrentUser } from "@/lib/auth";
 import { getServerUIPreferences } from "@/lib/cookies.server";
@@ -12,6 +13,8 @@ import {
   redactContributors,
 } from "@/lib/visibility";
 import { ShareTokenProvider } from "@/components/ShareTokenProvider";
+import { toListGames } from "@/lib/game-data";
+import { getPlaySummaries } from "@/lib/play-summary";
 
 export const dynamic = "force-dynamic";
 
@@ -20,14 +23,18 @@ interface PageProps {
   searchParams: Promise<{ token?: string }>;
 }
 
+// Metadata and page need the same list: load it once per request
+const loadList = cache(async (slug: string, token?: string) => {
+  const currentUser = await getCurrentUser();
+  const collection = await getCollectionBySlug(slug, await getVisibility(currentUser, token));
+  return { currentUser, collection };
+});
+
 // Generate metadata with canonical URL
 export async function generateMetadata({ params, searchParams }: PageProps): Promise<Metadata> {
   const { slug } = await params;
   const { token } = await searchParams;
-  const [collection, currentUser] = await Promise.all([
-    getCollectionBySlug(slug),
-    getCurrentUser(),
-  ]);
+  const { collection, currentUser } = await loadList(slug, token);
 
   if (!collection || !canViewCollection(collection, currentUser, token)) {
     return {
@@ -57,14 +64,10 @@ export default async function ListPage({ params, searchParams }: PageProps) {
   const { slug } = await params;
   const { token } = await searchParams;
 
-  const [currentUser, uiPrefs] = await Promise.all([
-    getCurrentUser(),
+  const [{ currentUser, collection }, uiPrefs] = await Promise.all([
+    loadList(slug, token),
     getServerUIPreferences(),
   ]);
-  const collection = await getCollectionBySlug(
-    slug,
-    await getVisibility(currentUser, token)
-  );
 
   if (!collection || !canViewCollection(collection, currentUser, token)) {
     notFound();
@@ -78,9 +81,10 @@ export default async function ListPage({ params, searchParams }: PageProps) {
   return (
     <ShareTokenProvider token={viewToken}>
       <HomeClient
-        games={redactContributors(
-          collection.games,
-          contributorAccess(collection, currentUser, token)
+        games={toListGames(
+          redactContributors(collection.games, contributorAccess(collection, currentUser, token)),
+          // Play history is private
+          currentUser ? await getPlaySummaries() : null
         )}
         totalGames={collection.gameCount}
         collectionName={collection.name}
