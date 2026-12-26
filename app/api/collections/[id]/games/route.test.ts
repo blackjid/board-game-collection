@@ -34,6 +34,7 @@ vi.mock("@/lib/scrape-queue", () => ({
 }));
 
 import { POST, DELETE } from "./route";
+import { enqueueScrape } from "@/lib/scrape-queue";
 import { dbCollection, dbCollectionGame, dbGame } from "@/test/factories";
 
 describe("/api/collections/[id]/games", () => {
@@ -176,6 +177,27 @@ describe("/api/collections/[id]/games", () => {
           contributor: true,
         },
       });
+    });
+
+    it("should not claim a game was queued when queueing failed", async () => {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      vi.mocked(prisma.collection.findUnique).mockResolvedValue(dbCollection({ id: "list-1" }));
+      vi.mocked(prisma.collectionGame.findUnique).mockResolvedValue(null);
+      vi.mocked(prisma.game.findUnique).mockResolvedValue(null);
+      vi.mocked(prisma.game.create).mockResolvedValue(dbGame({ id: "123" }));
+      vi.mocked(prisma.collectionGame.create).mockResolvedValue({
+        ...dbCollectionGame({ collectionId: "list-1", gameId: "123" }),
+        game: dbGame({ id: "123" }),
+      } as never);
+      vi.mocked(enqueueScrape).mockRejectedValueOnce(new Error("db down"));
+
+      const request = new NextRequest("http://localhost:3000/api/collections/list-1/games", {
+        method: "POST",
+        body: JSON.stringify({ gameId: "123", name: "A" }),
+      });
+      const response = await POST(request, { params: Promise.resolve({ id: "list-1" }) });
+
+      expect(await response.json()).toMatchObject({ success: true, queuedForScraping: false });
     });
 
     it("should return error if game already in collection", async () => {

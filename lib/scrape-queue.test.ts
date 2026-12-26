@@ -6,6 +6,9 @@ import { scrapeGame } from "./sync";
 
 vi.mock("@/lib/prisma", () => ({
   default: {
+    $transaction: vi.fn(async function (this: unknown, fn: (tx: unknown) => unknown) {
+      return fn(this);
+    }),
     scrapeJob: {
       findFirst: vi.fn(),
       create: vi.fn(),
@@ -24,7 +27,7 @@ vi.mock("./sync", () => ({
 describe("scrape queue", () => {
   it("fails a job at once, with the reason, when the BGG token is rejected", async () => {
     vi.useFakeTimers();
-    vi.mocked(prisma.scrapeJob.updateMany).mockResolvedValue({ count: 0 });
+    vi.mocked(prisma.scrapeJob.updateMany).mockResolvedValue({ count: 1 }); // the claim
     vi.mocked(prisma.scrapeJob.deleteMany).mockResolvedValue({ count: 0 });
     vi.mocked(prisma.scrapeJob.count).mockResolvedValue(1);
     vi.mocked(prisma.scrapeJob.findFirst)
@@ -74,7 +77,8 @@ describe("scrape queue", () => {
       Object.assign(jobs.find((j) => j.id === (where as { id: string }).id)!, data);
     }) as never);
     vi.mocked(db.updateMany).mockImplementation((async ({ where, data }: never) => {
-      const hit = jobs.filter((j) => matches(j, (where as { status: unknown }).status));
+      const { id, status } = where as { id?: string; status: unknown };
+      const hit = jobs.filter((j) => matches(j, status) && (!id || j.id === id));
       hit.forEach((j) => Object.assign(j, data));
       return { count: hit.length };
     }) as never);

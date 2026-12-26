@@ -73,4 +73,21 @@ describe("lib/bgg/client", () => {
       expect(isBggConfigured()).toBe(true);
     });
   });
+
+  describe("across module copies (one per Next.js bundle)", () => {
+    it("shares one client, and its errors still pass instanceof", async () => {
+      process.env.BGG_TOKEN = "test-token";
+      const client = getBggClient();
+      const errors = await import("./errors");
+
+      vi.resetModules();
+      const other = await import("./client");
+      const otherErrors = await import("./errors");
+
+      expect(other.getBggClient()).toBe(client);
+      expect(otherErrors.BggError).not.toBe(errors.BggError);
+      expect(new errors.BggError("BGG_AUTH", "x")).toBeInstanceOf(otherErrors.BggError);
+      expect(new Error("x")).not.toBeInstanceOf(otherErrors.BggError);
+    });
+  });
 });

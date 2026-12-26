@@ -69,6 +69,10 @@ When proposing AGENTS.md updates, add to the relevant section or create a new se
                     └─────────────────┘
 ```
 
+### Process-wide state
+
+`server.ts` and each Next.js bundle load their own copy of a `lib/` module, all in one process. Keep state that must be unique (Prisma client, scrape worker, BGG client and its rate limiter) on `globalThis`, and don't rely on class identity across copies (`BggError` defines `Symbol.hasInstance`).
+
 ---
 
 ## Development Commands

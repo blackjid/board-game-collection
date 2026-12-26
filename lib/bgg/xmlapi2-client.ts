@@ -147,14 +147,14 @@ export class XmlApi2Client implements BggClient {
    * Make a rate-limited fetch request with authentication
    */
   private async rateLimitedFetch(url: string, signal: AbortSignal): Promise<Response> {
+    // Reserve the slot before waiting, so concurrent calls line up
     const now = Date.now();
-    const elapsed = now - this.lastRequestTime;
+    const slot = Math.max(now, this.lastRequestTime + this.rateLimitMs);
+    this.lastRequestTime = slot;
 
-    if (elapsed < this.rateLimitMs) {
-      await sleep(this.rateLimitMs - elapsed);
+    if (slot > now) {
+      await sleep(slot - now);
     }
-
-    this.lastRequestTime = Date.now();
 
     return fetch(url, {
       headers: {

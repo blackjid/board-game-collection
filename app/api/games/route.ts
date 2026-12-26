@@ -161,6 +161,7 @@ export const POST = apiRoute(
     // Check if game already exists
     let game = await prisma.game.findUnique({ where: { id: gameId } });
     let wasCreated = false;
+    let queuedForScraping = false;
 
     if (!game) {
       check(isBggId(gameId), "gameId must be a BoardGameGeek id (digits only)");
@@ -179,6 +180,7 @@ export const POST = apiRoute(
       // Queue for background scraping; the game is added either way
       try {
         await enqueueScrape(gameId, name);
+        queuedForScraping = true;
       } catch (error) {
         console.error(`Failed to queue game ${gameId} for scraping:`, error);
       }
@@ -194,7 +196,7 @@ export const POST = apiRoute(
         lastScraped: game.lastScraped,
       },
       wasCreated,
-      queuedForScraping: wasCreated,
+      queuedForScraping,
     });
   }
 );

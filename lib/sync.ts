@@ -319,7 +319,13 @@ export async function queueNewGames(gameIds: string[]): Promise<number> {
     where: { id: { in: gameIds } },
     select: { id: true, name: true },
   });
-  enqueueScrapeMany(games.map((g) => ({ id: g.id, name: g.name })));
+  // Awaited so a shutdown or a failed write can't drop them unnoticed
+  try {
+    await enqueueScrapeMany(games.map((g) => ({ id: g.id, name: g.name })));
+  } catch (error) {
+    console.error("[Sync] Could not queue new games for scraping:", error);
+    return 0;
+  }
   return games.length;
 }
 

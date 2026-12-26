@@ -20,6 +20,11 @@ const HTTP_STATUS: Record<BggErrorCode, number> = {
 };
 
 export class BggError extends Error {
+  // The client is shared across bundles, each with its own copy of this class
+  static [Symbol.hasInstance](value: unknown): boolean {
+    return value instanceof Error && value.name === "BggError";
+  }
+
   constructor(
     readonly code: BggErrorCode,
     message: string,
