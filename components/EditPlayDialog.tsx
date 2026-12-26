@@ -1,38 +1,11 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { Loader2, Trophy, X, Plus, UserX } from "lucide-react";
 import { format } from "date-fns";
 
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { PlayerInput } from "@/components/PlayerInput";
-import { LocationInput } from "@/components/LocationInput";
-import { ExpansionSelector, type ExpansionOption } from "@/components/ExpansionSelector";
-import { ErrorNote } from "@/components/ErrorNote";
+import { PlayFormDialog, type PlayFormValues } from "@/components/PlayFormDialog";
+import type { ExpansionOption } from "@/components/ExpansionSelector";
 import { apiFetch } from "@/lib/api-client";
 import type { GamePlayData } from "@/types/play";
-
-// ============================================================================
-// Types
-// ============================================================================
-
-interface Player {
-  id: string;
-  name: string;
-  playerId?: string | null;
-  isGuest: boolean;
-  isWinner: boolean;
-}
 
 interface EditPlayDialogProps {
   open: boolean;
@@ -42,294 +15,57 @@ interface EditPlayDialogProps {
   availableExpansions?: ExpansionOption[];
 }
 
-// ============================================================================
-// Edit Play Dialog
-// ============================================================================
-
 export function EditPlayDialog({
   open,
   onOpenChange,
   play,
   onPlayUpdated,
-  availableExpansions = [],
+  availableExpansions,
 }: EditPlayDialogProps) {
-  const [players, setPlayers] = useState<Player[]>([]);
-  const [playedAt, setPlayedAt] = useState("");
-  const [location, setLocation] = useState("");
-  const [savedLocationId, setSavedLocationId] = useState<string | null>(null);
-  const [duration, setDuration] = useState("");
-  const [notes, setNotes] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<unknown>(null);
-  const [selectedExpansionIds, setSelectedExpansionIds] = useState<string[]>([]);
-
-  // Initialize form with play data when dialog opens
-  useEffect(() => {
-    if (open && play) {
-      // Convert play players to local format
-      // Players without playerId are considered guests
-      const playPlayers: Player[] = play.players.map((p, index) => ({
-        id: p.id || String(index),
-        name: p.name,
-        playerId: p.playerId,
-        isGuest: !p.playerId, // No playerId means guest
-        isWinner: p.isWinner,
-      }));
-      setPlayers(playPlayers.length > 0 ? playPlayers : [{ id: "1", name: "", playerId: null, isGuest: false, isWinner: false }]);
-
-      // Format date for input
-      const date = new Date(play.playedAt);
-      setPlayedAt(format(date, "yyyy-MM-dd"));
-
-      setLocation(play.location || "");
-      setSavedLocationId(play.savedLocationId || null);
-      setDuration(play.duration ? String(play.duration) : "");
-      setNotes(play.notes || "");
-      
-      // Initialize selected expansions from play data
-      setSelectedExpansionIds(play.expansionsUsed?.map(e => e.id) || []);
-      setError(null);
-    }
-  }, [open, play]);
-
-  const addPlayer = () => {
-    const newId = String(Date.now());
-    setPlayers([...players, { id: newId, name: "", playerId: null, isGuest: false, isWinner: false }]);
+  const save = async (values: PlayFormValues) => {
+    await apiFetch(`/api/plays/${play.id}`, {
+      method: "PATCH",
+      body: {
+        playedAt: values.playedAt,
+        location: values.location || null,
+        savedLocationId: values.savedLocationId,
+        duration: values.duration,
+        notes: values.notes || null,
+        players: values.players,
+        expansionIds: values.expansionIds,
+      },
+    });
+    onPlayUpdated?.();
   };
-
-  const removePlayer = (id: string) => {
-    if (players.length > 1) {
-      setPlayers(players.filter((p) => p.id !== id));
-    }
-  };
-
-  const updatePlayer = (id: string, updates: Partial<Player>) => {
-    setPlayers(players.map((p) => (p.id === id ? { ...p, ...updates } : p)));
-  };
-
-  const handleSubmit = async () => {
-    // Validation
-    const validPlayers = players.filter((p) => p.name.trim() !== "");
-    if (validPlayers.length === 0) {
-      setError("Please add at least one player");
-      return;
-    }
-    // Without one the server would take "now", which in UTC can be another day
-    if (!playedAt) {
-      setError("Please choose a date");
-      return;
-    }
-
-    setSaving(true);
-    setError(null);
-    try {
-      await apiFetch(`/api/plays/${play.id}`, {
-        method: "PATCH",
-        body: {
-          playedAt: new Date(playedAt + "T12:00:00").toISOString(),
-          location: location.trim() || null,
-          savedLocationId: savedLocationId,
-          duration: duration ? parseInt(duration, 10) : null,
-          notes: notes.trim() || null,
-          // The server finds or creates tracked players as part of the save
-          players: validPlayers.map((p) => ({
-            name: p.name.trim(),
-            playerId: p.playerId || undefined,
-            isWinner: p.isWinner,
-            track: !p.playerId && !p.isGuest,
-          })),
-          expansionIds: selectedExpansionIds,
-        },
-      });
-
-      onOpenChange(false);
-      if (onPlayUpdated) {
-        onPlayUpdated();
-      }
-    } catch (error) {
-      setError(error);
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const validPlayers = players.filter((p) => p.name.trim() !== "");
-  const canSubmit = validPlayers.length > 0 && !saving;
 
   return (
-    <Dialog
+    <PlayFormDialog
       open={open}
-      // Closing mid-save would lose the outcome and write into the next form
-      onOpenChange={(next) => !saving && onOpenChange(next)}
-    >
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>Edit Play - {play.game?.name || "Game"}</DialogTitle>
-          <DialogDescription>
-            Update your game session details
-          </DialogDescription>
-        </DialogHeader>
-
-        <div className="space-y-6 py-4">
-          {/* Expansions Used - first after game title */}
-          {availableExpansions.length > 0 && (
-            <div className="space-y-2">
-              <ExpansionSelector
-                availableExpansions={availableExpansions}
-                selectedIds={selectedExpansionIds}
-                onChange={setSelectedExpansionIds}
-                defaultOpen={true}
-              />
-            </div>
-          )}
-
-          {/* Players */}
-          <div className="space-y-3">
-            <Label className="text-base">Players *</Label>
-            <div className="space-y-2">
-              {players.map((player, index) => (
-                <div
-                  key={player.id}
-                  className="flex items-center gap-2 p-3 rounded-lg border border-border bg-muted/30"
-                >
-                  <PlayerInput
-                    value={player.name}
-                    playerId={player.playerId}
-                    isGuest={player.isGuest}
-                    onChange={(name, playerId, isGuest) => updatePlayer(player.id, { name, playerId, isGuest })}
-                    placeholder={`Player ${index + 1} name`}
-                    className="flex-1"
-                  />
-
-                  {/* Winner toggle */}
-                  <button
-                    type="button"
-                    onClick={() => updatePlayer(player.id, { isWinner: !player.isWinner })}
-                    className={`p-2 rounded-md transition-colors ${
-                      player.isWinner
-                        ? "bg-amber-600 text-white"
-                        : "bg-background hover:bg-accent"
-                    }`}
-                    title={player.isWinner ? "Winner" : "Mark as winner"}
-                  >
-                    <Trophy className="size-4" />
-                  </button>
-
-                  {/* Guest toggle - only show for players without a linked Player entity */}
-                  {!player.playerId && (
-                    <button
-                      type="button"
-                      onClick={() => updatePlayer(player.id, { isGuest: !player.isGuest })}
-                      className={`p-2 rounded-md transition-colors ${
-                        player.isGuest
-                          ? "bg-stone-600 text-white"
-                          : "bg-background hover:bg-accent"
-                      }`}
-                      title={player.isGuest ? "Guest (not tracked)" : "Mark as guest"}
-                    >
-                      <UserX className="size-4" />
-                    </button>
-                  )}
-
-                  {/* Remove button */}
-                  <button
-                    type="button"
-                    onClick={() => removePlayer(player.id)}
-                    disabled={players.length === 1}
-                    className="p-2 rounded-md bg-background hover:bg-accent disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                    title="Remove player"
-                  >
-                    <X className="size-4" />
-                  </button>
-                </div>
-              ))}
-
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={addPlayer}
-                className="w-full"
-              >
-                <Plus className="size-4 mr-2" />
-                Add Player
-              </Button>
-            </div>
-          </div>
-
-          {/* Date */}
-          <div className="space-y-2">
-            <Label htmlFor="edit-played-at">Date</Label>
-            <Input
-              id="edit-played-at"
-              type="date"
-              value={playedAt}
-              onChange={(e) => setPlayedAt(e.target.value)}
-              max={new Date().toLocaleDateString("en-CA")} // YYYY-MM-DD, local
-            />
-          </div>
-
-          {/* Location */}
-          <div className="space-y-2">
-            <Label>Location (optional)</Label>
-            <LocationInput
-              value={location}
-              savedLocationId={savedLocationId}
-              onChange={(name, locId) => {
-                setLocation(name);
-                setSavedLocationId(locId ?? null);
-              }}
-            />
-          </div>
-
-          {/* Duration */}
-          <div className="space-y-2">
-            <Label htmlFor="edit-duration">Duration (optional)</Label>
-            <div className="flex items-center gap-2">
-              <Input
-                id="edit-duration"
-                type="number"
-                min="1"
-                value={duration}
-                onChange={(e) => setDuration(e.target.value)}
-                placeholder="90"
-                className="flex-1"
-              />
-              <span className="text-sm text-muted-foreground">minutes</span>
-            </div>
-          </div>
-
-          {/* Notes */}
-          <div className="space-y-2">
-            <Label htmlFor="edit-notes">Notes (optional)</Label>
-            <Input
-              id="edit-notes"
-              maxLength={5000}
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder="Great game! Close finish..."
-            />
-          </div>
-        </div>
-
-        <ErrorNote error={error} fallback="Failed to update play" />
-
-        <DialogFooter>
-          <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={saving}>
-            Cancel
-          </Button>
-          <Button onClick={handleSubmit} disabled={!canSubmit}>
-            {saving ? (
-              <>
-                <Loader2 className="size-4 mr-2 animate-spin" />
-                Saving...
-              </>
-            ) : (
-              "Save Changes"
-            )}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+      onOpenChange={onOpenChange}
+      title={`Edit Play - ${play.game?.name || "Game"}`}
+      description="Update your game session details"
+      submitLabel="Save Changes"
+      savingLabel="Saving..."
+      errorFallback="Failed to update play"
+      start={() => ({
+        // Players without a playerId are guests
+        players: play.players.map((p) => ({
+          name: p.name,
+          playerId: p.playerId ?? null,
+          isGuest: !p.playerId,
+          isWinner: p.isWinner,
+          label: p.label,
+        })),
+        playedAt: format(new Date(play.playedAt), "yyyy-MM-dd"),
+        location: play.location || "",
+        savedLocationId: play.savedLocationId || null,
+        duration: play.duration ? String(play.duration) : "",
+        notes: play.notes || "",
+        expansionIds: play.expansionsUsed?.map((e) => e.id) || [],
+      })}
+      resetKey={play}
+      onSubmit={save}
+      availableExpansions={availableExpansions}
+    />
   );
 }

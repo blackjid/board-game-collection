@@ -1,6 +1,10 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { GameThumbnail, GameThumbnailIcons } from "./GameThumbnail";
+import { LogThisPlay } from "./LogThisPlay";
+import { apiFetch } from "@/lib/api-client";
+import { useSignedIn } from "@/lib/signed-in";
 
 interface GameResult {
   id: string;
@@ -69,7 +73,7 @@ const Icons = {
   ),
 };
 
-function GameResultCard({ game, rank, totalPlayers }: { game: GameResult; rank?: number; totalPlayers: number }) {
+function GameResultCard({ game, rank, totalPlayers, action }: { game: GameResult; rank?: number; totalPlayers: number; action?: React.ReactNode }) {
   const positiveVotes = game.likes + game.picks;
   const votePercentage = totalPlayers ? Math.round((positiveVotes / totalPlayers) * 100) : 0;
 
@@ -128,6 +132,7 @@ function GameResultCard({ game, rank, totalPlayers }: { game: GameResult; rank?:
           {votePercentage}%
         </span>
       </div>
+      {action}
     </div>
   );
 }
@@ -142,6 +147,29 @@ export default function SessionResults({
 }: SessionResultsProps) {
   const hasUnanimous = unanimousMatches.length > 0;
   const topPick = hasUnanimous ? unanimousMatches[0] : rankedResults[0];
+
+  // Signed-in users can log a play; which games already were, the server knows
+  const signedIn = useSignedIn();
+  const [loggedIds, setLoggedIds] = useState<string[]>([]);
+  useEffect(() => {
+    if (!signedIn) return;
+    apiFetch<{ loggedGameIds?: string[] }>(`/api/plays/defaults?sessionCode=${sessionCode}`)
+      .then((data) => setLoggedIds(data.loggedGameIds ?? []))
+      // The dialog checks again, and the server refuses a second log
+      .catch((error) => console.error("Failed to check logged plays:", error));
+  }, [signedIn, sessionCode]);
+
+  const logButton = (game: GameResult, compact = true) =>
+    signedIn && (
+      <LogThisPlay
+        key={game.id}
+        game={game}
+        sessionCode={sessionCode}
+        logged={loggedIds.includes(game.id)}
+        compact={compact}
+        className={compact ? undefined : "w-full mt-4"}
+      />
+    );
 
   // Limit results shown to avoid overwhelming mobile users
   const maxOtherResults = 5;
@@ -207,6 +235,7 @@ export default function SessionResults({
                 </div>
               </div>
             </div>
+            {logButton(topPick, false)}
           </div>
         )}
 
@@ -223,6 +252,7 @@ export default function SessionResults({
                     key={game.id}
                     game={game}
                     totalPlayers={voterCount}
+                    action={logButton(game)}
                   />
                 ))}
               </div>
@@ -241,6 +271,7 @@ export default function SessionResults({
                     game={game}
                     rank={hasUnanimous ? index + 1 : index + 2}
                     totalPlayers={voterCount}
+                    action={logButton(game)}
                   />
                 ))}
               </div>
