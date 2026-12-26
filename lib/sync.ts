@@ -189,8 +189,9 @@ async function markRemovals(
   const unconfirmed = missing.filter((l) => !approved.has(l.gameId));
   // Until removals have been tracked once, everything sold since the collection
   // was first imported shows up together: an admin looks at any of it
+  // A confirmation covers only the games shown before this fresh BGG request.
   const held =
-    !tracked || isSuspiciousRemoval(listed.size, links.length, unconfirmed.length)
+    !tracked || approved.size > 0 || isSuspiciousRemoval(listed.size, links.length, unconfirmed.length)
       ? unconfirmed
       : [];
   const heldIds = new Set(held.map((l) => l.id));
