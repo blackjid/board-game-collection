@@ -39,7 +39,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { cn } from "@/lib/utils";
+import { cn, getRatingColor } from "@/lib/utils";
 import { SiteHeader } from "@/components/SiteHeader";
 import { CreateListDialog } from "@/components/ListDialogs";
 import { PlayerName } from "@/components/PlayerName";
@@ -61,28 +61,6 @@ import { apiFetch } from "@/lib/api-client";
 import { addToCollection, removeFromCollection } from "@/lib/collection-requests";
 import { toastError } from "@/lib/toast-error";
 import { useGameHref } from "@/components/ShareTokenProvider";
-
-// Calculate rating color: red (4) -> yellow (6) -> green (8+)
-function getRatingColor(rating: number): string {
-  const clampedRating = Math.max(4, Math.min(8, rating));
-  const normalized = (clampedRating - 4) / 4;
-
-  let r, g, b;
-
-  if (normalized < 0.5) {
-    const t = normalized * 2;
-    r = 220;
-    g = Math.round(80 + t * 140);
-    b = Math.round(60 - t * 20);
-  } else {
-    const t = (normalized - 0.5) * 2;
-    r = Math.round(220 - t * 140);
-    g = Math.round(180 + t * 20);
-    b = Math.round(40 + t * 80);
-  }
-
-  return `rgb(${r}, ${g}, ${b})`;
-}
 
 interface CurrentUser {
   id: string;

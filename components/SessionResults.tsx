@@ -153,7 +153,7 @@ export default function SessionResults({
         <div className="text-center mb-6 flex-shrink-0">
           <div className="inline-flex items-center gap-2 bg-amber-500/20 text-amber-400 px-4 py-2 rounded-full text-sm font-medium mb-4">
             <span className="w-4 h-4">{Icons.users}</span>
-            {players.length} players · Session {sessionCode}
+            {players.length} {players.length === 1 ? "player" : "players"} · Session {sessionCode}
           </div>
 
           {hasUnanimous ? (
@@ -201,7 +201,8 @@ export default function SessionResults({
                   )}
                   <span className="text-emerald-400 flex items-center gap-1">
                     <span className="w-4 h-4">{Icons.heart}</span>
-                    {topPick.likes + topPick.picks} likes
+                    {topPick.likes + topPick.picks}{" "}
+                    {topPick.likes + topPick.picks === 1 ? "like" : "likes"}
                   </span>
                 </div>
               </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import type { PlayerInfo } from "@/lib/socket-events";
+import { ScrollScreen } from "./picker/ScrollScreen";
 
 interface SessionLobbyProps {
   sessionCode: string;
@@ -63,8 +64,8 @@ export default function SessionLobby({
   onStartPicking,
 }: SessionLobbyProps) {
   return (
-    <div className="h-full flex flex-col items-center justify-center px-6 py-12 animate-fade-in">
-      <div className="max-w-md w-full text-center">
+    <ScrollScreen>
+      <div className="max-w-md w-full text-center animate-in fade-in slide-in-from-bottom-4 duration-500">
         {/* Session Code Header */}
         <div className="mb-8">
           <p className="text-stone-500 text-sm uppercase tracking-wider mb-2">Session Code</p>
@@ -156,16 +157,6 @@ export default function SessionLobby({
           </div>
         )}
       </div>
-
-      <style jsx>{`
-        @keyframes fade-in {
-          from { opacity: 0; transform: translateY(20px); }
-          to { opacity: 1; transform: translateY(0); }
-        }
-        .animate-fade-in {
-          animation: fade-in 0.4s ease-out;
-        }
-      `}</style>
-    </div>
+    </ScrollScreen>
   );
 }
