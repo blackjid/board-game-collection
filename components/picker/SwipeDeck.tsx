@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { TIME_RANGES, playersLabel } from "@/lib/picker";
+import { WEIGHTS, playersLabel, timeLabel, type Filters } from "@/lib/picker";
 import { Icons } from "./icons";
 import { CardStack, DeckProgress, VoteButton } from "./SwipeCard";
 import type { PickerState } from "./usePicker";
@@ -13,12 +13,15 @@ function Message({
   text,
   action,
   onAction,
+  other,
 }: {
   icon: React.ReactNode;
   title: string;
   text?: string;
   action: React.ReactNode;
   onAction: () => void;
+  /** A second, quieter way on */
+  other?: { label: string; onClick: () => void };
 }) {
   return (
     <div className="flex items-center justify-center h-full">
@@ -32,16 +35,37 @@ function Message({
         >
           {action}
         </button>
+        {other && (
+          <button onClick={other.onClick} className="mt-3 text-stone-400 hover:text-white underline">
+            {other.label}
+          </button>
+        )}
       </div>
     </div>
   );
 }
 
-/** The solo swipe deck */
+/** The filters that narrow the deck, in words */
+function filterNames(f: Filters): string[] {
+  return [
+    f.players ? `${playersLabel(f.players)} players` : "",
+    f.players && f.bestOnly ? `Best with ${playersLabel(f.players)}` : "",
+    f.kidsPlaying ? "Kids playing" : "",
+    f.time ? timeLabel(f.time) : "",
+    f.weight ? WEIGHTS[f.weight].label : "",
+    f.categories.join(" or "),
+    f.includeExpansions ? "" : "Base games only",
+  ].filter(Boolean);
+}
+
+/** The solo swipe deck; a group only sees it when nothing matched */
 export function SwipeDeck({ picker }: { picker: PickerState }) {
-  const { swipeGames, currentIndex, maybePile, filters } = picker;
+  const { swipeGames, matched, currentIndex, maybePile, filters } = picker;
   const { swipeLeft, swipeRight, swipeUp, pickFromMaybe, restart } = picker;
   const cardsLeft = currentIndex < swipeGames.length;
+  const more =
+    matched > swipeGames.length ? { label: "Deal more", onClick: picker.dealMore } : undefined;
+  const bestOnly = filters.bestOnly && !!filters.players;
 
   // Coming back, focus is still on Back, where Space would leave the deck again
   const deck = useRef<HTMLDivElement>(null);
@@ -60,16 +84,30 @@ export function SwipeDeck({ picker }: { picker: PickerState }) {
     <div ref={deck} tabIndex={-1} className="h-full flex flex-col pt-14 sm:pt-0 outline-none">
       {/* Header with filter pills */}
       <div className="p-4 flex flex-wrap gap-2 items-center justify-center">
-        <span className="text-stone-400 text-sm">{swipeGames.length} matches</span>
+        <span className="text-stone-400 text-sm">
+          {matched > swipeGames.length
+            ? `${swipeGames.length} of ${matched} matches`
+            : `${matched} matches`}
+        </span>
         {filters.players && (
           <span className="bg-white/10 px-3 py-1 rounded-full text-xs flex items-center gap-1">
             <span className="text-stone-400 w-3 h-3">{Icons.users}</span>{" "}
             {playersLabel(filters.players)}
           </span>
         )}
+        {bestOnly && (
+          <span className="bg-white/10 px-3 py-1 rounded-full text-xs">
+            Best with {playersLabel(filters.players!)}
+          </span>
+        )}
         {filters.time && (
           <span className="bg-white/10 px-3 py-1 rounded-full text-xs">
-            {TIME_RANGES[filters.time].label}
+            {timeLabel(filters.time)}
+          </span>
+        )}
+        {filters.weight && (
+          <span className="bg-white/10 px-3 py-1 rounded-full text-xs">
+            {WEIGHTS[filters.weight].label}
           </span>
         )}
         {filters.categories.length > 0 && (
@@ -93,9 +131,10 @@ export function SwipeDeck({ picker }: { picker: PickerState }) {
           <Message
             icon={Icons.shrug}
             title="No matches found"
-            text="Try different filters"
-            action="Start Over"
-            onAction={restart}
+            text={`Filters: ${filterNames(filters).join(", ") || "none"}`}
+            action={bestOnly ? "Turn off best only" : "Start Over"}
+            onAction={bestOnly ? picker.dropBestOnly : restart}
+            other={bestOnly ? { label: "Start Over", onClick: restart } : undefined}
           />
         ) : maybePile.length > 0 ? (
           <Message
@@ -109,13 +148,15 @@ export function SwipeDeck({ picker }: { picker: PickerState }) {
               </>
             }
             onAction={pickFromMaybe}
+            other={more}
           />
         ) : (
           <Message
             icon={Icons.sparkles}
             title="You've seen them all!"
-            action="Start Over"
-            onAction={restart}
+            action={more ? more.label : "Start Over"}
+            onAction={more ? more.onClick : restart}
+            other={more ? { label: "Start Over", onClick: restart } : undefined}
           />
         )}
       </CardStack>

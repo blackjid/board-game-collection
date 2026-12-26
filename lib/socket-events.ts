@@ -27,6 +27,8 @@ export interface ClientToServerEvents {
 // Events from server to client
 export interface ServerToClientEvents {
   "session-update": (data: SessionInfo) => void;
+  /** The tie-break changed: read the results again */
+  "results-update": () => void;
   "error": (data: { message: string; retry?: boolean }) => void;
 }
 

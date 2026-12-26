@@ -8,13 +8,15 @@ import type { PlayerInfo, SessionInfo } from "@/lib/socket-events";
 import QRCodeModal from "@/components/QRCodeModal";
 import SessionLobby from "@/components/SessionLobby";
 import SessionResults from "@/components/SessionResults";
+import type { TieBreakAction } from "@/components/TieBreak";
 import { Icons } from "@/components/picker/icons";
 import { ScrollScreen } from "@/components/picker/ScrollScreen";
 import { CardStack, DeckProgress, VoteButton } from "@/components/picker/SwipeCard";
 import { usePickerKeys } from "@/components/picker/usePickerKeys";
 import { useConfirm } from "@/components/useConfirm";
 import { apiFetch, type ApiError } from "@/lib/api-client";
-import type { PickGame } from "@/lib/picker";
+import { MUST_PLAY_LIMIT, type PickGame } from "@/lib/picker";
+import type { TieBreakInfo } from "@/lib/pick-sessions";
 
 // ============================================================================
 // TYPES
@@ -36,6 +38,7 @@ interface GameResult {
 interface ResultsData {
   unanimousMatches: GameResult[];
   rankedResults: GameResult[];
+  tieBreak?: TieBreakInfo | null;
 }
 
 type SessionPhase = "loading" | "lobby" | "picking" | "waiting" | "results";
@@ -101,16 +104,22 @@ export default function SessionPage({ params }: { params: Promise<PageParams> })
   >(null);
   const [playerId, setPlayerId] = useState<string>("");
   const [votedIds, setVotedIds] = useState<Set<string>>(new Set());
+  const [mustPlayIds, setMustPlayIds] = useState<Set<string>>(new Set());
+  // Set only when the deck left matching games out
+  const [matchedGames, setMatchedGames] = useState<number>();
   const [error, setError] = useState("");
   const [showQR, setShowQR] = useState(false);
 
   const updateCount = useRef(0);
   const voting = useRef(false);
   const lastVote = useRef(0);
+  const finished = useRef(false);
+  const resultsRequest = useRef(0);
 
   const applySession = useCallback((next: SessionInfo) => {
     updateCount.current++;
-    setSessionInfo((prev) => (prev?.status === "completed" ? prev : next));
+    // Nothing reopens a finished session; its host can still change
+    setSessionInfo((prev) => (prev?.status === "completed" && next.status !== "completed" ? prev : next));
   }, []);
 
   const load = useCallback(async () => {
@@ -118,8 +127,8 @@ export default function SessionPage({ params }: { params: Promise<PageParams> })
     try {
       const hint = storedPlayerId(code);
       const data = await apiFetch<{
-        me: { playerId: string; votedGameIds: string[] } | null;
-        session: Omit<SessionInfo, "totalGames" | "players">;
+        me: { playerId: string; votedGameIds: string[]; mustPlayIds?: string[] } | null;
+        session: Omit<SessionInfo, "totalGames" | "players"> & { filters?: { matched?: number } };
         players: PlayerInfo[];
         games: PickGame[];
       }>(`/api/pick/sessions/${code}${hint ? `?playerId=${encodeURIComponent(hint)}` : ""}`);
@@ -131,9 +140,11 @@ export default function SessionPage({ params }: { params: Promise<PageParams> })
       if (data.me) {
         setPlayerId(data.me.playerId);
         // Votes are never removed, so merging is safe against stale responses
-        const { votedGameIds } = data.me;
+        const { votedGameIds, mustPlayIds = [] } = data.me;
         setVotedIds((prev) => new Set([...prev, ...votedGameIds]));
+        setMustPlayIds((prev) => new Set([...prev, ...mustPlayIds]));
       }
+      setMatchedGames(data.session.filters?.matched);
       setGames(data.games);
       // A socket update that arrived meanwhile is newer than this response
       if (seenUpdates === updateCount.current) {
@@ -160,6 +171,19 @@ export default function SessionPage({ params }: { params: Promise<PageParams> })
     load();
   }, [load]);
 
+  const loadResults = useCallback(async () => {
+    // Updates can arrive close together: only the newest answer counts
+    const request = ++resultsRequest.current;
+    try {
+      const data = await apiFetch<NonNullable<typeof results>>(`/api/pick/sessions/${code}/results`);
+      if (request === resultsRequest.current) setResults(data);
+    } catch (err) {
+      if (request !== resultsRequest.current) return;
+      console.error("Failed to load results:", err);
+      setError("Failed to load the results. Check your connection and try again.");
+    }
+  }, [code]);
+
   // Join the session's room on every (re)connect and catch up on missed updates
   useEffect(() => {
     if (!playerId) return;
@@ -170,7 +194,10 @@ export default function SessionPage({ params }: { params: Promise<PageParams> })
     const join = () => socket.emit("join-session", { sessionCode: code, playerId });
     const handleConnect = () => {
       join();
-      load();
+      load().then(() => {
+        // A tie-break may have moved on while we were away
+        if (finished.current) loadResults();
+      });
     };
     const handleError = ({ message, retry: transient }: { message: string; retry?: boolean }) => {
       if (!transient) return setError(message);
@@ -180,6 +207,7 @@ export default function SessionPage({ params }: { params: Promise<PageParams> })
 
     socket.on("connect", handleConnect);
     socket.on("session-update", applySession);
+    socket.on("results-update", loadResults);
     socket.on("error", handleError);
     if (socket.connected) handleConnect();
     else connectSocket();
@@ -188,22 +216,15 @@ export default function SessionPage({ params }: { params: Promise<PageParams> })
       clearTimeout(retry);
       socket.off("connect", handleConnect);
       socket.off("session-update", applySession);
+      socket.off("results-update", loadResults);
       socket.off("error", handleError);
       disconnectSocket();
     };
-  }, [code, playerId, load, applySession]);
-
-  const loadResults = useCallback(async () => {
-    try {
-      setResults(await apiFetch(`/api/pick/sessions/${code}/results`));
-    } catch (err) {
-      console.error("Failed to load results:", err);
-      setError("Failed to load the results. Check your connection and try again.");
-    }
-  }, [code]);
+  }, [code, playerId, load, applySession, loadResults]);
 
   const completed = sessionInfo?.status === "completed";
   useEffect(() => {
+    finished.current = completed;
     if (completed) loadResults();
   }, [completed, loadResults]);
 
@@ -241,8 +262,10 @@ export default function SessionPage({ params }: { params: Promise<PageParams> })
     }
   }, [code, playerId, load, applySession]);
 
-  // Handle swipe actions (collaborative mode only uses like/skip)
-  const handleSwipe = useCallback(async (decision: "like" | "skip") => {
+  const mustPlaysLeft = Math.max(0, MUST_PLAY_LIMIT - mustPlayIds.size);
+
+  // Handle swipe actions: nope, maybe, and the limited "must play"
+  const handleSwipe = useCallback(async (decision: "like" | "skip" | "pick") => {
     const game = games[currentIndex];
     if (!game || voting.current || Date.now() - lastVote.current < DOUBLE_TAP_MS) return;
 
@@ -250,6 +273,7 @@ export default function SessionPage({ params }: { params: Promise<PageParams> })
     voting.current = true;
     if (await post("vote", { gameId: game.id, decision })) {
       setVotedIds((prev) => new Set(prev).add(game.id));
+      if (decision === "pick") setMustPlayIds((prev) => new Set(prev).add(game.id));
     }
     voting.current = false;
   }, [currentIndex, games, post]);
@@ -257,10 +281,14 @@ export default function SessionPage({ params }: { params: Promise<PageParams> })
   const handleSwipeLeft = useCallback(() => handleSwipe("skip"), [handleSwipe]);
   const handleSwipeRight = useCallback(() => handleSwipe("like"), [handleSwipe]);
 
-  // Only left/right in collaborative mode
+  const handleMustPlay = useCallback(async () => {
+    if (mustPlaysLeft > 0) await handleSwipe("pick");
+  }, [mustPlaysLeft, handleSwipe]);
+
   usePickerKeys(phase === "picking", {
     ArrowLeft: handleSwipeLeft,
     ArrowRight: handleSwipeRight,
+    ArrowUp: handleMustPlay,
   });
 
   const markPlayerDone = () => post("complete");
@@ -274,6 +302,11 @@ export default function SessionPage({ params }: { params: Promise<PageParams> })
       destructive: true,
     });
     if (confirmed) await post("end");
+  };
+
+  const handleTieBreak = async (action: TieBreakAction, gameId?: string) => {
+    await post("tiebreak", { action, gameId });
+    await loadResults();
   };
 
   const handleClose = () => {
@@ -372,6 +405,7 @@ export default function SessionPage({ params }: { params: Promise<PageParams> })
             sessionCode={code}
             players={players}
             totalGames={games.length}
+            matchedGames={matchedGames}
             isHost={isHost}
             onShowQR={() => setShowQR(true)}
             onStartPicking={handleStartPicking}
@@ -380,21 +414,32 @@ export default function SessionPage({ params }: { params: Promise<PageParams> })
 
         {/* PICKING PHASE */}
         {phase === "picking" && (
-          <div className="h-full flex flex-col pt-14 sm:pt-0">
+          <div className="h-full flex flex-col pt-14 sm:pt-0 short:pt-0">
             {/* Header with player progress */}
-            <div className="p-4 flex flex-col gap-2 items-center">
+            <div className="p-4 short:py-1 short:px-14 flex flex-col gap-2 short:gap-1 items-center">
               <div className="flex items-center gap-2 text-stone-400 text-sm">
                 <span className="w-4 h-4">{Icons.users}</span>
                 Session {code}
               </div>
-              <PlayerProgressBar players={players} totalGames={games.length} />
+              {/* A big group must not push the card off a short screen */}
+              <div className="short:max-h-16 short:overflow-y-auto">
+                <PlayerProgressBar players={players} totalGames={games.length} />
+              </div>
             </div>
+
+            <p aria-live="polite" className="sr-only">
+              {games[currentIndex]
+                ? `Now showing ${games[currentIndex].name}. Must plays left: ${mustPlaysLeft}.`
+                : "No games left to vote on."}
+            </p>
 
             <CardStack
               games={games}
               index={currentIndex}
               onSwipeLeft={handleSwipeLeft}
               onSwipeRight={handleSwipeRight}
+              onSwipeUp={mustPlaysLeft > 0 ? handleMustPlay : undefined}
+              upLabel="Must play"
             >
               <div className="flex items-center justify-center h-full">
                 <div className="text-center px-6">
@@ -412,29 +457,42 @@ export default function SessionPage({ params }: { params: Promise<PageParams> })
 
             {/* Action buttons */}
             {currentIndex < games.length && (
-              <div className="px-4 py-3 sm:p-6">
+              <div className="px-4 py-3 sm:p-6 short:py-1">
                 <div className="flex items-center justify-center gap-6 sm:gap-8">
                   <VoteButton
                     tone="nope"
                     label="Nope"
-                    size={["w-16 h-16 sm:w-20 sm:h-20", "w-8 h-8 sm:w-10 sm:h-10"]}
+                    size={["w-16 h-16 sm:w-20 sm:h-20 short:w-12 short:h-12", "w-8 h-8 sm:w-10 sm:h-10 short:w-6 short:h-6"]}
                     onClick={handleSwipeLeft}
                   >
                     {Icons.x}
                   </VoteButton>
                   <VoteButton
+                    tone="pick"
+                    label="Must play"
+                    size={["w-14 h-14 sm:w-16 sm:h-16 short:w-11 short:h-11", "w-6 h-6 sm:w-8 sm:h-8 short:w-5 short:h-5"]}
+                    onClick={handleMustPlay}
+                    disabled={mustPlaysLeft === 0}
+                  >
+                    {Icons.star}
+                  </VoteButton>
+                  <VoteButton
                     tone="maybe"
                     label="Maybe"
-                    size={["w-16 h-16 sm:w-20 sm:h-20", "w-8 h-8 sm:w-10 sm:h-10"]}
+                    size={["w-16 h-16 sm:w-20 sm:h-20 short:w-12 short:h-12", "w-8 h-8 sm:w-10 sm:h-10 short:w-6 short:h-6"]}
                     onClick={handleSwipeRight}
                   >
                     {Icons.heart}
                   </VoteButton>
                 </div>
+                <p className="mt-2 short:mt-1 text-center text-stone-400 text-xs">
+                  {mustPlaysLeft} &ldquo;Must play&rdquo; left
+                  <span className="hidden sm:inline">. Arrows: Left = Nope, Up = Must play, Right = Maybe</span>
+                </p>
                 {/* Done early button */}
                 <button
                   onClick={markPlayerDone}
-                  className="mt-4 mx-auto block text-stone-400 hover:text-amber-400 text-sm transition-colors"
+                  className="mt-4 short:mt-1 mx-auto block text-stone-400 hover:text-amber-400 text-sm transition-colors"
                 >
                   Done picking? Finish now →
                 </button>
@@ -445,10 +503,10 @@ export default function SessionPage({ params }: { params: Promise<PageParams> })
 
             {/* End session button (host only) */}
             {isHost && (
-              <div className="px-6 pb-4">
+              <div className="px-6 pb-4 short:pb-1">
                 <button
                   onClick={handleEndSession}
-                  className="w-full bg-stone-800 hover:bg-stone-700 text-stone-400 py-3 rounded-xl font-medium transition-colors"
+                  className="w-full bg-stone-800 hover:bg-stone-700 text-stone-400 py-3 short:py-1.5 rounded-xl font-medium transition-colors"
                 >
                   End Session & Show Results
                 </button>
@@ -487,6 +545,10 @@ export default function SessionPage({ params }: { params: Promise<PageParams> })
             voterCount={results.session.totalVoters}
             unanimousMatches={results.unanimousMatches}
             rankedResults={results.rankedResults}
+            tieBreak={results.tieBreak}
+            playerId={playerId}
+            isHost={isHost}
+            onTieBreak={handleTieBreak}
             onClose={handleClose}
           />
         )}

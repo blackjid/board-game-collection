@@ -260,8 +260,10 @@ describe("API input limits against a real database", () => {
     const { filtersJson } = await db.prisma.pickSession.findFirstOrThrow();
     expect(JSON.parse(filtersJson)).toEqual({
       players: 3,
+      bestOnly: false,
       kidsPlaying: null,
       time: null,
+      weight: null,
       categories: ["Family"],
       includeExpansions: false,
     });
@@ -271,12 +273,17 @@ describe("API input limits against a real database", () => {
     { players: "3" },
     { players: -1 },
     { kidsPlaying: "no" },
-    { time: "forever" },
+    { time: "quick" },
+    { time: 45 },
+    { bestOnly: "yes" },
+    { weight: "huge" },
     { categories: ["x".repeat(101)] },
     { categories: Array(101).fill("a") },
     { includeExpansions: null },
   ])("should refuse filters %o", async (filters) => {
-    expect((await newSession({ filters })).status).toBe(400);
+    const response = await newSession({ filters });
+    expect(response.status).toBe(400);
+    expect((await response.json()).error).toContain("Reload the page and try again");
   });
 
   it("should expire only sessions unfinished and idle for a month", async () => {

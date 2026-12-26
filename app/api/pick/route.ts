@@ -4,6 +4,8 @@ import { getSettings } from "@/lib/sync";
 import { getCurrentUser } from "@/lib/auth";
 import { getVisibility } from "@/lib/visibility";
 import { homeGamesWhere } from "@/lib/games";
+import { playerCounts, type PlayerCounts } from "@/lib/player-count";
+import { withLastPlayed } from "@/lib/play-summary";
 
 interface GameData {
   id: string;
@@ -24,6 +26,8 @@ interface GameData {
   mechanics: string[];
   componentImages: string[];
   availableImages: string[];
+  weight: number | null;
+  playerCounts: PlayerCounts | null;
 }
 
 interface ExperienceStats {
@@ -67,6 +71,8 @@ interface RawGame {
   mechanics: string | null;
   componentImages: string | null;
   availableImages: string | null;
+  weight: number | null;
+  playerCountPoll: string | null;
 }
 
 function transformGame(game: RawGame): GameData {
@@ -93,6 +99,8 @@ function transformGame(game: RawGame): GameData {
     mechanics: parseJsonField(game.mechanics),
     componentImages: parseJsonField(game.componentImages),
     availableImages: parseJsonField(game.availableImages),
+    weight: game.weight,
+    playerCounts: playerCounts(game.playerCountPoll),
   };
 }
 
@@ -229,10 +237,13 @@ export async function GET() {
     persona: detectPersona(categoryCount),
   };
 
+  // Play history is private
+  const picks = user ? await withLastPlayed(games) : games;
+
   return NextResponse.json({
     // The BGG username is not for anonymous visitors
     collectionName: settings.collectionName || (user && settings.bggUsername) || "My",
-    games: games.map((game) => ({ ...game, owned: ownedIds.has(game.id) })),
+    games: picks.map((game) => ({ ...game, owned: ownedIds.has(game.id) })),
     stats,
     topGames: games.slice(0, 12), // Top 12 for showcases
   });

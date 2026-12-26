@@ -2,6 +2,8 @@
 @import "tw-animate-css";
 
 /* Screen only: printing always uses the light theme */
+/* Phones in a browser with its bars showing, or held sideways */
+@custom-variant short (@media (max-height: 640px));
 @custom-variant dark {
   @media screen {
     &:is(.dark *) {

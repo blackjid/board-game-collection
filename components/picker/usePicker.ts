@@ -2,13 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { toast } from "sonner";
 import { apiFetch, type ApiError } from "@/lib/api-client";
 import {
   NO_FILTERS,
-  filterGames,
+  buildDeck,
   randomItem,
-  shuffle,
   type Filters,
   type PickGame,
 } from "@/lib/picker";
@@ -19,6 +17,7 @@ export type WizardStep =
   | "players"
   | "kids"
   | "time"
+  | "weight"
   | "mood"
   | "expansions"
   | "swipe"
@@ -29,6 +28,7 @@ const STEPS: WizardStep[] = [
   "players",
   "kids",
   "time",
+  "weight",
   "mood",
   "expansions",
   "swipe",
@@ -54,6 +54,7 @@ export function usePicker(url: string, shareToken?: string | null) {
   const [step, setStep] = useState<WizardStep>("welcome");
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
   const [swipeGames, setSwipeGames] = useState<PickGame[]>([]);
+  const [matched, setMatched] = useState(0);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [maybePile, setMaybePile] = useState<PickGame[]>([]);
   const [pickedGame, setPickedGame] = useState<PickGame | null>(null);
@@ -99,7 +100,7 @@ export function usePicker(url: string, shareToken?: string | null) {
   const toggleOthers = (include: boolean) => {
     setIncludeOthers(include);
     // A mood only the other games had would silently match nothing
-    setFilters((f) => ({ ...f, categories: [] }));
+    setFilters((f) => ({ ...f, categories: [], bestOnly: false }));
   };
 
   const availableCategories = useMemo(() => {
@@ -117,8 +118,25 @@ export function usePicker(url: string, shareToken?: string | null) {
     setMaybePile([]);
     setPickedGame(null);
     setPickedViaLucky(false);
-    setSwipeGames(shuffle(filterGames(games, dealFilters)));
+    const dealt = buildDeck(games, dealFilters);
+    setSwipeGames(dealt.deck);
+    setMatched(dealt.matched);
     setStep("swipe");
+  };
+
+  /** Redo the deal (or the group session) without "best only" */
+  const dropBestOnly = () => chooseExpansions(filters.includeExpansions, false);
+
+  /** More cards, none of them seen before, after the last one */
+  const dealMore = () => {
+    const seen = new Set(swipeGames.map((g) => g.id));
+    const unseen = games.filter((g) => !seen.has(g.id));
+    setSwipeGames([...swipeGames, ...buildDeck(unseen, filters).deck]);
+  };
+
+  const restart = () => {
+    setFilters((f) => ({ ...f, bestOnly: false }));
+    setStep("welcome");
   };
 
   const goBack = () => {
@@ -161,8 +179,15 @@ export function usePicker(url: string, shareToken?: string | null) {
 
   const chooseTime = (time: Filters["time"]) => {
     setFilters((f) => ({ ...f, time }));
+    setStep("weight");
+  };
+
+  const chooseWeight = (weight: Filters["weight"]) => {
+    setFilters((f) => ({ ...f, weight }));
     setStep("mood");
   };
+
+  const toggleBestOnly = (bestOnly: boolean) => setFilters((f) => ({ ...f, bestOnly }));
 
   const toggleCategory = (category: string) => {
     setFilters((f) => ({
@@ -173,13 +198,15 @@ export function usePicker(url: string, shareToken?: string | null) {
     }));
   };
 
-  const chooseExpansions = async (includeExpansions: boolean) => {
-    const chosen = { ...filters, includeExpansions };
+  const chooseExpansions = async (includeExpansions: boolean, bestOnly = filters.bestOnly) => {
+    const chosen = { ...filters, includeExpansions, bestOnly };
     setFilters(chosen);
     if (!isCollaborative) return deal(chosen);
 
-    const gameIds = filterGames(games, chosen).map((g) => g.id);
-    if (gameIds.length === 0) return void toast.error("No games match these filters");
+    const dealt = buildDeck(games, chosen);
+    const gameIds = dealt.deck.map((g) => g.id);
+    // The deck screen says why nothing matched, and can widen the search
+    if (gameIds.length === 0) return deal(chosen);
 
     setCreatingSession(true);
     try {
@@ -192,6 +219,7 @@ export function usePicker(url: string, shareToken?: string | null) {
             type: "collaborative",
             filters: chosen,
             gameIds,
+            matched: dealt.matched,
             shareToken: shareToken ?? undefined,
           },
         }
@@ -268,6 +296,7 @@ export function usePicker(url: string, shareToken?: string | null) {
     filters,
     availableCategories,
     swipeGames,
+    matched,
     currentIndex,
     maybePile,
     pickedGame,
@@ -275,7 +304,9 @@ export function usePicker(url: string, shareToken?: string | null) {
     hostName,
     setHostName,
     goBack,
-    restart: () => setStep("welcome"),
+    restart,
+    dealMore,
+    dropBestOnly,
     startSolo,
     startTogether,
     cancelTogether,
@@ -283,6 +314,8 @@ export function usePicker(url: string, shareToken?: string | null) {
     choosePlayers,
     chooseKids,
     chooseTime,
+    chooseWeight,
+    toggleBestOnly,
     toggleCategory,
     confirmMood: () => setStep("expansions"),
     chooseExpansions,

@@ -29,3 +29,15 @@ export async function getPlaySummaries(): Promise<Map<string, PlaySummary>> {
   asExpansion.forEach((e) => add(e.gameId, 1, e.play.playedAt));
   return summaries;
 }
+
+/**
+ * The games with when each was last played, for the picker. Unchanged while
+ * nothing has been logged: everything would be "never played". Private.
+ */
+export async function withLastPlayed<G extends { id: string }>(
+  games: G[]
+): Promise<(G & { lastPlayed?: string | null })[]> {
+  const summaries = await getPlaySummaries();
+  if (summaries.size === 0) return games;
+  return games.map((game) => ({ ...game, lastPlayed: summaries.get(game.id)?.lastPlayed ?? null }));
+}

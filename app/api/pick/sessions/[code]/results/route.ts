@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
-import { computeResults, countVoters, type FinalResults, type GameVoteResult } from "@/lib/pick-sessions";
+import { computeResults, closeExpiredTie, countVoters, tieBreakInfo, type FinalResults, type GameVoteResult } from "@/lib/pick-sessions";
 import type { Game, PickSessionPlayer } from "@prisma/client";
 
 interface Params {
@@ -78,9 +78,12 @@ export async function GET(request: NextRequest, { params }: Params) {
 
     const gameIds: string[] = JSON.parse(session.gameIdsJson);
     // Sessions without persisted results (solo history) are computed here
-    const results: FinalResults = session.finalResultsJson
+    let results: FinalResults = session.finalResultsJson
       ? JSON.parse(session.finalResultsJson)
       : computeResults(gameIds, session.players, session.votes);
+    if (results.tieBreak && !results.tieBreak.winnerId) {
+      results = await closeExpiredTie(session.id);
+    }
 
     const games = await prisma.game.findMany({
       where: {
@@ -116,6 +119,8 @@ export async function GET(request: NextRequest, { params }: Params) {
       unanimousMatches,
       rankedResults: hydrateResults(results.rankedResults, gameMap),
       hasUnanimousMatch: unanimousMatches.length > 0,
+      // Solo history and sessions never finished have no stored results to vote on
+      tieBreak: session.finalResultsJson ? tieBreakInfo(session, results) : null,
     });
   } catch (error) {
     console.error("Error fetching results:", error);

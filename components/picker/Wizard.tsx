@@ -4,17 +4,20 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { PLAYER_OPTIONS, TIME_RANGES, playersLabel, type TimeRange } from "@/lib/picker";
+import {
+  PLAYER_OPTIONS,
+  TIME_LIMITS,
+  WEIGHTS,
+  playersLabel,
+  timeLabel,
+  type Weight,
+} from "@/lib/picker";
 import { Icons } from "./icons";
 import { ScrollScreen } from "./ScrollScreen";
 import type { PickerState } from "./usePicker";
 
-const TIME_ICONS: Record<TimeRange, ReactNode> = {
-  quick: Icons.lightning,
-  medium: Icons.clockMedium,
-  long: Icons.clockLong,
-  epic: Icons.castle,
-};
+/** One per time limit */
+const TIME_ICONS = [Icons.lightning, Icons.clockMedium, Icons.clockLong, Icons.castle];
 
 function WizardScreen({
   children,
@@ -161,6 +164,15 @@ export function Wizard({
         {/* ==================== PLAYER COUNT ==================== */}
         {step === "players" && (
           <WizardScreen title="How many players?">
+            {/* Without poll data the switch could only empty the deck */}
+            {picker.games.some((g) => g.playerCounts) && (
+              <div className="flex items-center justify-center gap-3 mb-6">
+                <Switch id="best-only" checked={filters.bestOnly} onCheckedChange={picker.toggleBestOnly} />
+                <Label htmlFor="best-only" className="text-stone-400 font-normal">
+                  Only games best with that many
+                </Label>
+              </div>
+            )}
             <div className="flex flex-wrap justify-center gap-3 max-w-lg mx-auto mb-6">
               {PLAYER_OPTIONS.map((n) => (
                 <button
@@ -220,15 +232,14 @@ export function Wizard({
         {step === "time" && (
           <WizardScreen title="How much time do you have?">
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4 max-w-2xl mx-auto mb-6">
-              {(Object.entries(TIME_RANGES) as [TimeRange, typeof TIME_RANGES.quick][]).map(([key, value]) => (
+              {TIME_LIMITS.map((minutes, i) => (
                 <button
-                  key={key}
-                  onClick={() => picker.chooseTime(key)}
-                  className="bg-white/10 hover:bg-amber-500/20 border-2 border-transparent hover:border-amber-500 rounded-2xl px-6 py-6 transition-all hover:scale-105"
+                  key={minutes}
+                  onClick={() => picker.chooseTime(minutes)}
+                  className="bg-white/10 hover:bg-amber-500/20 border-2 border-transparent hover:border-amber-500 rounded-2xl px-4 py-6 transition-all hover:scale-105"
                 >
-                  <span className="flex justify-center mb-2"><span className="text-amber-400 w-10 h-10">{TIME_ICONS[key]}</span></span>
-                  <span className="text-lg font-bold block">{value.label}</span>
-                  <span className="text-stone-400 text-sm">{value.sublabel}</span>
+                  <span className="flex justify-center mb-2"><span className="text-amber-400 w-10 h-10">{TIME_ICONS[i]}</span></span>
+                  <span className="text-lg font-bold block">{timeLabel(minutes)}</span>
                 </button>
               ))}
             </div>
@@ -237,6 +248,30 @@ export function Wizard({
               className="bg-white/10 hover:bg-white/20 border border-white/20 px-8 py-3 rounded-full text-lg font-medium transition-all"
             >
               Any duration
+            </button>
+          </WizardScreen>
+        )}
+
+        {/* ==================== WEIGHT ==================== */}
+        {step === "weight" && (
+          <WizardScreen title="How complex?">
+            <div className="flex flex-col sm:flex-row gap-4 justify-center mb-6">
+              {(Object.keys(WEIGHTS) as Weight[]).map((key) => (
+                <button
+                  key={key}
+                  onClick={() => picker.chooseWeight(key)}
+                  className="bg-white/10 hover:bg-amber-500/20 border-2 border-transparent hover:border-amber-500 rounded-2xl px-8 py-5 transition-all hover:scale-105"
+                >
+                  <span className="text-xl font-bold block">{WEIGHTS[key].label}</span>
+                  <span className="text-stone-400 text-sm block">{WEIGHTS[key].sublabel}</span>
+                </button>
+              ))}
+            </div>
+            <button
+              onClick={() => picker.chooseWeight(null)}
+              className="bg-white/10 hover:bg-white/20 border border-white/20 px-8 py-3 rounded-full text-lg font-medium transition-all"
+            >
+              Any weight
             </button>
           </WizardScreen>
         )}

@@ -156,4 +156,80 @@ describe("pick session page", () => {
 
     expect(push).toHaveBeenCalledWith("/pick");
   });
+
+  it("sends two must plays by button or arrow up, then no more", async () => {
+    const fetchMock = stubFetch({
+      "GET /api/pick/sessions/ABC123": response({
+        me: { playerId: "p1", votedGameIds: ["a"], mustPlayIds: ["a"] },
+        session: { code: "ABC123", hostName: "Ana", status: "active", startedAt: "2026-01-01" },
+        players: [player],
+        games: ["a", "b", "c"].map((id) => ({ id, name: id, categories: [], mechanics: [] })),
+      }),
+    });
+    await open();
+    expect(screen.getByText(/1 “Must play” left/)).toBeInTheDocument();
+
+    await act(async () => {
+      fireEvent.keyDown(window, { key: "ArrowUp" });
+    });
+
+    const votes = fetchMock.mock.calls.filter(([url]) => url.endsWith("/vote"));
+    expect(votes.map(([, init]) => JSON.parse(init!.body as string))).toEqual([
+      expect.objectContaining({ gameId: "b", decision: "pick" }),
+    ]);
+    const star = screen.getByRole("button", { name: "Must play" });
+    expect(star).toHaveAttribute("aria-disabled", "true");
+    // Still focusable, so the keyboard keeps its place
+    expect(star).toBeEnabled();
+    expect(screen.getByText("Now showing c. Must plays left: 0.")).toBeInTheDocument();
+    fireEvent.click(star);
+    await act(async () => {
+      fireEvent.keyDown(window, { key: "ArrowUp" });
+    });
+    expect(calls(fetchMock, "vote")).toBe(1);
+  });
+
+  const finishedSession = response({
+    me: { playerId: "p1", votedGameIds: [] },
+    session: { code: "ABC123", hostName: "Ana", status: "completed", startedAt: "2026-01-01" },
+    players: [player],
+    games: [],
+  });
+  const tie = (status: "open" | "done", winnerId: string | null) =>
+    response({
+      players: [player],
+      session: { totalVoters: 1 },
+      unanimousMatches: [],
+      rankedResults: [],
+      tieBreak: {
+        status,
+        gameIds: ["a", "b"],
+        voterIds: ["p1"],
+        votedPlayerIds: [],
+        winnerId,
+        counts: winnerId ? { a: 1, b: 0 } : null,
+      },
+    });
+
+  it("reads the results again on results-update, ignoring a late older answer", async () => {
+    const answers: ((value: Response) => void)[] = [];
+    let held = false;
+    vi.stubGlobal("fetch", (url: string) => {
+      if (!url.endsWith("/results")) return Promise.resolve(finishedSession);
+      if (!held) return Promise.resolve(tie("open", null));
+      return new Promise<Response>((resolve) => answers.push(resolve));
+    });
+    await open();
+    expect(screen.getByText(/0 of 1 voted/)).toBeInTheDocument();
+
+    held = true;
+    await act(async () => {
+      listeners["results-update"](undefined);
+      listeners["results-update"](undefined);
+    });
+    await act(async () => answers[1](tie("done", "a")));
+    await act(async () => answers[0](tie("open", null)));
+
+    expect(screen.getByText(/wins the tie-break/)).toBeInTheDocument();
+  });
 });

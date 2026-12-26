@@ -154,6 +154,7 @@ const publicHandlers = [
   "pick/sessions/[code]/end POST",
   "pick/sessions/[code]/join POST",
   "pick/sessions/[code]/start POST",
+  "pick/sessions/[code]/tiebreak POST", // needs the player's secret
   "pick/sessions/[code]/vote POST",
 ];
 

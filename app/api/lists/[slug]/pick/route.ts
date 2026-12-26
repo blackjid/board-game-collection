@@ -3,6 +3,8 @@ import prisma from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { canViewCollection } from "@/lib/visibility";
 import { getCollectionBySlug } from "@/lib/games";
+import { withLastPlayed } from "@/lib/play-summary";
+import type { PlayerCounts } from "@/lib/player-count";
 
 interface RouteParams {
   params: Promise<{ slug: string }>;
@@ -27,6 +29,8 @@ interface GameData {
   mechanics: string[];
   componentImages: string[];
   availableImages: string[];
+  weight: number | null;
+  playerCounts: PlayerCounts | null;
 }
 
 /**
@@ -43,7 +47,8 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
 
     // 404 for private lists too, so slugs cannot be probed
     const token = request.nextUrl.searchParams.get("token");
-    if (!collection || !canViewCollection(collection, await getCurrentUser(), token)) {
+    const user = await getCurrentUser();
+    if (!collection || !canViewCollection(collection, user, token)) {
       return NextResponse.json(
         { error: "Collection not found" },
         { status: 404 }
@@ -72,13 +77,16 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
       mechanics: game.mechanics,
       componentImages: game.componentImages,
       availableImages: game.availableImages,
+      weight: game.weight,
+      playerCounts: game.playerCounts,
     }));
 
     return NextResponse.json({
       collectionId: collection.id,
       collectionSlug: collection.slug,
       collectionName: collection.name,
-      games,
+      // Play history is private
+      games: user ? await withLastPlayed(games) : games,
     });
   } catch (error) {
     console.error("Failed to get collection for picker:", error);
