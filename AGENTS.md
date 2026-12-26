@@ -179,6 +179,11 @@ export function HomeClient({ games }: { games: GameData[] }) {
 }
 ```
 
+### Client Bundle and List Data
+
+- Client components never import a value from `lib/games.ts` (it reaches Prisma). Pure helpers and types live in `lib/game-data.ts`; `lib/client-bundle.test.ts` enforces this.
+- Home and list pages send `GameListData` (`toListGame()`): no descriptions or image arrays.
+
 ### Syncing Local State with Server Data (useSyncedState)
 
 When client components need to:

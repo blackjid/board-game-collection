@@ -44,26 +44,26 @@ import {
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
 import { cn, getRatingColor } from "@/lib/utils";
-import type { GameData } from "@/lib/games";
+import type { GameListData } from "@/lib/game-data";
 import { useGameHref } from "@/components/ShareTokenProvider";
 
 export type SortField = "name" | "year" | "rating" | "players" | "playtime" | "weight" | "rank" | "contributor" | "inCollection";
 export type SortDirection = "asc" | "desc";
 
 export interface GameTableProps {
-  games: GameData[];
+  games: GameListData[];
   isAdmin?: boolean;
   selectedIds?: Set<string>;
   onSelectGame?: (gameId: string) => void;
   sortField?: SortField;
   sortDirection?: SortDirection;
   onSort?: (field: SortField) => void;
-  onToggleVisibility?: (game: GameData) => void;
+  onToggleVisibility?: (game: GameListData) => void;
   onScrape?: (gameId: string) => void;
-  onEditImages?: (game: GameData) => void;
+  onEditImages?: (game: GameListData) => void;
   onAddToList?: (gameId: string) => void;
   onRemoveFromList?: (gameId: string) => void;
-  onEditContributor?: (game: GameData) => void;
+  onEditContributor?: (game: GameListData) => void;
   scrapingIds?: Set<string>;
   queuedIds?: Set<string>;
   showRemoveFromList?: boolean;
@@ -135,7 +135,7 @@ export function GameTable({
   const gameHref = useGameHref();
 
   // Render dropdown menu items
-  const renderDropdownItems = (game: GameData) => {
+  const renderDropdownItems = (game: GameListData) => {
     const isVisible = game.collections && game.collections.length > 0;
     const isScraping = scrapingIds.has(game.id);
     const isQueued = queuedIds.has(game.id);
@@ -212,7 +212,7 @@ export function GameTable({
   };
 
   // Render context menu items
-  const renderContextItems = (game: GameData) => {
+  const renderContextItems = (game: GameListData) => {
     const isVisible = game.collections && game.collections.length > 0;
     const isScraping = scrapingIds.has(game.id);
     const isQueued = queuedIds.has(game.id);

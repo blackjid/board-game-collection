@@ -8,6 +8,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { getServerUIPreferences } from "@/lib/cookies.server";
 import { HomeClient } from "@/components/HomeClient";
 import { getVisibility } from "@/lib/visibility";
+import { toListGame } from "@/lib/game-data";
 
 export const dynamic = "force-dynamic";
 
@@ -26,7 +27,7 @@ export default async function Home() {
 
   return (
     <HomeClient
-      games={games}
+      games={games.map(toListGame)}
       totalGames={counts.active}
       collectionName={settings.collectionName}
       bggUsername={currentUser ? settings.bggUsername : null}

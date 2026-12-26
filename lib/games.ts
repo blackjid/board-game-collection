@@ -3,6 +3,11 @@ import prisma from "./prisma";
 import { chunk } from "./chunk";
 import type { Collection, CollectionGame, Game } from "@prisma/client";
 import type { Visibility } from "./visibility";
+import type { GameData } from "./game-data";
+
+// Client components import these from "./game-data": this module reaches Prisma
+export type { GameData, GameGroup, GameListData, GameRelationshipRef } from "./game-data";
+export { getDisplayImage, getExpansionCount, groupGamesByBaseGame } from "./game-data";
 
 // ============================================================================
 // Prisma Result Types (for callback type annotations)
@@ -25,59 +30,6 @@ type CollectionGameWithGamePreview = CollectionGame & {
 // ============================================================================
 // Game Data Types
 // ============================================================================
-
-// Game info for relationship references (base games, expansions, requirements)
-export interface GameRelationshipRef {
-  id: string;
-  name: string;
-  thumbnail: string | null;
-  inCollection: boolean; // True if this game is in any collection
-}
-
-// Deprecated: Use GameRelationshipRef instead
-export interface GameReference {
-  id: string;
-  name: string;
-  thumbnail: string | null;
-}
-
-export interface GameData {
-  id: string;
-  name: string;
-  yearPublished: number | null;
-  image: string | null;
-  thumbnail: string | null;
-  selectedThumbnail: string | null;
-  description: string | null;
-  minPlayers: number | null;
-  maxPlayers: number | null;
-  minPlaytime: number | null;
-  maxPlaytime: number | null;
-  rating: number | null;
-  minAge: number | null;
-  categories: string[];
-  mechanics: string[];
-  isExpansion: boolean;
-  availableImages: string[];
-  componentImages: string[];
-  lastScraped: string | null;
-  // Extended BGG statistics
-  numRatings: number | null;
-  bggRank: number | null;
-  weight: number | null; // Complexity (1-5 scale)
-  designers: string[];
-  // Collections this game belongs to
-  collections?: { id: string; name: string; type: string }[];
-  // Game relationships (many-to-many)
-  expandsGames: GameRelationshipRef[];    // Base games this expansion works with
-  requiredGames: GameRelationshipRef[];   // Games required to play this
-  expansions: GameRelationshipRef[];      // Expansions for this base game
-  requiredBy: GameRelationshipRef[];      // Games that require this
-  // List-specific fields (only present when viewing a list)
-  contributorId?: string | null;
-  contributor?: { id: string; displayName: string } | null;
-  isInPrimaryCollection?: boolean;
-}
 
 function parseJsonArray(json: string | null): string[] {
   if (!json) return [];
@@ -432,122 +384,6 @@ export async function getGameCount(
     : [];
 
   return { total, active: activeGames.length };
-}
-
-// Helper to get the display image (selectedThumbnail or fallback to image)
-export function getDisplayImage(game: GameData): string | null {
-  return game.selectedThumbnail || game.image || game.thumbnail;
-}
-
-// ============================================================================
-// Game Grouping (for grouped expansion view)
-// ============================================================================
-
-/**
- * Represents a game group for the grouped view
- * - Base games have their expansions nested
- * - Standalone games (no base game, no expansions) are shown individually
- * - Orphaned expansions (base game not in collection) are grouped separately
- */
-export interface GameGroup {
-  baseGame: GameData;
-  expansions: GameData[];
-  isOrphanedExpansion: boolean; // True if this is an expansion without its base game in collection
-  missingRequirements: string[]; // Names of required games not in collection
-}
-
-/**
- * Groups games by their base game for the grouped view
- * With many-to-many relationships, an expansion may appear under MULTIPLE base games.
- * Returns an array of GameGroups sorted by base game name.
- */
-export function groupGamesByBaseGame(games: GameData[]): GameGroup[] {
-  const gameMap = new Map<string, GameData>();
-  const baseGames: GameData[] = [];
-  const expansions: GameData[] = [];
-
-  // First pass: categorize games and build lookup map
-  for (const game of games) {
-    gameMap.set(game.id, game);
-
-    if (game.isExpansion) {
-      expansions.push(game);
-    } else {
-      baseGames.push(game);
-    }
-  }
-
-  // Build a map of base game ID -> expansions that work with it
-  // Note: we only group expansions under actual BASE GAMES (non-expansions),
-  // not under other expansions. This keeps the view flat without deep nesting.
-  const baseGameExpansionsMap = new Map<string, GameData[]>();
-  const orphanedExpansions: GameData[] = [];
-
-  // Create a set of base game IDs for efficient lookup
-  const baseGameIds = new Set(baseGames.map((g) => g.id));
-
-  for (const expansion of expansions) {
-    // Find which BASE GAMES (not expansions) this expansion works with that are in the collection
-    const baseGamesInCollection = expansion.expandsGames.filter(
-      (g) => baseGameIds.has(g.id)
-    );
-
-    if (baseGamesInCollection.length > 0) {
-      // Group with ALL matching base games in collection
-      for (const baseGameRef of baseGamesInCollection) {
-        if (!baseGameExpansionsMap.has(baseGameRef.id)) {
-          baseGameExpansionsMap.set(baseGameRef.id, []);
-        }
-        baseGameExpansionsMap.get(baseGameRef.id)!.push(expansion);
-      }
-    } else {
-      // No base game in collection - orphaned expansion
-      orphanedExpansions.push(expansion);
-    }
-  }
-
-  // Build the result groups
-  const groups: GameGroup[] = [];
-
-  // Add base games with their expansions
-  for (const baseGame of baseGames) {
-    const gameExpansions = baseGameExpansionsMap.get(baseGame.id) || [];
-    groups.push({
-      baseGame,
-      expansions: gameExpansions.sort((a, b) => a.name.localeCompare(b.name)),
-      isOrphanedExpansion: false,
-      missingRequirements: [],
-    });
-  }
-
-  // Add orphaned expansions as their own groups (flat, no nesting under other expansions)
-  for (const orphan of orphanedExpansions) {
-    // Calculate missing requirements for orphaned expansions
-    const missingRequirements = [
-      ...orphan.expandsGames.filter((g) => !g.inCollection).map((g) => g.name),
-      ...orphan.requiredGames.filter((g) => !g.inCollection).map((g) => g.name),
-    ];
-
-    groups.push({
-      baseGame: orphan,
-      expansions: [],
-      isOrphanedExpansion: true,
-      missingRequirements,
-    });
-  }
-
-  // Sort by base game name
-  groups.sort((a, b) => a.baseGame.name.localeCompare(b.baseGame.name));
-
-  return groups;
-}
-
-/**
- * Gets the count of expansions in collection for a base game
- */
-export function getExpansionCount(groups: GameGroup[], baseGameId: string): number {
-  const group = groups.find(g => g.baseGame.id === baseGameId);
-  return group?.expansions.length || 0;
 }
 
 // ============================================================================

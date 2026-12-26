@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Dice6, AlertTriangle, Brain, User, Library } from "lucide-react";
-import type { GameData } from "@/lib/games";
+import type { GameListData } from "@/lib/game-data";
 
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -11,10 +11,12 @@ import { cn, getRatingColor } from "@/lib/utils";
 import { useGameHref } from "@/components/ShareTokenProvider";
 
 interface GameCardProps {
-  game: GameData;
+  game: GameListData;
+  /** Rendered width of the card, for next/image */
+  sizes?: string;
 }
 
-export function GameCard({ game }: GameCardProps) {
+export function GameCard({ game, sizes = "(max-width: 640px) 50vw, 16vw" }: GameCardProps) {
   const gameHref = useGameHref();
   // Use selectedThumbnail if available, otherwise fall back to image/thumbnail
   const imageUrl = game.selectedThumbnail || game.image || game.thumbnail || null;
@@ -60,13 +62,14 @@ export function GameCard({ game }: GameCardProps) {
             <>
               {/* Blurred background layer - scaled up to ensure full coverage */}
               <div className="absolute inset-0 flex items-center justify-center overflow-hidden">
+                {/* Blurred beyond recognition: a 32px rendition does, no srcset needed */}
                 <Image
                   src={imageUrl}
                   alt=""
                   aria-hidden="true"
-                  fill
-                  sizes="300px"
-                  className="object-cover blur-3xl saturate-150 opacity-80 scale-[3]"
+                  width={32}
+                  height={32}
+                  className="absolute inset-0 size-full object-cover blur-3xl saturate-150 opacity-80 scale-[3]"
                 />
               </div>
 
@@ -78,7 +81,7 @@ export function GameCard({ game }: GameCardProps) {
                 src={imageUrl}
                 alt={game.name}
                 fill
-                sizes="(max-width: 640px) 50vw, 16vw"
+                sizes={sizes}
                 className="object-contain z-10 drop-shadow-lg group-hover:scale-105 transition-transform duration-300"
               />
             </>

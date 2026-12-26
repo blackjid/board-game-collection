@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useLayoutEffect, useRef } from "react";
 
 /**
  * A hook that syncs local state with a prop value while still allowing local mutations.
@@ -99,4 +99,17 @@ export function useSyncedStateWithRefresh<T>(
   }, [onRefresh]);
 
   return { state, setState, refresh };
+}
+
+/**
+ * A callback whose identity never changes but which always runs the latest
+ * version of `fn`, so memoized children don't re-render for it. For event
+ * handlers only, not for use while rendering.
+ */
+export function useStableCallback<A extends unknown[], R>(fn: (...args: A) => R) {
+  const latest = useRef(fn);
+  useLayoutEffect(() => {
+    latest.current = fn;
+  });
+  return useCallback((...args: A) => latest.current(...args), []);
 }

@@ -328,6 +328,7 @@ describe("HomeClient", () => {
     stubFetch({
       "GET /api/scrape-status": response({ recentJobs: [] }),
       "PATCH /api/games/Azul/preferences": failure("Read only"),
+      "GET /api/games/Azul": response({ game: { availableImages: [] } }),
     });
     renderList();
 

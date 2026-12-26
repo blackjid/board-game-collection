@@ -5,6 +5,7 @@ import { ShareTokenProvider } from "./ShareTokenProvider";
 import type { GameData } from "@/lib/games";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { gameData } from "@/test/factories";
+import { toListGame } from "@/lib/game-data";
 
 // Mock next/link
 vi.mock("next/link", () => ({
@@ -540,5 +541,35 @@ describe("HomeClient shared view", () => {
       "href",
       "/pick/lists/party?token=tok"
     );
+  });
+});
+
+describe("HomeClient image editor", () => {
+  it("fetches the images the list does not carry", async () => {
+    mockFetch.mockImplementation(async (url: string) => ({
+      ok: true,
+      json: async () =>
+        url === "/api/games/1"
+          ? { game: { availableImages: ["https://cf.geekdo-images.com/alt.jpg"] } }
+          : { recentJobs: [] },
+    }));
+    renderWithSidebar(
+      <HomeClient
+        games={[toListGame(gameData({ id: "1", name: "Azul", lastScraped: "2024-01-01" }))]}
+        totalGames={1}
+        collectionName="Owner"
+        bggUsername={null}
+        lastSyncedAt={null}
+        currentUser={{ id: "u", name: "A", email: "a@b.c", role: "admin" }}
+        selectedCollection={null}
+        initialViewMode="list"
+      />
+    );
+
+    fireEvent.keyDown(screen.getByRole("button", { name: "Open menu" }), { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Edit Images" }));
+
+    const dialog = await screen.findByRole("dialog");
+    await waitFor(() => expect(dialog.querySelectorAll("img")).toHaveLength(1));
   });
 });
