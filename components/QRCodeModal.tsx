@@ -1,8 +1,15 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 import QRCode from "qrcode";
 import { useBaseUrl } from "@/components/BaseUrlProvider";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 
 interface QRCodeModalProps {
   sessionCode: string;
@@ -10,7 +17,10 @@ interface QRCodeModalProps {
 }
 
 export default function QRCodeModal({ sessionCode, onClose }: QRCodeModalProps) {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
+  // There is no DialogTrigger to give focus back to, so remember who opened it
+  const [opener] = useState(() =>
+    typeof document === "undefined" ? null : (document.activeElement as HTMLElement | null)
+  );
   const [copied, setCopied] = useState(false);
 
   // The configured public URL if any, otherwise the address in use
@@ -18,9 +28,11 @@ export default function QRCodeModal({ sessionCode, onClose }: QRCodeModalProps) 
   const baseUrl = configuredUrl || (typeof window !== "undefined" ? window.location.origin : "");
   const joinUrl = `${baseUrl}/pick/join?code=${sessionCode}`;
 
-  useEffect(() => {
-    if (canvasRef.current && joinUrl) {
-      QRCode.toCanvas(canvasRef.current, joinUrl, {
+  // A callback ref: the dialog mounts its content after this component
+  const drawQr = useCallback(
+    (canvas: HTMLCanvasElement | null) => {
+      if (!canvas) return;
+      QRCode.toCanvas(canvas, joinUrl, {
         width: 256,
         margin: 2,
         color: {
@@ -28,8 +40,9 @@ export default function QRCodeModal({ sessionCode, onClose }: QRCodeModalProps) 
           light: "#ffffff",
         },
       });
-    }
-  }, [joinUrl]);
+    },
+    [joinUrl]
+  );
 
   const handleCopyCode = async () => {
     try {
@@ -60,34 +73,37 @@ export default function QRCodeModal({ sessionCode, onClose }: QRCodeModalProps) 
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in">
-      <div className="bg-stone-900 rounded-3xl p-8 max-w-sm w-full shadow-2xl border border-stone-700">
-        {/* Header */}
-        <div className="text-center mb-6">
-          <h2 className="text-2xl font-black text-white mb-2">Invite Players</h2>
-          <p className="text-stone-400 text-sm">
-            Scan the QR code or share the session code
-          </p>
-        </div>
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent
+        className="max-h-[calc(100dvh-2rem)] overflow-y-auto bg-card rounded-3xl p-8 sm:max-w-sm"
+        onCloseAutoFocus={(e) => {
+          e.preventDefault();
+          opener?.focus();
+        }}
+      >
+        <DialogHeader className="text-center sm:text-center">
+          <DialogTitle className="text-2xl font-black">Invite Players</DialogTitle>
+          <DialogDescription>Scan the QR code or share the session code</DialogDescription>
+        </DialogHeader>
 
         {/* QR Code */}
-        <div className="bg-white rounded-2xl p-4 mb-6 flex items-center justify-center">
-          <canvas ref={canvasRef} className="max-w-full" />
+        <div className="bg-white rounded-2xl p-4 flex items-center justify-center">
+          <canvas ref={drawQr} role="img" aria-label="QR code with the join link" className="max-w-full" />
         </div>
 
         {/* Session Code */}
-        <div className="mb-6">
-          <p className="text-stone-500 text-xs uppercase tracking-wider mb-2 text-center">
+        <div>
+          <p className="text-muted-foreground text-xs uppercase tracking-wider mb-2 text-center">
             Session Code
           </p>
           <button
             onClick={handleCopyCode}
-            className="w-full bg-stone-800 hover:bg-stone-700 border border-stone-600 rounded-xl py-4 px-6 text-center transition-all group"
+            className="w-full bg-muted hover:bg-accent border border-input rounded-xl py-4 px-6 text-center transition-all"
           >
-            <span className="text-3xl font-black tracking-[0.3em] text-amber-400 group-hover:text-amber-300">
+            <span className="text-3xl font-black tracking-[0.3em] text-primary">
               {sessionCode}
             </span>
-            <span className="block text-stone-500 text-xs mt-1">
+            <span className="block text-muted-foreground text-xs mt-1" role="status">
               {copied ? "Copied!" : "Tap to copy"}
             </span>
           </button>
@@ -96,7 +112,7 @@ export default function QRCodeModal({ sessionCode, onClose }: QRCodeModalProps) 
         {/* Copy Link Button */}
         <button
           onClick={handleCopyLink}
-          className="w-full bg-amber-500/20 hover:bg-amber-500/30 text-amber-400 py-3 rounded-xl font-medium transition-colors mb-4"
+          className="w-full bg-primary text-primary-foreground hover:bg-[color-mix(in_oklab,var(--primary),var(--foreground)_10%)] py-3 rounded-xl font-medium transition-colors"
         >
           Copy Join Link
         </button>
@@ -104,21 +120,11 @@ export default function QRCodeModal({ sessionCode, onClose }: QRCodeModalProps) 
         {/* Close Button */}
         <button
           onClick={onClose}
-          className="w-full bg-stone-800 hover:bg-stone-700 text-stone-300 py-3 rounded-xl font-medium transition-colors"
+          className="w-full bg-secondary hover:bg-accent text-secondary-foreground py-3 rounded-xl font-medium transition-colors"
         >
           Close
         </button>
-      </div>
-
-      <style jsx>{`
-        @keyframes fade-in {
-          from { opacity: 0; }
-          to { opacity: 1; }
-        }
-        .animate-fade-in {
-          animation: fade-in 0.2s ease-out;
-        }
-      `}</style>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

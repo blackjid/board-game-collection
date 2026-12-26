@@ -209,7 +209,7 @@ export function ExpansionSelector({
             <Package className="size-4 text-muted-foreground" />
             <span className="font-medium">{label}</span>
             {selectedIds.length > 0 && (
-              <span className="text-xs px-1.5 py-0.5 rounded-full bg-primary/10 text-primary">
+              <span className="text-xs px-1.5 py-0.5 rounded-full bg-primary/10 text-warning">
                 {selectedIds.length}
               </span>
             )}

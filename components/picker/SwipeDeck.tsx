@@ -60,7 +60,7 @@ export function SwipeDeck({ picker }: { picker: PickerState }) {
     <div ref={deck} tabIndex={-1} className="h-full flex flex-col pt-14 sm:pt-0 outline-none">
       {/* Header with filter pills */}
       <div className="p-4 flex flex-wrap gap-2 items-center justify-center">
-        <span className="text-stone-500 text-sm">{swipeGames.length} matches</span>
+        <span className="text-stone-400 text-sm">{swipeGames.length} matches</span>
         {filters.players && (
           <span className="bg-white/10 px-3 py-1 rounded-full text-xs flex items-center gap-1">
             <span className="text-stone-400 w-3 h-3">{Icons.users}</span>{" "}
@@ -77,7 +77,7 @@ export function SwipeDeck({ picker }: { picker: PickerState }) {
             {filters.categories.length} categories
           </span>
         )}
-        <button onClick={restart} className="text-stone-500 hover:text-white text-xs underline">
+        <button onClick={restart} className="text-stone-400 hover:text-white text-xs underline">
           Reset
         </button>
       </div>
@@ -137,7 +137,7 @@ export function SwipeDeck({ picker }: { picker: PickerState }) {
                   <span className="text-emerald-300 font-bold">• Pick one!</span>
                 </button>
               ) : (
-                <div className="flex items-center gap-2 px-4 py-2 rounded-full bg-stone-800/50 text-stone-500">
+                <div className="flex items-center gap-2 px-4 py-2 rounded-full bg-stone-800/50 text-stone-400">
                   <span className="w-4 h-4">{Icons.heart}</span>
                   <span className="text-sm">Swipe right to save games</span>
                 </div>
@@ -174,7 +174,7 @@ export function SwipeDeck({ picker }: { picker: PickerState }) {
           <DeckProgress index={currentIndex} total={swipeGames.length} />
         </>
       )}
-      <div className="pb-4 text-center text-stone-600 text-xs hidden sm:block">
+      <div className="pb-4 text-center text-stone-400 text-xs hidden sm:block">
         Use arrow keys: Left = Skip, Up = Pick, Right = Maybe
       </div>
     </div>

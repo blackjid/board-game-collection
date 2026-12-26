@@ -12,7 +12,7 @@ export function Results({ game, onDone }: { game: PickGame; onDone: () => void }
   return (
     <ScrollScreen>
       <div className="max-w-md w-full text-center animate-in fade-in zoom-in-95 duration-500">
-        <h1 className="text-sm sm:text-lg font-medium text-stone-500 mb-2 sm:mb-4">
+        <h1 className="text-sm sm:text-lg font-medium text-stone-400 mb-2 sm:mb-4">
           Tonight you&apos;re playing...
         </h1>
         <div className="shadow-2xl rounded-2xl overflow-hidden mb-4 sm:mb-8">

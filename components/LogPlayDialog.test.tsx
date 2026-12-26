@@ -235,10 +235,10 @@ describe("LogPlayDialog", () => {
     );
 
     const winnerButton = screen.getByTitle("Mark as winner");
-    expect(winnerButton).not.toHaveClass("bg-amber-600");
+    expect(winnerButton).not.toHaveAttribute("aria-pressed", "true");
 
     fireEvent.click(winnerButton);
-    expect(winnerButton).toHaveClass("bg-amber-600");
+    expect(winnerButton).toHaveAttribute("aria-pressed", "true");
   });
 
 

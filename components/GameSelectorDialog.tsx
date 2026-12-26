@@ -352,7 +352,7 @@ export function GameSelectorDialog({
                         {/* Checkbox */}
                         <div className="absolute top-2 left-2 z-10">
                           {inExisting ? (
-                            <div className="size-5 rounded bg-emerald-500 flex items-center justify-center">
+                            <div className="size-5 rounded bg-emerald-600 flex items-center justify-center">
                               <Check className="size-3 text-white" />
                             </div>
                           ) : (
@@ -588,7 +588,7 @@ export function GameSelectorDialog({
                           {isProcessing ? (
                             <Loader2 className="size-4 animate-spin" />
                           ) : inExisting ? (
-                            <div className="size-5 rounded bg-emerald-500 flex items-center justify-center">
+                            <div className="size-5 rounded bg-emerald-600 flex items-center justify-center">
                               <Check className="size-3 text-white" />
                             </div>
                           ) : (

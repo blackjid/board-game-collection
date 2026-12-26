@@ -205,7 +205,7 @@ export function HomeClient({
     <Button asChild className="gap-2 shadow-lg shadow-primary/20">
       <Link href={pickGameHref}>
         <Play className="size-4" />
-        <span className="hidden sm:inline">Pick a Game</span>
+        <span className="sr-only sm:not-sr-only">Pick a Game</span>
       </Link>
     </Button>
   );
@@ -516,7 +516,7 @@ export function HomeClient({
       <Button asChild variant="outline" size="sm" className="gap-2">
         <Link href="/login">
           <LogIn className="size-4" />
-          <span className="hidden sm:inline">Sign In</span>
+          <span className="sr-only sm:not-sr-only">Sign In</span>
         </Link>
       </Button>
     </div>
@@ -531,7 +531,7 @@ export function HomeClient({
           className="gap-2"
         >
           <Plus className="size-4" />
-          <span className="hidden sm:inline">Add Games</span>
+          <span className="sr-only sm:not-sr-only">Add Games</span>
         </Button>
       )}
 
@@ -546,7 +546,7 @@ export function HomeClient({
           title="Sync collection"
         >
           <RefreshCw className={cn("size-4", syncing && "animate-spin")} />
-          <span className="hidden sm:inline">{syncing ? "Syncing..." : "Sync"}</span>
+          <span className="sr-only sm:not-sr-only">{syncing ? "Syncing..." : "Sync"}</span>
         </Button>
       )}
 
@@ -556,7 +556,7 @@ export function HomeClient({
       {isAdmin && isViewingList && (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" className="size-9">
+            <Button variant="ghost" size="icon" className="size-9" aria-label="List actions">
               <MoreVertical className="size-5" />
             </Button>
           </DropdownMenuTrigger>
@@ -610,14 +610,14 @@ export function HomeClient({
               </span>
               {!selectedCollection && lastSyncedAt && isAdmin && (
                 <>
-                  <span className="text-muted-foreground/50">•</span>
+                  <span aria-hidden="true" className="text-muted-foreground/50">•</span>
                   {/* Time and locale differ between server and browser */}
                   <span suppressHydrationWarning>Synced {formatRelativeTime(lastSyncedAt)}</span>
                 </>
               )}
               {selectedCollection?.description && (
                 <>
-                  <span className="text-muted-foreground/50 hidden sm:inline">•</span>
+                  <span aria-hidden="true" className="text-muted-foreground/50 hidden sm:inline">•</span>
                   <span className="hidden sm:inline truncate max-w-[200px]">
                     {selectedCollection.description}
                   </span>
@@ -632,6 +632,7 @@ export function HomeClient({
                 <Input
                   type="text"
                   placeholder="Search games..."
+                  aria-label="Search games"
                   value={view.q}
                   onChange={(e) => setQuery(e.target.value)}
                   className="pl-10 pr-10"
@@ -673,7 +674,7 @@ export function HomeClient({
               {isAdmin && (
                 <div className="flex items-center gap-2">
                   <Checkbox
-                    checked={allSelected}
+                    checked={allSelected ? true : actionIds.length > 0 ? "indeterminate" : false}
                     onCheckedChange={toggleAllGames}
                     aria-label="Select all games"
                     disabled={bulkRunning}
@@ -709,6 +710,7 @@ export function HomeClient({
                   size="icon-sm"
                   onClick={() => setViewMode("card")}
                   title="Card view"
+                  aria-pressed={viewMode === "card"}
                 >
                   <LayoutGrid className="size-4" />
                   <span className="sr-only">Card view</span>
@@ -718,6 +720,7 @@ export function HomeClient({
                   size="icon-sm"
                   onClick={() => setViewMode("list")}
                   title="List view"
+                  aria-pressed={viewMode === "list"}
                 >
                   <List className="size-4" />
                   <span className="sr-only">List view</span>
@@ -727,6 +730,7 @@ export function HomeClient({
                   size="icon-sm"
                   onClick={() => setViewMode("table")}
                   title="Table view"
+                  aria-pressed={viewMode === "table"}
                 >
                   <Table2 className="size-4" />
                   <span className="sr-only">Table view</span>
@@ -740,10 +744,12 @@ export function HomeClient({
                   size="sm"
                   onClick={() => update({ grouped: !view.grouped })}
                   title={view.grouped ? "Show flat list" : "Group by base game"}
+                  aria-label="Group by base game"
+                  aria-pressed={view.grouped}
                   className="gap-1.5"
                 >
                   <Layers className="size-4" />
-                  <span className="hidden sm:inline text-xs">
+                  <span className="hidden sm:inline text-xs" aria-hidden="true">
                     {view.grouped ? "Grouped" : "Group"}
                   </span>
                 </Button>
@@ -766,6 +772,7 @@ export function HomeClient({
                 <span className="text-muted-foreground text-xs">Size:</span>
                 <input
                   id="card-size"
+                  aria-label="Cards per row"
                   type="range"
                   min="3"
                   max="10"

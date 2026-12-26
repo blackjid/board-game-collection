@@ -604,7 +604,7 @@ export function ShareListDialog({
             <div className="space-y-4">
               <div className="bg-emerald-500/10 rounded-lg p-4 space-y-2">
                 <div className="flex items-center gap-2">
-                  <Globe className="size-4 text-emerald-500" />
+                  <Globe className="size-4 text-success" />
                   <span className="text-sm font-medium">Public List</span>
                 </div>
                 <p className="text-xs text-muted-foreground">
@@ -617,6 +617,7 @@ export function ShareListDialog({
                 <div className="flex gap-2">
                   <Input
                     value={publicUrl}
+                    aria-label="Public link"
                     readOnly
                     className="font-mono text-sm"
                   />
@@ -641,7 +642,7 @@ export function ShareListDialog({
             <div className="space-y-4">
               <div className="bg-amber-500/10 rounded-lg p-4 space-y-2">
                 <div className="flex items-center gap-2">
-                  <Lock className="size-4 text-amber-500" />
+                  <Lock className="size-4 text-warning" />
                   <span className="text-sm font-medium">Private List</span>
                 </div>
                 <p className="text-xs text-muted-foreground">
@@ -655,6 +656,7 @@ export function ShareListDialog({
                   <div className="flex gap-2">
                     <Input
                       value={shareUrl}
+                      aria-label="Share link"
                       readOnly
                       className="font-mono text-sm"
                     />

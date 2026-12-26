@@ -332,9 +332,11 @@ export function PlayFormDialog({
                       onClick={() => updatePlayer(player.id, { isWinner: !player.isWinner })}
                       className={`p-2 rounded-md transition-colors ${
                         player.isWinner
-                          ? "bg-amber-600 text-white"
+                          ? "bg-primary text-primary-foreground"
                           : "bg-background hover:bg-accent"
                       }`}
+                      aria-pressed={player.isWinner}
+                      aria-label={`${player.name || `Player ${index + 1}`} won`}
                       title={player.isWinner ? "Winner" : "Mark as winner"}
                     >
                       <Trophy className="size-4" />
@@ -350,6 +352,8 @@ export function PlayFormDialog({
                             ? "bg-stone-600 text-white"
                             : "bg-background hover:bg-accent"
                         }`}
+                        aria-pressed={player.isGuest}
+                        aria-label={`${player.name || `Player ${index + 1}`} is a guest`}
                         title={player.isGuest ? "Guest (not tracked)" : "Mark as guest"}
                       >
                         <UserX className="size-4" />
@@ -362,6 +366,7 @@ export function PlayFormDialog({
                       onClick={() => removePlayer(player.id)}
                       disabled={players.length === 1}
                       className="p-2 rounded-md bg-background hover:bg-accent disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                      aria-label={`Remove ${player.name || `player ${index + 1}`}`}
                       title="Remove player"
                     >
                       <X className="size-4" />
@@ -369,7 +374,7 @@ export function PlayFormDialog({
 
                     {player.choices && (
                       <div className="flex w-full flex-wrap items-center gap-2 text-sm">
-                        <span className="text-amber-600">Which {player.name}?</span>
+                        <span className="text-warning">Which {player.name}?</span>
                         {player.choices.map((choice) => (
                           <Button
                             key={choice.playerId}

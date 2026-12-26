@@ -199,7 +199,7 @@ export function SessionsSection() {
     switch (status) {
       case "completed":
         return (
-          <Badge variant="default" className="bg-emerald-600">
+          <Badge variant="default" className="bg-emerald-700">
             <CheckCircle className="size-3 mr-1" />
             Completed
           </Badge>
@@ -226,14 +226,14 @@ export function SessionsSection() {
   const getTypeBadge = (type: string) => {
     if (type === "solo") {
       return (
-        <Badge variant="outline" className="text-amber-500 border-amber-500/50">
+        <Badge variant="outline" className="text-warning border-amber-500/50">
           <User className="size-3 mr-1" />
           Solo
         </Badge>
       );
     }
     return (
-      <Badge variant="outline" className="text-blue-500 border-blue-500/50">
+      <Badge variant="outline" className="text-info border-info/50">
         <Users className="size-3 mr-1" />
         Collaborative
       </Badge>
@@ -255,7 +255,7 @@ export function SessionsSection() {
           <div className="flex flex-col sm:flex-row gap-4 sm:items-center sm:justify-between">
             <div className="flex flex-wrap gap-3">
               <Select value={typeFilter} onValueChange={setTypeFilter}>
-                <SelectTrigger className="w-[140px]">
+                <SelectTrigger className="w-[140px]" aria-label="Type">
                   <SelectValue placeholder="Type" />
                 </SelectTrigger>
                 <SelectContent>
@@ -266,7 +266,7 @@ export function SessionsSection() {
               </Select>
 
               <Select value={statusFilter} onValueChange={setStatusFilter}>
-                <SelectTrigger className="w-[140px]">
+                <SelectTrigger className="w-[140px]" aria-label="Status">
                   <SelectValue placeholder="Status" />
                 </SelectTrigger>
                 <SelectContent>
@@ -277,7 +277,7 @@ export function SessionsSection() {
                 </SelectContent>
               </Select>
 
-              <Button variant="outline" size="icon" onClick={() => fetchSessions(sessions.length)} disabled={loading}>
+              <Button variant="outline" size="icon" aria-label="Refresh sessions" onClick={() => fetchSessions(sessions.length)} disabled={loading}>
                 <RefreshCw className={`size-4 ${loading ? "animate-spin" : ""}`} />
               </Button>
             </div>
@@ -319,8 +319,15 @@ export function SessionsSection() {
               {/* Select all row */}
               <div className="flex items-center gap-3 py-3 px-2 border-b border-border">
                 <Checkbox
-                  checked={selectedIds.size === sessions.length && sessions.length > 0}
+                  checked={
+                    selectedIds.size === sessions.length && sessions.length > 0
+                      ? true
+                      : selectedIds.size > 0
+                        ? "indeterminate"
+                        : false
+                  }
                   onCheckedChange={toggleSelectAll}
+                  aria-label="Select all sessions"
                 />
                 <span className="text-sm text-muted-foreground">
                   {selectedIds.size > 0
@@ -341,6 +348,7 @@ export function SessionsSection() {
                     <Checkbox
                       checked={selectedIds.has(session.id)}
                       onCheckedChange={() => toggleSelect(session.id)}
+                      aria-label={`Select session ${session.code}`}
                       className="mt-1"
                     />
 
@@ -456,19 +464,19 @@ export function SessionsSection() {
                 <div className="text-sm text-muted-foreground">Total Sessions</div>
               </div>
               <div className="text-center p-4 bg-muted/50 rounded-lg">
-                <div className="text-2xl font-bold text-amber-500">
+                <div className="text-2xl font-bold text-warning">
                   {page.stats.solo}
                 </div>
                 <div className="text-sm text-muted-foreground">Solo</div>
               </div>
               <div className="text-center p-4 bg-muted/50 rounded-lg">
-                <div className="text-2xl font-bold text-blue-500">
+                <div className="text-2xl font-bold text-info">
                   {page.stats.collaborative}
                 </div>
                 <div className="text-sm text-muted-foreground">Collaborative</div>
               </div>
               <div className="text-center p-4 bg-muted/50 rounded-lg">
-                <div className="text-2xl font-bold text-emerald-500">
+                <div className="text-2xl font-bold text-success">
                   {page.stats.completed}
                 </div>
                 <div className="text-sm text-muted-foreground">Completed</div>

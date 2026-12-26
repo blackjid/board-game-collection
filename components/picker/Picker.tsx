@@ -43,7 +43,8 @@ function useScrollLock() {
 }
 
 /** The whole viewport, for the picker and for what shows before it can */
-const SCREEN = "fixed inset-0 bg-black";
+// "dark": these screens are dark in both themes, so their tokens must be too
+const SCREEN = "dark fixed inset-0 bg-black";
 const CENTERED = `${SCREEN} flex items-center justify-center`;
 
 function Notice({
@@ -155,7 +156,7 @@ export function Picker({ list }: { list?: { slug: string; token: string | null }
 
   return (
     <div
-      className={`${SCREEN} text-white overflow-hidden touch-pan-x touch-pan-y`}
+      className={`${SCREEN} text-white overflow-hidden touch-pan-x touch-pan-y touch-pinch-zoom`}
       style={{
         paddingTop: "env(safe-area-inset-top)",
         paddingBottom: "env(safe-area-inset-bottom)",

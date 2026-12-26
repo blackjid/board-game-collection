@@ -2,6 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
+import { SkipLink } from "@/components/SkipLink";
 import { AppSidebar, type CurrentUser } from "@/components/AppSidebar";
 import type { SidebarCollection } from "@/lib/games";
 import { SignedInContext } from "@/lib/signed-in";
@@ -24,12 +25,13 @@ export function MainLayoutClient({
 
   return (
     <SidebarProvider defaultOpen={true}>
+      <SkipLink />
       {/* No Suspense around it: a boundary hydrates after the provider's effects,
           so on phones it would disagree with the server markup (React #418) */}
       {!fullscreen && (
         <AppSidebar collections={collections} allGamesCount={allGamesCount} user={user} />
       )}
-      <SidebarInset>
+      <SidebarInset id="content" tabIndex={-1}>
         <SignedInContext.Provider value={!!user}>{children}</SignedInContext.Provider>
       </SidebarInset>
     </SidebarProvider>

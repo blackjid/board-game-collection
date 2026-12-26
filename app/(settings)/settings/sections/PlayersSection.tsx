@@ -292,11 +292,10 @@ export function PlayersSection() {
               selectedCount > 0 ? "bg-primary/10" : "bg-muted/30"
             )}>
               <Checkbox
-                checked={allSelected}
+                checked={someSelected ? "indeterminate" : allSelected}
                 onCheckedChange={toggleAll}
                 disabled={bulkRunning}
                 aria-label="Select all"
-                {...(someSelected ? { "data-state": "indeterminate" } : {})}
               />
               <span className="text-xs text-muted-foreground flex-1">
                 {selectedCount > 0

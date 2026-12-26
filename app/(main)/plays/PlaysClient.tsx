@@ -90,7 +90,7 @@ function PlayCard({
   return (
     <div className="flex gap-4 p-4 rounded-lg border border-border bg-card hover:bg-card/80 transition-colors">
       {/* Game Thumbnail */}
-      <Link href={`/game/${play.gameId}`} className="shrink-0">
+      <Link href={`/game/${play.gameId}`} className="shrink-0" aria-label={play.game?.name || "Game"}>
         <div className="relative w-16 h-16 rounded-md overflow-hidden bg-muted">
           {play.game?.thumbnail ? (
             <Image
@@ -152,6 +152,7 @@ function PlayCard({
                 variant="ghost"
                 size="sm"
                 onClick={onEdit}
+                aria-label={`Edit play of ${play.game?.name || "this game"}`}
                 className="h-8 w-8 p-0"
               >
                 <Pencil className="size-4" />
@@ -160,6 +161,7 @@ function PlayCard({
                 variant="ghost"
                 size="sm"
                 onClick={onDelete}
+                aria-label={`Delete play of ${play.game?.name || "this game"}`}
                 className="h-8 w-8 p-0 text-destructive hover:text-destructive"
               >
                 <Trash2 className="size-4" />
@@ -175,7 +177,7 @@ function PlayCard({
               key={player.id}
               className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs ${
                 player.isWinner
-                  ? "bg-amber-600/20 text-amber-500"
+                  ? "bg-primary/20 text-warning"
                   : "bg-muted text-muted-foreground"
               }`}
             >
@@ -195,7 +197,7 @@ function PlayCard({
 
         {/* Logged by */}
         <div className="mt-2 flex items-center justify-between gap-2">
-          <span className="text-xs text-muted-foreground/70">
+          <span className="text-xs text-muted-foreground">
             Logged by {play.loggedById ? play.loggedBy?.name || "Unknown" : "Deleted user"}
           </span>
           <Button variant="outline" size="sm" onClick={onPlayAgain} className="h-8">
@@ -283,7 +285,7 @@ export function PlaysClient({ plays: initialPlays, games, currentUser }: PlaysCl
       size="sm"
     >
       <Plus className="size-4" />
-      <span className="hidden sm:inline">Log Play</span>
+      <span className="sr-only sm:not-sr-only">Log Play</span>
     </Button>
   );
 

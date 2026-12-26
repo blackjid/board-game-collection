@@ -72,7 +72,7 @@ function PlayerProgressBar({ players, totalGames }: { players: PlayerInfo[]; tot
           {player.status === "done" ? (
             <span className="w-4 h-4">{Icons.check}</span>
           ) : (
-            <span className="text-stone-500">{player.progress}/{totalGames}</span>
+            <span className="text-stone-400">{player.progress}/{totalGames}</span>
           )}
         </div>
       ))}
@@ -296,7 +296,7 @@ export default function SessionPage({ params }: { params: Promise<PageParams> })
 
   if (phase === "loading") {
     return (
-      <div className="h-dvh w-full bg-black flex items-center justify-center">
+      <div className="dark h-dvh w-full bg-black flex items-center justify-center">
         <div className="text-center">
           {!error && (
             <>
@@ -317,7 +317,7 @@ export default function SessionPage({ params }: { params: Promise<PageParams> })
               >
                 Retry
               </button>
-              <Link href="/" className="block mt-4 text-stone-500 hover:text-white text-sm underline">
+              <Link href="/" className="block mt-4 text-stone-400 hover:text-white text-sm underline">
                 Back to collection
               </Link>
             </div>
@@ -328,7 +328,7 @@ export default function SessionPage({ params }: { params: Promise<PageParams> })
   }
 
   return (
-    <div className={`relative h-dvh w-full min-w-0 bg-black text-white ${phase === "results" ? "overflow-y-auto" : "overflow-hidden"}`} style={{ paddingTop: "env(safe-area-inset-top)", paddingBottom: "env(safe-area-inset-bottom)" }}>
+    <div className={`dark relative h-dvh w-full min-w-0 bg-black text-white ${phase === "results" ? "overflow-y-auto" : "overflow-hidden"}`} style={{ paddingTop: "env(safe-area-inset-top)", paddingBottom: "env(safe-area-inset-bottom)" }}>
       {/* Background */}
       <div className="absolute inset-0 bg-gradient-to-b from-blue-900/10 via-black to-black" />
 
@@ -383,7 +383,7 @@ export default function SessionPage({ params }: { params: Promise<PageParams> })
           <div className="h-full flex flex-col pt-14 sm:pt-0">
             {/* Header with player progress */}
             <div className="p-4 flex flex-col gap-2 items-center">
-              <div className="flex items-center gap-2 text-stone-500 text-sm">
+              <div className="flex items-center gap-2 text-stone-400 text-sm">
                 <span className="w-4 h-4">{Icons.users}</span>
                 Session {code}
               </div>
@@ -434,7 +434,7 @@ export default function SessionPage({ params }: { params: Promise<PageParams> })
                 {/* Done early button */}
                 <button
                   onClick={markPlayerDone}
-                  className="mt-4 mx-auto block text-stone-500 hover:text-amber-400 text-sm transition-colors"
+                  className="mt-4 mx-auto block text-stone-400 hover:text-amber-400 text-sm transition-colors"
                 >
                   Done picking? Finish now →
                 </button>

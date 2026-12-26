@@ -83,7 +83,7 @@ export function NavUser({ user }: NavUserProps) {
               className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
             >
               <Avatar className="size-8 rounded-lg bg-gradient-to-br from-amber-500 to-orange-600">
-                <AvatarFallback className="rounded-lg bg-transparent text-white font-bold">
+                <AvatarFallback className="rounded-lg bg-transparent text-stone-950 font-bold">
                   {initials}
                 </AvatarFallback>
               </Avatar>
@@ -105,7 +105,7 @@ export function NavUser({ user }: NavUserProps) {
             <DropdownMenuLabel className="p-0 font-normal">
               <div className="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
                 <Avatar className="size-8 rounded-lg bg-gradient-to-br from-amber-500 to-orange-600">
-                  <AvatarFallback className="rounded-lg bg-transparent text-white font-bold">
+                  <AvatarFallback className="rounded-lg bg-transparent text-stone-950 font-bold">
                     {initials}
                   </AvatarFallback>
                 </Avatar>
@@ -115,7 +115,7 @@ export function NavUser({ user }: NavUserProps) {
                     {user.email}
                   </span>
                 </div>
-                <span className="px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide bg-primary/20 text-primary rounded">
+                <span className="px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide bg-primary/20 text-warning rounded">
                   {user.role}
                 </span>
               </div>

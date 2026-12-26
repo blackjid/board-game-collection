@@ -212,7 +212,7 @@ export function GameDetailClient({ game, currentUser, lists, plays: initialPlays
           <DropdownMenuTrigger asChild>
             <Button variant="outline" size="sm" className="gap-2">
               <FolderPlus className="size-4" />
-              <span className="hidden sm:inline">Add to List</span>
+              <span className="sr-only sm:not-sr-only">Add to List</span>
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-56">
@@ -230,6 +230,8 @@ export function GameDetailClient({ game, currentUser, lists, plays: initialPlays
                     key={list.id}
                     onClick={() => toggleListMembership(list.id)}
                     disabled={isToggling}
+                    role="menuitemcheckbox"
+                    aria-checked={inList}
                     className="flex items-center gap-2"
                   >
                     <div
@@ -270,7 +272,7 @@ export function GameDetailClient({ game, currentUser, lists, plays: initialPlays
           className="rounded-full font-bold gap-2 shadow-lg shadow-primary/20"
           size="sm"
         >
-          <span className="hidden sm:inline">Log Play</span>
+          <span className="sr-only sm:not-sr-only">Log Play</span>
           <Dice6 className="size-5" />
         </Button>
       ) : isLoggedIn && game.isExpansion ? null : (
@@ -281,7 +283,7 @@ export function GameDetailClient({ game, currentUser, lists, plays: initialPlays
           className="rounded-full font-bold gap-2 shadow-lg shadow-primary/20"
           size="sm"
         >
-          <span className="hidden sm:inline">Let&apos;s Play!</span>
+          <span className="sr-only sm:not-sr-only">Let&apos;s Play!</span>
           <Dice6 className="size-5" />
         </Button>
       )}
@@ -344,7 +346,7 @@ export function GameDetailClient({ game, currentUser, lists, plays: initialPlays
                 {/* Rating badge */}
                 {game.rating && (
                   <div
-                    className="absolute top-2 sm:top-4 right-2 sm:right-4 px-2 sm:px-4 py-1 sm:py-2 rounded-lg sm:rounded-xl font-black text-base sm:text-xl shadow-lg"
+                    className="absolute top-2 sm:top-4 right-2 sm:right-4 px-2 sm:px-4 py-1 sm:py-2 rounded-lg sm:rounded-xl text-stone-950 font-black text-base sm:text-xl shadow-lg"
                     style={{ backgroundColor: getRatingColor(game.rating) }}
                   >
                     ★ {game.rating.toFixed(1)}
@@ -442,7 +444,7 @@ export function GameDetailClient({ game, currentUser, lists, plays: initialPlays
                         asChild={canFilterHome}
                         key={i}
                         variant="outline"
-                        className="bg-primary/10 text-primary border-primary/30 text-xs sm:text-sm"
+                        className="bg-primary/10 text-warning border-primary/30 text-xs sm:text-sm"
                       >
                         {canFilterHome ? (
                           <Link href={`/?designer=${encodeURIComponent(designer)}`}>{designer}</Link>
@@ -499,7 +501,7 @@ export function GameDetailClient({ game, currentUser, lists, plays: initialPlays
                             {baseGame.name}
                           </span>
                           {!baseGame.inCollection && (
-                            <span className="flex items-center gap-1 text-xs text-amber-500 mt-0.5">
+                            <span className="flex items-center gap-1 text-xs text-warning mt-0.5">
                               <AlertTriangle className="size-3" />
                               Not in your collection
                             </span>
@@ -516,7 +518,7 @@ export function GameDetailClient({ game, currentUser, lists, plays: initialPlays
               {game.requiredGames.length > 0 && (
                 <div className="mb-6 sm:mb-8">
                   <h2 className="text-base sm:text-lg font-semibold text-muted-foreground mb-2 sm:mb-3 flex items-center gap-2">
-                    <AlertTriangle className="size-4 text-amber-500" />
+                    <AlertTriangle className="size-4 text-warning" />
                     Requires ({game.requiredGames.length})
                   </h2>
                   <div className="space-y-2">
@@ -551,7 +553,7 @@ export function GameDetailClient({ game, currentUser, lists, plays: initialPlays
                             {required.name}
                           </span>
                           {!required.inCollection && (
-                            <span className="flex items-center gap-1 text-xs text-red-500 mt-0.5">
+                            <span className="flex items-center gap-1 text-xs text-destructive mt-0.5">
                               <AlertTriangle className="size-3" />
                               Missing from collection
                             </span>
@@ -567,7 +569,7 @@ export function GameDetailClient({ game, currentUser, lists, plays: initialPlays
               {/* Warning for expansions without any base game info */}
               {game.isExpansion && game.expandsGames.length === 0 && (
                 <div className="mb-6 sm:mb-8">
-                  <div className="flex items-center gap-2 p-3 rounded-lg border border-amber-500/30 bg-amber-500/10 text-amber-500 text-sm">
+                  <div className="flex items-center gap-2 p-3 rounded-lg border border-amber-500/30 bg-amber-500/10 text-warning text-sm">
                     <AlertTriangle className="size-4 flex-shrink-0" />
                     <span>Base game information not yet available. Try re-scraping this game.</span>
                   </div>
@@ -608,7 +610,7 @@ export function GameDetailClient({ game, currentUser, lists, plays: initialPlays
                             {expansion.name}
                           </span>
                           {expansion.inCollection && (
-                            <span className="text-xs text-emerald-500 mt-0.5">In collection</span>
+                            <span className="text-xs text-success mt-0.5">In collection</span>
                           )}
                         </div>
                         <ChevronRight className="size-4 text-muted-foreground group-hover:text-primary transition-colors" />
@@ -628,7 +630,7 @@ export function GameDetailClient({ game, currentUser, lists, plays: initialPlays
                         asChild={canFilterHome}
                         key={i}
                         variant="outline"
-                        className="bg-blue-500/20 text-blue-300 border-blue-500/30 text-xs sm:text-sm"
+                        className="bg-info/10 text-info border-info/30 text-xs sm:text-sm"
                       >
                         {canFilterHome ? (
                           <Link href={`/?category=${encodeURIComponent(cat)}`}>{cat}</Link>
@@ -651,7 +653,7 @@ export function GameDetailClient({ game, currentUser, lists, plays: initialPlays
                         asChild={canFilterHome}
                         key={i}
                         variant="outline"
-                        className="bg-emerald-500/20 text-emerald-300 border-emerald-500/30 text-xs sm:text-sm"
+                        className="bg-success/10 text-success border-emerald-500/30 text-xs sm:text-sm"
                       >
                         {canFilterHome ? (
                           <Link href={`/?mechanic=${encodeURIComponent(mech)}`}>{mech}</Link>
@@ -706,11 +708,12 @@ export function GameDetailClient({ game, currentUser, lists, plays: initialPlays
 
                             {/* Edit/Delete Actions */}
                             {canModifyPlay(play) && (
-                              <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                              <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100 transition-opacity">
                                 <Button
                                   variant="ghost"
                                   size="sm"
                                   onClick={() => setEditingPlay(play)}
+                                  aria-label={`Edit play from ${dateStr}`}
                                   className="h-7 w-7 p-0"
                                 >
                                   <Pencil className="size-3.5" />
@@ -719,6 +722,7 @@ export function GameDetailClient({ game, currentUser, lists, plays: initialPlays
                                   variant="ghost"
                                   size="sm"
                                   onClick={() => setDeletingPlay(play)}
+                                  aria-label={`Delete play from ${dateStr}`}
                                   className="h-7 w-7 p-0 text-destructive hover:text-destructive"
                                 >
                                   <Trash2 className="size-3.5" />
@@ -756,7 +760,7 @@ export function GameDetailClient({ game, currentUser, lists, plays: initialPlays
                                 className={cn(
                                   "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs",
                                   player.isWinner
-                                    ? "bg-amber-600/20 text-amber-500"
+                                    ? "bg-primary/20 text-warning"
                                     : "bg-muted text-muted-foreground"
                                 )}
                               >

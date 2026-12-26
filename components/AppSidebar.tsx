@@ -160,7 +160,7 @@ export function AppSidebar({ collections, allGamesCount, user }: AppSidebarProps
                 <Link href="/" onClick={handleItemClick}>
                   <div className="relative flex-shrink-0">
                     <Library className="size-4" />
-                    <Star className="size-2 absolute -top-1 -right-1 text-amber-500 fill-amber-500" />
+                    <Star className="size-2 absolute -top-1 -right-1 text-warning fill-amber-500" />
                   </div>
                   <span className="font-semibold">
                     {primaryCollection?.name || "My Collection"}
@@ -255,7 +255,7 @@ export function AppSidebar({ collections, allGamesCount, user }: AppSidebarProps
             <SidebarGroupContent>
               <SidebarMenu>
                 {manualLists.length === 0 ? (
-                  <div className="px-2 py-4 text-sm text-sidebar-foreground/50 text-center">
+                  <div className="px-2 py-4 text-sm text-sidebar-foreground/70 text-center">
                     No lists yet
                   </div>
                 ) : (
@@ -281,7 +281,7 @@ export function AppSidebar({ collections, allGamesCount, user }: AppSidebarProps
                                 <span>{collection.name}</span>
                                 {collection.isPublic ? (
                                   <span title="Public list">
-                                    <Globe className="size-3 text-emerald-500" />
+                                    <Globe className="size-3 text-success" />
                                   </span>
                                 ) : collection.shareToken ? (
                                   <span title="Share link enabled">
@@ -332,7 +332,7 @@ export function AppSidebar({ collections, allGamesCount, user }: AppSidebarProps
                             <span>{collection.name}</span>
                             {collection.isPublic ? (
                               <span title="Public list">
-                                <Globe className="size-3 text-emerald-500" />
+                                <Globe className="size-3 text-success" />
                               </span>
                             ) : collection.shareToken ? (
                               <span title="Share link enabled">

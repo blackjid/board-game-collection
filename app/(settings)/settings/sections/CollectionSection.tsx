@@ -347,7 +347,7 @@ export function CollectionSection() {
             </Button>
           </div>
           {changesAccount(settings.bggUsername, usernameInput) && (
-            <p className="text-amber-500 text-xs flex items-center gap-1">
+            <p className="text-warning text-xs flex items-center gap-1">
               <AlertTriangle className="size-3" />
               Changing username will replace synced games
             </p>
@@ -384,7 +384,7 @@ export function CollectionSection() {
                 <div className="text-muted-foreground text-xs">Visible</div>
               </div>
               <div className="bg-muted rounded-lg p-3">
-                <div className="text-2xl font-bold text-emerald-400">{syncStatus.stats.scraped}</div>
+                <div className="text-2xl font-bold text-success">{syncStatus.stats.scraped}</div>
                 <div className="text-muted-foreground text-xs">Scraped</div>
               </div>
               <div className="bg-muted rounded-lg p-3">
@@ -414,7 +414,7 @@ export function CollectionSection() {
                 value={settings.syncSchedule}
                 onValueChange={(value) => updateSetting({ syncSchedule: value })}
               >
-                <SelectTrigger className="w-28">
+                <SelectTrigger id="sync-schedule" className="w-28">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -481,7 +481,7 @@ export function CollectionSection() {
                 )} />
                 <h3 className={cn(
                   "font-medium",
-                  queueStatus.isStopping ? "text-amber-300" : "text-emerald-300"
+                  queueStatus.isStopping ? "text-warning" : "text-success"
                 )}>
                   {queueStatus.isStopping ? "Stopping..." : "Scraping in Progress"}
                 </h3>
@@ -500,12 +500,12 @@ export function CollectionSection() {
             {queueStatus.currentJob && (
               <div className="bg-card/50 rounded-lg p-3 mb-3">
                 <div className="flex items-center gap-2">
-                  <Loader2 className="size-4 text-emerald-400 animate-spin" />
+                  <Loader2 className="size-4 text-success animate-spin" />
                   <span className="text-foreground text-sm font-medium">
                     {queueStatus.currentJob.gameName}
                   </span>
                   {queueStatus.isStopping && (
-                    <span className="text-amber-400 text-xs">(will stop after this)</span>
+                    <span className="text-warning text-xs">(will stop after this)</span>
                   )}
                 </div>
               </div>
@@ -516,7 +516,7 @@ export function CollectionSection() {
               {queueStatus.currentBatch ? (
                 <>
                   <span className="flex items-center gap-1">
-                    <CheckCircle className="size-3 text-emerald-500" />
+                    <CheckCircle className="size-3 text-success" />
                     {queueStatus.currentBatch.completed}/{queueStatus.currentBatch.total} completed
                   </span>
                   {queueStatus.currentBatch.pending > 0 && (
@@ -527,7 +527,7 @@ export function CollectionSection() {
                   )}
                   {queueStatus.currentBatch.failed > 0 && (
                     <span className="flex items-center gap-1">
-                      <XCircle className="size-3 text-red-500" />
+                      <XCircle className="size-3 text-destructive" />
                       {queueStatus.currentBatch.failed} failed
                     </span>
                   )}
@@ -539,12 +539,12 @@ export function CollectionSection() {
                     {queueStatus.pendingCount} pending
                   </span>
                   <span className="flex items-center gap-1">
-                    <CheckCircle className="size-3 text-emerald-500" />
+                    <CheckCircle className="size-3 text-success" />
                     {queueStatus.completedCount} completed
                   </span>
                   {queueStatus.failedCount > 0 && (
                     <span className="flex items-center gap-1">
-                      <XCircle className="size-3 text-red-500" />
+                      <XCircle className="size-3 text-destructive" />
                       {queueStatus.failedCount} failed
                     </span>
                   )}
@@ -560,7 +560,7 @@ export function CollectionSection() {
               if (failedJobs.length === 0) return null;
               return (
                 <div className="mt-4 pt-3 border-t border-border/50">
-                  <div className="text-xs font-medium text-red-400 mb-2">
+                  <div className="text-xs font-medium text-destructive mb-2">
                     Failed jobs:
                   </div>
                   <div className="space-y-1.5 max-h-32 overflow-y-auto">
@@ -569,13 +569,13 @@ export function CollectionSection() {
                         key={job.id}
                         className="text-xs bg-red-500/10 rounded px-2 py-1.5 flex items-start gap-2"
                       >
-                        <XCircle className="size-3 text-red-500 flex-shrink-0 mt-0.5" />
+                        <XCircle className="size-3 text-destructive flex-shrink-0 mt-0.5" />
                         <div>
-                          <span className="font-medium text-red-300">
+                          <span className="font-medium text-destructive">
                             {job.gameName}
                           </span>
                           {job.error && (
-                            <span className="text-red-400/70 ml-1">
+                            <span className="text-destructive ml-1">
                               — {job.error.length > 60 ? job.error.substring(0, 60) + "..." : job.error}
                             </span>
                           )}
@@ -600,12 +600,12 @@ export function CollectionSection() {
         <Card className="bg-amber-500/10 border-amber-500/30">
           <CardContent className="pt-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-start gap-3">
-              <AlertTriangle className="size-5 text-amber-500 flex-shrink-0 mt-0.5" />
+              <AlertTriangle className="size-5 text-warning flex-shrink-0 mt-0.5" />
               <div>
-                <p className="text-amber-300 text-sm font-medium">
+                <p className="text-warning text-sm font-medium">
                   {syncStatus.stats.unscrapedActive} visible game{syncStatus.stats.unscrapedActive !== 1 ? "s" : ""} not scraped
                 </p>
-                <p className="text-amber-400/70 text-xs mt-0.5">
+                <p className="text-warning text-xs mt-0.5">
                   These games are missing details like images, ratings, and player counts
                 </p>
               </div>
@@ -675,7 +675,7 @@ export function CollectionSection() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-3">
               <div className="size-12 rounded-full bg-amber-500/20 flex items-center justify-center">
-                <AlertTriangle className="size-6 text-amber-500" />
+                <AlertTriangle className="size-6 text-warning" />
               </div>
               Change BGG Username?
             </DialogTitle>
@@ -691,7 +691,7 @@ export function CollectionSection() {
               <span className="text-primary font-medium">{usernameInput}</span>.
             </p>
             <div className="bg-red-500/10 border border-red-500/30 rounded-lg p-4">
-              <p className="text-red-400 text-sm">
+              <p className="text-destructive text-sm">
                 <strong>Warning:</strong> Synced games that are not in the new
                 account&apos;s collection will be removed. Games you added by hand are kept.
               </p>

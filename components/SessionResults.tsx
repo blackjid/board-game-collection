@@ -88,7 +88,7 @@ function GameResultCard({ game, rank, totalPlayers, action }: { game: GameResult
         {game.isUnanimous ? (
           <span className="w-8 h-8 text-amber-400">{Icons.trophy}</span>
         ) : rank ? (
-          <span className="text-xl font-black text-stone-500">#{rank}</span>
+          <span className="text-xl font-black text-stone-400">#{rank}</span>
         ) : null}
       </div>
 
@@ -117,7 +117,7 @@ function GameResultCard({ game, rank, totalPlayers, action }: { game: GameResult
           </span>
         </div>
         {/* Liked by */}
-        <p className="text-stone-500 text-xs mt-1 truncate">
+        <p className="text-stone-400 text-xs mt-1 truncate">
           {[...game.pickedBy.map(n => `⭐ ${n}`), ...game.likedBy].join(", ")}
         </p>
       </div>
@@ -280,7 +280,7 @@ export default function SessionResults({
 
           {!topPick && (
             <div className="text-center py-12">
-              <p className="text-stone-500">No votes recorded yet.</p>
+              <p className="text-stone-400">No votes recorded yet.</p>
             </div>
           )}
         </div>

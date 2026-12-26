@@ -52,7 +52,7 @@ export function GameCardDisplay({
             />
           </>
         ) : (
-          <div className="w-full h-full bg-stone-700 flex items-center justify-center text-stone-500">
+          <div className="w-full h-full bg-stone-700 flex items-center justify-center text-stone-400">
             <span className="w-8 h-8">{Icons.dice}</span>
           </div>
         )}
@@ -60,7 +60,7 @@ export function GameCardDisplay({
         {/* Swipe indicators - subtle overlays */}
         {swipeIndicators?.showLike && (
           <div className="absolute inset-0 bg-emerald-500/20 z-20 flex items-center justify-center pointer-events-none">
-            <div className="bg-emerald-500/90 backdrop-blur-sm text-white px-6 py-3 rounded-2xl flex items-center gap-3">
+            <div className="bg-emerald-700/90 backdrop-blur-sm text-white px-6 py-3 rounded-2xl flex items-center gap-3">
               <span className="w-8 h-8">{Icons.heart}</span>
               <span className="text-2xl font-bold">Maybe</span>
             </div>
@@ -94,7 +94,7 @@ export function GameCardDisplay({
       <div className="p-5 flex flex-col items-center text-center flex-1">
         <div className="mb-3">
           <h2 className="text-2xl font-black text-white mb-1">{game.name}</h2>
-          {game.yearPublished && <p className="text-stone-500 text-sm">{game.yearPublished}</p>}
+          {game.yearPublished && <p className="text-stone-400 text-sm">{game.yearPublished}</p>}
         </div>
 
         <div className="mt-auto">
@@ -102,7 +102,7 @@ export function GameCardDisplay({
           <div className="flex flex-wrap gap-1.5 justify-center items-center mb-3">
             {game.rating && (
               <span
-                className="px-3 py-1 rounded-full flex items-center gap-1.5 font-black text-base shadow-md"
+                className="px-3 py-1 rounded-full flex items-center gap-1.5 font-black text-base text-stone-950 shadow-md"
                 style={{
                   backgroundColor: getRatingColor(game.rating),
                   boxShadow: `0 2px 12px ${getRatingColor(game.rating)}50`,
@@ -173,6 +173,11 @@ function SwipeCard({ game, isTop, onSwipeLeft, onSwipeRight, onSwipeUp }: SwipeC
     setPosition({ x: clientX - startPos.x, y: clientY - startPos.y });
   };
 
+  const cancel = () => {
+    setIsDragging(false);
+    setPosition({ x: 0, y: 0 });
+  };
+
   const handleEnd = async () => {
     if (!isDragging) return;
     setIsDragging(false);
@@ -197,9 +202,11 @@ function SwipeCard({ game, isTop, onSwipeLeft, onSwipeRight, onSwipeUp }: SwipeC
       onMouseMove={(e) => handleMove(e.clientX, e.clientY)}
       onMouseUp={handleEnd}
       onMouseLeave={handleEnd}
-      onTouchStart={(e) => handleStart(e.touches[0].clientX, e.touches[0].clientY)}
+      // A second finger means the user is zooming, not swiping
+      onTouchStart={(e) => (e.touches.length > 1 ? cancel() : handleStart(e.touches[0].clientX, e.touches[0].clientY))}
       onTouchMove={(e) => handleMove(e.touches[0].clientX, e.touches[0].clientY)}
       onTouchEnd={handleEnd}
+      onTouchCancel={cancel}
     >
       <GameCardDisplay
         game={game}
@@ -286,7 +293,7 @@ export function DeckProgress({ index, total }: { index: number; total: number })
             style={{ width: `${total ? (current / total) * 100 : 0}%` }}
           />
         </div>
-        <span className="text-stone-500 text-xs whitespace-nowrap">
+        <span className="text-stone-400 text-xs whitespace-nowrap">
           {current} / {total}
         </span>
       </div>

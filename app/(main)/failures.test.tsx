@@ -138,7 +138,7 @@ describe("game page lists", () => {
     );
 
     fireEvent.keyDown(screen.getByRole("button", { name: /add to list/i }), { key: "Enter" });
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Party" }));
+    fireEvent.click(await screen.findByRole("menuitemcheckbox", { name: "Party" }));
 
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith("Failed to add to list", {

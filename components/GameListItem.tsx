@@ -68,7 +68,7 @@ export function GameListItem({ game }: GameListItemProps) {
               className="absolute bottom-1 left-1"
               title={`Works with: ${game.expandsGames.map(g => g.name).join(", ")}`}
             >
-              <AlertTriangle className="size-3 text-amber-500" />
+              <AlertTriangle className="size-3 text-warning" />
             </div>
           )}
         </div>
@@ -95,7 +95,7 @@ export function GameListItem({ game }: GameListItemProps) {
             {/* Rating */}
             {game.rating && (
               <Badge
-                className="text-white font-bold px-2 py-1 text-sm flex-shrink-0 border-0"
+                className="text-stone-950 font-bold px-2 py-1 text-sm flex-shrink-0 border-0"
                 style={{ backgroundColor: ratingColor }}
               >
                 ★ {game.rating.toFixed(1)}
@@ -135,7 +135,7 @@ export function GameListItem({ game }: GameListItemProps) {
                   <Badge
                     key={i}
                     variant="outline"
-                    className="text-[10px] bg-primary/10 text-primary border-primary/30 px-1.5 py-0.5"
+                    className="text-[10px] bg-primary/10 text-warning border-primary/30 px-1.5 py-0.5"
                   >
                     {cat}
                   </Badge>

@@ -1,6 +1,7 @@
 "use client";
 
 import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
+import { SkipLink } from "@/components/SkipLink";
 import { SettingsSidebar } from "@/components/SettingsSidebar";
 
 interface SettingsLayoutClientProps {
@@ -12,8 +13,9 @@ export function SettingsLayoutClient({
 }: SettingsLayoutClientProps) {
   return (
     <SidebarProvider defaultOpen={true}>
+      <SkipLink />
       <SettingsSidebar />
-      <SidebarInset>{children}</SidebarInset>
+      <SidebarInset id="content" tabIndex={-1}>{children}</SidebarInset>
     </SidebarProvider>
   );
 }
