@@ -867,6 +867,12 @@ const ItemActions = ({ asContext = false }: { asContext?: boolean }) => {
 </ContextMenu>
 ```
 
+### Dialogs and Bulk Changes
+
+- Dialog width: `sm:max-w-*` on `DialogContent`. A plain `max-w-*` loses to the base `sm:max-w-lg`.
+- Fields go in `<form onSubmit={onFormSubmit(save)}>` (`lib/utils.ts`) so Enter saves; other buttons get `type="button"`.
+- Adding, removing or assigning games in a list goes through `updateListGames` (`lib/collection-requests.ts`): one request, all or nothing.
+
 ### Usage Patterns
 
 **Use shadcn/ui components instead of custom elements:**
