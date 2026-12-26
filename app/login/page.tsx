@@ -4,27 +4,7 @@ import { useState, useEffect, useMemo, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { MIN_PASSWORD_LENGTH } from "@/lib/password-policy";
-
-// Validate redirect URL to prevent open redirect attacks
-function getSafeRedirect(redirectParam: string | null): string {
-  const defaultRedirect = "/";
-
-  if (!redirectParam) {
-    return defaultRedirect;
-  }
-
-  // Only allow relative paths starting with /
-  // Reject absolute URLs, protocol-relative URLs, and other schemes
-  if (
-    !redirectParam.startsWith("/") ||
-    redirectParam.startsWith("//") ||
-    redirectParam.startsWith("/\\")
-  ) {
-    return defaultRedirect;
-  }
-
-  return redirectParam;
-}
+import { getSafeRedirect } from "@/lib/safe-redirect";
 
 function LoginContent() {
   const router = useRouter();
