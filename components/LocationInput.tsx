@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { Check, ChevronsUpDown, MapPin, Loader2, X } from "lucide-react";
 
-import { cn } from "@/lib/utils";
+import { cn, onFormSubmit } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -444,45 +444,48 @@ export function LocationInput({
             </DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-4 py-4">
-            <div className="space-y-2">
-              <Label htmlFor="location-name">Location Name</Label>
-              <Input
-                id="location-name"
-                maxLength={200}
-                value={newLocationName}
-                onChange={(e) => setNewLocationName(e.target.value)}
-                placeholder="e.g., Home, Game Store, Friend's House"
-                autoFocus
-              />
+          <form onSubmit={(e) => onFormSubmit(handleSaveLocation)(e)} className="grid gap-4">
+            <div className="space-y-4 py-4">
+              <div className="space-y-2">
+                <Label htmlFor="location-name">Location Name</Label>
+                <Input
+                  id="location-name"
+                  maxLength={200}
+                  value={newLocationName}
+                  onChange={(e) => setNewLocationName(e.target.value)}
+                  placeholder="e.g., Home, Game Store, Friend's House"
+                  autoFocus
+                />
+              </div>
+              <ErrorNote error={saveError} fallback="Failed to save location" />
             </div>
-            <ErrorNote error={saveError} fallback="Failed to save location" />
-          </div>
 
-          <DialogFooter>
-            <Button
-              variant="ghost"
-              onClick={() => {
-                setShowSaveDialog(false);
-                setPendingCoords(null);
-              }}
-            >
-              Cancel
-            </Button>
-            <Button
-              onClick={handleSaveLocation}
-              disabled={!newLocationName.trim() || savingLocation}
-            >
-              {savingLocation ? (
-                <>
-                  <Loader2 className="size-4 mr-2 animate-spin" />
-                  Saving...
-                </>
-              ) : (
-                "Save Location"
-              )}
-            </Button>
-          </DialogFooter>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => {
+                  setShowSaveDialog(false);
+                  setPendingCoords(null);
+                }}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                disabled={!newLocationName.trim() || savingLocation}
+              >
+                {savingLocation ? (
+                  <>
+                    <Loader2 className="size-4 mr-2 animate-spin" />
+                    Saving...
+                  </>
+                ) : (
+                  "Save Location"
+                )}
+              </Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
     </>

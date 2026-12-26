@@ -140,11 +140,11 @@ export function AppSidebar({ collections, allGamesCount, user }: AppSidebarProps
     <>
       <Sidebar>
         {/* Header - Primary Collection */}
-        <SidebarHeader className="border-b border-sidebar-border relative">
+        <SidebarHeader className="border-b border-sidebar-border relative pr-10 md:pr-2">
           {/* Mobile close button */}
           <button
             onClick={() => setOpenMobile(false)}
-            className="absolute top-2 right-2 flex size-7 items-center justify-center rounded-md text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-foreground transition-colors md:hidden"
+            className="absolute top-1/2 right-2 -translate-y-1/2 flex size-7 items-center justify-center rounded-md text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-foreground transition-colors md:hidden"
             aria-label="Close sidebar"
           >
             <X className="size-4" />

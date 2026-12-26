@@ -25,6 +25,7 @@ import {
 } from "@/components/ui/select";
 import { ErrorNote } from "@/components/ErrorNote";
 import { apiFetch } from "@/lib/api-client";
+import { onFormSubmit } from "@/lib/utils";
 
 // ============================================================================
 // Types
@@ -121,51 +122,52 @@ export function CreateListDialog({
             Create a curated list of games for a specific purpose.
           </DialogDescription>
         </DialogHeader>
-        <div className="space-y-4 py-4">
-          <div className="space-y-2">
-            <Label htmlFor="create-name">Name</Label>
-            <Input
-              id="create-name"
-              maxLength={100}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="e.g., Vacation Games, Kids Favorites"
-              onKeyDown={(e) => e.key === "Enter" && name.trim() && handleCreate()}
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="create-description">Description (optional)</Label>
-            <Input
-              id="create-description"
-              maxLength={2000}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="What is this list for?"
-            />
-          </div>
-          <div className="flex items-center justify-between space-x-2">
-            <div className="space-y-0.5">
-              <Label htmlFor="create-public">Public</Label>
-              <p className="text-xs text-muted-foreground">
-                Allow anyone with the link to view this list
-              </p>
+        <form onSubmit={onFormSubmit(handleCreate)} className="grid gap-4">
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="create-name">Name</Label>
+              <Input
+                id="create-name"
+                maxLength={100}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="e.g., Vacation Games, Kids Favorites"
+              />
             </div>
-            <Switch
-              id="create-public"
-              checked={isPublic}
-              onCheckedChange={setIsPublic}
-            />
+            <div className="space-y-2">
+              <Label htmlFor="create-description">Description (optional)</Label>
+              <Input
+                id="create-description"
+                maxLength={2000}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="What is this list for?"
+              />
+            </div>
+            <div className="flex items-center justify-between space-x-2">
+              <div className="space-y-0.5">
+                <Label htmlFor="create-public">Public</Label>
+                <p className="text-xs text-muted-foreground">
+                  Allow anyone with the link to view this list
+                </p>
+              </div>
+              <Switch
+                id="create-public"
+                checked={isPublic}
+                onCheckedChange={setIsPublic}
+              />
+            </div>
           </div>
-        </div>
-        <ErrorNote error={error} fallback="Failed to create list" />
-        <DialogFooter>
-          <Button variant="ghost" onClick={() => onOpenChange(false)}>
-            Cancel
-          </Button>
-          <Button onClick={handleCreate} disabled={!name.trim() || saving}>
-            {saving ? <Loader2 className="size-4 animate-spin" /> : "Create"}
-          </Button>
-        </DialogFooter>
+          <ErrorNote error={error} fallback="Failed to create list" />
+          <DialogFooter>
+            <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={!name.trim() || saving}>
+              {saving ? <Loader2 className="size-4 animate-spin" /> : "Create"}
+            </Button>
+          </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   );
@@ -249,36 +251,37 @@ export function EditListDialog({
             Update the details of this list.
           </DialogDescription>
         </DialogHeader>
-        <div className="space-y-4 py-4">
-          <div className="space-y-2">
-            <Label htmlFor="edit-name">Name</Label>
-            <Input
-              id="edit-name"
-              maxLength={100}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && name.trim() && handleSave()}
-            />
+        <form onSubmit={onFormSubmit(handleSave)} className="grid gap-4">
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="edit-name">Name</Label>
+              <Input
+                id="edit-name"
+                maxLength={100}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="edit-description">Description (optional)</Label>
+              <Input
+                id="edit-description"
+                maxLength={2000}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+              />
+            </div>
           </div>
-          <div className="space-y-2">
-            <Label htmlFor="edit-description">Description (optional)</Label>
-            <Input
-              id="edit-description"
-              maxLength={2000}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-            />
-          </div>
-        </div>
-        <ErrorNote error={error} fallback="Failed to update list" />
-        <DialogFooter>
-          <Button variant="ghost" onClick={() => onOpenChange(false)}>
-            Cancel
-          </Button>
-          <Button onClick={handleSave} disabled={!name.trim() || saving}>
-            {saving ? <Loader2 className="size-4 animate-spin" /> : "Save"}
-          </Button>
-        </DialogFooter>
+          <ErrorNote error={error} fallback="Failed to update list" />
+          <DialogFooter>
+            <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={!name.trim() || saving}>
+              {saving ? <Loader2 className="size-4 animate-spin" /> : "Save"}
+            </Button>
+          </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   );
@@ -412,34 +415,35 @@ export function DuplicateListDialog({
             Create a copy of &quot;{list?.name}&quot; with only games from your main collection.
           </DialogDescription>
         </DialogHeader>
-        <div className="space-y-4 py-4">
-          <div className="space-y-2">
-            <Label htmlFor="duplicate-name">New List Name</Label>
-            <Input
-              id="duplicate-name"
-              maxLength={100}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Name for the duplicated list"
-              onKeyDown={(e) => e.key === "Enter" && name.trim() && handleDuplicate()}
-            />
+        <form onSubmit={onFormSubmit(handleDuplicate)} className="grid gap-4">
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="duplicate-name">New List Name</Label>
+              <Input
+                id="duplicate-name"
+                maxLength={100}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Name for the duplicated list"
+              />
+            </div>
+            <div className="text-xs text-muted-foreground bg-muted/50 p-3 rounded-lg">
+              <p>
+                Only games that are currently in your main collection will be copied.
+                Games added ad-hoc to this list will not be included.
+              </p>
+            </div>
           </div>
-          <div className="text-xs text-muted-foreground bg-muted/50 p-3 rounded-lg">
-            <p>
-              Only games that are currently in your main collection will be copied.
-              Games added ad-hoc to this list will not be included.
-            </p>
-          </div>
-        </div>
-        <ErrorNote error={error} fallback="Failed to duplicate list" />
-        <DialogFooter>
-          <Button variant="ghost" onClick={() => onOpenChange(false)}>
-            Cancel
-          </Button>
-          <Button onClick={handleDuplicate} disabled={!name.trim() || duplicating}>
-            {duplicating ? <Loader2 className="size-4 animate-spin" /> : "Duplicate"}
-          </Button>
-        </DialogFooter>
+          <ErrorNote error={error} fallback="Failed to duplicate list" />
+          <DialogFooter>
+            <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={!name.trim() || duplicating}>
+              {duplicating ? <Loader2 className="size-4 animate-spin" /> : "Duplicate"}
+            </Button>
+          </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   );
@@ -557,7 +561,7 @@ export function ShareListDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="max-w-lg">
+      <DialogContent>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-3">
             <div className="size-10 rounded-full bg-primary/20 flex items-center justify-center">
@@ -570,7 +574,7 @@ export function ShareListDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4">
+        <div className="min-w-0 space-y-4">
           {/* Visibility Toggle */}
           <div className="space-y-2">
             <Label htmlFor="visibility">List Visibility</Label>
@@ -579,7 +583,7 @@ export function ShareListDialog({
               onValueChange={(value) => updateVisibility(value === "public")}
               disabled={updatingVisibility}
             >
-              <SelectTrigger id="visibility">
+              <SelectTrigger id="visibility" className="w-full min-w-0">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

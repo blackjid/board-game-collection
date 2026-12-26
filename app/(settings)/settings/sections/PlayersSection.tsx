@@ -45,7 +45,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { cn } from "@/lib/utils";
+import { cn, onFormSubmit } from "@/lib/utils";
 import type { PlayerData } from "@/types/player";
 import { ErrorNote } from "@/components/ErrorNote";
 import { useConfirm } from "@/components/useConfirm";
@@ -459,54 +459,56 @@ export function PlayersSection() {
             </DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="displayName">Display Name *</Label>
-              <Input
-                id="displayName"
-                maxLength={100}
-                type="text"
-                value={playerFormData.displayName}
-                onChange={(e) => setPlayerFormData({ ...playerFormData, displayName: e.target.value })}
-                placeholder="John"
-              />
+          <form onSubmit={onFormSubmit(handleSavePlayer)} className="grid gap-4">
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="displayName">Display Name *</Label>
+                <Input
+                  id="displayName"
+                  maxLength={100}
+                  type="text"
+                  value={playerFormData.displayName}
+                  onChange={(e) => setPlayerFormData({ ...playerFormData, displayName: e.target.value })}
+                  placeholder="John"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="firstName">First Name (optional)</Label>
+                <Input
+                  id="firstName"
+                  maxLength={100}
+                  type="text"
+                  value={playerFormData.firstName}
+                  onChange={(e) => setPlayerFormData({ ...playerFormData, firstName: e.target.value })}
+                  placeholder="John"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="lastName">Last Name (optional)</Label>
+                <Input
+                  id="lastName"
+                  maxLength={100}
+                  type="text"
+                  value={playerFormData.lastName}
+                  onChange={(e) => setPlayerFormData({ ...playerFormData, lastName: e.target.value })}
+                  placeholder="Smith"
+                />
+              </div>
+
+              <ErrorNote error={playerError} fallback="Failed to save player" />
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="firstName">First Name (optional)</Label>
-              <Input
-                id="firstName"
-                maxLength={100}
-                type="text"
-                value={playerFormData.firstName}
-                onChange={(e) => setPlayerFormData({ ...playerFormData, firstName: e.target.value })}
-                placeholder="John"
-              />
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="lastName">Last Name (optional)</Label>
-              <Input
-                id="lastName"
-                maxLength={100}
-                type="text"
-                value={playerFormData.lastName}
-                onChange={(e) => setPlayerFormData({ ...playerFormData, lastName: e.target.value })}
-                placeholder="Smith"
-              />
-            </div>
-
-            <ErrorNote error={playerError} fallback="Failed to save player" />
-          </div>
-
-          <DialogFooter>
-            <Button variant="ghost" onClick={() => setShowPlayerModal(false)}>
-              Cancel
-            </Button>
-            <Button onClick={handleSavePlayer} disabled={savingPlayer}>
-              {savingPlayer ? "Saving..." : editingPlayer ? "Update" : "Create"}
-            </Button>
-          </DialogFooter>
+            <DialogFooter>
+              <Button type="button" variant="ghost" onClick={() => setShowPlayerModal(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={savingPlayer}>
+                {savingPlayer ? "Saving..." : editingPlayer ? "Update" : "Create"}
+              </Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
 

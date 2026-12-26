@@ -46,7 +46,7 @@ import {
   ContextMenuSeparator,
 } from "@/components/ui/context-menu";
 import { useRowSelection } from "@/components/ui/multi-select";
-import { cn } from "@/lib/utils";
+import { cn, onFormSubmit } from "@/lib/utils";
 import { ErrorNote } from "@/components/ErrorNote";
 import { useConfirm } from "@/components/useConfirm";
 import { apiFetch, settleEach } from "@/lib/api-client";
@@ -475,77 +475,79 @@ export function UsersSection() {
             </DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-4">
-            {!editingUser && (
+          <form onSubmit={onFormSubmit(handleSaveUser)} className="grid gap-4">
+            <div className="space-y-4">
+              {!editingUser && (
+                <div className="space-y-2">
+                  <Label htmlFor="email">Email</Label>
+                  <Input
+                    id="email"
+                    maxLength={254}
+                    type="email"
+                    value={userFormData.email}
+                    onChange={(e) => setUserFormData({ ...userFormData, email: e.target.value })}
+                    placeholder="user@example.com"
+                  />
+                </div>
+              )}
+
               <div className="space-y-2">
-                <Label htmlFor="email">Email</Label>
+                <Label htmlFor="name">Name (optional)</Label>
                 <Input
-                  id="email"
-                  maxLength={254}
-                  type="email"
-                  value={userFormData.email}
-                  onChange={(e) => setUserFormData({ ...userFormData, email: e.target.value })}
-                  placeholder="user@example.com"
+                  id="name"
+                  maxLength={100}
+                  type="text"
+                  value={userFormData.name}
+                  onChange={(e) => setUserFormData({ ...userFormData, name: e.target.value })}
+                  placeholder="John Doe"
                 />
               </div>
-            )}
 
-            <div className="space-y-2">
-              <Label htmlFor="name">Name (optional)</Label>
-              <Input
-                id="name"
-                maxLength={100}
-                type="text"
-                value={userFormData.name}
-                onChange={(e) => setUserFormData({ ...userFormData, name: e.target.value })}
-                placeholder="John Doe"
-              />
+              <div className="space-y-2">
+                <Label htmlFor="password">
+                  {editingUser ? "New Password (leave blank to keep current)" : "Password"}
+                </Label>
+                <Input
+                  id="password"
+                  type="password"
+                  value={userFormData.password}
+                  onChange={(e) => setUserFormData({ ...userFormData, password: e.target.value })}
+                  placeholder="••••••••"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="role">Role</Label>
+                <Select
+                  value={userFormData.role}
+                  onValueChange={(value) => setUserFormData({ ...userFormData, role: value })}
+                  disabled={editingUser?.id === currentUser?.id}
+                >
+                  <SelectTrigger id="role">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="user">User</SelectItem>
+                    <SelectItem value="admin">Admin</SelectItem>
+                  </SelectContent>
+                </Select>
+                {editingUser?.id === currentUser?.id && (
+                  <p className="text-xs text-muted-foreground">You cannot change your own role</p>
+                )}
+              </div>
+
+              <ErrorNote error={userError} fallback="Failed to save user" />
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="password">
-                {editingUser ? "New Password (leave blank to keep current)" : "Password"}
-              </Label>
-              <Input
-                id="password"
-                type="password"
-                value={userFormData.password}
-                onChange={(e) => setUserFormData({ ...userFormData, password: e.target.value })}
-                placeholder="••••••••"
-              />
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="role">Role</Label>
-              <Select
-                value={userFormData.role}
-                onValueChange={(value) => setUserFormData({ ...userFormData, role: value })}
-                disabled={editingUser?.id === currentUser?.id}
-              >
-                <SelectTrigger id="role">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="user">User</SelectItem>
-                  <SelectItem value="admin">Admin</SelectItem>
-                </SelectContent>
-              </Select>
-              {editingUser?.id === currentUser?.id && (
-                <p className="text-xs text-muted-foreground">You cannot change your own role</p>
-              )}
-            </div>
-
-            <ErrorNote error={userError} fallback="Failed to save user" />
-          </div>
-
-          <DialogFooter>
-            <Button variant="ghost" onClick={() => setShowUserModal(false)}>
-              Cancel
-            </Button>
-            <Button onClick={handleSaveUser} disabled={savingUser}>
-              {savingUser ? "Saving..." : editingUser ? "Update" : "Create"}
-            </Button>
-          </DialogFooter>
+            <DialogFooter>
+              <Button type="button" variant="ghost" onClick={() => setShowUserModal(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={savingUser}>
+                {savingUser ? "Saving..." : editingUser ? "Update" : "Create"}
+              </Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
 

@@ -168,7 +168,7 @@ describe("ListDialogs", () => {
       });
     });
 
-    it("should submit on Enter key in name input", async () => {
+    it("should save when its form is submitted", async () => {
       mockFetch.mockResolvedValueOnce({
         ok: true,
         json: async () => ({ collection: { id: "1", name: "Quick List" } }),
@@ -180,7 +180,7 @@ describe("ListDialogs", () => {
 
       const nameInput = screen.getByLabelText("Name");
       fireEvent.change(nameInput, { target: { value: "Quick List" } });
-      fireEvent.keyDown(nameInput, { key: "Enter" });
+      fireEvent.submit(nameInput.closest("form")!);
 
       await waitFor(() => {
         expect(mockFetch).toHaveBeenCalled();

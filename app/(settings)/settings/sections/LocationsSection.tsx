@@ -36,7 +36,7 @@ import {
   ContextMenuSeparator,
 } from "@/components/ui/context-menu";
 import { useRowSelection } from "@/components/ui/multi-select";
-import { cn } from "@/lib/utils";
+import { cn, onFormSubmit } from "@/lib/utils";
 import { MapPicker } from "@/components/MapPicker";
 import type { SavedLocationData } from "@/types/play";
 import { ErrorNote } from "@/components/ErrorNote";
@@ -358,7 +358,7 @@ export function LocationsSection() {
 
       {/* Location Modal */}
       <Dialog open={showLocationModal} onOpenChange={setShowLocationModal}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>
               {editingLocation ? "Edit Location" : "Add Location"}
@@ -370,40 +370,42 @@ export function LocationsSection() {
             </DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="locationName">Name *</Label>
-              <Input
-                id="locationName"
-                maxLength={200}
-                type="text"
-                value={formData.name}
-                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                placeholder="e.g., Home, Game Store, Coffee Shop"
-              />
+          <form onSubmit={onFormSubmit(handleSave)} className="grid gap-4">
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="locationName">Name *</Label>
+                <Input
+                  id="locationName"
+                  maxLength={200}
+                  type="text"
+                  value={formData.name}
+                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                  placeholder="e.g., Home, Game Store, Coffee Shop"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label>Location *</Label>
+                <MapPicker
+                  latitude={formData.latitude}
+                  longitude={formData.longitude}
+                  onLocationSelect={handleLocationSelect}
+                  height="350px"
+                />
+              </div>
+
+              <ErrorNote error={error} fallback="Failed to save location" />
             </div>
 
-            <div className="space-y-2">
-              <Label>Location *</Label>
-              <MapPicker
-                latitude={formData.latitude}
-                longitude={formData.longitude}
-                onLocationSelect={handleLocationSelect}
-                height="350px"
-              />
-            </div>
-
-            <ErrorNote error={error} fallback="Failed to save location" />
-          </div>
-
-          <DialogFooter>
-            <Button variant="ghost" onClick={() => setShowLocationModal(false)}>
-              Cancel
-            </Button>
-            <Button onClick={handleSave} disabled={saving}>
-              {saving ? "Saving..." : editingLocation ? "Update" : "Create"}
-            </Button>
-          </DialogFooter>
+            <DialogFooter>
+              <Button type="button" variant="ghost" onClick={() => setShowLocationModal(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={saving}>
+                {saving ? "Saving..." : editingLocation ? "Update" : "Create"}
+              </Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
 
