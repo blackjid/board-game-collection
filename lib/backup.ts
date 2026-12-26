@@ -45,9 +45,12 @@ function isPrivateDirectory(entry: Stats): boolean {
 async function stagingDirectory(): Promise<string> {
   const dataPath = process.env.DATA_PATH;
   const base = await realpath(dataPath || tmpdir());
-  const { mode } = await lstat(base);
+  const { gid, mode } = await lstat(base);
+  // A dedicated data mount can grant access to the app's group.
+  const trustedGroup = dataPath && gid === process.getegid?.();
+  const untrustedWriteBits = trustedGroup ? 0o002 : 0o022;
   // A sticky directory such as /tmp protects our staging directory from being replaced.
-  if (uid !== undefined && (mode & 0o022) !== 0 && (mode & 0o1000) === 0) {
+  if (uid !== undefined && (mode & untrustedWriteBits) !== 0 && (mode & 0o1000) === 0) {
     throw new Error("Backup staging needs a data or temp directory protected from other users' writes");
   }
 

@@ -3,7 +3,7 @@
 // the real lib/auth: only the cookie is faked.
 import { describe, it, expect, vi, beforeAll, beforeEach, afterAll, afterEach } from "vitest";
 import { PrismaLibSql } from "@prisma/adapter-libsql";
-import { chmodSync, existsSync, linkSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync, mkdirSync, statSync, symlinkSync } from "node:fs";
+import { chmodSync, chownSync, existsSync, linkSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync, mkdirSync, statSync, symlinkSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -301,6 +301,54 @@ describe("database backup", () => {
     expect(response.status).toBe(200);
     await response.body!.cancel();
     expect(readFileSync(unrelated, "utf8")).toBe("keep this file");
+  });
+
+  it.each([
+    { name: "2770", mode: 0o2770 },
+    { name: "2775", mode: 0o2775 },
+  ])("should stage privately on a data mount writable by the app group (mode $name)", async ({ mode }) => {
+    chownSync(dataDir, statSync(dataDir).uid, process.getegid!());
+    chmodSync(dataDir, mode);
+
+    const response = await post();
+    expect(response.status).toBe(200);
+    await response.body!.cancel();
+    expect(statSync(staging).mode & 0o777).toBe(0o700);
+    expect(leftovers()).toEqual([]);
+  });
+
+  it("should refuse non-sticky data mounts writable by other users", async () => {
+    chownSync(dataDir, statSync(dataDir).uid, process.getegid!());
+    chmodSync(dataDir, 0o2777);
+
+    await expect(removeStaleCopies()).rejects.toThrow("protected from other users' writes");
+    expect(existsSync(staging)).toBe(false);
+  });
+
+  it("should refuse a non-sticky data mount writable by another group", async () => {
+    chmodSync(dataDir, 0o770);
+    const getegid = vi.spyOn(process, "getegid").mockReturnValue(statSync(dataDir).gid + 1);
+    try {
+      await expect(removeStaleCopies()).rejects.toThrow("protected from other users' writes");
+      expect(existsSync(staging)).toBe(false);
+    } finally {
+      getegid.mockRestore();
+    }
+  });
+
+  it("should refuse a non-sticky temp directory writable by the app group", async () => {
+    chownSync(dataDir, statSync(dataDir).uid, process.getegid!());
+    chmodSync(dataDir, 0o2770);
+    const systemTemp = process.env.TMPDIR;
+    vi.stubEnv("DATA_PATH", undefined);
+    vi.stubEnv("TMPDIR", dataDir);
+
+    try {
+      await expect(removeStaleCopies()).rejects.toThrow("protected from other users' writes");
+      expect(readdirSync(dataDir)).toEqual([]);
+    } finally {
+      vi.stubEnv("TMPDIR", systemTemp);
+    }
   });
 
   it("should stream a sound copy without sessions and leave the live ones", async () => {
