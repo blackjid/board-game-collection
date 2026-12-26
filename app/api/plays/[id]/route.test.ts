@@ -185,6 +185,20 @@ describe("app/api/plays/[id]/route", () => {
       expect(data.error).toBe("Play not found");
     });
 
+    it("should return 400 for an invalid date", async () => {
+      vi.mocked(requireAuth).mockResolvedValue(mockUser as any);
+      vi.mocked(updateGamePlay).mockRejectedValue(new Error("Invalid date"));
+
+      const request = new NextRequest("http://localhost:3000/api/plays/play1", {
+        method: "PATCH",
+        body: JSON.stringify({ playedAt: "nope" }),
+      });
+
+      const response = await PATCH(request, mockParams);
+
+      expect(response.status).toBe(400);
+    });
+
     it("should return 403 if user is not the owner", async () => {
       vi.mocked(requireAuth).mockResolvedValue(mockUser as any);
       vi.mocked(updateGamePlay).mockRejectedValue(

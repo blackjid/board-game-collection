@@ -497,16 +497,17 @@ describe("lib/plays", () => {
       };
 
       vi.mocked(prisma.gamePlay.findUnique).mockResolvedValue(existingPlay as any);
-      vi.mocked(prisma.gamePlayPlayer.deleteMany).mockResolvedValue({ count: 2 } as any);
       vi.mocked(prisma.gamePlay.update).mockResolvedValue(updatedPlay as any);
 
       await updateGamePlay("play1", "user1", {
         players: [{ name: "Charlie", isWinner: true }],
       });
 
-      expect(prisma.gamePlayPlayer.deleteMany).toHaveBeenCalledWith({
-        where: { playId: "play1" },
-      });
+      expect(prisma.gamePlay.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: { players: { deleteMany: {}, create: expect.any(Array) } },
+        })
+      );
     });
 
     it("should delete and recreate expansions if expansionIds are provided", async () => {
@@ -543,16 +544,17 @@ describe("lib/plays", () => {
       };
 
       vi.mocked(prisma.gamePlay.findUnique).mockResolvedValue(existingPlay as any);
-      vi.mocked(prisma.gamePlayExpansion.deleteMany).mockResolvedValue({ count: 1 } as any);
       vi.mocked(prisma.gamePlay.update).mockResolvedValue(updatedPlay as any);
 
       const result = await updateGamePlay("play1", "user1", {
         expansionIds: ["expansion1"],
       });
 
-      expect(prisma.gamePlayExpansion.deleteMany).toHaveBeenCalledWith({
-        where: { playId: "play1" },
-      });
+      expect(prisma.gamePlay.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: { expansionsUsed: { deleteMany: {}, create: [{ gameId: "expansion1" }] } },
+        })
+      );
       expect(result.expansionsUsed).toHaveLength(1);
       expect(result.expansionsUsed[0].id).toBe("expansion1");
     });
@@ -580,16 +582,17 @@ describe("lib/plays", () => {
       };
 
       vi.mocked(prisma.gamePlay.findUnique).mockResolvedValue(existingPlay as any);
-      vi.mocked(prisma.gamePlayExpansion.deleteMany).mockResolvedValue({ count: 2 } as any);
       vi.mocked(prisma.gamePlay.update).mockResolvedValue(updatedPlay as any);
 
       const result = await updateGamePlay("play1", "user1", {
         expansionIds: [],
       });
 
-      expect(prisma.gamePlayExpansion.deleteMany).toHaveBeenCalledWith({
-        where: { playId: "play1" },
-      });
+      expect(prisma.gamePlay.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: { expansionsUsed: { deleteMany: {}, create: [] } },
+        })
+      );
       expect(result.expansionsUsed).toHaveLength(0);
     });
   });
@@ -650,6 +653,40 @@ describe("lib/plays", () => {
       expect(prisma.gamePlay.delete).toHaveBeenCalledWith({
         where: { id: "play1" },
       });
+    });
+  });
+
+  // ============================================================================
+  // Plays whose logger was deleted
+  // ============================================================================
+
+  describe("plays with no owner (deleted user)", () => {
+    const orphan = { id: "play1", gameId: "game1", loggedById: null, loggedBy: null };
+
+    it("should return a null loggedById and no loggedBy", async () => {
+      vi.mocked(prisma.gamePlay.findUnique).mockResolvedValue(orphan as any);
+
+      const result = await getGamePlayById("play1");
+
+      expect(result?.loggedById).toBeNull();
+      expect(result?.loggedBy).toBeUndefined();
+    });
+
+    it("should not let a regular user edit or delete it", async () => {
+      vi.mocked(prisma.gamePlay.findUnique).mockResolvedValue(orphan as any);
+
+      await expect(updateGamePlay("play1", "user1", { notes: "x" })).rejects.toThrow("Unauthorized");
+      await expect(deleteGamePlay("play1", "user1")).rejects.toThrow("Unauthorized");
+      expect(prisma.gamePlay.update).not.toHaveBeenCalled();
+      expect(prisma.gamePlay.delete).not.toHaveBeenCalled();
+    });
+
+    it("should let an admin delete it", async () => {
+      vi.mocked(prisma.gamePlay.findUnique).mockResolvedValue(orphan as any);
+
+      await deleteGamePlay("play1", "admin1", true);
+
+      expect(prisma.gamePlay.delete).toHaveBeenCalledWith({ where: { id: "play1" } });
     });
   });
 

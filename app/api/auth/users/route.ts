@@ -14,6 +14,7 @@ export async function GET() {
         name: true,
         role: true,
         createdAt: true,
+        _count: { select: { loggedPlays: true } },
       },
       orderBy: { createdAt: "desc" },
     });

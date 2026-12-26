@@ -69,6 +69,17 @@ function transformGamePlay(play: PrismaGamePlay): GamePlayData {
 }
 
 /**
+ * Parse a client-supplied play date, rejecting anything that isn't one
+ */
+function parsePlayedAt(value: Date | string): Date {
+  const date = new Date(value);
+  if (value === null || Number.isNaN(date.getTime())) {
+    throw new Error("Invalid date");
+  }
+  return date;
+}
+
+/**
  * Create a new game play record
  */
 export async function createGamePlay(
@@ -79,7 +90,7 @@ export async function createGamePlay(
     data: {
       gameId: input.gameId,
       loggedById: userId,
-      playedAt: input.playedAt ? new Date(input.playedAt) : new Date(),
+      playedAt: input.playedAt ? parsePlayedAt(input.playedAt) : new Date(),
       location: input.location || null,
       savedLocationId: input.savedLocationId || null,
       duration: input.duration || null,
@@ -244,30 +255,19 @@ export async function updateGamePlay(
     throw new Error("Unauthorized: You can only edit your own plays");
   }
 
-  // If updating players, delete old ones and create new ones
-  if (input.players) {
-    await prisma.gamePlayPlayer.deleteMany({
-      where: { playId },
-    });
-  }
-
-  // If updating expansions, delete old ones and create new ones
-  if (input.expansionIds !== undefined) {
-    await prisma.gamePlayExpansion.deleteMany({
-      where: { playId },
-    });
-  }
-
+  // Nested writes make this one transaction: if anything fails, the existing
+  // players and expansions are kept
   const play = await prisma.gamePlay.update({
     where: { id: playId },
     data: {
-      ...(input.playedAt !== undefined && { playedAt: new Date(input.playedAt) }),
+      ...(input.playedAt !== undefined && { playedAt: parsePlayedAt(input.playedAt) }),
       ...(input.location !== undefined && { location: input.location || null }),
       ...(input.savedLocationId !== undefined && { savedLocationId: input.savedLocationId || null }),
       ...(input.duration !== undefined && { duration: input.duration || null }),
       ...(input.notes !== undefined && { notes: input.notes || null }),
       ...(input.players && {
         players: {
+          deleteMany: {},
           create: input.players.map(p => ({
             name: p.name,
             playerId: p.playerId || null,
@@ -275,8 +275,9 @@ export async function updateGamePlay(
           })),
         },
       }),
-      ...(input.expansionIds !== undefined && input.expansionIds.length > 0 && {
+      ...(input.expansionIds !== undefined && {
         expansionsUsed: {
+          deleteMany: {},
           create: input.expansionIds.map(gameId => ({ gameId })),
         },
       }),

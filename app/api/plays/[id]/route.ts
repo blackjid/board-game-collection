@@ -94,6 +94,13 @@ export async function PATCH(
         );
       }
 
+      if (error.message === "Invalid date") {
+        return NextResponse.json(
+          { error: "Invalid date" },
+          { status: 400 }
+        );
+      }
+
       if (error.message === "Play not found") {
         return NextResponse.json(
           { error: "Play not found" },

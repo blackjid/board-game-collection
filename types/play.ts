@@ -39,7 +39,7 @@ export interface GamePlayExpansionUsed {
 export interface GamePlayData {
   id: string;
   gameId: string;
-  loggedById: string;
+  loggedById: string | null; // null = logging user was deleted
   playedAt: Date | string;
   location: string | null;
   savedLocationId: string | null;

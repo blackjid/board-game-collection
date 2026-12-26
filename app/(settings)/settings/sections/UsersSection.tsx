@@ -54,6 +54,12 @@ interface UserData {
   name: string | null;
   role: string;
   createdAt: string;
+  _count?: { loggedPlays: number };
+}
+
+function keptPlaysNotice(users: UserData[]) {
+  const count = users.reduce((sum, u) => sum + (u._count?.loggedPlays ?? 0), 0);
+  return `${count} logged play(s) will be kept and shown as logged by "Deleted user".`;
 }
 
 export function UsersSection() {
@@ -175,7 +181,8 @@ export function UsersSection() {
   };
 
   const handleDeleteUser = async (userId: string) => {
-    if (!confirm("Are you sure you want to delete this user?")) return;
+    const notice = keptPlaysNotice(users.filter((u) => u.id === userId));
+    if (!confirm(`Are you sure you want to delete this user?\n\n${notice}`)) return;
 
     const response = await fetch(`/api/auth/users/${userId}`, { method: "DELETE" });
     if (response.ok) {
@@ -197,7 +204,7 @@ export function UsersSection() {
 
   // Bulk actions
   const handleBulkDelete = async () => {
-    if (!confirm(`Are you sure you want to delete ${selectedCount} user(s)?`)) return;
+    if (!confirm(`Are you sure you want to delete ${selectedCount} user(s)?\n\n${keptPlaysNotice(selectedItems)}`)) return;
 
     await Promise.all(
       selectedItems.map((user) =>

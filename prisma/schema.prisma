@@ -281,7 +281,7 @@ model SavedLocation {
 model GamePlay {
   id              String   @id @default(cuid())
   gameId          String
-  loggedById      String
+  loggedById      String?  // null = logging user was deleted
   playedAt        DateTime @default(now())
   location        String?  // Display name (backward compatible, or manual entry)
   savedLocationId String?  // Optional link to saved location with coords
@@ -291,7 +291,7 @@ model GamePlay {
   updatedAt       DateTime @updatedAt
 
   game          Game           @relation(fields: [gameId], references: [id], onDelete: Cascade)
-  loggedBy      User           @relation(fields: [loggedById], references: [id], onDelete: Cascade)
+  loggedBy      User?          @relation(fields: [loggedById], references: [id], onDelete: SetNull)
   savedLocation SavedLocation? @relation(fields: [savedLocationId], references: [id], onDelete: SetNull)
   players       GamePlayPlayer[]
   expansionsUsed GamePlayExpansion[]

@@ -87,6 +87,13 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    if (error instanceof Error && error.message === "Invalid date") {
+      return NextResponse.json(
+        { error: "Invalid date" },
+        { status: 400 }
+      );
+    }
+
     return NextResponse.json(
       { error: "Failed to create play" },
       { status: 500 }
