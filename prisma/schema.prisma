@@ -154,6 +154,7 @@ model PickSession {
 
   players       PickSessionPlayer[]
   votes         PickSessionVote[]
+  plays         GamePlay[]
 
   @@index([code])
   @@index([status])
@@ -291,6 +292,7 @@ model GamePlay {
   playedAt        DateTime @default(now())
   location        String?  // Display name (backward compatible, or manual entry)
   savedLocationId String?  // Optional link to saved location with coords
+  pickSessionId   String?  // Group pick session this play was logged from
   duration        Int?     // minutes
   notes           String?
   createdAt       DateTime @default(now())
@@ -299,6 +301,7 @@ model GamePlay {
   game          Game           @relation(fields: [gameId], references: [id], onDelete: Cascade)
   loggedBy      User?          @relation(fields: [loggedById], references: [id], onDelete: SetNull)
   savedLocation SavedLocation? @relation(fields: [savedLocationId], references: [id], onDelete: SetNull)
+  pickSession   PickSession?   @relation(fields: [pickSessionId], references: [id], onDelete: SetNull)
   players       GamePlayPlayer[]
   expansionsUsed GamePlayExpansion[]
 
@@ -306,6 +309,7 @@ model GamePlay {
   @@index([loggedById])
   @@index([playedAt])
   @@index([savedLocationId])
+  @@unique([pickSessionId, gameId])
 }
 
 model GamePlayPlayer {

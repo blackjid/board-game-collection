@@ -65,6 +65,43 @@ export interface GamePlayData {
     | null;
 }
 
+// ============================================================================
+// Log Play prefill (signed-in users only: it names tracked players)
+// ============================================================================
+
+export interface PlayerChoice {
+  playerId: string;
+  name: string;
+  label: string;
+  plays: number;
+}
+
+export interface PrefillPlayer {
+  name: string;
+  playerId: string | null;
+  isGuest: boolean;
+  /** Tells apart players who share a display name */
+  label?: string;
+  /** The name could be any of these: the user has to say which */
+  choices?: PlayerChoice[];
+}
+
+export interface PlayPrefill {
+  players: PrefillPlayer[];
+  expansions: GamePlayExpansionUsed[];
+  location: string;
+  savedLocationId: string | null;
+}
+
+export interface PlayDefaults {
+  recentPlayers: PrefillPlayer[];
+  lastGroup: PrefillPlayer[];
+  lastLocation: { location: string; savedLocationId: string | null } | null;
+  sessionPlayers: PrefillPlayer[];
+  /** Games already logged from the session */
+  loggedGameIds: string[];
+}
+
 export interface GamePlayPage {
   items: GamePlayData[];
   nextCursor: string | null;
@@ -88,6 +125,8 @@ export interface CreateGamePlayInput {
   notes?: string;
   players: GamePlayPlayerInput[];
   expansionIds?: string[];
+  /** The group pick session this play came from; a game is logged once per session */
+  sessionCode?: string;
 }
 
 export interface UpdateGamePlayInput {
