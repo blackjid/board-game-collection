@@ -64,6 +64,7 @@ describe("lib/bgg/xmlapi2-client", () => {
             <maxplaytime value="120" />
             <minage value="14" />
             <link type="boardgamecategory" id="1022" value="Adventure" />
+            <link type="boardgamecategory" id="1041" value="Children&amp;#039;s Game" />
             <link type="boardgamemechanic" id="2023" value="Cooperative Game" />
             <statistics>
               <ratings>
@@ -97,7 +98,7 @@ describe("lib/bgg/xmlapi2-client", () => {
       expect(result?.maxPlaytime).toBe(120);
       expect(result?.minAge).toBe(14);
       expect(result?.rating).toBe(8.7);
-      expect(result?.categories).toContain("Adventure");
+      expect(result?.categories).toEqual(["Adventure", "Children's Game"]);
       expect(result?.mechanics).toContain("Cooperative Game");
       expect(result?.isExpansion).toBe(false);
     });
