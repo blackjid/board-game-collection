@@ -1,9 +1,9 @@
 // @vitest-environment node
 // Exports and the database backup against a real throwaway SQLite database, with
 // the real lib/auth: only the cookie is faked.
-import { describe, it, expect, vi, beforeAll, beforeEach, afterAll } from "vitest";
+import { describe, it, expect, vi, beforeAll, beforeEach, afterAll, afterEach } from "vitest";
 import { PrismaLibSql } from "@prisma/adapter-libsql";
-import { chmodSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
+import { chmodSync, existsSync, linkSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync, mkdirSync, statSync, symlinkSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -106,8 +106,6 @@ const get = (route: typeof plays, format: string, headers?: Record<string, strin
 
 const post = (headers: Record<string, string> = { "sec-fetch-site": "same-origin" }, signal?: AbortSignal) =>
   backup.POST(new NextRequest("http://localhost/api/export/backup", { method: "POST", headers, signal }));
-
-const leftovers = () => readdirSync(dir).filter((name) => name.startsWith("backup-export-"));
 
 describe("play export", () => {
   it("should hold every play with its details, as JSON", async () => {
@@ -260,9 +258,28 @@ describe("who may export", () => {
 });
 
 describe("database backup", () => {
+  let dataDir: string;
+  let staging: string;
+
   beforeEach(() => {
     cookie.value = "admin-token";
+    dataDir = mkdtempSync(path.join(dir, "backup-data-"));
+    staging = path.join(dataDir, ".board-game-geek-backup");
+    vi.stubEnv("DATA_PATH", dataDir);
   });
+
+  afterEach(() => {
+    vi.stubEnv("DATA_PATH", dir);
+    rmSync(dataDir, { recursive: true, force: true });
+  });
+
+  const leftovers = () => readdirSync(staging).filter((name) => name.startsWith("backup-export-"));
+
+  function stagedCopy(name: string) {
+    const copy = path.join(staging, `backup-export-${name}`);
+    mkdirSync(copy, { recursive: true, mode: 0o700 });
+    return copy;
+  }
 
   it("should be for admins only", async () => {
     cookie.value = "member-token";
@@ -276,12 +293,20 @@ describe("database backup", () => {
     expect((await post({})).status).toBe(403);
   });
 
-  it("should stream a sound copy without sessions and leave the live ones", async () => {
-    // Left by a process killed while copying
-    mkdirSync(path.join(dir, "backup-export-stale"));
+  it("should preserve unrelated entries in the data directory", async () => {
+    const unrelated = path.join(dataDir, "backup-export-personal.db");
+    writeFileSync(unrelated, "keep this file");
 
     const response = await post();
     expect(response.status).toBe(200);
+    await response.body!.cancel();
+    expect(readFileSync(unrelated, "utf8")).toBe("keep this file");
+  });
+
+  it("should stream a sound copy without sessions and leave the live ones", async () => {
+    const response = await post();
+    expect(response.status).toBe(200);
+    expect(statSync(staging).mode & 0o777).toBe(0o700);
     expect(leftovers()).toEqual([]);
     expect(response.headers.get("cache-control")).toBe("no-store");
     const length = Number(response.headers.get("x-download-length"));
@@ -386,13 +411,89 @@ describe("database backup", () => {
     }
   });
 
-  it("should remove copies left by a killed process", async () => {
-    mkdirSync(path.join(dir, "backup-export-killed"));
-    writeFileSync(path.join(dir, "backup-export-killed", "copy.db"), "x");
+  it("should keep a concurrent instance's copy until its staging lock is released", async () => {
+    mkdirSync(staging, { mode: 0o700 });
+    const lock = new DatabaseSync(path.join(staging, "staging-lock.db"));
+    const active = stagedCopy("abc123");
+    writeFileSync(path.join(active, "copy.db"), "copy in progress");
+    writeFileSync(path.join(active, "copy.db-journal"), "journal in progress");
+    lock.exec("BEGIN IMMEDIATE");
+    try {
+      await removeStaleCopies();
+      expect((await post()).status).toBe(409);
+      expect(readFileSync(path.join(active, "copy.db"), "utf8")).toBe("copy in progress");
+    } finally {
+      lock.close();
+    }
 
+    // A killed process also releases the lock, leaving the incomplete copy and its journal.
     await removeStaleCopies();
 
     expect(leftovers()).toEqual([]);
+  });
+
+  it("should use private staging when falling back to the temp directory", async () => {
+    const systemTemp = process.env.TMPDIR;
+    vi.stubEnv("DATA_PATH", undefined);
+    vi.stubEnv("TMPDIR", dataDir);
+    const unrelated = path.join(dataDir, "backup-export-personal.db");
+    writeFileSync(unrelated, "keep this file");
+    try {
+      const response = await post();
+      expect(response.status).toBe(200);
+      await response.body!.cancel();
+
+      const uid = process.geteuid?.();
+      const stagingName = uid === undefined ? ".board-game-geek-backup" : `.board-game-geek-backup-${uid}`;
+      expect(statSync(path.join(dataDir, stagingName)).mode & 0o777).toBe(0o700);
+      expect(readFileSync(unrelated, "utf8")).toBe("keep this file");
+    } finally {
+      vi.stubEnv("TMPDIR", systemTemp);
+    }
+  });
+
+  it("should keep links and unrelated contents in staging", async () => {
+    mkdirSync(staging, { mode: 0o700 });
+    const linked = stagedCopy("linked");
+    const hardLinked = stagedCopy("hardln");
+    const extra = stagedCopy("extra1");
+    const lookalike = stagedCopy("unrelated");
+    const external = path.join(dataDir, "external.db");
+    writeFileSync(external, "keep this file");
+    symlinkSync(external, path.join(linked, "copy.db"));
+    linkSync(external, path.join(hardLinked, "copy.db"));
+    symlinkSync(dataDir, path.join(staging, "backup-export-symdir"), "dir");
+    writeFileSync(path.join(extra, "keep.db"), "keep this too");
+    writeFileSync(path.join(extra, "copy.db"), "keep the whole directory");
+    writeFileSync(path.join(lookalike, "copy.db"), "keep the differently named directory");
+
+    const response = await post();
+    expect(response.status).toBe(200);
+    await response.body!.cancel();
+
+    expect(leftovers().sort()).toEqual([
+      "backup-export-extra1", "backup-export-hardln", "backup-export-linked",
+      "backup-export-symdir", "backup-export-unrelated",
+    ]);
+    expect(readFileSync(path.join(extra, "copy.db"), "utf8")).toBe("keep the whole directory");
+    expect(readFileSync(external, "utf8")).toBe("keep this file");
+  });
+
+  it("should refuse a symlink in place of the staging directory", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const external = path.join(dataDir, "external");
+    const unrelated = path.join(external, "backup-export-abc123");
+    mkdirSync(unrelated, { recursive: true, mode: 0o700 });
+    writeFileSync(path.join(unrelated, "copy.db"), "keep this file");
+    symlinkSync(external, staging, "dir");
+
+    try {
+      expect((await post()).status).toBe(500);
+      expect(readFileSync(path.join(unrelated, "copy.db"), "utf8")).toBe("keep this file");
+      expect(existsSync(path.join(external, "staging-lock.db"))).toBe(false);
+    } finally {
+      log.mockRestore();
+    }
   });
 });
 
