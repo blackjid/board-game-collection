@@ -70,11 +70,20 @@ function resolve(from: string, specifier: string): string | null {
   );
 }
 
+const parsed = new Map<string, string[]>();
+
+/** Client files share most of what they import, so read each file once */
+function importsOf(file: string): string[] {
+  const known = parsed.get(file) ?? runtimeImports(file);
+  parsed.set(file, known);
+  return known;
+}
+
 /** The import chain from a file to server code, or null */
 function leak(file: string, seen: Set<string>): string[] | null {
   if (seen.has(file)) return null;
   seen.add(file);
-  for (const specifier of runtimeImports(file)) {
+  for (const specifier of importsOf(file)) {
     const target = resolve(file, specifier);
     const name = target ? target.replace(/\.tsx?$/, "") : specifier;
     if (specifier === VARIABLE || SERVER_ONLY.test(name)) return [path.relative(root, file), specifier];
