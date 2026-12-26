@@ -8,12 +8,18 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/lib/auth", () => ({ getCurrentUser: vi.fn() }));
 vi.mock("@/lib/plays", () => ({ getGamePlaysPage: vi.fn(async () => ({ items: [], nextCursor: null, total: 0 })) }));
 vi.mock("@/lib/games", () => ({ getActiveGames: vi.fn(async () => []) }));
+vi.mock("@/lib/stats", () => ({ getStats: vi.fn(), getPlayerStats: vi.fn() }));
+vi.mock("@/components/StatsView", () => ({ StatsView: () => null }));
+vi.mock("@/components/PlayerStatsView", () => ({ PlayerStatsView: () => null }));
 vi.mock("./(main)/plays/PlaysClient", () => ({ PlaysClient: () => null }));
 vi.mock("@/components/SettingsLayoutClient", () => ({ SettingsLayoutClient: () => null }));
 
 import { getCurrentUser } from "@/lib/auth";
 import { getGamePlaysPage } from "@/lib/plays";
 import PlaysPage from "./(main)/plays/page";
+import { getStats, getPlayerStats } from "@/lib/stats";
+import StatsPage from "./(main)/stats/page";
+import PlayerPage from "./(main)/players/[id]/page";
 import SettingsLayout from "./(settings)/layout";
 
 const as = (role: string | null) =>
@@ -35,6 +41,15 @@ describe("server page guards", () => {
     as("user");
 
     await expect(PlaysPage()).resolves.toBeTruthy();
+  });
+
+  it("sends anonymous visitors of the statistics pages to login without reading them", async () => {
+    as(null);
+
+    await expect(StatsPage({ searchParams: Promise.resolve({}) })).rejects.toThrow("REDIRECT /login");
+    await expect(PlayerPage({ params: Promise.resolve({ id: "p" }) })).rejects.toThrow("REDIRECT /login");
+    expect(getStats).not.toHaveBeenCalled();
+    expect(getPlayerStats).not.toHaveBeenCalled();
   });
 
   it.each([

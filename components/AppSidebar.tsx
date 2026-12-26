@@ -18,6 +18,7 @@ import {
   Link as LinkIcon,
   TrendingUp,
   Sparkles,
+  ChartColumn,
 } from "lucide-react";
 
 import {
@@ -100,6 +101,7 @@ export function AppSidebar({ collections, allGamesCount, user }: AppSidebarProps
   const isHomeActive = pathname === "/";
   const currentListSlug = pathname.startsWith("/lists/") ? pathname.split("/")[2] : null;
   const isPlaysActive = pathname === "/plays";
+  const isStatsActive = pathname === "/stats" || pathname.startsWith("/players/");
 
   const handleItemClick = () => {
     setOpenMobile(false);
@@ -185,6 +187,14 @@ export function AppSidebar({ collections, allGamesCount, user }: AppSidebarProps
                       <Link href="/plays" onClick={handleItemClick}>
                         <History className="size-4" />
                         <span>Play History</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                  <SidebarMenuItem>
+                    <SidebarMenuButton asChild isActive={isStatsActive} tooltip="Statistics">
+                      <Link href="/stats" onClick={handleItemClick}>
+                        <ChartColumn className="size-4" />
+                        <span>Statistics</span>
                       </Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>

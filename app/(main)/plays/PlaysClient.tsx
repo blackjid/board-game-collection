@@ -6,6 +6,7 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { usePagedPlays } from "@/lib/use-paged-plays";
 import { LoadMore } from "@/components/LoadMore";
+import { PlayerName } from "@/components/PlayerName";
 import { format } from "date-fns";
 import {
   Trophy,
@@ -174,7 +175,7 @@ function PlayCard({
               }`}
             >
               {player.isWinner && <Trophy className="size-3" />}
-              {player.name}
+              <PlayerName player={player} />
             </span>
           ))}
         </div>
@@ -281,6 +282,7 @@ export function PlaysClient({ plays: initialPlays, games, currentUser }: PlaysCl
       await apiFetch(`/api/plays/${deletingPlay.id}`, { method: "DELETE" });
       remove(deletingPlay.id);
       setDeletingPlay(null);
+      router.refresh(); // so Back to /stats is not stale
     } catch (error) {
       setDeleteError(error);
     } finally {

@@ -241,4 +241,15 @@ describe("LogPlayDialog", () => {
     expect(winnerButton).toHaveClass("bg-amber-600");
   });
 
+
+  it("should not save without a date", async () => {
+    render(<LogPlayDialog open={true} onOpenChange={vi.fn()} gameId="game1" gameName="Test Game" />);
+
+    fireEvent.change(screen.getAllByTestId("player-input")[0], { target: { value: "Ann" } });
+    fireEvent.change(screen.getByLabelText("Date"), { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: /log play/i }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Please choose a date");
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
 });

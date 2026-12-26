@@ -106,6 +106,11 @@ export function LogPlayDialog({
       setError("Please add at least one player");
       return;
     }
+    // Without one the server would take "now", which in UTC can be another day
+    if (!playedAt) {
+      setError("Please choose a date");
+      return;
+    }
 
     setSaving(true);
     setError(null);
@@ -114,7 +119,7 @@ export function LogPlayDialog({
         method: "POST",
         body: {
           gameId,
-          playedAt: playedAt ? new Date(playedAt + "T12:00:00").toISOString() : undefined,
+          playedAt: new Date(playedAt + "T12:00:00").toISOString(),
           location: location.trim() || undefined,
           savedLocationId: savedLocationId || undefined,
           duration: duration ? parseInt(duration, 10) : undefined,
@@ -253,7 +258,7 @@ export function LogPlayDialog({
               type="date"
               value={playedAt}
               onChange={(e) => setPlayedAt(e.target.value)}
-              max={new Date().toISOString().split("T")[0]}
+              max={new Date().toLocaleDateString("en-CA")} // YYYY-MM-DD, local
             />
           </div>
 

@@ -28,6 +28,8 @@ export interface GamePlayPlayer {
   name: string;
   playerId?: string | null;
   isWinner: boolean;
+  /** In lists, when another player shares the name: see getPlayerLabels */
+  label?: string;
 }
 
 export interface GamePlayExpansionUsed {

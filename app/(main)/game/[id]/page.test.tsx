@@ -8,11 +8,13 @@ vi.mock("@/lib/games", () => ({
 }));
 vi.mock("@/lib/visibility", () => ({ getVisibility: vi.fn() }));
 vi.mock("@/lib/plays", () => ({ getGamePlaysPage: vi.fn() }));
+vi.mock("@/lib/stats", () => ({ getGameStats: vi.fn() }));
 vi.mock("./GameDetailClient", () => ({ GameDetailClient: () => null }));
 
 import { getCurrentUser } from "@/lib/auth";
 import { getGameById, getManualLists } from "@/lib/games";
 import { getGamePlaysPage } from "@/lib/plays";
+import { getGameStats } from "@/lib/stats";
 import GameDetailPage from "./page";
 
 const plays = { items: [{ id: "p1" }], nextCursor: null, total: 1 };
@@ -26,7 +28,7 @@ async function renderAs(role: string | null) {
     params: Promise.resolve({ id: "g1" }),
     searchParams: Promise.resolve({}),
   })) as ReactElement<{
-    children: ReactElement<{ plays: unknown; lists: unknown[] }>;
+    children: ReactElement<{ plays: unknown; lists: unknown[]; stats: unknown }>;
   }>;
   return element.props.children.props;
 }
@@ -45,6 +47,8 @@ describe("GameDetailPage server props", () => {
     expect(props.plays).toEqual({ items: [], nextCursor: null, total: 0 });
     expect(props.lists).toEqual([]);
     expect(getGamePlaysPage).not.toHaveBeenCalled();
+    expect(props.stats).toBeNull();
+    expect(getGameStats).not.toHaveBeenCalled();
   });
 
   it("sends plays but no lists to a non-admin user", async () => {

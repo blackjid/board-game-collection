@@ -42,6 +42,7 @@ import {
 import { cn } from "@/lib/utils";
 import { SiteHeader } from "@/components/SiteHeader";
 import { CreateListDialog } from "@/components/ListDialogs";
+import { PlayerName } from "@/components/PlayerName";
 import { LogPlayDialog } from "@/components/LogPlayDialog";
 import { EditPlayDialog } from "@/components/EditPlayDialog";
 import {
@@ -95,9 +96,11 @@ interface GameDetailClientProps {
   currentUser: CurrentUser | null;
   lists: ManualListSummary[];
   plays: GamePlayPage;
+  /** Server-rendered play statistics, for logged-in users */
+  stats?: React.ReactNode;
 }
 
-export function GameDetailClient({ game, currentUser, lists, plays: initialPlays }: GameDetailClientProps) {
+export function GameDetailClient({ game, currentUser, lists, plays: initialPlays, stats }: GameDetailClientProps) {
   const router = useRouter();
   const gameHref = useGameHref();
   const {
@@ -189,6 +192,7 @@ export function GameDetailClient({ game, currentUser, lists, plays: initialPlays
       await apiFetch(`/api/plays/${deletingPlay.id}`, { method: "DELETE" });
       remove(deletingPlay.id);
       setDeletingPlay(null);
+      router.refresh(); // the stats
     } catch (error) {
       setDeleteError(error);
     } finally {
@@ -657,6 +661,8 @@ export function GameDetailClient({ game, currentUser, lists, plays: initialPlays
                 </div>
               )}
 
+              {stats}
+
               {/* Play History */}
               {totalPlays > 0 && (
                 <div className="mb-6 sm:mb-8">
@@ -741,7 +747,7 @@ export function GameDetailClient({ game, currentUser, lists, plays: initialPlays
                                 )}
                               >
                                 {player.isWinner && <Trophy className="size-3" />}
-                                {player.name}
+                                <PlayerName player={player} />
                               </span>
                             ))}
                           </div>

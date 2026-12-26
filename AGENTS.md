@@ -376,6 +376,10 @@ await apiFetch(`/api/x/${id}`, { method: "DELETE" }); // inside try/catch
   across `router.refresh()`.
 - "The games on the home page" (and its counts) is `homeGamesWhere` in
   `lib/games.ts`.
+- Statistics live in `lib/stats.ts`: a play counts once, players are grouped by
+  id (never name), guests are never ranked, wins only from plays with a winner,
+  dates in UTC. Show player names with `getPlayerLabels` / `PlayerName`, so
+  namesakes are told apart. Play statistics are for logged-in users only.
 
 ---
 
