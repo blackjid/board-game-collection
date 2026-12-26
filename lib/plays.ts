@@ -1,20 +1,31 @@
 import prisma from "./prisma";
-import type { GamePlayData, CreateGamePlayInput, UpdateGamePlayInput } from "@/types/play";
-import type { GamePlay, GamePlayPlayer, GamePlayExpansion, Game, User, SavedLocation } from "@prisma/client";
+import { decodeCursor, encodeCursor } from "./cursor";
+import { PlayError } from "./play-error";
+import { playerNameKey } from "./player-name";
+import type {
+  GamePlayData,
+  GamePlayPage,
+  GamePlayPlayerInput,
+  CreateGamePlayInput,
+  UpdateGamePlayInput,
+} from "@/types/play";
+import type { Prisma, GamePlay, GamePlayPlayer, GamePlayExpansion, Game, User, SavedLocation } from "@prisma/client";
 
 type PrismaExpansionUsed = GamePlayExpansion & {
   game: Pick<Game, "id" | "name" | "thumbnail">;
 };
 
 type PrismaGamePlay = GamePlay & {
-  players?: GamePlayPlayer[];
+  players?: PrismaPlayer[];
   expansionsUsed?: PrismaExpansionUsed[];
   game?: Pick<Game, "id" | "name" | "thumbnail"> | null;
   loggedBy?: Pick<User, "id" | "name"> | null;
   savedLocation?: SavedLocation | Pick<SavedLocation, "id" | "name"> | null;
 };
 
-type PrismaPlayer = Pick<GamePlayPlayer, "id" | "name" | "playerId" | "isWinner">;
+type PrismaPlayer = Pick<GamePlayPlayer, "id" | "name" | "playerId" | "isWinner"> & {
+  player?: { displayName: string } | null;
+};
 
 /**
  * Transform Prisma SavedLocation to external interface
@@ -51,7 +62,8 @@ function transformGamePlay(play: PrismaGamePlay): GamePlayData {
     notes: play.notes,
     players: play.players?.map((p: PrismaPlayer) => ({
       id: p.id,
-      name: p.name,
+      // The linked player's current name, so renames reach past plays
+      name: p.player?.displayName ?? p.name,
       playerId: p.playerId,
       isWinner: p.isWinner,
     })) || [],
@@ -84,6 +96,82 @@ function parsePlayedAt(value: Date | string): Date {
   return date;
 }
 
+/** What every query returns; list queries leave out location coordinates */
+const playInclude = {
+  players: { include: { player: { select: { displayName: true } } } },
+  expansionsUsed: {
+    include: { game: { select: { id: true, name: true, thumbnail: true } } },
+  },
+  game: { select: { id: true, name: true, thumbnail: true } },
+  loggedBy: { select: { id: true, name: true } },
+  savedLocation: true,
+} satisfies Prisma.GamePlayInclude;
+
+/**
+ * The player rows to store for a play. Tracked names are matched to a player
+ * (ignoring case, not accents) or create one. Throws PlayError for a player
+ * listed twice or one that no longer exists.
+ * Run inside the transaction that saves the play.
+ */
+async function resolvePlayers(tx: Prisma.TransactionClient, players: GamePlayPlayerInput[]) {
+  const ids = players.flatMap((p) => p.playerId || []);
+  const tracking = players.some((p) => !p.playerId && p.track);
+  // Names are compared in JS (SQLite only folds ASCII case), so read everyone
+  const known =
+    ids.length > 0 || tracking
+      ? await tx.player.findMany({
+          ...(!tracking && { where: { id: { in: ids } } }),
+          select: { id: true, displayName: true },
+          orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+        })
+      : [];
+  const byId = new Map(known.map((player) => [player.id, player]));
+  const byName = new Map<string, (typeof known)[number]>();
+  // Different people can share a name: never guess which one was meant
+  const shared = new Set<string>();
+  for (const player of known) {
+    const key = playerNameKey(player.displayName);
+    if (byName.has(key)) shared.add(key);
+    byName.set(key, player);
+  }
+
+  const rows: { name: string; playerId: string | null; isWinner: boolean }[] = [];
+  const listed = new Set<string>();
+  for (const input of players) {
+    let name = input.name;
+    let player: (typeof known)[number] | undefined;
+    if (input.playerId) {
+      player = byId.get(input.playerId);
+      if (!player) throw new PlayError("That player no longer exists. Pick them again.", 409);
+    } else if (input.track) {
+      const key = playerNameKey(name);
+      if (shared.has(key)) {
+        throw new PlayError(
+          `There is more than one player named "${name.trim()}". Pick the right one from the list.`,
+          400
+        );
+      }
+      player = byName.get(key);
+      if (!player) {
+        player = await tx.player.create({ data: { displayName: name.trim() } });
+        byName.set(key, player);
+      }
+      name = player.displayName;
+    }
+    if (player) {
+      if (listed.has(player.id)) {
+        throw new PlayError(
+          `"${player.displayName}" is listed twice. Remove one of the two. If they are different people, use a different name for one.`,
+          400
+        );
+      }
+      listed.add(player.id);
+    }
+    rows.push({ name, playerId: player?.id ?? null, isWinner: input.isWinner ?? false });
+  }
+  return rows;
+}
+
 /**
  * Create a new game play record
  */
@@ -91,7 +179,7 @@ export async function createGamePlay(
   userId: string,
   input: CreateGamePlayInput
 ): Promise<GamePlayData> {
-  const play = await prisma.gamePlay.create({
+  const play = await prisma.$transaction(async (tx) => tx.gamePlay.create({
     data: {
       gameId: input.gameId,
       loggedById: userId,
@@ -101,11 +189,7 @@ export async function createGamePlay(
       duration: input.duration || null,
       notes: input.notes || null,
       players: {
-        create: input.players.map(p => ({
-          name: p.name,
-          playerId: p.playerId || null,
-          isWinner: p.isWinner ?? false,
-        })),
+        create: await resolvePlayers(tx, input.players),
       },
       expansionsUsed: input.expansionIds && input.expansionIds.length > 0
         ? {
@@ -113,35 +197,8 @@ export async function createGamePlay(
           }
         : undefined,
     },
-    include: {
-      players: true,
-      expansionsUsed: {
-        include: {
-          game: {
-            select: {
-              id: true,
-              name: true,
-              thumbnail: true,
-            },
-          },
-        },
-      },
-      game: {
-        select: {
-          id: true,
-          name: true,
-          thumbnail: true,
-        },
-      },
-      loggedBy: {
-        select: {
-          id: true,
-          name: true,
-        },
-      },
-      savedLocation: true,
-    },
-  });
+    include: playInclude,
+  }));
 
   return transformGamePlay(play);
 }
@@ -152,34 +209,7 @@ export async function createGamePlay(
 export async function getGamePlayById(playId: string): Promise<GamePlayData | null> {
   const play = await prisma.gamePlay.findUnique({
     where: { id: playId },
-    include: {
-      players: true,
-      expansionsUsed: {
-        include: {
-          game: {
-            select: {
-              id: true,
-              name: true,
-              thumbnail: true,
-            },
-          },
-        },
-      },
-      game: {
-        select: {
-          id: true,
-          name: true,
-          thumbnail: true,
-        },
-      },
-      loggedBy: {
-        select: {
-          id: true,
-          name: true,
-        },
-      },
-      savedLocation: true,
-    },
+    include: playInclude,
   });
 
   if (!play) return null;
@@ -187,51 +217,58 @@ export async function getGamePlayById(playId: string): Promise<GamePlayData | nu
 }
 
 /**
- * List game plays with optional filters
+ * List game plays with optional filters, newest first
  */
 export async function listGamePlays(filters?: {
   gameId?: string;
   userId?: string;
   limit?: number;
+  cursor?: string;
 }): Promise<GamePlayData[]> {
+  const after = filters?.cursor ? decodeCursor(filters.cursor) : null;
   const plays = await prisma.gamePlay.findMany({
     where: {
       ...(filters?.gameId && { gameId: filters.gameId }),
       ...(filters?.userId && { loggedById: filters.userId }),
+      ...(after && {
+        OR: [
+          { playedAt: { lt: after.date } },
+          { playedAt: after.date, id: { lt: after.id } },
+        ],
+      }),
     },
-    include: {
-      players: true,
-      expansionsUsed: {
-        include: {
-          game: {
-            select: {
-              id: true,
-              name: true,
-              thumbnail: true,
-            },
-          },
-        },
-      },
-      game: {
-        select: {
-          id: true,
-          name: true,
-          thumbnail: true,
-        },
-      },
-      loggedBy: {
-        select: {
-          id: true,
-          name: true,
-        },
-      },
-      savedLocation: { select: { id: true, name: true } },
-    },
-    orderBy: { playedAt: "desc" },
+    include: { ...playInclude, savedLocation: { select: { id: true, name: true } } },
+    orderBy: [{ playedAt: "desc" }, { id: "desc" }],
     take: filters?.limit || 100,
   });
 
   return plays.map(transformGamePlay);
+}
+
+/**
+ * One page of plays, with the cursor of the next and the count of all matches
+ */
+export async function getGamePlaysPage(filters: {
+  gameId?: string;
+  userId?: string;
+  limit: number;
+  cursor?: string;
+}): Promise<GamePlayPage> {
+  const { gameId, userId, limit } = filters;
+  const [plays, total] = await Promise.all([
+    // One extra row tells whether there is a next page
+    listGamePlays({ ...filters, limit: limit + 1 }),
+    prisma.gamePlay.count({
+      where: { ...(gameId && { gameId }), ...(userId && { loggedById: userId }) },
+    }),
+  ]);
+  const items = plays.slice(0, limit);
+  const last = items[items.length - 1];
+  return {
+    items,
+    total,
+    nextCursor: plays.length > limit ? encodeCursor(last.playedAt, last.id) : null,
+  };
 }
 
 /**
@@ -257,9 +294,9 @@ export async function updateGamePlay(
     throw new Error("Unauthorized: You can only edit your own plays");
   }
 
-  // Nested writes make this one transaction: if anything fails, the existing
-  // players and expansions are kept
-  const play = await prisma.gamePlay.update({
+  // One transaction: if anything fails, the existing players and expansions are
+  // kept and no new player is left behind
+  const play = await prisma.$transaction(async (tx) => tx.gamePlay.update({
     where: { id: playId },
     data: {
       ...(input.playedAt !== undefined && { playedAt: parsePlayedAt(input.playedAt) }),
@@ -270,11 +307,7 @@ export async function updateGamePlay(
       ...(input.players && {
         players: {
           deleteMany: {},
-          create: input.players.map(p => ({
-            name: p.name,
-            playerId: p.playerId || null,
-            isWinner: p.isWinner ?? false,
-          })),
+          create: await resolvePlayers(tx, input.players),
         },
       }),
       ...(input.expansionIds !== undefined && {
@@ -284,35 +317,8 @@ export async function updateGamePlay(
         },
       }),
     },
-    include: {
-      players: true,
-      expansionsUsed: {
-        include: {
-          game: {
-            select: {
-              id: true,
-              name: true,
-              thumbnail: true,
-            },
-          },
-        },
-      },
-      game: {
-        select: {
-          id: true,
-          name: true,
-          thumbnail: true,
-        },
-      },
-      loggedBy: {
-        select: {
-          id: true,
-          name: true,
-        },
-      },
-      savedLocation: true,
-    },
-  });
+    include: playInclude,
+  }));
 
   return transformGamePlay(play);
 }

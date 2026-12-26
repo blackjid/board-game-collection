@@ -19,8 +19,8 @@ export interface CreatePlayerInput {
 
 export interface UpdatePlayerInput {
   displayName?: string;
-  firstName?: string;
-  lastName?: string;
+  firstName?: string | null; // null clears
+  lastName?: string | null;
 }
 
 export interface PlayerSearchResult {

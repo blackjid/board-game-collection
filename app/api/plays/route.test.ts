@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { AuthError } from "@/lib/http-error";
+import { AuthError, HttpError } from "@/lib/http-error";
 import { NextRequest } from "next/server";
 import { GET, POST } from "./route";
 
@@ -11,11 +11,12 @@ vi.mock("@/lib/auth", () => ({
 
 vi.mock("@/lib/plays", () => ({
   createGamePlay: vi.fn(),
-  listGamePlays: vi.fn(),
+  getGamePlaysPage: vi.fn(),
 }));
 
 import { requireAuth } from "@/lib/auth";
-import { createGamePlay, listGamePlays } from "@/lib/plays";
+import { createGamePlay, getGamePlaysPage } from "@/lib/plays";
+import { PlayError } from "@/lib/play-error";
 
 describe("app/api/plays/route", () => {
   beforeEach(() => {
@@ -41,7 +42,7 @@ describe("app/api/plays/route", () => {
         },
       ];
 
-      vi.mocked(listGamePlays).mockResolvedValue(mockPlays as any);
+      vi.mocked(getGamePlaysPage).mockResolvedValue({ items: mockPlays, nextCursor: null, total: 1 } as any);
 
       const request = new NextRequest("http://localhost:3000/api/plays");
       const response = await GET(request);
@@ -49,19 +50,12 @@ describe("app/api/plays/route", () => {
 
       expect(response.status).toBe(200);
       expect(data.plays).toEqual(mockPlays);
-      expect(listGamePlays).toHaveBeenCalledWith({
+      expect(getGamePlaysPage).toHaveBeenCalledWith({
         gameId: undefined,
         userId: undefined,
-        limit: undefined,
+        cursor: undefined,
+        limit: 100,
       });
-    });
-
-    it("should cap a large limit", async () => {
-      vi.mocked(listGamePlays).mockResolvedValue([]);
-
-      await GET(new NextRequest("http://localhost:3000/api/plays?limit=100000"));
-
-      expect(listGamePlays).toHaveBeenCalledWith(expect.objectContaining({ limit: 500 }));
     });
 
     it("should list plays filtered by gameId", async () => {
@@ -78,7 +72,7 @@ describe("app/api/plays/route", () => {
         },
       ];
 
-      vi.mocked(listGamePlays).mockResolvedValue(mockPlays as any);
+      vi.mocked(getGamePlaysPage).mockResolvedValue({ items: mockPlays, nextCursor: null, total: 1 } as any);
 
       const request = new NextRequest(
         "http://localhost:3000/api/plays?gameId=game1"
@@ -86,15 +80,16 @@ describe("app/api/plays/route", () => {
       const response = await GET(request);
 
       expect(response.status).toBe(200);
-      expect(listGamePlays).toHaveBeenCalledWith({
+      expect(getGamePlaysPage).toHaveBeenCalledWith({
         gameId: "game1",
         userId: undefined,
-        limit: undefined,
+        cursor: undefined,
+        limit: 100,
       });
     });
 
     it("should list plays filtered by userId and limit", async () => {
-      vi.mocked(listGamePlays).mockResolvedValue([]);
+      vi.mocked(getGamePlaysPage).mockResolvedValue({ items: [], nextCursor: null, total: 0 });
 
       const request = new NextRequest(
         "http://localhost:3000/api/plays?userId=user1&limit=10"
@@ -102,15 +97,39 @@ describe("app/api/plays/route", () => {
       const response = await GET(request);
 
       expect(response.status).toBe(200);
-      expect(listGamePlays).toHaveBeenCalledWith({
+      expect(getGamePlaysPage).toHaveBeenCalledWith({
         gameId: undefined,
         userId: "user1",
+        cursor: undefined,
         limit: 10,
       });
     });
 
+    it.each(["-5", "0", "abc"])("should reject limit=%s", async (limit) => {
+      const response = await GET(new NextRequest(`http://localhost:3000/api/plays?limit=${limit}`));
+
+      expect(response.status).toBe(400);
+      expect(getGamePlaysPage).not.toHaveBeenCalled();
+    });
+
+    it("should cap a large limit", async () => {
+      vi.mocked(getGamePlaysPage).mockResolvedValue({ items: [], nextCursor: null, total: 0 });
+
+      await GET(new NextRequest("http://localhost:3000/api/plays?limit=100000"));
+
+      expect(getGamePlaysPage).toHaveBeenCalledWith(expect.objectContaining({ limit: 100 }));
+    });
+
+    it("should reject a bad cursor", async () => {
+      vi.mocked(getGamePlaysPage).mockRejectedValue(new HttpError("Invalid cursor", 400));
+
+      const response = await GET(new NextRequest("http://localhost:3000/api/plays?cursor=x"));
+
+      expect(response.status).toBe(400);
+    });
+
     it("should handle errors", async () => {
-      vi.mocked(listGamePlays).mockRejectedValue(new Error("Database error"));
+      vi.mocked(getGamePlaysPage).mockRejectedValue(new Error("Database error"));
 
       const request = new NextRequest("http://localhost:3000/api/plays");
       const response = await GET(request);
@@ -127,6 +146,21 @@ describe("app/api/plays/route", () => {
 
   describe("POST", () => {
     const mockUser = { id: "user1", email: "test@test.com", role: "user" };
+
+    it.each([400, 409] as const)("should pass a %i play error on to the user", async (status) => {
+      vi.mocked(requireAuth).mockResolvedValue({ id: "user1" } as never);
+      vi.mocked(createGamePlay).mockRejectedValue(new PlayError("Why", status));
+
+      const response = await POST(
+        new NextRequest("http://localhost:3000/api/plays", {
+          method: "POST",
+          body: JSON.stringify({ gameId: "g", players: [{ name: "A" }] }),
+        })
+      );
+
+      expect(response.status).toBe(status);
+      expect(await response.json()).toEqual({ error: "Why" });
+    });
 
     it("should create a play successfully", async () => {
       vi.mocked(requireAuth).mockResolvedValue(mockUser as any);

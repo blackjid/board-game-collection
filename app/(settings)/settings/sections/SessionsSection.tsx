@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { Trash2, Users, User, Clock, Gamepad2, RefreshCw, CheckCircle, XCircle, PlayCircle, AlertTriangle } from "lucide-react";
 import Image from "next/image";
 
@@ -31,6 +31,8 @@ import {
 } from "@/components/ui/dialog";
 import { ErrorNote } from "@/components/ErrorNote";
 import { apiFetch } from "@/lib/api-client";
+import { LoadMore } from "@/components/LoadMore";
+import { appendPage, loadUpTo, type Page } from "@/lib/paging";
 
 interface SessionData {
   id: string;
@@ -51,16 +53,19 @@ interface SessionData {
   voteCount: number;
 }
 
-interface PaginationData {
-  total: number;
-  limit: number;
-  offset: number;
-  hasMore: boolean;
-}
+type SessionPage = Page<SessionData> & {
+  stats: { solo: number; collaborative: number; completed: number };
+};
+
+const PAGE_SIZE = 50;
 
 export function SessionsSection() {
-  const [sessions, setSessions] = useState<SessionData[]>([]);
-  const [pagination, setPagination] = useState<PaginationData | null>(null);
+  const [page, setPage] = useState<SessionPage | null>(null);
+  const sessions = page?.items ?? [];
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [moreError, setMoreError] = useState<unknown>(null);
+  // Only the latest request may write (filters can change under a slow one)
+  const generation = useRef(0);
   const [loading, setLoading] = useState(true);
   const [deleting, setDeleting] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -72,31 +77,69 @@ export function SessionsSection() {
   const [typeFilter, setTypeFilter] = useState<string>("all");
   const [statusFilter, setStatusFilter] = useState<string>("all");
 
-  const fetchSessions = useCallback(async () => {
-    setLoading(true);
-    try {
-      const params = new URLSearchParams();
+  const fetchPage = useCallback(
+    async (cursor: string | null, limit: number): Promise<SessionPage> => {
+      const params = new URLSearchParams({ limit: String(limit) });
       if (typeFilter !== "all") params.set("type", typeFilter);
       if (statusFilter !== "all") params.set("status", statusFilter);
-      params.set("limit", "50");
+      if (cursor) params.set("cursor", cursor);
 
-      const data = await apiFetch<{ sessions: SessionData[]; pagination: PaginationData }>(
-        `/api/pick/sessions/admin?${params}`
-      );
-      setSessions(data.sessions);
-      setPagination(data.pagination);
-      setSelectedIds(new Set());
-      setLoadError(null);
-    } catch (error) {
-      setLoadError(error);
-    } finally {
-      setLoading(false);
-    }
-  }, [typeFilter, statusFilter]);
+      const { sessions, ...data } = await apiFetch<
+        Omit<SessionPage, "items"> & { sessions: SessionData[] }
+      >(`/api/pick/sessions/admin?${params}`);
+      return { ...data, items: sessions };
+    },
+    [typeFilter, statusFilter]
+  );
+
+  // `count` keeps as many sessions on screen as there were
+  const fetchSessions = useCallback(
+    async (count: number = PAGE_SIZE) => {
+      const current = ++generation.current;
+      setLoading(true);
+      setLoadingMore(false);
+      setMoreError(null);
+      try {
+        const first = await fetchPage(null, PAGE_SIZE);
+        let all = first;
+        try {
+          all = (await loadUpTo(first, count, PAGE_SIZE, fetchPage)) as SessionPage;
+        } catch (error) {
+          // Later pages failed: the fresh first page still beats stale rows
+          if (current === generation.current) setMoreError(error);
+        }
+        if (current !== generation.current) return;
+        setPage(all);
+        setSelectedIds(new Set());
+        setLoadError(null);
+      } catch (error) {
+        if (current === generation.current) setLoadError(error);
+      } finally {
+        if (current === generation.current) setLoading(false);
+      }
+    },
+    [fetchPage]
+  );
 
   useEffect(() => {
     fetchSessions();
   }, [fetchSessions]);
+
+  const loadMore = async () => {
+    if (!page?.nextCursor) return;
+    const current = ++generation.current;
+    setLoadingMore(true);
+    setMoreError(null);
+    try {
+      const next = await fetchPage(page.nextCursor, PAGE_SIZE);
+      if (current !== generation.current) return;
+      setPage({ ...next, items: appendPage(page.items, next.items) });
+    } catch (error) {
+      if (current === generation.current) setMoreError(error);
+    } finally {
+      if (current === generation.current) setLoadingMore(false);
+    }
+  };
 
   const toggleSelect = (id: string) => {
     setSelectedIds((prev) => {
@@ -133,7 +176,7 @@ export function SessionsSection() {
         body: { sessionIds: Array.from(selectedIds) },
       });
       setShowDeleteDialog(false);
-      await fetchSessions();
+      await fetchSessions(sessions.length - selectedIds.size);
     } catch (error) {
       setDeleteError(error);
     } finally {
@@ -234,7 +277,7 @@ export function SessionsSection() {
                 </SelectContent>
               </Select>
 
-              <Button variant="outline" size="icon" onClick={fetchSessions} disabled={loading}>
+              <Button variant="outline" size="icon" onClick={() => fetchSessions(sessions.length)} disabled={loading}>
                 <RefreshCw className={`size-4 ${loading ? "animate-spin" : ""}`} />
               </Button>
             </div>
@@ -262,7 +305,7 @@ export function SessionsSection() {
             <ErrorNote
               error={loadError}
               fallback="Failed to load sessions"
-              onRetry={fetchSessions}
+              onRetry={() => fetchSessions()}
               className="mt-4"
             />
           ) : sessions.length === 0 ? (
@@ -383,11 +426,16 @@ export function SessionsSection() {
                 ))}
               </div>
 
-              {/* Pagination info */}
-              {pagination && (
-                <div className="pt-4 text-sm text-muted-foreground text-center">
-                  Showing {sessions.length} of {pagination.total} sessions
-                </div>
+              {page && (
+                <LoadMore
+                  shown={sessions.length}
+                  total={page.total}
+                  noun="sessions"
+                  hasMore={!!page.nextCursor}
+                  loading={loadingMore}
+                  error={moreError}
+                  onLoadMore={loadMore}
+                />
               )}
             </>
           )}
@@ -395,7 +443,7 @@ export function SessionsSection() {
       </Card>
 
       {/* Stats Card */}
-      {pagination && pagination.total > 0 && (
+      {page && page.total > 0 && (
         <Card>
           <CardHeader>
             <CardTitle className="text-lg">Session Statistics</CardTitle>
@@ -404,24 +452,24 @@ export function SessionsSection() {
           <CardContent>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
               <div className="text-center p-4 bg-muted/50 rounded-lg">
-                <div className="text-2xl font-bold text-foreground">{pagination.total}</div>
+                <div className="text-2xl font-bold text-foreground">{page.total}</div>
                 <div className="text-sm text-muted-foreground">Total Sessions</div>
               </div>
               <div className="text-center p-4 bg-muted/50 rounded-lg">
                 <div className="text-2xl font-bold text-amber-500">
-                  {sessions.filter((s) => s.type === "solo").length}
+                  {page.stats.solo}
                 </div>
                 <div className="text-sm text-muted-foreground">Solo</div>
               </div>
               <div className="text-center p-4 bg-muted/50 rounded-lg">
                 <div className="text-2xl font-bold text-blue-500">
-                  {sessions.filter((s) => s.type === "collaborative").length}
+                  {page.stats.collaborative}
                 </div>
                 <div className="text-sm text-muted-foreground">Collaborative</div>
               </div>
               <div className="text-center p-4 bg-muted/50 rounded-lg">
                 <div className="text-2xl font-bold text-emerald-500">
-                  {sessions.filter((s) => s.status === "completed").length}
+                  {page.stats.completed}
                 </div>
                 <div className="text-sm text-muted-foreground">Completed</div>
               </div>

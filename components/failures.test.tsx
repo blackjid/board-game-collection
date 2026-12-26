@@ -189,28 +189,43 @@ describe("contributor and player pickers", () => {
 });
 
 describe("LogPlayDialog", () => {
-  it("keeps the dialog open, and a retry does not create the player twice", async () => {
-    const fetchMock = stubFetch({
-      "POST /api/players": response({ player: { id: "p1", displayName: "Ana" } }, 201),
-      "POST /api/plays": failure("No space"),
+  it.each([
+    ["Sam", false],
+    [" sAm ", false],
+    ["Sám", true],
+  ])("offers to create %j as a player next to Sam: %s", async (typed, offered) => {
+    stubFetch({
+      "GET /api/players": response({
+        players: [{ id: "s", displayName: "Sam", firstName: null, lastName: null }],
+      }),
     });
+    render(<LogPlayDialog open onOpenChange={vi.fn()} gameId="g" gameName="Azul" />);
+
+    fireEvent.click(screen.getByText("Player 1 name"));
+    type(screen.getByPlaceholderText("Search players..."), typed);
+
+    expect(await screen.findByRole("option", { name: "Sam" })).toBeInTheDocument();
+    expect(!!screen.queryByText(/as tracked player/)).toBe(offered);
+    expect(screen.getByText(/as guest/)).toBeInTheDocument();
+  });
+
+  it("leaves player creation to the save, so a failure leaves nothing behind", async () => {
+    const fetchMock = stubFetch({ "POST /api/plays": failure("No space") });
     const onOpenChange = vi.fn();
     render(<LogPlayDialog open onOpenChange={onOpenChange} gameId="g" gameName="Azul" />);
 
     fireEvent.click(screen.getByText("Player 1 name"));
     type(screen.getByPlaceholderText("Search players..."), "Ana");
-    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    fireEvent.click(await screen.findByText(/as tracked player/));
     click("Log Play");
     expect(await screen.findByText("No space")).toBeInTheDocument();
+    expect(screen.getAllByRole("combobox")[0]).toHaveTextContent("Ana");
 
-    click("Log Play");
-    await waitFor(() =>
-      expect(fetchMock.mock.calls.filter(([url]) => url === "/api/plays")).toHaveLength(2)
-    );
-    const created = fetchMock.mock.calls.filter(
-      ([url, init]) => url === "/api/players" && init?.method === "POST"
-    );
-    expect(created).toHaveLength(1);
+    const posts = fetchMock.mock.calls.filter(([, init]) => init?.method === "POST");
+    expect(posts.map(([url]) => url)).toEqual(["/api/plays"]);
+    expect(JSON.parse(String(posts[0][1]?.body)).players).toEqual([
+      { name: "Ana", isWinner: false, track: true },
+    ]);
     expect(onOpenChange).not.toHaveBeenCalled();
   });
 });

@@ -324,6 +324,7 @@ describe("lib/games", () => {
   describe("getGameCount", () => {
     it("should return total and active counts", async () => {
       vi.mocked(prisma.game.count).mockResolvedValue(100);
+      vi.mocked(prisma.collection.findFirst).mockResolvedValue(dbCollection({ id: "col-1", isPrimary: true }));
       vi.mocked(prisma.collectionGame.findMany).mockResolvedValue([
         dbCollectionGame({ collectionId: "col-1", addedBy: "sync" }),
         dbCollectionGame({ id: "cg-2", collectionId: "col-1", gameId: "2", addedBy: "sync" }),
@@ -333,6 +334,11 @@ describe("lib/games", () => {
 
       expect(result.total).toBe(100);
       expect(result.active).toBe(2);
+      expect(prisma.collectionGame.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { collectionId: "col-1", game: { lastScraped: { not: null } } },
+        })
+      );
     });
 
     it("should handle zero counts", async () => {

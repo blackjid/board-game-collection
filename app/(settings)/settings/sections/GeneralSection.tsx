@@ -49,12 +49,13 @@ export function GeneralSection() {
     setSaving(true);
     setSaveError(null);
     try {
-      setSettings(
-        await apiFetch<Settings>("/api/settings", {
-          method: "PATCH",
-          body: { collectionName: collectionNameInput || null },
-        })
-      );
+      const saved = await apiFetch<Settings>("/api/settings", {
+        method: "PATCH",
+        body: { collectionName: collectionNameInput || null },
+      });
+      setSettings(saved);
+      // An empty name comes back as the default one
+      setCollectionNameInput(saved.collectionName || "");
     } catch (error) {
       setSaveError(error);
     } finally {

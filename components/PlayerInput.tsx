@@ -22,6 +22,7 @@ import {
 import type { PlayerSearchResult } from "@/types/player";
 import { ErrorNote } from "@/components/ErrorNote";
 import { apiFetch } from "@/lib/api-client";
+import { playerNameKey } from "@/lib/player-name";
 
 // ============================================================================
 // Types
@@ -50,13 +51,16 @@ export function PlayerInput({
 }: PlayerInputProps) {
   const [open, setOpen] = useState(false);
   const [players, setPlayers] = useState<PlayerSearchResult[]>([]);
+  // The query `players` answers
+  const [searched, setSearched] = useState("");
   const [loading, setLoading] = useState(false);
   const [searchError, setSearchError] = useState<unknown>(null);
-  const [createError, setCreateError] = useState<unknown>(null);
+  const latestQuery = useRef("");
   const searchTimeoutRef = useRef<NodeJS.Timeout | undefined>(undefined);
 
   // Search for players
   const searchPlayers = async (query: string) => {
+    latestQuery.current = query;
     if (!query.trim()) {
       setPlayers([]);
       return;
@@ -64,12 +68,14 @@ export function PlayerInput({
 
     setLoading(true);
     setSearchError(null);
-    setCreateError(null);
     try {
       const data = await apiFetch<{ players?: PlayerSearchResult[] }>(
         `/api/players?search=${encodeURIComponent(query)}`
       );
+      // A slow answer to older typing must not win
+      if (query !== latestQuery.current) return;
       setPlayers(data.players || []);
+      setSearched(query);
     } catch (error) {
       setPlayers([]);
       setSearchError(error);
@@ -91,7 +97,6 @@ export function PlayerInput({
     } else {
       setPlayers([]);
       setSearchError(null);
-      setCreateError(null);
     }
 
     return () => {
@@ -107,21 +112,11 @@ export function PlayerInput({
     setOpen(false);
   };
 
-  // Handle creating a new player
-  const handleCreateNew = async () => {
+  // Track a new name: the player is created when the play is saved
+  const handleCreateNew = () => {
     if (!value.trim()) return;
-
-    setCreateError(null);
-    try {
-      const data = await apiFetch<{ player: { id: string; displayName: string } }>(
-        "/api/players",
-        { method: "POST", body: { displayName: value.trim() } }
-      );
-      onChange(data.player.displayName, data.player.id, false);
-      setOpen(false);
-    } catch (error) {
-      setCreateError(error);
-    }
+    onChange(value.trim(), null, false);
+    setOpen(false);
   };
 
   // Handle adding as guest (no player entity)
@@ -130,6 +125,13 @@ export function PlayerInput({
     onChange(value.trim(), null, true);
     setOpen(false);
   };
+
+  // "Create" waits for the answer to what is typed, and is not offered when a
+  // save would reuse an existing player anyway
+  const canCreate =
+    !!searchError ||
+    (searched === value &&
+      !players.some((p) => playerNameKey(p.displayName) === playerNameKey(value)));
 
   // Format player display name with details
   const formatPlayerDisplay = (player: PlayerSearchResult) => {
@@ -153,9 +155,8 @@ export function PlayerInput({
       open={open}
       onOpenChange={(next) => {
         setOpen(next);
-        if (!next) setCreateError(null);
         // An old search error is replaced by a fresh answer
-        else if (searchError) void searchPlayers(value);
+        if (next && searchError) void searchPlayers(value);
       }}
     >
       <PopoverTrigger asChild>
@@ -203,7 +204,6 @@ export function PlayerInput({
               onRetry={() => void searchPlayers(value)}
               className="m-2"
             />
-            <ErrorNote error={createError} fallback="Failed to create player" className="m-2" />
             {!loading && players.length > 0 && (
               <CommandGroup heading="Existing Players">
                 {players.map((player) => (
@@ -227,10 +227,12 @@ export function PlayerInput({
               <>
                 {players.length > 0 && <CommandSeparator />}
                 <CommandGroup heading="Add Player">
-                  <CommandItem onSelect={handleCreateNew}>
-                    <Plus className="mr-2 size-4" />
-                    Create &quot;{value}&quot; as tracked player
-                  </CommandItem>
+                  {canCreate && (
+                    <CommandItem onSelect={handleCreateNew}>
+                      <Plus className="mr-2 size-4" />
+                      Create &quot;{value}&quot; as tracked player
+                    </CommandItem>
+                  )}
                   <CommandItem onSelect={handleAddAsGuest}>
                     <UserX className="mr-2 size-4" />
                     Add &quot;{value}&quot; as guest

@@ -31,6 +31,7 @@ const play: GamePlayData = {
   players: [],
   expansionsUsed: [],
 };
+const page = (...items: GamePlayData[]) => ({ items, nextCursor: null, total: items.length });
 const user = { id: "u", name: "A", email: "a@b.c", role: "admin" };
 
 beforeEach(() => {
@@ -42,7 +43,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe("deleting a play", () => {
   it.each([
-    ["plays page", <PlaysClient key="p" plays={[play]} games={[]} currentUser={user} />],
+    ["plays page", <PlaysClient key="p" plays={page(play)} games={[]} currentUser={user} />],
     [
       "game page",
       <GameDetailClient
@@ -50,7 +51,7 @@ describe("deleting a play", () => {
         game={gameData({ id: "g", name: "Azul" })}
         currentUser={user}
         lists={[]}
-        plays={[play]}
+        plays={page(play)}
       />,
     ],
   ])("on the %s keeps the dialog and the play when it fails", async (_name, element) => {
@@ -75,7 +76,7 @@ describe("game page lists", () => {
           game={gameData({ id: "g", name: "Azul" })}
           currentUser={user}
           lists={[{ id: "l1", name: "Party", gameIds: [] }] as never}
-          plays={[]}
+          plays={page()}
         />
       </SidebarProvider>
     );

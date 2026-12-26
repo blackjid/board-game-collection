@@ -16,6 +16,7 @@ vi.mock("@/lib/plays", () => ({
 
 import { requireAuth } from "@/lib/auth";
 import { getGamePlayById, updateGamePlay, deleteGamePlay } from "@/lib/plays";
+import { PlayError } from "@/lib/play-error";
 
 describe("app/api/plays/[id]/route", () => {
   beforeEach(() => {
@@ -81,6 +82,19 @@ describe("app/api/plays/[id]/route", () => {
 
   describe("PATCH", () => {
     const mockUser = { id: "user1", email: "test@test.com", role: "user" };
+
+    it.each([400, 409] as const)("should pass a %i play error on to the user", async (status) => {
+      vi.mocked(requireAuth).mockResolvedValue({ id: "user1" } as never);
+      vi.mocked(updateGamePlay).mockRejectedValue(new PlayError("Why", status));
+
+      const response = await PATCH(
+        new NextRequest("http://localhost:3000/api/plays/play1", { method: "PATCH", body: "{}" }),
+        mockParams
+      );
+
+      expect(response.status).toBe(status);
+      expect(await response.json()).toEqual({ error: "Why" });
+    });
 
     it("should update a play successfully", async () => {
       vi.mocked(requireAuth).mockResolvedValue(mockUser as any);

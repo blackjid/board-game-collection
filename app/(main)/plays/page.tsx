@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
-import { listGamePlays } from "@/lib/plays";
+import { getGamePlaysPage } from "@/lib/plays";
 import { getActiveGames } from "@/lib/games";
 import { PlaysClient } from "./PlaysClient";
 
@@ -14,7 +14,7 @@ export default async function PlaysPage() {
   }
 
   const [plays, games] = await Promise.all([
-    listGamePlays({ limit: 100 }),
+    getGamePlaysPage({ limit: 100 }),
     getActiveGames(),
   ]);
 

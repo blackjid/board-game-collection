@@ -358,6 +358,23 @@ await apiFetch(`/api/x/${id}`, { method: "DELETE" }); // inside try/catch
 
 ---
 
+### Plays, Players & Paging
+
+- Show a play's player as the linked player's `displayName`, else the stored
+  name (`transformGamePlay` does this).
+- Tracked players are found or created only inside `createGamePlay` /
+  `updateGamePlay` (`track: true`), in the save's transaction. Don't create them
+  from the play dialogs.
+- A play that cannot be saved throws `PlayError` (`lib/play-error.ts`, 400/409);
+  its message is shown to the user. Names match with `playerNameKey`.
+- Long lists page by cursor (`lib/cursor.ts`, order `date desc, id desc`) and
+  count in the database. Play lists use `usePagedPlays`, which keeps loaded pages
+  across `router.refresh()`.
+- "The games on the home page" (and its counts) is `homeGamesWhere` in
+  `lib/games.ts`.
+
+---
+
 ## Database Patterns
 
 ### Prisma Schema Conventions
