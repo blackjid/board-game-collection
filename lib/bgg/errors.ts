@@ -29,7 +29,9 @@ export class BggError extends Error {
     readonly code: BggErrorCode,
     message: string,
     /** How long BGG asked us to wait, when it said */
-    readonly retryAfterMs?: number
+    readonly retryAfterMs?: number,
+    /** BGG answered, but not with anything we could use: the request may be at fault */
+    readonly badAnswer = false
   ) {
     super(message);
     this.name = "BggError";

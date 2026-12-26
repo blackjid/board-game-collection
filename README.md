@@ -87,11 +87,12 @@ This will:
 | Variable | Default | Description |
 | -------- | ------- | ----------- |
 | `BGG_TOKEN` | **required** | BoardGameGeek XML API v2 bearer token |
+| `BGG_REFRESH_DAYS` | `30` | Games scraped longer ago than this are refreshed, up to 20 an hour. `0` turns it off |
 | `DATA_PATH` | `/data` | Directory for the SQLite database |
 | `DATABASE_URL` | `file:/data/games.db` | SQLite database connection string |
 | `PORT` | `3000` | Port the server listens on |
 | `BASE_URL` | (the address in use) | Public URL for session QR codes, join links and canonical list URLs (e.g., `https://games.example.com`). Must start with `http://` or `https://`. Read at runtime. `NEXT_PUBLIC_BASE_URL` still works. |
-| `DISABLE_SCHEDULER` | (off) | `1`, `true`, `yes` or `on` stops scheduled syncs and resuming scrape jobs, for local servers. Starting a scrape by hand still works through all pending jobs. |
+| `DISABLE_SCHEDULER` | (off) | `1`, `true`, `yes` or `on` stops scheduled syncs, the game refresh and resuming scrape jobs, for local servers. Starting a scrape by hand still works through all pending jobs. |
 | `PRISMA_QUERY_LOG` | (off) | `1` logs every database query. |
 | `SESSION_EXPIRY_DAYS` | `30` | Auth session lifetime in days. Uses sliding expiration — sessions renew automatically on activity. |
 

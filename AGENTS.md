@@ -1112,9 +1112,9 @@ All clients implement the same interface:
 interface BggClient {
   clientType: "xmlapi2";
   getGameDetails(gameId: string): Promise<BggGameDetails | null>;
-  getGamesDetails(gameIds: string[]): Promise<BggGameDetails[]>;
+  getGamesDetails(gameIds: string[], options?: GameDetailsOptions): Promise<BggGameDetails[]>;
   getCollection(username: string): Promise<BggCollectionItem[]>;
-  getGalleryImages(gameId: string): Promise<string[]>;  // Edition box art
+  urgentRequest<T>(task: () => Promise<T>, maxWaitMs: number): Promise<T>;  // BGG calls made elsewhere
   search(query: string, limit?: number): Promise<BggSearchResult[]>;
   getHotGames(): Promise<BggHotItem[]>;
 }
@@ -1122,9 +1122,14 @@ interface BggClient {
 
 ### Image Sources
 
-`getGalleryImages()` returns edition box art images for thumbnail selection:
+`getGamesDetails(ids, { versions: true })` also returns `galleryImages`: edition box art (different languages, printing runs). These are stored in `availableImages` and used for thumbnail selection in the image editor.
 
-`getGalleryImages()` uses XML API `versions=1` to fetch official edition cover images (different language editions, printing runs). These are stored in `availableImages` and used for thumbnail selection in the image editor.
+### Request Rules
+
+- Every BGG request goes through the client's queue (`lib/bgg/request-queue.ts`): starts 500ms apart, one background request at a time, plus at most one user-facing (`urgent`) one. Never `fetch` BGG directly.
+- A scrape never renames a game: the collection sync and the user's list own the name.
+- One `thing` request carries up to 20 games: batch with `scrapeGames()`, never loop over single games.
+- A scrape never replaces stored data with empty values, or touches `selectedThumbnail` / `componentImages`.
 
 ### Setting Up XML API v2
 
@@ -1140,7 +1145,7 @@ BGG_TOKEN=your-bearer-token-here
 ### Benefits of XML API v2
 
 - **Official support**: Stable API, less likely to break unexpectedly
-- **Rate limiting handled**: Client implements 5-second delay between requests
+- **Rate limiting handled**: Requests are queued, 500ms apart
 - **Smaller Docker image**: No Playwright/Chromium dependencies
 - **Structured data**: No HTML scraping required
 
@@ -1339,9 +1344,10 @@ Before committing any code changes:
 | `DATA_PATH` | `/data` | Data directory (Docker) |
 | `PORT` | `3000` | Server port |
 | `BASE_URL` | (auto) | Public URL for QR codes/join links, read at runtime via `getBaseUrl()` (server only; `NEXT_PUBLIC_BASE_URL` is the old name) |
-| `DISABLE_SCHEDULER` | (off) | `1`/`true`/`yes`/`on`: no scheduled syncs or resumed scrape jobs (use for local servers with a token; a scrape started by hand still drains pending jobs) |
+| `DISABLE_SCHEDULER` | (off) | `1`/`true`/`yes`/`on`: no scheduled syncs, game refresh or resumed scrape jobs (use for local servers with a token; a scrape started by hand still drains pending jobs) |
 | `PRISMA_QUERY_LOG` | (off) | `1`: log database queries |
 | `BGG_TOKEN` | **required** | BGG XML API v2 bearer token |
+| `BGG_REFRESH_DAYS` | `30` | Age after which games are refreshed (`lib/bgg-refresh.ts`); `0` = off |
 | `TRUST_PROXY` | `0` | Reverse proxies in front of the app (e.g. `1` behind one ingress). The client IP is then read from `X-Forwarded-For`. `0` ignores the header, so there is no per-IP login limit. Set it only if the app is reachable through those proxies alone and they append the header. |
 | `SETUP_TOKEN` | (generated) | Secret required to create the first admin in production. Unset or under 20 characters: generated and printed to the server log. Ignored once a user exists. |
 | `SESSION_EXPIRY_DAYS` | `30` | Auth session lifetime in days. Uses sliding expiration. |

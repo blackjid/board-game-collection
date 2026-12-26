@@ -9,14 +9,14 @@ describe("BGG ids in request URLs", () => {
   });
 
   it.each([
-    ["getGamesDetails", (c: XmlApi2Client) => c.getGamesDetails(["1&versions=1", "2"]), "id=1%26versions%3D1,2&stats=1"],
-    ["getGalleryImages", (c: XmlApi2Client) => c.getGalleryImages("1&x=2"), "id=1%26x%3D2&versions=1"],
-  ])("are encoded by %s", async (_, call, query) => {
+    ["a plain call", {}, "id=1%26versions%3D1,2&stats=1"],
+    ["a call with versions", { versions: true }, "id=1%26versions%3D1,2&stats=1&versions=1"],
+  ])("are encoded by %s", async (_, options, query) => {
     const fetch = vi.fn().mockImplementation(async () => new Response("<items></items>"));
     vi.stubGlobal("fetch", fetch);
     vi.spyOn(console, "log").mockImplementation(() => {});
 
-    await call(new XmlApi2Client("token"));
+    await new XmlApi2Client("token").getGamesDetails(["1&versions=1", "2"], options);
 
     expect(fetch.mock.calls[0][0]).toBe(`https://boardgamegeek.com/xmlapi2/thing?${query}`);
   });

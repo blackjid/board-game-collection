@@ -220,78 +220,54 @@ describe("lib/bgg/xmlapi2-client", () => {
   });
 
   // ============================================================================
-  // getGalleryImages (version images)
+  // Version images (versions=1)
   // ============================================================================
 
-  describe("getGalleryImages", () => {
-    it("should fetch version images using versions=1 parameter", async () => {
-      const xmlResponse = `<?xml version="1.0" encoding="utf-8"?>
-        <items>
-          <item type="boardgame" id="174430">
-            <image>https://cf.geekdo-images.com/main.jpg</image>
-            <versions>
-              <item type="boardgameversion" id="460243">
-                <image>https://cf.geekdo-images.com/version1.jpg</image>
-              </item>
-              <item type="boardgameversion" id="482203">
-                <image>https://cf.geekdo-images.com/version2.jpg</image>
-              </item>
-            </versions>
-          </item>
-        </items>`;
+  describe("version images", () => {
+    const thing = (versions: string) => `<?xml version="1.0" encoding="utf-8"?>
+      <items>
+        <item type="boardgame" id="174430">
+          <name type="primary" value="Gloomhaven" />
+          <image>https://cf.geekdo-images.com/main.jpg</image>
+          ${versions}
+        </item>
+      </items>`;
+    const version = (id: number, image: string) =>
+      `<item type="boardgameversion" id="${id}">
+        <image>https://cf.geekdo-images.com/${image}</image>
+        <link type="boardgameversion" id="174430" value="Gloomhaven" inbound="true" />
+      </item>`;
 
-      vi.mocked(global.fetch).mockResolvedValue(createMockResponse(200, xmlResponse));
+    const gallery = async (versions: string) => {
+      vi.mocked(global.fetch).mockResolvedValue(createMockResponse(200, thing(versions)));
+      const [game] = await client.getGamesDetails(["174430"], { versions: true });
+      return game.galleryImages;
+    };
 
-      const result = await client.getGalleryImages("174430");
-
-      expect(global.fetch).toHaveBeenCalledWith(
-        "https://boardgamegeek.com/xmlapi2/thing?id=174430&versions=1",
-        expect.any(Object)
+    it("asks for stats and versions in one request", async () => {
+      const images = await gallery(
+        `<versions>${version(1, "v1.jpg")}${version(2, "v2.jpg")}</versions>`
       );
 
-      expect(result).toHaveLength(3);
-      expect(result).toContain("https://cf.geekdo-images.com/main.jpg");
-      expect(result).toContain("https://cf.geekdo-images.com/version1.jpg");
-      expect(result).toContain("https://cf.geekdo-images.com/version2.jpg");
+      expect(global.fetch).toHaveBeenCalledTimes(1);
+      expect(global.fetch).toHaveBeenCalledWith(
+        "https://boardgamegeek.com/xmlapi2/thing?id=174430&stats=1&versions=1",
+        expect.any(Object)
+      );
+      expect(images).toEqual(
+        ["main.jpg", "v1.jpg", "v2.jpg"].map((i) => `https://cf.geekdo-images.com/${i}`)
+      );
     });
 
-    it("should deduplicate version images", async () => {
-      const xmlResponse = `<?xml version="1.0" encoding="utf-8"?>
-        <items>
-          <item type="boardgame" id="174430">
-            <image>https://cf.geekdo-images.com/main.jpg</image>
-            <versions>
-              <item type="boardgameversion" id="1">
-                <image>https://cf.geekdo-images.com/main.jpg</image>
-              </item>
-              <item type="boardgameversion" id="2">
-                <image>https://cf.geekdo-images.com/main.jpg</image>
-              </item>
-            </versions>
-          </item>
-        </items>`;
-
-      vi.mocked(global.fetch).mockResolvedValue(createMockResponse(200, xmlResponse));
-
-      const result = await client.getGalleryImages("174430");
-
-      // Should only have 1 unique image
-      expect(result).toHaveLength(1);
-      expect(result[0]).toBe("https://cf.geekdo-images.com/main.jpg");
+    it("deduplicates", async () => {
+      expect(
+        await gallery(`<versions>${version(1, "main.jpg")}${version(2, "main.jpg")}</versions>`)
+      ).toEqual(["https://cf.geekdo-images.com/main.jpg"]);
     });
 
-    it("should return empty array when no versions", async () => {
-      const xmlResponse = `<?xml version="1.0" encoding="utf-8"?>
-        <items>
-          <item type="boardgame" id="174430">
-          </item>
-        </items>`;
-
-      vi.mocked(global.fetch).mockResolvedValue(createMockResponse(200, xmlResponse));
-
-      const result = await client.getGalleryImages("174430");
-
-      expect(result).toEqual([]);
+    // So that a stored gallery is not shrunk to the main image
+    it("is empty when no versions were sent", async () => {
+      expect(await gallery("")).toEqual([]);
     });
   });
 
