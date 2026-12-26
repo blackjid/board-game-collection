@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser, isFirstUser } from "@/lib/auth";
+import { getSetupToken, setupTokenRequired } from "@/lib/setup-token";
 
 export async function GET() {
   try {
@@ -20,7 +21,14 @@ export async function GET() {
 
     // Only check isFirstUser when NOT logged in (for login page UI)
     const firstUser = await isFirstUser();
-    return NextResponse.json({ user: null, isFirstUser: firstUser });
+    const needsToken = firstUser && setupTokenRequired();
+    // Prints a generated token to the log, ready for whoever opened the page
+    if (needsToken) getSetupToken();
+    return NextResponse.json({
+      user: null,
+      isFirstUser: firstUser,
+      setupTokenRequired: needsToken,
+    });
   } catch (error) {
     console.error("Get current user error:", error);
     return NextResponse.json(

@@ -157,7 +157,7 @@ describe("Users API Route", () => {
       const data = await response.json();
 
       expect(response.status).toBe(400);
-      expect(data.error).toBe("Password must be at least 6 characters");
+      expect(data.error).toBe("Password must be at least 10 characters");
     });
 
     it("should return 400 when role is invalid", async () => {

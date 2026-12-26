@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
-import { requireAdmin, hashPassword } from "@/lib/auth";
+import { passwordError } from "@/lib/password-policy";
+import { assertAdminRemains } from "@/lib/users";
+import { requireAdmin, hashPassword, getCurrentSessionId } from "@/lib/auth";
 
 // PATCH - Update a user (admin only)
 export async function PATCH(
@@ -44,25 +46,37 @@ export async function PATCH(
     }
 
     if (password) {
-      if (password.length < 6) {
-        return NextResponse.json(
-          { error: "Password must be at least 6 characters" },
-          { status: 400 }
-        );
+      const invalidPassword = passwordError(password);
+      if (invalidPassword) {
+        return NextResponse.json({ error: invalidPassword }, { status: 400 });
       }
       updateData.passwordHash = await hashPassword(password);
     }
 
-    const user = await prisma.user.update({
-      where: { id },
-      data: updateData,
-      select: {
-        id: true,
-        email: true,
-        name: true,
-        role: true,
-        createdAt: true,
-      },
+    // A new password ends the user's sessions, all but the one making the change
+    const currentSessionId = updateData.passwordHash ? await getCurrentSessionId() : null;
+
+    const user = await prisma.$transaction(async (tx) => {
+      const updated = await tx.user.update({
+        where: { id },
+        data: {
+          ...updateData,
+          ...(updateData.passwordHash && {
+            sessions: {
+              deleteMany: currentSessionId ? { id: { not: currentSessionId } } : {},
+            },
+          }),
+        },
+        select: {
+          id: true,
+          email: true,
+          name: true,
+          role: true,
+          createdAt: true,
+        },
+      });
+      await assertAdminRemains(tx, currentUser.id);
+      return updated;
     });
 
     return NextResponse.json({ user });
@@ -99,12 +113,16 @@ export async function DELETE(
     }
 
     // Delete user's sessions first, then the user
-    await prisma.session.deleteMany({
-      where: { userId: id },
-    });
+    await prisma.$transaction(async (tx) => {
+      await tx.session.deleteMany({
+        where: { userId: id },
+      });
 
-    await prisma.user.delete({
-      where: { id },
+      await tx.user.delete({
+        where: { id },
+      });
+
+      await assertAdminRemains(tx, currentUser.id);
     });
 
     return NextResponse.json({ success: true });

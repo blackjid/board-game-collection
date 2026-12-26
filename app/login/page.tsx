@@ -3,6 +3,7 @@
 import { useState, useEffect, useMemo, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
+import { MIN_PASSWORD_LENGTH } from "@/lib/password-policy";
 
 // Validate redirect URL to prevent open redirect attacks
 function getSafeRedirect(redirectParam: string | null): string {
@@ -38,6 +39,8 @@ function LoginContent() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
+  const [setupTokenRequired, setSetupTokenRequired] = useState(false);
+  const [setupToken, setSetupToken] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -57,6 +60,7 @@ function LoginContent() {
         // Set mode based on whether this is the first user
         if (data.isFirstUser) {
           setIsFirstUser(true);
+          setSetupTokenRequired(Boolean(data.setupTokenRequired));
           setMode("register");
         } else {
           setIsFirstUser(false);
@@ -78,7 +82,7 @@ function LoginContent() {
     try {
       const endpoint = mode === "register" ? "/api/auth/register" : "/api/auth/login";
       const body = mode === "register"
-        ? { email, password, name }
+        ? { email, password, name, setupToken }
         : { email, password };
 
       const res = await fetch(endpoint, {
@@ -184,11 +188,33 @@ function LoginContent() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
-                minLength={6}
+                minLength={mode === "register" ? MIN_PASSWORD_LENGTH : undefined}
                 className="w-full px-4 py-3 bg-stone-800 border border-stone-700 rounded-lg text-white placeholder-stone-500 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-transparent transition-colors"
                 placeholder="••••••••"
               />
             </div>
+
+            {/* Setup token (first admin in production) */}
+            {mode === "register" && setupTokenRequired && (
+              <div>
+                <label
+                  htmlFor="setupToken"
+                  className="block text-sm font-medium text-stone-300 mb-1.5"
+                >
+                  Setup token
+                </label>
+                <input
+                  id="setupToken"
+                  type="text"
+                  value={setupToken}
+                  onChange={(e) => setSetupToken(e.target.value)}
+                  required
+                  autoComplete="off"
+                  className="w-full px-4 py-3 bg-stone-800 border border-stone-700 rounded-lg text-white placeholder-stone-500 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-transparent transition-colors"
+                  placeholder="From the server log"
+                />
+              </div>
+            )}
 
             {/* Error message */}
             {error && (

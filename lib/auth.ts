@@ -1,4 +1,5 @@
-import bcrypt from "bcryptjs";
+import { createHash, randomBytes } from "node:crypto";
+import { compare, hash } from "@node-rs/bcrypt";
 import { cookies } from "next/headers";
 import prisma from "./prisma";
 import {
@@ -13,42 +14,84 @@ export async function getSessionCookieOptions() {
 
 // Password utilities
 export async function hashPassword(password: string): Promise<string> {
-  return bcrypt.hash(password, 12);
+  return hash(password, { cost: 12 });
 }
 
 export async function verifyPassword(
   password: string,
   hashedPassword: string
 ): Promise<boolean> {
-  return bcrypt.compare(password, hashedPassword);
+  return compare(password, hashedPassword);
+}
+
+// Same cost as real hashes, matching nothing: unknown emails take as long as wrong passwords
+const DUMMY_HASH = "$2b$12$/9yFT14UdXcWH8xGbfeYTuhm.AEUJoE4pf5gl3Cf1CZtFDOKCxX4.";
+
+export async function burnPasswordCheck(password: string): Promise<void> {
+  await compare(password, DUMMY_HASH);
 }
 
 // Session utilities
-export async function createSession(userId: string): Promise<string> {
-  const expiresAt = new Date();
-  expiresAt.setDate(expiresAt.getDate() + SESSION_EXPIRY_DAYS);
 
-  const session = await prisma.session.create({
-    data: {
-      userId,
-      expiresAt,
-    },
-  });
-
-  return session.id;
+/** The cookie holds the token, the database only its hash (Session.id) */
+export function hashSessionToken(token: string): string {
+  return createHash("sha256").update(token).digest("hex");
 }
 
-export async function deleteSession(sessionId: string): Promise<void> {
+const PASSWORD_CHANGED = Symbol("password changed");
+
+/**
+ * Returns the token to put in the cookie, or null if the password is no longer
+ * the one that was verified (reset while the login was in flight).
+ */
+export async function createSession(
+  userId: string,
+  passwordHash: string
+): Promise<string | null> {
+  const expiresAt = new Date();
+  expiresAt.setDate(expiresAt.getDate() + SESSION_EXPIRY_DAYS);
+  const token = randomBytes(32).toString("base64url");
+
+  // Logins are rare: a cheap place to drop expired rows
+  await prisma.session.deleteMany({ where: { expiresAt: { lt: new Date() } } });
+
+  try {
+    await prisma.$transaction(async (tx) => {
+      // Write first: it takes SQLite's write lock, so no reset can slip in
+      // between the re-read and the commit
+      await tx.session.create({
+        data: { id: hashSessionToken(token), userId, expiresAt },
+      });
+      const user = await tx.user.findUnique({
+        where: { id: userId },
+        select: { passwordHash: true },
+      });
+      if (user?.passwordHash !== passwordHash) throw PASSWORD_CHANGED;
+    });
+  } catch (error) {
+    if (error === PASSWORD_CHANGED) return null;
+    throw error;
+  }
+
+  return token;
+}
+
+export async function deleteSession(token: string): Promise<void> {
   await prisma.session.delete({
-    where: { id: sessionId },
+    where: { id: hashSessionToken(token) },
   }).catch(() => {
     // Session might already be deleted
   });
 }
 
+/** Database id of the caller's session, if they sent one */
+export async function getCurrentSessionId(): Promise<string | null> {
+  const token = (await cookies()).get(SESSION_COOKIE_NAME)?.value;
+  return token ? hashSessionToken(token) : null;
+}
+
 export async function getSessionFromCookie() {
-  const cookieStore = await cookies();
-  const sessionId = cookieStore.get(SESSION_COOKIE_NAME)?.value;
+  const sessionId = await getCurrentSessionId();
 
   if (!sessionId) {
     return null;
@@ -65,7 +108,7 @@ export async function getSessionFromCookie() {
 
   // Check if session is expired
   if (new Date() > session.expiresAt) {
-    await deleteSession(sessionId);
+    await prisma.session.deleteMany({ where: { id: sessionId } });
     return null;
   }
 
@@ -110,9 +153,9 @@ export async function requireAdmin() {
 }
 
 // Cookie utilities
-export async function setSessionCookie(sessionId: string) {
+export async function setSessionCookie(token: string) {
   const cookieStore = await cookies();
-  cookieStore.set(SESSION_COOKIE_NAME, sessionId, await getSessionCookieOptions());
+  cookieStore.set(SESSION_COOKIE_NAME, token, await getSessionCookieOptions());
 }
 
 export async function clearSessionCookie() {

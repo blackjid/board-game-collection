@@ -105,6 +105,8 @@ function MapInner({
       }}
     >
       <TileLayer
+        // OpenStreetMap requires a Referer; send the origin only, never the path
+        referrerPolicy="strict-origin"
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
         url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
       />

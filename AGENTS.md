@@ -450,7 +450,9 @@ await prisma.collectionGame.deleteMany({
 ### Session Flow
 
 1. User logs in via `/api/auth/login`
-2. Server creates session in DB, sets `session_id` cookie
+2. Server puts a random token in the `session_id` cookie; `Session.id` stores only
+   its SHA-256 (`hashSessionToken`). A password change deletes the user's other
+   sessions
 3. Middleware checks cookie for protected routes
 4. API routes validate session and check admin role
 
@@ -511,9 +513,38 @@ Never serve collections or games without checking the viewer:
   serialized to the browser).
 - In-app game links use `useGameHref()` so share-token visitors keep access.
 
+### Login hardening
+
+- New passwords: `passwordError()` (`lib/password-policy.ts`): 10+ characters, at
+  most 72 bytes. Login never applies it, older shorter passwords keep working.
+- Look users up with `findUserByEmail()` (`lib/users.ts`), store `normalizeEmail()`.
+- Login is rate limited in memory (`lib/rate-limit.ts`, single pod). Per IP: 20
+  failures / 15 min. Per account: after 10 failures one shared attempt per 10s,
+  plus the first 5 of each IP (IPv6 /48; 100 such extra tries per account). A
+  browser that logged in before (`login_device` cookie, `lib/login-device.ts`)
+  has its own budget. Others can still be kept out while an attack lasts.
+- Password checks in flight are capped (`lib/password-gate.ts`): 503 when full.
+  Hash and compare with `lib/auth.ts` (`@node-rs/bcrypt`, async, off the main
+  thread), never a JS bcrypt.
+- `createSession(userId, passwordHash)` returns null if the password changed
+  since it was verified. Demoting or deleting a user calls `assertAdminRemains()`
+  in the same transaction.
+- Client IPs come only from `getClientIp()` (`lib/client-ip.ts`), which needs
+  `TRUST_PROXY`.
+
+### Security Headers
+
+Set in `next.config.ts` for every Next response. `Referrer-Policy` is
+`same-origin` because share tokens are in URLs; map tiles send the origin
+(OpenStreetMap requires a Referer). The full CSP is **Report-Only**: add new
+external image/script/API hosts there.
+
 ### First User Flow
 
-The first registered user automatically becomes admin. Registration is then disabled; admins create additional users.
+The first registered user automatically becomes admin. Registration is then
+disabled; admins create additional users. In production, creating the first admin
+needs a setup token (`lib/setup-token.ts`): `SETUP_TOKEN`, else a random one
+printed to the server log when the login page is first opened.
 
 ---
 
@@ -1228,6 +1259,8 @@ Before committing any code changes:
 | `PORT` | `3000` | Server port |
 | `NEXT_PUBLIC_BASE_URL` | (auto) | Base URL for QR codes/share links |
 | `BGG_TOKEN` | **required** | BGG XML API v2 bearer token |
+| `TRUST_PROXY` | `0` | Reverse proxies in front of the app (e.g. `1` behind one ingress). The client IP is then read from `X-Forwarded-For`. `0` ignores the header, so there is no per-IP login limit. Set it only if the app is reachable through those proxies alone and they append the header. |
+| `SETUP_TOKEN` | (generated) | Secret required to create the first admin in production. Unset or under 20 characters: generated and printed to the server log. Ignored once a user exists. |
 | `SESSION_EXPIRY_DAYS` | `30` | Auth session lifetime in days. Uses sliding expiration. |
 
 ---

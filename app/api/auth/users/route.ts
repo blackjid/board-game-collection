@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
+import { passwordError } from "@/lib/password-policy";
+import { findUserByEmail, normalizeEmail } from "@/lib/users";
 import { requireAdmin, hashPassword } from "@/lib/auth";
 
 // GET - List all users (admin only)
@@ -50,11 +52,9 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (password.length < 6) {
-      return NextResponse.json(
-        { error: "Password must be at least 6 characters" },
-        { status: 400 }
-      );
+    const invalidPassword = passwordError(password);
+    if (invalidPassword) {
+      return NextResponse.json({ error: invalidPassword }, { status: 400 });
     }
 
     if (role && !["user", "admin"].includes(role)) {
@@ -65,9 +65,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Check if email already exists
-    const existingUser = await prisma.user.findUnique({
-      where: { email: email.toLowerCase() },
-    });
+    const existingUser = await findUserByEmail(email);
 
     if (existingUser) {
       return NextResponse.json(
@@ -80,7 +78,7 @@ export async function POST(request: NextRequest) {
     const passwordHash = await hashPassword(password);
     const user = await prisma.user.create({
       data: {
-        email: email.toLowerCase(),
+        email: normalizeEmail(email),
         passwordHash,
         name: name || null,
         role: role || "user",

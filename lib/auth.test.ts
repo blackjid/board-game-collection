@@ -1,23 +1,24 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import bcrypt from "bcryptjs";
+import { compare, hash } from "@node-rs/bcrypt";
 
-// Mock bcryptjs
-vi.mock("bcryptjs", () => ({
-  default: {
-    hash: vi.fn(),
-    compare: vi.fn(),
-  },
+// Mock bcrypt
+vi.mock("@node-rs/bcrypt", () => ({
+  hash: vi.fn(),
+  compare: vi.fn(),
 }));
 
 // Mock Prisma
 vi.mock("@/lib/prisma", () => ({
   default: {
+    $transaction: vi.fn(),
     user: {
+      findUnique: vi.fn(),
       count: vi.fn(),
     },
     session: {
       create: vi.fn(),
       delete: vi.fn(),
+      deleteMany: vi.fn(),
       findUnique: vi.fn(),
       update: vi.fn(),
     },
@@ -38,6 +39,7 @@ vi.mock("next/headers", () => ({
 import prisma from "@/lib/prisma";
 import {
   hashPassword,
+  hashSessionToken,
   verifyPassword,
   createSession,
   deleteSession,
@@ -54,6 +56,8 @@ import {
 describe("lib/auth", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(prisma.$transaction).mockImplementation(async (run) => run(prisma));
+    vi.mocked(prisma.user.findUnique).mockResolvedValue({ passwordHash: "h" } as never);
   });
 
   // ============================================================================
@@ -62,35 +66,35 @@ describe("lib/auth", () => {
 
   describe("hashPassword", () => {
     it("should hash password with bcrypt", async () => {
-      vi.mocked(bcrypt.hash).mockResolvedValue("hashed-password-123" as never);
+      vi.mocked(hash).mockResolvedValue("hashed-password-123" as never);
 
       const result = await hashPassword("mypassword");
 
-      expect(bcrypt.hash).toHaveBeenCalledWith("mypassword", 12);
+      expect(hash).toHaveBeenCalledWith("mypassword", { cost: 12 });
       expect(result).toBe("hashed-password-123");
     });
 
     it("should use 12 rounds for bcrypt", async () => {
-      vi.mocked(bcrypt.hash).mockResolvedValue("hash" as never);
+      vi.mocked(hash).mockResolvedValue("hash" as never);
 
       await hashPassword("password");
 
-      expect(bcrypt.hash).toHaveBeenCalledWith(expect.any(String), 12);
+      expect(hash).toHaveBeenCalledWith(expect.any(String), { cost: 12 });
     });
   });
 
   describe("verifyPassword", () => {
     it("should return true for valid password", async () => {
-      vi.mocked(bcrypt.compare).mockResolvedValue(true as never);
+      vi.mocked(compare).mockResolvedValue(true as never);
 
       const result = await verifyPassword("password", "hashedPassword");
 
-      expect(bcrypt.compare).toHaveBeenCalledWith("password", "hashedPassword");
+      expect(compare).toHaveBeenCalledWith("password", "hashedPassword");
       expect(result).toBe(true);
     });
 
     it("should return false for invalid password", async () => {
-      vi.mocked(bcrypt.compare).mockResolvedValue(false as never);
+      vi.mocked(compare).mockResolvedValue(false as never);
 
       const result = await verifyPassword("wrongpassword", "hashedPassword");
 
@@ -103,22 +107,26 @@ describe("lib/auth", () => {
   // ============================================================================
 
   describe("createSession", () => {
-    it("should create a session and return session id", async () => {
-      vi.mocked(prisma.session.create).mockResolvedValue({
-        id: "session-123",
-        userId: "user-1",
-        expiresAt: new Date(),
-      });
+    it("should return a random token and store only its hash", async () => {
+      const token = await createSession("user-1", "h");
 
-      const result = await createSession("user-1");
-
+      expect(token).toMatch(/^[\w-]{43}$/);
       expect(prisma.session.create).toHaveBeenCalledWith({
         data: {
+          id: hashSessionToken(token!),
           userId: "user-1",
           expiresAt: expect.any(Date),
         },
       });
-      expect(result).toBe("session-123");
+      expect(await createSession("user-1", "h")).not.toBe(token);
+    });
+
+    it("should purge expired sessions", async () => {
+      await createSession("user-1", "h");
+
+      expect(prisma.session.deleteMany).toHaveBeenCalledWith({
+        where: { expiresAt: { lt: expect.any(Date) } },
+      });
     });
 
     it("should set session expiry to SESSION_EXPIRY_DAYS from now", async () => {
@@ -131,7 +139,7 @@ describe("lib/auth", () => {
         expiresAt: new Date(),
       });
 
-      await createSession("user-1");
+      await createSession("user-1", "h");
 
       const createCall = vi.mocked(prisma.session.create).mock.calls[0][0];
       const expiresAt = createCall.data.expiresAt as Date;
@@ -142,6 +150,10 @@ describe("lib/auth", () => {
       expect(expiresAt.getTime()).toBe(expectedExpiry.getTime());
 
       vi.useRealTimers();
+    });
+
+    it("should return null when the password changed since it was checked", async () => {
+      expect(await createSession("user-1", "old-hash")).toBeNull();
     });
   });
 
@@ -156,7 +168,7 @@ describe("lib/auth", () => {
       await deleteSession("session-123");
 
       expect(prisma.session.delete).toHaveBeenCalledWith({
-        where: { id: "session-123" },
+        where: { id: hashSessionToken("session-123") },
       });
     });
 
@@ -236,8 +248,8 @@ describe("lib/auth", () => {
       const result = await getSessionFromCookie();
 
       expect(result).toBeNull();
-      expect(prisma.session.delete).toHaveBeenCalledWith({
-        where: { id: "session-123" },
+      expect(prisma.session.deleteMany).toHaveBeenCalledWith({
+        where: { id: hashSessionToken("session-123") },
       });
     });
 
@@ -439,7 +451,7 @@ describe("lib/auth", () => {
       const expectedExpiry = new Date(now);
       expectedExpiry.setDate(expectedExpiry.getDate() + days);
       expect(prisma.session.update).toHaveBeenCalledWith({
-        where: { id: "session-slide" },
+        where: { id: hashSessionToken("session-slide") },
         data: { expiresAt: expectedExpiry },
       });
       expect(mockCookieStore.set).not.toHaveBeenCalled();
