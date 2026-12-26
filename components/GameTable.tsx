@@ -466,6 +466,11 @@ export function GameTable({
                       Exp
                     </Badge>
                   )}
+                  {game.previouslyOwned && (
+                    <Badge variant="outline" className="text-[9px] px-1 py-0 h-4 flex-shrink-0 text-muted-foreground">
+                      Previously owned
+                    </Badge>
+                  )}
                   {/* Warning for expansions without any base game in collection */}
                   {game.isExpansion && game.expandsGames.length > 0 && !game.expandsGames.some(g => g.inCollection) && (
                     <div

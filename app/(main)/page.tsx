@@ -1,6 +1,7 @@
 import {
   getActiveGames,
   getGameCount,
+  getPreviouslyOwnedGames,
   getCollectionSettings,
   getLastSyncInfo,
 } from "@/lib/games";
@@ -18,7 +19,7 @@ export default async function Home() {
   const visibility = await getVisibility(currentUser);
 
   // Fetch data in parallel
-  const [games, counts, settings, lastSync, uiPrefs, plays] = await Promise.all([
+  const [games, counts, settings, lastSync, uiPrefs, plays, previous] = await Promise.all([
     getActiveGames(visibility),
     getGameCount(visibility),
     getCollectionSettings(),
@@ -26,11 +27,14 @@ export default async function Home() {
     getServerUIPreferences(),
     // Play history is private
     currentUser ? getPlaySummaries() : null,
+    // So is what was once owned
+    currentUser ? getPreviouslyOwnedGames() : [],
   ]);
 
   return (
     <HomeClient
       games={toListGames(games, plays)}
+      previousGames={toListGames(previous, plays)}
       totalGames={counts.active}
       collectionName={settings.collectionName}
       bggUsername={currentUser ? settings.bggUsername : null}

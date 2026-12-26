@@ -47,6 +47,7 @@ import { toast } from "sonner";
 import { ErrorNote } from "@/components/ErrorNote";
 import { apiFetch, explainBggError } from "@/lib/api-client";
 import { toastError } from "@/lib/toast-error";
+import { useConfirm } from "@/components/useConfirm";
 
 // True when saving would switch from one BGG account to another
 function changesAccount(current: string | null | undefined, next: string) {
@@ -62,6 +63,8 @@ interface SyncStatus {
     error?: string | null;
   } | null;
   bggUsername: string;
+  /** No longer on BGG, waiting for confirmation */
+  heldRemovals?: { id: string; name: string }[];
   stats: {
     total: number;
     active: number;
@@ -187,6 +190,51 @@ export function CollectionSection() {
       setActionError(explainBggError(error));
     } finally {
       // Also after a failure: the server logs it as the last sync
+      await fetchData();
+      setSyncing(false);
+    }
+  };
+
+  const held = syncStatus?.heldRemovals ?? [];
+  const [confirm, confirmDialog] = useConfirm();
+
+  const handleConfirmRemovals = async () => {
+    const confirmed = await confirm({
+      title: "Mark as previously owned?",
+      description: `${held.length} game${held.length !== 1 ? "s" : ""} will be hidden from the collection and listed under "Previously owned". Nothing is deleted.`,
+      confirmLabel: "Mark previously owned",
+    });
+    if (!confirmed) return;
+    setSyncing(true);
+    setActionError(null);
+    try {
+      const result = await apiFetch<{ message: string }>("/api/collection/import", {
+        method: "POST",
+        body: { confirmRemovals: held.map((g) => g.id) },
+      });
+      toast.success(result.message);
+      router.refresh();
+    } catch (error) {
+      setActionError(explainBggError(error));
+    } finally {
+      await fetchData();
+      setSyncing(false);
+    }
+  };
+
+  const handleKeep = async () => {
+    setSyncing(true);
+    setActionError(null);
+    try {
+      const result = await apiFetch<{ message: string }>("/api/collection/import", {
+        method: "POST",
+        body: { keepRemovals: held.map((g) => g.id) },
+      });
+      toast.success(result.message);
+      router.refresh();
+    } catch (error) {
+      setActionError(error);
+    } finally {
       await fetchData();
       setSyncing(false);
     }
@@ -371,6 +419,41 @@ export function CollectionSection() {
             fallback="Sync failed"
           />
           <ErrorNote error={loadError} fallback="Failed to refresh" onRetry={retryLoad} />
+
+          {held.length > 0 && (
+            <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 space-y-2">
+              <p className="text-warning text-sm flex items-start gap-2">
+                <AlertTriangle className="size-4 shrink-0 mt-0.5" />
+                <span>
+                  BoardGameGeek no longer lists {held.length} game{held.length !== 1 ? "s" : ""}.
+                  Nothing was marked previously owned yet: check the list first.
+                </span>
+              </p>
+              <details className="text-sm">
+                <summary className="cursor-pointer text-foreground">
+                  Show {held.length} game{held.length !== 1 ? "s" : ""}
+                </summary>
+                <ul className="mt-1 max-h-60 overflow-y-auto list-disc pl-5 text-muted-foreground">
+                  {held.map((g) => (
+                    <li key={g.id}>
+                      <Link href={`/game/${g.id}`} className="hover:underline">
+                        {g.name}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" variant="outline" onClick={handleConfirmRemovals} disabled={syncing}>
+                  Mark as previously owned
+                </Button>
+                <Button size="sm" variant="ghost" onClick={handleKeep} disabled={syncing}>
+                  Keep these
+                </Button>
+              </div>
+            </div>
+          )}
+          {confirmDialog}
 
           {/* Stats */}
           {syncStatus && (

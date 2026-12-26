@@ -296,6 +296,11 @@ export const GameRowItem = memo(function GameRowItem({
         </div>
         <div className="flex items-center gap-2 sm:gap-3 text-xs sm:text-sm text-muted-foreground mt-0.5 sm:mt-1 flex-wrap">
           {game.yearPublished && <span>{game.yearPublished}</span>}
+          {game.previouslyOwned && (
+            <Badge variant="outline" className="text-[10px] sm:text-xs text-muted-foreground">
+              Previously owned
+            </Badge>
+          )}
           {game.lastScraped && (
             <span title="Scraped">
               <CheckCircle className="size-3 text-success" />
@@ -334,7 +339,7 @@ export const GameRowItem = memo(function GameRowItem({
       {/* Status and actions */}
       <div className="flex items-center gap-2">
         {/* Status badge - admin only */}
-        {isAdmin && (
+        {isAdmin && !game.previouslyOwned && (
           <>
             <Badge
               variant={isVisible ? "default" : "secondary"}

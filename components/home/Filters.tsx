@@ -73,6 +73,7 @@ interface FiltersProps {
   filters: ListFilters;
   matches: number;
   canSeePlays: boolean;
+  canFilterPrevious?: boolean;
   onChange: (patch: Partial<ListFilters>) => void;
 }
 
@@ -87,10 +88,17 @@ export function activeFilters(filters: ListFilters) {
   if (mechanic) chips.push({ key: "mechanic", label: mechanic });
   if (designer) chips.push({ key: "designer", label: `By ${designer}` });
   if (filters.neverPlayed) chips.push({ key: "neverPlayed", label: "Never played" });
+  if (filters.previous) chips.push({ key: "previous", label: "Previously owned" });
   return chips;
 }
 
-function FilterFields({ games, filters, canSeePlays, onChange }: Omit<FiltersProps, "matches">) {
+function FilterFields({
+  games,
+  filters,
+  canSeePlays,
+  canFilterPrevious,
+  onChange,
+}: Omit<FiltersProps, "matches">) {
   const names = useMemo(
     () => ({
       category: namesIn(games, "categories", filters.category),
@@ -144,6 +152,15 @@ function FilterFields({ games, filters, canSeePlays, onChange }: Omit<FiltersPro
             onCheckedChange={(checked) => onChange({ neverPlayed: checked === true })}
           />
           Never played
+        </Label>
+      )}
+      {canFilterPrevious && (
+        <Label className="flex items-center gap-2 py-1">
+          <Checkbox
+            checked={filters.previous}
+            onCheckedChange={(checked) => onChange({ previous: checked === true })}
+          />
+          Previously owned
         </Label>
       )}
     </div>

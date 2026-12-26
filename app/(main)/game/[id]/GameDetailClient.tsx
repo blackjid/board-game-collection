@@ -78,9 +78,11 @@ interface GameDetailClientProps {
   plays: GamePlayPage;
   /** Server-rendered play statistics, for logged-in users */
   stats?: React.ReactNode;
+  /** Signed in only: see OwnershipPanel */
+  ownership?: React.ReactNode;
 }
 
-export function GameDetailClient({ game, currentUser, lists, plays: initialPlays, stats }: GameDetailClientProps) {
+export function GameDetailClient({ game, currentUser, lists, plays: initialPlays, stats, ownership }: GameDetailClientProps) {
   const router = useRouter();
   const gameHref = useGameHref();
   // Badges link to the filtered home page: not for share-link visitors, who
@@ -378,6 +380,8 @@ export function GameDetailClient({ game, currentUser, lists, plays: initialPlays
                 </h1>
               </div>
 
+              {ownership}
+
               {/* Quick Stats */}
               <div className="flex flex-wrap gap-2 sm:gap-3 mb-6 sm:mb-8">
                 {playerCount && (
@@ -582,7 +586,7 @@ export function GameDetailClient({ game, currentUser, lists, plays: initialPlays
               )}
 
               {/* Warning for expansions without any base game info */}
-              {game.isExpansion && game.expandsGames.length === 0 && (
+              {isLoggedIn && game.isExpansion && game.expandsGames.length === 0 && (
                 <div className="mb-6 sm:mb-8">
                   <div className="flex items-center gap-2 p-3 rounded-lg border border-amber-500/30 bg-amber-500/10 text-warning text-sm">
                     <AlertTriangle className="size-4 flex-shrink-0" />

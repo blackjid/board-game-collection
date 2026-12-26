@@ -60,11 +60,14 @@ interface GameOption {
   id: string;
   name: string;
   thumbnail: string | null;
+  previouslyOwned?: boolean;
 }
 
 interface PlaysClientProps {
   plays: GamePlayPage;
   games: GameOption[];
+  /** Offered when searching for a game to log */
+  previousGames?: GameOption[];
   currentUser: CurrentUser;
 }
 
@@ -214,7 +217,7 @@ function PlayCard({
 // Plays Client Component
 // ============================================================================
 
-export function PlaysClient({ plays: initialPlays, games, currentUser }: PlaysClientProps) {
+export function PlaysClient({ plays: initialPlays, games, previousGames, currentUser }: PlaysClientProps) {
   const router = useRouter();
   const { plays, total, hasMore, loading, error, loadMore, remove } =
     usePagedPlays(initialPlays, 100);
@@ -399,6 +402,7 @@ export function PlaysClient({ plays: initialPlays, games, currentUser }: PlaysCl
         title="Log a Play"
         description="Choose a game to log a play session"
         collectionGames={games}
+        previousGames={previousGames}
         onSelect={handleGameSelect}
       />
 
