@@ -2,6 +2,7 @@
 // Route handlers against a real throwaway SQLite database: transactions and
 // concurrent ends can't be proven with a mocked Prisma client.
 import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from "vitest";
+import { AuthError } from "@/lib/http-error";
 import { PrismaLibSql } from "@prisma/adapter-libsql";
 import { NextRequest } from "next/server";
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
@@ -64,7 +65,7 @@ describe("pick session routes", () => {
 
   beforeEach(() => {
     vi.mocked(auth.getCurrentUser).mockResolvedValue(null);
-    vi.mocked(auth.requireAdmin).mockRejectedValue(new Error("Unauthorized"));
+    vi.mocked(auth.requireAdmin).mockRejectedValue(new AuthError("Unauthorized"));
   });
 
   // ==========================================================================
@@ -185,7 +186,7 @@ describe("pick session routes", () => {
 
     it("lists sessions for admins only", async () => {
       expect((await routes.sessions.GET()).status).toBe(401);
-      vi.mocked(auth.requireAdmin).mockRejectedValue(new Error("Forbidden"));
+      vi.mocked(auth.requireAdmin).mockRejectedValue(new AuthError("Forbidden"));
       expect((await routes.sessions.GET()).status).toBe(403);
       vi.mocked(auth.requireAdmin).mockResolvedValue({ role: "admin" } as never);
       expect((await routes.sessions.GET()).status).toBe(200);

@@ -1,6 +1,7 @@
 // Request/response plumbing shared by the pick session routes
 import { NextRequest, NextResponse } from "next/server";
-import { PickError, parseSecrets, pickCookieName, cookieValue } from "@/lib/pick-sessions";
+import { parseSecrets, pickCookieName, cookieValue } from "@/lib/pick-sessions";
+import { readJson } from "@/lib/api-route";
 
 const COOKIE_MAX_AGE_SECONDS = 7 * 24 * 60 * 60;
 
@@ -25,15 +26,10 @@ export function setSecretCookie(
   });
 }
 
-export function pickErrorResponse(error: unknown, fallback: string) {
-  if (error instanceof PickError) {
-    return NextResponse.json({ error: error.message }, { status: error.status });
-  }
-  console.error(`${fallback}:`, error);
-  return NextResponse.json({ error: fallback }, { status: 500 });
-}
+/** Bodies of the player routes are a name or an id and a decision */
+export const PLAYER_BODY = { maxBytes: 4096 };
 
 export async function readPlayerId(request: NextRequest): Promise<string | undefined> {
-  const body = await request.json().catch(() => null);
-  return typeof body?.playerId === "string" ? body.playerId : undefined;
+  const body = await readJson(request, { ...PLAYER_BODY, optional: true });
+  return typeof body.playerId === "string" ? body.playerId : undefined;
 }

@@ -14,6 +14,7 @@ import {
   isFirstUser,
   getSessionCookieOptions,
 } from "@/lib/auth";
+import { apiRoute, check, isOptionalText, isText, readJson } from "@/lib/api-route";
 
 function registrationClosed() {
   return NextResponse.json(
@@ -22,9 +23,10 @@ function registrationClosed() {
   );
 }
 
-export async function POST(request: NextRequest) {
-  try {
-    const body = await request.json();
+export const POST = apiRoute(
+  "An error occurred during registration",
+  async (request: NextRequest) => {
+    const body = await readJson(request, { maxBytes: 4096 });
     const { email, password, name, setupToken } = body;
 
     if (!email || !password) {
@@ -33,6 +35,9 @@ export async function POST(request: NextRequest) {
         { status: 400 }
       );
     }
+
+    check(isText(email, 254), "Invalid email");
+    check(isOptionalText(name, 100), "Name must be at most 100 characters");
 
     const invalidPassword = passwordError(password);
     if (invalidPassword) {
@@ -53,7 +58,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Hash password and create user
-    const passwordHash = await hashPassword(password);
+    const passwordHash = await hashPassword(password as string);
     // Count again with the create: two requests may both have passed the check above
     const user = await prisma.$transaction(async (tx) => {
       if ((await tx.user.count()) > 0) return null;
@@ -89,11 +94,5 @@ export async function POST(request: NextRequest) {
     );
 
     return response;
-  } catch (error) {
-    console.error("Registration error:", error);
-    return NextResponse.json(
-      { error: "An error occurred during registration" },
-      { status: 500 }
-    );
   }
-}
+);

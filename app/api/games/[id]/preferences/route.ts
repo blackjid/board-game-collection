@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { denyUnlessAdmin } from "@/lib/api-auth";
+import { apiRoute, check, readJson } from "@/lib/api-route";
+import { isAllowedImageUrl } from "@/lib/image-url";
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -36,12 +38,26 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
   });
 }
 
-export async function PATCH(request: NextRequest, { params }: RouteParams) {
+export const PATCH = apiRoute("Failed to update preferences", updateGame, "Game not found");
+
+async function updateGame(request: NextRequest, { params }: RouteParams) {
   const denied = await denyUnlessAdmin();
   if (denied) return denied;
 
   const { id } = await params;
-  const body = await request.json();
+  const body = await readJson(request);
+  const { selectedThumbnail, componentImages } = body;
+  check(
+    selectedThumbnail === undefined || selectedThumbnail === null ||
+      isAllowedImageUrl(selectedThumbnail),
+    "selectedThumbnail must be a BoardGameGeek image URL"
+  );
+  check(
+    componentImages === undefined ||
+      (Array.isArray(componentImages) && componentImages.length <= 100 &&
+        componentImages.every(isAllowedImageUrl)),
+    "componentImages must be BoardGameGeek image URLs"
+  );
 
   const game = await prisma.game.findUnique({ where: { id } });
   if (!game) {

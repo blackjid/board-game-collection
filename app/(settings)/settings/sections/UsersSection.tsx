@@ -482,6 +482,7 @@ export function UsersSection() {
                 <Label htmlFor="email">Email</Label>
                 <Input
                   id="email"
+                  maxLength={254}
                   type="email"
                   value={userFormData.email}
                   onChange={(e) => setUserFormData({ ...userFormData, email: e.target.value })}
@@ -494,6 +495,7 @@ export function UsersSection() {
               <Label htmlFor="name">Name (optional)</Label>
               <Input
                 id="name"
+                maxLength={100}
                 type="text"
                 value={userFormData.name}
                 onChange={(e) => setUserFormData({ ...userFormData, name: e.target.value })}

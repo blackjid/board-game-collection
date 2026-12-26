@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { AuthError } from "@/lib/http-error";
 import { NextRequest } from "next/server";
 import { PATCH, DELETE } from "./route";
 import prisma from "@/lib/prisma";
@@ -47,7 +48,7 @@ describe("User [id] API Route", () => {
 
   describe("PATCH /api/auth/users/[id]", () => {
     it("should return 403 when not admin", async () => {
-      vi.mocked(requireAdmin).mockRejectedValue(new Error("Forbidden"));
+      vi.mocked(requireAdmin).mockRejectedValue(new AuthError("Forbidden"));
 
       const request = new NextRequest("http://localhost:3000/api/auth/users/user-1", {
         method: "PATCH",
@@ -239,7 +240,7 @@ describe("User [id] API Route", () => {
 
   describe("DELETE /api/auth/users/[id]", () => {
     it("should return 403 when not admin", async () => {
-      vi.mocked(requireAdmin).mockRejectedValue(new Error("Forbidden"));
+      vi.mocked(requireAdmin).mockRejectedValue(new AuthError("Forbidden"));
 
       const request = new NextRequest("http://localhost:3000/api/auth/users/user-1", {
         method: "DELETE",

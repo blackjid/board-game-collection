@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { AuthError } from "@/lib/http-error";
 import { NextRequest } from "next/server";
 import { GET, POST } from "./route";
 import prisma from "@/lib/prisma";
@@ -33,7 +34,7 @@ describe("Users API Route", () => {
 
   describe("GET /api/auth/users", () => {
     it("should return 403 when not admin", async () => {
-      vi.mocked(requireAdmin).mockRejectedValue(new Error("Forbidden"));
+      vi.mocked(requireAdmin).mockRejectedValue(new AuthError("Forbidden"));
 
       const response = await GET();
       const data = await response.json();
@@ -43,7 +44,7 @@ describe("Users API Route", () => {
     });
 
     it("should return 401 when not authenticated", async () => {
-      vi.mocked(requireAdmin).mockRejectedValue(new Error("Unauthorized"));
+      vi.mocked(requireAdmin).mockRejectedValue(new AuthError("Unauthorized"));
 
       const response = await GET();
       const data = await response.json();
@@ -100,7 +101,7 @@ describe("Users API Route", () => {
 
   describe("POST /api/auth/users", () => {
     it("should return 403 when not admin", async () => {
-      vi.mocked(requireAdmin).mockRejectedValue(new Error("Forbidden"));
+      vi.mocked(requireAdmin).mockRejectedValue(new AuthError("Forbidden"));
 
       const request = new NextRequest("http://localhost:3000/api/auth/users", {
         method: "POST",

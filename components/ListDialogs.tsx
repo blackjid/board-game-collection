@@ -126,6 +126,7 @@ export function CreateListDialog({
             <Label htmlFor="create-name">Name</Label>
             <Input
               id="create-name"
+              maxLength={100}
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="e.g., Vacation Games, Kids Favorites"
@@ -136,6 +137,7 @@ export function CreateListDialog({
             <Label htmlFor="create-description">Description (optional)</Label>
             <Input
               id="create-description"
+              maxLength={2000}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="What is this list for?"
@@ -252,6 +254,7 @@ export function EditListDialog({
             <Label htmlFor="edit-name">Name</Label>
             <Input
               id="edit-name"
+              maxLength={100}
               value={name}
               onChange={(e) => setName(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && name.trim() && handleSave()}
@@ -261,6 +264,7 @@ export function EditListDialog({
             <Label htmlFor="edit-description">Description (optional)</Label>
             <Input
               id="edit-description"
+              maxLength={2000}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
             />
@@ -370,7 +374,8 @@ export function DuplicateListDialog({
   const [error, setError] = useState<unknown>(null);
 
   useInitOnOpen(open, list?.id, () => {
-    setName(`${list!.name} (Copy)`);
+    // Room for the suffix within the 100 characters a name may have
+    setName(`${list!.name.slice(0, 93)} (Copy)`);
     setError(null);
   });
 
@@ -412,6 +417,7 @@ export function DuplicateListDialog({
             <Label htmlFor="duplicate-name">New List Name</Label>
             <Input
               id="duplicate-name"
+              maxLength={100}
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Name for the duplicated list"

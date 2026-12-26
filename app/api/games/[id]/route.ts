@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { denyUnlessAdmin } from "@/lib/api-auth";
+import { apiRoute, readJson } from "@/lib/api-route";
 import { getCurrentUser } from "@/lib/auth";
 import { getVisibility } from "@/lib/visibility";
 
@@ -106,12 +107,14 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
   return NextResponse.json({ game: parsedGame });
 }
 
-export async function PATCH(request: NextRequest, { params }: RouteParams) {
+export const PATCH = apiRoute("Failed to update game", updateGame, "Game not found");
+
+async function updateGame(request: NextRequest, { params }: RouteParams) {
   const denied = await denyUnlessAdmin();
   if (denied) return denied;
 
   const { id } = await params;
-  const body = await request.json();
+  const body = await readJson(request);
 
   const game = await prisma.game.findUnique({ where: { id } });
   if (!game) {

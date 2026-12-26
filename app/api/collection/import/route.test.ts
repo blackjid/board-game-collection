@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { AuthError } from "@/lib/http-error";
 import { NextRequest } from "next/server";
 import { GET, POST } from "./route";
 import prisma from "@/lib/prisma";
@@ -175,7 +176,7 @@ describe("Collection Import API Route", () => {
 
   describe("POST /api/collection/import", () => {
     it("should return 403 when not admin", async () => {
-      vi.mocked(requireAdmin).mockRejectedValue(new Error("Forbidden"));
+      vi.mocked(requireAdmin).mockRejectedValue(new AuthError("Forbidden"));
 
       const request = createRequest();
       const response = await POST(request);

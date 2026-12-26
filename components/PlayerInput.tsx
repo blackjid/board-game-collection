@@ -184,6 +184,7 @@ export function PlayerInput({
         <Command shouldFilter={false}>
           <CommandInput
             placeholder="Search players..."
+            maxLength={100}
             value={value}
             onValueChange={(newValue) => onChange(newValue, null, false)}
           />

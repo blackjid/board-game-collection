@@ -110,6 +110,7 @@ export function GeneralSection() {
               </Label>
               <Input
                 id="collection-name"
+                maxLength={100}
                 type="text"
                 value={collectionNameInput}
                 onChange={(e) => setCollectionNameInput(e.target.value)}

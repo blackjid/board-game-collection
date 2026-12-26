@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { AuthError } from "@/lib/http-error";
 import { NextRequest } from "next/server";
 import { GET, PATCH } from "./route";
 import prisma from "@/lib/prisma";
@@ -86,7 +87,7 @@ describe("Settings API Route", () => {
 
   describe("PATCH /api/settings", () => {
     it("should require admin authentication", async () => {
-      vi.mocked(requireAdmin).mockRejectedValue(new Error("Unauthorized"));
+      vi.mocked(requireAdmin).mockRejectedValue(new AuthError("Unauthorized"));
 
       const request = new NextRequest("http://localhost/api/settings", {
         method: "PATCH",

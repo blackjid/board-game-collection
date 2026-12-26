@@ -353,6 +353,7 @@ export function LocationInput({
             <Command shouldFilter={false}>
               <CommandInput
                 placeholder="Enter location name..."
+                maxLength={200}
                 value={value}
                 onValueChange={handleManualInput}
               />
@@ -442,6 +443,7 @@ export function LocationInput({
               <Label htmlFor="location-name">Location Name</Label>
               <Input
                 id="location-name"
+                maxLength={200}
                 value={newLocationName}
                 onChange={(e) => setNewLocationName(e.target.value)}
                 placeholder="e.g., Home, Game Store, Friend's House"

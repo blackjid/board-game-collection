@@ -3,14 +3,16 @@ import { requireAuth } from "@/lib/auth";
 import { denyUnlessUser } from "@/lib/api-auth";
 import { createPlayer, listPlayers, searchPlayers } from "@/lib/players";
 import type { CreatePlayerInput } from "@/types/player";
+import { apiRoute, check, isOptionalText, readJson } from "@/lib/api-route";
 
 /**
  * GET /api/players
  * List or search players
  * Query params: search (optional)
  */
-export async function GET(request: NextRequest) {
-  try {
+export const GET = apiRoute(
+  "Failed to list players",
+  async (request: NextRequest) => {
     const denied = await denyUnlessUser();
     if (denied) return denied;
 
@@ -25,24 +27,25 @@ export async function GET(request: NextRequest) {
       const players = await listPlayers();
       return NextResponse.json({ players });
     }
-  } catch (error) {
-    console.error("Error listing players:", error);
-    return NextResponse.json(
-      { error: "Failed to list players" },
-      { status: 500 }
-    );
   }
-}
+);
 
 /**
  * POST /api/players
  * Create a new player
  * Body: CreatePlayerInput
  */
-export async function POST(request: NextRequest) {
-  try {
+export const POST = apiRoute(
+  "Failed to create player",
+  async (request: NextRequest) => {
     await requireAuth();
-    const body: CreatePlayerInput = await request.json();
+    const body = await readJson<CreatePlayerInput>(request);
+    check(
+      isOptionalText(body.displayName, 100) &&
+        isOptionalText(body.firstName, 100) &&
+        isOptionalText(body.lastName, 100),
+      "Names must be text of at most 100 characters"
+    );
 
     // Validation
     if (!body.displayName || body.displayName.trim() === "") {
@@ -59,19 +62,5 @@ export async function POST(request: NextRequest) {
     });
 
     return NextResponse.json({ player }, { status: 201 });
-  } catch (error) {
-    console.error("Error creating player:", error);
-
-    if (error instanceof Error && error.message === "Unauthorized") {
-      return NextResponse.json(
-        { error: "Unauthorized" },
-        { status: 401 }
-      );
-    }
-
-    return NextResponse.json(
-      { error: "Failed to create player" },
-      { status: 500 }
-    );
   }
-}
+);

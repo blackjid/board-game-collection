@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { broadcastSession, endSession } from "@/lib/pick-sessions";
-import { pickErrorResponse, readPlayerId, readSecrets } from "../../http";
+import { readPlayerId, readSecrets } from "../../http";
+import { apiRoute } from "@/lib/api-route";
 
 interface Params {
   params: Promise<{ code: string }>;
@@ -10,12 +11,11 @@ interface Params {
  * POST /api/pick/sessions/[code]/end
  * End the session (host only). Repeating it keeps the stored results
  */
-export async function POST(request: NextRequest, { params }: Params) {
-  try {
+export const POST = apiRoute(
+  "Failed to end session",
+  async (request: NextRequest, { params }: Params) => {
     const { code } = await params;
     await endSession(code, readSecrets(request, code), await readPlayerId(request));
     return NextResponse.json({ success: true, session: await broadcastSession(code) });
-  } catch (error) {
-    return pickErrorResponse(error, "Failed to end session");
   }
-}
+);

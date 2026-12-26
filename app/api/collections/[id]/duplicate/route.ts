@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { generateUniqueSlug } from "@/lib/slug";
 import { denyUnlessAdmin } from "@/lib/api-auth";
+import { apiRoute, checkLength, readJson } from "@/lib/api-route";
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -12,16 +13,18 @@ interface RouteParams {
  * Duplicate a collection with a new name
  * Only copies games that exist in the primary collection
  */
-export async function POST(request: NextRequest, { params }: RouteParams) {
-  const { id: sourceCollectionId } = await params;
+export const POST = apiRoute(
+  "Failed to duplicate collection",
+  async (request: NextRequest, { params }: RouteParams) => {
+    const { id: sourceCollectionId } = await params;
 
-  try {
     const denied = await denyUnlessAdmin();
     if (denied) return denied;
 
-    const body = await request.json();
+    const body = await readJson(request);
     const { name } = body;
 
+    checkLength(name, "Name", 100);
     if (!name || typeof name !== "string" || name.trim().length === 0) {
       return NextResponse.json(
         { error: "Collection name is required" },
@@ -116,11 +119,5 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       gamesAdded: gamesToCopy.length,
       gamesSkipped: sourceCollection.games.length - gamesToCopy.length,
     });
-  } catch (error) {
-    console.error("Failed to duplicate collection:", error);
-    return NextResponse.json(
-      { error: "Failed to duplicate collection" },
-      { status: 500 }
-    );
   }
-}
+);

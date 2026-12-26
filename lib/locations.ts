@@ -1,4 +1,5 @@
 import prisma from "./prisma";
+import { isRecordNotFound } from "./http-error";
 import type { SavedLocationData, CreateSavedLocationInput } from "@/types/play";
 
 // ============================================================================
@@ -84,8 +85,9 @@ export async function updateSavedLocation(
     });
 
     return transformLocation(location);
-  } catch {
-    return null;
+  } catch (error) {
+    if (isRecordNotFound(error)) return null;
+    throw error;
   }
 }
 
@@ -99,7 +101,8 @@ export async function deleteSavedLocation(id: string): Promise<boolean> {
       where: { id },
     });
     return true;
-  } catch {
-    return false;
+  } catch (error) {
+    if (isRecordNotFound(error)) return false;
+    throw error;
   }
 }

@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { AuthError } from "@/lib/http-error";
 import { NextRequest } from "next/server";
 import { GET, POST } from "./route";
 
@@ -53,6 +54,14 @@ describe("app/api/plays/route", () => {
         userId: undefined,
         limit: undefined,
       });
+    });
+
+    it("should cap a large limit", async () => {
+      vi.mocked(listGamePlays).mockResolvedValue([]);
+
+      await GET(new NextRequest("http://localhost:3000/api/plays?limit=100000"));
+
+      expect(listGamePlays).toHaveBeenCalledWith(expect.objectContaining({ limit: 500 }));
     });
 
     it("should list plays filtered by gameId", async () => {
@@ -172,7 +181,7 @@ describe("app/api/plays/route", () => {
     });
 
     it("should require authentication", async () => {
-      vi.mocked(requireAuth).mockRejectedValue(new Error("Unauthorized"));
+      vi.mocked(requireAuth).mockRejectedValue(new AuthError("Unauthorized"));
 
       const request = new NextRequest("http://localhost:3000/api/plays", {
         method: "POST",

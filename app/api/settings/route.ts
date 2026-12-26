@@ -11,6 +11,7 @@ import {
   sameBggUsername,
 } from "@/lib/sync";
 import { denyUnlessAdmin } from "@/lib/api-auth";
+import { apiRoute, check, checkLength, isOptionalText, readJson } from "@/lib/api-route";
 
 const SETTINGS_ID = "default";
 
@@ -35,12 +36,33 @@ export async function GET() {
   });
 }
 
-export async function PATCH(request: NextRequest) {
+export const PATCH = apiRoute("Failed to save settings", updateSettings);
+
+async function updateSettings(request: NextRequest) {
   const denied = await denyUnlessAdmin();
   if (denied) return denied;
 
-  const body = await request.json();
+  const body = await readJson<{
+    collectionName?: string;
+    bggUsername?: string | null;
+    syncSchedule?: string;
+    autoScrapeNewGames?: boolean;
+  }>(request);
   const { collectionName, syncSchedule, autoScrapeNewGames } = body;
+  checkLength(collectionName, "Collection name", 100);
+  check(
+    collectionName === undefined || (typeof collectionName === "string" && collectionName.trim()),
+    "Collection name cannot be empty"
+  );
+  check(isOptionalText(body.bggUsername, 100), "Invalid BGG username");
+  check(
+    syncSchedule === undefined || ["manual", "daily", "weekly"].includes(syncSchedule),
+    "Invalid sync schedule"
+  );
+  check(
+    autoScrapeNewGames === undefined || typeof autoScrapeNewGames === "boolean",
+    "Invalid autoScrapeNewGames"
+  );
   // undefined = not sent, null = cleared
   const bggUsername: string | null | undefined =
     body.bggUsername === undefined ? undefined : String(body.bggUsername ?? "").trim() || null;

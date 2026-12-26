@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { AuthError } from "@/lib/http-error";
 import { POST } from "./route";
 import prisma from "@/lib/prisma";
 
@@ -38,7 +39,7 @@ describe("Scrape Active Games API Route", () => {
 
   describe("POST /api/games/scrape-active", () => {
     it("should return 403 when not admin", async () => {
-      vi.mocked(requireAdmin).mockRejectedValue(new Error("Forbidden"));
+      vi.mocked(requireAdmin).mockRejectedValue(new AuthError("Forbidden"));
 
       const response = await POST();
       const data = await response.json();

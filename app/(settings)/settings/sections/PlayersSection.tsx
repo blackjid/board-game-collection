@@ -402,6 +402,7 @@ export function PlayersSection() {
               <Label htmlFor="displayName">Display Name *</Label>
               <Input
                 id="displayName"
+                maxLength={100}
                 type="text"
                 value={playerFormData.displayName}
                 onChange={(e) => setPlayerFormData({ ...playerFormData, displayName: e.target.value })}
@@ -413,6 +414,7 @@ export function PlayersSection() {
               <Label htmlFor="firstName">First Name (optional)</Label>
               <Input
                 id="firstName"
+                maxLength={100}
                 type="text"
                 value={playerFormData.firstName}
                 onChange={(e) => setPlayerFormData({ ...playerFormData, firstName: e.target.value })}
@@ -424,6 +426,7 @@ export function PlayersSection() {
               <Label htmlFor="lastName">Last Name (optional)</Label>
               <Input
                 id="lastName"
+                maxLength={100}
                 type="text"
                 value={playerFormData.lastName}
                 onChange={(e) => setPlayerFormData({ ...playerFormData, lastName: e.target.value })}

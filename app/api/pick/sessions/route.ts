@@ -3,7 +3,16 @@ import prisma from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { denyUnlessAdmin } from "@/lib/api-auth";
 import { getVisibility } from "@/lib/visibility";
-import { cleanName, createSessionWithHost } from "@/lib/pick-sessions";
+import {
+  MAX_SESSION_GAMES,
+  cleanName,
+  createSessionWithHost,
+  expireOldSessions,
+  takeCreationSlot,
+} from "@/lib/pick-sessions";
+import { apiRoute, check, isText, readJson } from "@/lib/api-route";
+import { getClientIp } from "@/lib/client-ip";
+import { cleanFilters } from "@/lib/pick-filters";
 import { setSecretCookie } from "./http";
 
 // Generate a 6-character alphanumeric code
@@ -50,9 +59,10 @@ interface CreateSessionBody {
  * POST /api/pick/sessions
  * Create a new pick session (solo or collaborative)
  */
-export async function POST(request: NextRequest) {
-  try {
-    const body: CreateSessionBody = await request.json();
+export const POST = apiRoute(
+  "Failed to create session",
+  async (request: NextRequest) => {
+    const body = await readJson<CreateSessionBody>(request);
     const { type = "collaborative", filters, winnerGameId, shareToken } = body;
     const hostName = cleanName(body.hostName);
 
@@ -63,10 +73,18 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    check(
+      body.gameIds.length <= MAX_SESSION_GAMES,
+      `A session can have at most ${MAX_SESSION_GAMES} games`
+    );
+    const storedFilters = cleanFilters(filters);
+    check(type === "solo" || type === "collaborative", "Invalid session type");
+
     // Reading a session returns its games, so only take ones the caller can see
-    const visibility = await getVisibility(await getCurrentUser(), shareToken);
+    const user = await getCurrentUser();
+    const visibility = await getVisibility(user, shareToken);
     const gameIds = [...new Set(body.gameIds)].filter(
-      (id) => typeof id === "string" && (visibility?.gameIds.has(id) ?? true)
+      (id) => isText(id, 64) && (visibility?.gameIds.has(id) ?? true)
     );
     if (gameIds.length === 0 || (winnerGameId && !gameIds.includes(winnerGameId))) {
       return NextResponse.json(
@@ -74,6 +92,11 @@ export async function POST(request: NextRequest) {
         { status: 403 }
       );
     }
+
+    // Signed-in users are not limited, so guests can't lock them out
+    if (!user) takeCreationSlot(getClientIp(request.headers));
+    // Housekeeping must not stop anyone from playing
+    await expireOldSessions().catch((error) => console.error("Failed to expire sessions:", error));
 
     const code = await getUniqueSessionCode();
 
@@ -86,7 +109,7 @@ export async function POST(request: NextRequest) {
         type,
         hostName,
         status: isSoloComplete ? "completed" : "active",
-        filtersJson: JSON.stringify(filters),
+        filtersJson: JSON.stringify(storedFilters),
         gameIdsJson: JSON.stringify(gameIds),
         winnerGameId: winnerGameId || null,
         completedAt: isSoloComplete ? new Date() : null,
@@ -112,24 +135,19 @@ export async function POST(request: NextRequest) {
     // Solo history entries are never rejoined
     if (!isSoloComplete) setSecretCookie(request, response, session.code, secret);
     return response;
-  } catch (error) {
-    console.error("Error creating session:", error);
-    return NextResponse.json(
-      { error: "Failed to create session" },
-      { status: 500 }
-    );
   }
-}
+);
 
 /**
  * GET /api/pick/sessions
  * List active sessions (admin only)
  */
-export async function GET() {
-  const denied = await denyUnlessAdmin();
-  if (denied) return denied;
+export const GET = apiRoute(
+  "Failed to list sessions",
+  async () => {
+    const denied = await denyUnlessAdmin();
+    if (denied) return denied;
 
-  try {
     const sessions = await prisma.pickSession.findMany({
       where: { status: "active" },
       include: {
@@ -141,11 +159,5 @@ export async function GET() {
     });
 
     return NextResponse.json({ sessions });
-  } catch (error) {
-    console.error("Error listing sessions:", error);
-    return NextResponse.json(
-      { error: "Failed to list sessions" },
-      { status: 500 }
-    );
   }
-}
+);

@@ -6,6 +6,8 @@ import type { Prisma } from "@prisma/client";
 import { denyUnlessUser } from "@/lib/api-auth";
 import { getCurrentUser } from "@/lib/auth";
 import { getVisibility } from "@/lib/visibility";
+import { apiRoute, check, isText, readJson } from "@/lib/api-route";
+import { isBggId } from "@/lib/game-id";
 
 export async function GET(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams;
@@ -127,12 +129,13 @@ export async function GET(request: NextRequest) {
  * Body: { gameId, name, yearPublished?, isExpansion? }
  * Returns: { game, wasCreated, queuedForScraping }
  */
-export async function POST(request: NextRequest) {
-  try {
+export const POST = apiRoute(
+  "Failed to create game",
+  async (request: NextRequest) => {
     const denied = await denyUnlessUser();
     if (denied) return denied;
 
-    const body = await request.json();
+    const body = await readJson(request);
     const { gameId, name, yearPublished, isExpansion } = body;
 
     // Validation
@@ -150,24 +153,35 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    check(isText(gameId, 64), "gameId must be a string");
+    check(isText(name, 300), "name must be at most 300 characters");
+    check(yearPublished == null || Number.isInteger(yearPublished), "Invalid yearPublished");
+    check(isExpansion === undefined || typeof isExpansion === "boolean", "Invalid isExpansion");
+
     // Check if game already exists
     let game = await prisma.game.findUnique({ where: { id: gameId } });
     let wasCreated = false;
 
     if (!game) {
+      check(isBggId(gameId), "gameId must be a BoardGameGeek id (digits only)");
+
       // Create the game
       game = await prisma.game.create({
         data: {
           id: gameId,
           name,
-          yearPublished: yearPublished ?? null,
-          isExpansion: isExpansion ?? false,
+          yearPublished: (yearPublished as number) ?? null,
+          isExpansion: (isExpansion as boolean) ?? false,
         },
       });
       wasCreated = true;
 
-      // Queue for background scraping
-      enqueueScrape(gameId, name);
+      // Queue for background scraping; the game is added either way
+      try {
+        await enqueueScrape(gameId, name);
+      } catch (error) {
+        console.error(`Failed to queue game ${gameId} for scraping:`, error);
+      }
     }
 
     return NextResponse.json({
@@ -182,11 +196,5 @@ export async function POST(request: NextRequest) {
       wasCreated,
       queuedForScraping: wasCreated,
     });
-  } catch (error) {
-    console.error("Failed to create game:", error);
-    return NextResponse.json(
-      { error: "Failed to create game" },
-      { status: 500 }
-    );
   }
-}
+);

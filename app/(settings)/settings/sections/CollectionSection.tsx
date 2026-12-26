@@ -330,6 +330,7 @@ export function CollectionSection() {
               <Label htmlFor="bgg-username">Username</Label>
               <Input
                 id="bgg-username"
+                maxLength={100}
                 type="text"
                 value={usernameInput}
                 onChange={(e) => setUsernameInput(e.target.value)}

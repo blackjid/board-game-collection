@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { denyUnlessAdmin } from "@/lib/api-auth";
+import { apiRoute, intParam, isText, readJson } from "@/lib/api-route";
 
 interface SessionWithDetails {
   id: string;
@@ -25,16 +26,17 @@ interface SessionWithDetails {
  * GET /api/pick/sessions/admin
  * List all pick sessions (admin only)
  */
-export async function GET(request: NextRequest) {
-  const denied = await denyUnlessAdmin();
-  if (denied) return denied;
+export const GET = apiRoute(
+  "Failed to list sessions",
+  async (request: NextRequest) => {
+    const denied = await denyUnlessAdmin();
+    if (denied) return denied;
 
-  try {
     const searchParams = request.nextUrl.searchParams;
     const type = searchParams.get("type"); // "solo" | "collaborative" | null (all)
     const status = searchParams.get("status"); // "active" | "completed" | "cancelled" | null (all)
-    const limit = parseInt(searchParams.get("limit") || "50", 10);
-    const offset = parseInt(searchParams.get("offset") || "0", 10);
+    const limit = intParam(searchParams, "limit", { min: 1, max: 200, fallback: 50 });
+    const offset = intParam(searchParams, "offset", { max: 1_000_000, fallback: 0 });
 
     // Build where clause
     const where: Record<string, unknown> = {};
@@ -113,28 +115,23 @@ export async function GET(request: NextRequest) {
         hasMore: offset + sessions.length < totalCount,
       },
     });
-  } catch (error) {
-    console.error("Error listing sessions:", error);
-    return NextResponse.json(
-      { error: "Failed to list sessions" },
-      { status: 500 }
-    );
   }
-}
+);
 
 /**
  * DELETE /api/pick/sessions/admin
  * Delete one or more sessions (admin only)
  */
-export async function DELETE(request: NextRequest) {
-  const denied = await denyUnlessAdmin();
-  if (denied) return denied;
+export const DELETE = apiRoute(
+  "Failed to delete sessions",
+  async (request: NextRequest) => {
+    const denied = await denyUnlessAdmin();
+    if (denied) return denied;
 
-  try {
-    const body = await request.json();
-    const { sessionIds } = body as { sessionIds: string[] };
+    const { sessionIds } = await readJson<{ sessionIds: string[] }>(request);
 
-    if (!sessionIds || !Array.isArray(sessionIds) || sessionIds.length === 0) {
+    if (!sessionIds || !Array.isArray(sessionIds) || sessionIds.length === 0 ||
+      sessionIds.length > 1000 || !sessionIds.every((id) => isText(id, 64))) {
       return NextResponse.json(
         { error: "Missing or invalid sessionIds array" },
         { status: 400 }
@@ -150,11 +147,5 @@ export async function DELETE(request: NextRequest) {
       success: true,
       deletedCount: result.count,
     });
-  } catch (error) {
-    console.error("Error deleting sessions:", error);
-    return NextResponse.json(
-      { error: "Failed to delete sessions" },
-      { status: 500 }
-    );
   }
-}
+);

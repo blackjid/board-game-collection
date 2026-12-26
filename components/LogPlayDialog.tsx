@@ -325,6 +325,7 @@ export function LogPlayDialog({
             <Label htmlFor="notes">Notes (optional)</Label>
             <Input
               id="notes"
+              maxLength={5000}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Great game! Close finish..."

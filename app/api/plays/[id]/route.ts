@@ -3,6 +3,8 @@ import { requireAuth } from "@/lib/auth";
 import { denyUnlessUser } from "@/lib/api-auth";
 import { getGamePlayById, updateGamePlay, deleteGamePlay } from "@/lib/plays";
 import type { UpdateGamePlayInput } from "@/types/play";
+import { errorResponse, readJson } from "@/lib/api-route";
+import { checkPlayInput } from "@/lib/play-input";
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -52,7 +54,8 @@ export async function PATCH(
   try {
     const user = await requireAuth();
     const { id } = await params;
-    const body: UpdateGamePlayInput = await request.json();
+    const body = await readJson<UpdateGamePlayInput>(request);
+    checkPlayInput(body as unknown as Record<string, unknown>);
 
     // Validate players if provided
     if (body.players) {
@@ -88,16 +91,7 @@ export async function PATCH(
 
     return NextResponse.json({ play });
   } catch (error) {
-    console.error("Error updating play:", error);
-
     if (error instanceof Error) {
-      if (error.message === "Unauthorized") {
-        return NextResponse.json(
-          { error: "Unauthorized" },
-          { status: 401 }
-        );
-      }
-
       if (error.message === "Invalid date") {
         return NextResponse.json(
           { error: "Invalid date" },
@@ -120,10 +114,7 @@ export async function PATCH(
       }
     }
 
-    return NextResponse.json(
-      { error: "Failed to update play" },
-      { status: 500 }
-    );
+    return errorResponse(error, "Failed to update play");
   }
 }
 
@@ -145,16 +136,7 @@ export async function DELETE(
 
     return NextResponse.json({ success: true });
   } catch (error) {
-    console.error("Error deleting play:", error);
-
     if (error instanceof Error) {
-      if (error.message === "Unauthorized") {
-        return NextResponse.json(
-          { error: "Unauthorized" },
-          { status: 401 }
-        );
-      }
-
       if (error.message === "Play not found") {
         return NextResponse.json(
           { error: "Play not found" },
@@ -170,9 +152,6 @@ export async function DELETE(
       }
     }
 
-    return NextResponse.json(
-      { error: "Failed to delete play" },
-      { status: 500 }
-    );
+    return errorResponse(error, "Failed to delete play");
   }
 }

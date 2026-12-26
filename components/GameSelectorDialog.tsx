@@ -451,6 +451,7 @@ export function GameSelectorDialog({
               <Input
                 placeholder="Search BoardGameGeek..."
                 value={bggQuery}
+                maxLength={100}
                 onChange={(e) => setBggQuery(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && handleBggSearch()}
               />
