@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, createContext, useContext, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
-import { Settings, RefreshCw, Users, Gamepad2, Info, UsersRound, MapPin } from "lucide-react";
+import { Settings, RefreshCw, Users, Gamepad2, Info, UsersRound, MapPin, Database } from "lucide-react";
 
 import { SiteHeader } from "@/components/SiteHeader";
 import { GeneralSection } from "./sections/GeneralSection";
@@ -12,6 +12,7 @@ import { UsersSection } from "./sections/UsersSection";
 import { PlayersSection } from "./sections/PlayersSection";
 import { LocationsSection } from "./sections/LocationsSection";
 import { AboutSection } from "./sections/AboutSection";
+import { DataSection } from "./sections/DataSection";
 import { ErrorNote } from "@/components/ErrorNote";
 import { apiFetch } from "@/lib/api-client";
 
@@ -51,6 +52,7 @@ const SECTIONS = [
   { id: "users", label: "Users", Icon: Users },
   { id: "players", label: "Players", Icon: UsersRound },
   { id: "locations", label: "Locations", Icon: MapPin },
+  { id: "data", label: "Data", Icon: Database },
   { id: "about", label: "About", Icon: Info },
 ] as const;
 
@@ -63,6 +65,7 @@ const SECTION_COMPONENTS: Record<SectionId, React.ComponentType> = {
   users: UsersSection,
   players: PlayersSection,
   locations: LocationsSection,
+  data: DataSection,
   about: AboutSection,
 };
 

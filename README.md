@@ -99,12 +99,35 @@ This will:
 ### Health Checks
 
 - `GET /api/health`: the process is up (liveness).
-- `GET /api/ready`: the database answers (readiness).
+- `GET /api/ready`: the database answers and can be written (readiness).
 
 A database lock can stall the server for up to 5 seconds, so give probes
 `timeoutSeconds: 10` and `failureThreshold: 3` or more. On shutdown the server
 stops accepting connections at once. Behind a load balancer, add a short
 `preStop` sleep (about 5 seconds) so traffic moves away first.
+
+### Exports and Manual Backups
+
+Signed-in users can export plays and the collection as CSV or JSON from the
+Plays page (admins also from Settings → Data). The collection export includes
+previously owned games, acquisition dates and collection notes. CSV uses `;` and
+decimal commas when the browser's locale writes decimals with a comma.
+
+Admins can also download the whole database in Settings → Data. Keep that file
+private: it holds password hashes, email addresses, share links, saved locations
+and notes. Login sessions are removed from it.
+
+To restore it, stop the app, then as root in the data directory:
+
+```bash
+mv games.db games.db.old                  # keep it until the restore works
+cp board-games-backup-<date>.db games.db
+chown --reference=games.db.old games.db   # the app must be able to write it
+rm -f games.db-wal games.db-shm games.db-journal
+```
+
+Start the same app version or a newer one. A file the app cannot write (for
+example one left owned by root) stops logins; `/api/ready` then fails.
 
 ### Backups Before Migrations
 

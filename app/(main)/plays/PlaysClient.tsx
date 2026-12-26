@@ -21,9 +21,18 @@ import {
   Dice6,
   Package,
   RotateCcw,
+  Download,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { downloadFile, exportUrl } from "@/lib/download";
 import { SiteHeader } from "@/components/SiteHeader";
 import { EditPlayDialog } from "@/components/EditPlayDialog";
 import { LogPlayDialog } from "@/components/LogPlayDialog";
@@ -280,16 +289,41 @@ export function PlaysClient({ plays: initialPlays, games, previousGames, current
     router.refresh();
   };
 
+  const download = (name: "plays" | "collection", format: "csv" | "json") =>
+    downloadFile(exportUrl(name, format)).catch((error) => toastError(error, "Export failed"));
+
   // Header actions
   const headerActions = (
-    <Button
-      onClick={() => setShowGameSelector(true)}
-      className="gap-2"
-      size="sm"
-    >
-      <Plus className="size-4" />
-      <span className="sr-only sm:not-sr-only">Log Play</span>
-    </Button>
+    <>
+      {/* The collection too: members cannot open Settings */}
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="outline" size="sm" className="gap-2">
+            <Download className="size-4" />
+            <span className="sr-only sm:not-sr-only">Export</span>
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          {total > 0 && (
+            <>
+              <DropdownMenuItem onClick={() => download("plays", "csv")}>Plays as CSV</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => download("plays", "json")}>Plays as JSON</DropdownMenuItem>
+              <DropdownMenuSeparator />
+            </>
+          )}
+          <DropdownMenuItem onClick={() => download("collection", "csv")}>Collection as CSV</DropdownMenuItem>
+          <DropdownMenuItem onClick={() => download("collection", "json")}>Collection as JSON</DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <Button
+        onClick={() => setShowGameSelector(true)}
+        className="gap-2"
+        size="sm"
+      >
+        <Plus className="size-4" />
+        <span className="sr-only sm:not-sr-only">Log Play</span>
+      </Button>
+    </>
   );
 
   return (

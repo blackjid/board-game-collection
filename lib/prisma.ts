@@ -1,19 +1,6 @@
 import { PrismaClient } from "@prisma/client";
 import { SafePrismaLibSql } from "./libsql-adapter";
-import path from "path";
-
-// Get database URL from environment variables
-// Priority: DATABASE_URL > DATA_PATH/games.db > local prisma/dev.db
-const getDatabaseUrl = () => {
-  if (process.env.DATABASE_URL) {
-    return process.env.DATABASE_URL;
-  }
-  if (process.env.DATA_PATH) {
-    return `file:${process.env.DATA_PATH}/games.db`;
-  }
-  // Default for local development - use absolute path based on cwd
-  return `file:${path.resolve(process.cwd(), "prisma", "dev.db")}`;
-};
+import { getDatabaseUrl } from "./database-url";
 
 // How long a query waits for another connection's lock (a backup, a CLI) before
 // failing with SQLITE_BUSY. libSQL is synchronous: the process stalls meanwhile.
