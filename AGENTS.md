@@ -947,43 +947,28 @@ import { GameThumbnail, GameThumbnailIcons } from "@/components/GameThumbnail";
 
 ### Server Setup (server.ts)
 
-Socket.IO runs on the same port as Next.js via custom server:
+Socket.IO runs on the same port as Next.js via custom server, at `/api/socketio`.
+On shutdown call `io.close()` first (it also closes the HTTP server), then
+`closeIdleConnections()`; closing HTTP first hangs on open sockets.
 
-```tsx
-const io = new Server(httpServer, {
-  path: "/api/socketio",
-  cors: { origin: dev ? ["http://localhost:3000"] : [] },
-});
-```
+### Pick sessions
 
-### Event Types (lib/socket-events.ts)
-
-Shared TypeScript interfaces for client/server events:
-
-```tsx
-export interface ClientToServerEvents {
-  "join-session": (data: { sessionCode: string; playerId: string }) => void;
-  "player-progress": (data: { sessionCode: string; progress: number }) => void;
-}
-
-export interface ServerToClientEvents {
-  "session-update": (data: SessionInfo) => void;
-  "player-joined": (data: PlayerInfo) => void;
-}
-```
-
-### Client Usage (lib/socket-client.ts)
-
-```tsx
-import { io, Socket } from "socket.io-client";
-
-const socket: Socket<ServerToClientEvents, ClientToServerEvents> = io({
-  path: "/api/socketio",
-});
-
-socket.emit("join-session", { sessionCode, playerId });
-socket.on("session-update", (data) => { ... });
-```
+- **The socket only subscribes.** Every state change is a REST call
+  (`/api/pick/sessions/[code]/*`) handled by one transaction in
+  `lib/pick-sessions.ts`, followed by `broadcastSession()`. Never trust or relay a
+  client payload.
+- **Events** (`lib/socket-events.ts`): `join-session` from the client;
+  `session-update` (full public snapshot) and `error` from the server.
+- **Identity**: a random per-player secret in the httpOnly `pick_<CODE>` cookie,
+  only its SHA-256 stored (`PickSessionPlayer.secretHash`). `playerId` is public:
+  it selects a secret, never proves identity. Never return `secretHash`.
+- **UI phase** is derived from server state (`status`, `startedAt`, player
+  `status`, voted games); refetch on every socket `connect`.
+- A disconnected host's role passes to the longest-joined connected player after
+  `PICK_HOST_GRACE_MS` (default 60s). Socket handlers live in `lib/pick-socket.ts`.
+- Session creation keeps only game ids the caller can see (`getVisibility`);
+  list pickers must send their `shareToken`.
+- `server.ts` imports `./lib/load-env` first so `.env*` applies to Prisma.
 
 ---
 

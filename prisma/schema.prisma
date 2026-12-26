@@ -149,6 +149,7 @@ model PickSession {
   winnerGameId     String?  // The final picked game (quick access, avoids parsing JSON)
 
   createdAt     DateTime @default(now())
+  startedAt     DateTime?  // null = still in the lobby
   completedAt   DateTime?
 
   players       PickSessionPlayer[]
@@ -167,7 +168,8 @@ model PickSessionPlayer {
   name        String
   isHost      Boolean  @default(false)
   status      String   @default("picking")  // picking, done
-  progress    Int      @default(0)  // current card index
+  progress    Int      @default(0)  // number of games voted
+  secretHash  String?  // SHA-256 of the player's secret (see lib/pick-sessions.ts)
   joinedAt    DateTime @default(now())
 
   session     PickSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)

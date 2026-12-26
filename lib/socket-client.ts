@@ -25,7 +25,6 @@ export function connectSocket(): Socket<ServerToClientEvents, ClientToServerEven
 }
 
 export function disconnectSocket(): void {
-  if (socket?.connected) {
-    socket.disconnect();
-  }
+  // Also cancels a connection attempt or pending reconnect
+  socket?.disconnect();
 }

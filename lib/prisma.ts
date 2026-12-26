@@ -31,6 +31,8 @@ export const prisma =
     log: process.env.NODE_ENV === "development" ? ["query"] : [],
   });
 
-if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = prisma;
+// Always shared: server.ts and the Next.js route bundles run in one process, and
+// one client serialises transactions against SQLite.
+globalForPrisma.prisma = prisma;
 
 export default prisma;

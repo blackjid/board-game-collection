@@ -60,7 +60,7 @@ RUN --mount=type=cache,target=/app/.next/cache \
 # Compile custom server using esbuild (much faster than tsc)
 # esbuild is already available via Next.js dependencies
 RUN npx esbuild server.ts --bundle --platform=node --target=node22 --outfile=dist/server.js \
-    --external:next --external:socket.io --external:@prisma/client --external:prisma
+    --external:next --external:socket.io --external:@prisma/client --external:@prisma/adapter-libsql --external:prisma
 
 # Prune dev dependencies to get production-only node_modules
 # This eliminates the need for a separate prod-deps stage

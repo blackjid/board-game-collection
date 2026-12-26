@@ -25,6 +25,7 @@ interface PlayerInfo {
 interface SessionResultsProps {
   sessionCode: string;
   players: PlayerInfo[];
+  voterCount: number;
   unanimousMatches: GameResult[];
   rankedResults: GameResult[];
   onClose: () => void;
@@ -70,7 +71,7 @@ const Icons = {
 
 function GameResultCard({ game, rank, totalPlayers }: { game: GameResult; rank?: number; totalPlayers: number }) {
   const positiveVotes = game.likes + game.picks;
-  const votePercentage = Math.round((positiveVotes / totalPlayers) * 100);
+  const votePercentage = totalPlayers ? Math.round((positiveVotes / totalPlayers) * 100) : 0;
 
   return (
     <div className={`flex items-center gap-4 p-4 rounded-xl transition-all ${
@@ -134,6 +135,7 @@ function GameResultCard({ game, rank, totalPlayers }: { game: GameResult; rank?:
 export default function SessionResults({
   sessionCode,
   players,
+  voterCount,
   unanimousMatches,
   rankedResults,
   onClose,
@@ -219,7 +221,7 @@ export default function SessionResults({
                   <GameResultCard
                     key={game.id}
                     game={game}
-                    totalPlayers={players.length}
+                    totalPlayers={voterCount}
                   />
                 ))}
               </div>
@@ -237,7 +239,7 @@ export default function SessionResults({
                     key={game.id}
                     game={game}
                     rank={hasUnanimous ? index + 1 : index + 2}
-                    totalPlayers={players.length}
+                    totalPlayers={voterCount}
                   />
                 ))}
               </div>

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
-import { requireAdmin } from "@/lib/auth";
+import { denyUnlessAdmin } from "@/lib/api-auth";
 
 interface SessionWithDetails {
   id: string;
@@ -26,9 +26,10 @@ interface SessionWithDetails {
  * List all pick sessions (admin only)
  */
 export async function GET(request: NextRequest) {
-  try {
-    await requireAdmin();
+  const denied = await denyUnlessAdmin();
+  if (denied) return denied;
 
+  try {
     const searchParams = request.nextUrl.searchParams;
     const type = searchParams.get("type"); // "solo" | "collaborative" | null (all)
     const status = searchParams.get("status"); // "active" | "completed" | "cancelled" | null (all)
@@ -113,12 +114,6 @@ export async function GET(request: NextRequest) {
       },
     });
   } catch (error) {
-    if (error instanceof Error && error.message === "Unauthorized") {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-    if (error instanceof Error && error.message === "Forbidden") {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-    }
     console.error("Error listing sessions:", error);
     return NextResponse.json(
       { error: "Failed to list sessions" },
@@ -132,9 +127,10 @@ export async function GET(request: NextRequest) {
  * Delete one or more sessions (admin only)
  */
 export async function DELETE(request: NextRequest) {
-  try {
-    await requireAdmin();
+  const denied = await denyUnlessAdmin();
+  if (denied) return denied;
 
+  try {
     const body = await request.json();
     const { sessionIds } = body as { sessionIds: string[] };
 
@@ -155,12 +151,6 @@ export async function DELETE(request: NextRequest) {
       deletedCount: result.count,
     });
   } catch (error) {
-    if (error instanceof Error && error.message === "Unauthorized") {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-    if (error instanceof Error && error.message === "Forbidden") {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-    }
     console.error("Error deleting sessions:", error);
     return NextResponse.json(
       { error: "Failed to delete sessions" },

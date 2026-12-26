@@ -69,6 +69,7 @@ import * as play from "./plays/[id]/route";
 import * as users from "./auth/users/route";
 import * as user from "./auth/users/[id]/route";
 import * as sessionsAdmin from "./pick/sessions/admin/route";
+import * as sessions from "./pick/sessions/route";
 import * as bggSearch from "./bgg/search/route";
 
 type Handler = (request: NextRequest, context: never) => Promise<Response>;
@@ -106,6 +107,7 @@ const adminOnly: Entry[] = [
   ["auth/users/[id]", "DELETE", user],
   ["pick/sessions/admin", "GET", sessionsAdmin],
   ["pick/sessions/admin", "DELETE", sessionsAdmin],
+  ["pick/sessions", "GET", sessions],
 ];
 
 const loggedIn: Entry[] = [
@@ -136,7 +138,6 @@ const publicHandlers = [
   "games/[id] GET", // filtered
   "lists/[slug]/pick GET", // filtered
   "pick GET", // filtered
-  "pick/sessions GET",
   "pick/sessions/[code] GET",
   "pick/sessions/[code]/results GET",
   "auth/login POST",
@@ -146,6 +147,7 @@ const publicHandlers = [
   "pick/sessions/[code]/complete POST",
   "pick/sessions/[code]/end POST",
   "pick/sessions/[code]/join POST",
+  "pick/sessions/[code]/start POST",
   "pick/sessions/[code]/vote POST",
 ];
 

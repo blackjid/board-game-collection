@@ -685,6 +685,7 @@ export default function ListPickerPage({ params }: PageProps) {
           type: "solo",
           filters: sessionFilters,
           gameIds: allGameIds,
+          shareToken: token ?? undefined,
           winnerGameId: winnerGame.id,
           collectionId,
         }),
@@ -692,7 +693,7 @@ export default function ListPickerPage({ params }: PageProps) {
     } catch (error) {
       console.error("Failed to persist solo session:", error);
     }
-  }, [collectionId]);
+  }, [token, collectionId]);
 
   const setExpansions = async (include: boolean) => {
     const newFilters = { ...filters, includeExpansions: include };
@@ -711,6 +712,7 @@ export default function ListPickerPage({ params }: PageProps) {
             type: "collaborative",
             filters: newFilters,
             gameIds: filteredGameIds,
+            shareToken: token ?? undefined,
             collectionId,
           }),
         });

@@ -51,6 +51,15 @@ interface ResultsData {
 
 type SessionPhase = "loading" | "lobby" | "picking" | "waiting" | "results";
 
+// Which player this tab is (public id; the secret is an httpOnly cookie)
+function storedPlayerId(code: string): string | undefined {
+  try {
+    return JSON.parse(sessionStorage.getItem(`player_${code}`) ?? "null")?.playerId;
+  } catch {
+    return undefined;
+  }
+}
+
 // ============================================================================
 // SVG ICONS
 // ============================================================================
@@ -263,8 +272,8 @@ function GameCardDisplay({ game, swipeIndicators }: GameCardDisplayProps) {
 
 interface SwipeCardProps {
   game: GameData;
-  onSwipeLeft: () => void;
-  onSwipeRight: () => void;
+  onSwipeLeft: () => Promise<void>;
+  onSwipeRight: () => Promise<void>;
   isTop: boolean;
 }
 
@@ -288,19 +297,19 @@ function SwipeCard({ game, onSwipeLeft, onSwipeRight, isTop }: SwipeCardProps) {
     });
   }, [isDragging, startPos]);
 
-  const handleEnd = useCallback(() => {
+  const handleEnd = useCallback(async () => {
     if (!isDragging) return;
     setIsDragging(false);
 
     const threshold = 100;
 
     if (position.x > threshold) {
-      onSwipeRight();
+      await onSwipeRight();
     } else if (position.x < -threshold) {
-      onSwipeLeft();
-    } else {
-      setPosition({ x: 0, y: 0 });
+      await onSwipeLeft();
     }
+    // A successful vote unmounts this card; otherwise it snaps back
+    setPosition({ x: 0, y: 0 });
   }, [isDragging, position, onSwipeLeft, onSwipeRight]);
 
   const handleMouseDown = (e: React.MouseEvent) => handleStart(e.clientX, e.clientY);
@@ -387,204 +396,170 @@ export default function SessionPage({ params }: { params: Promise<PageParams> })
   const { code } = use(params);
   const router = useRouter();
 
-  const [phase, setPhase] = useState<SessionPhase>("loading");
+  // Everything is derived from server state, so a refresh, a late join and a
+  // reconnect all land in the right place
   const [sessionInfo, setSessionInfo] = useState<SessionInfo | null>(null);
   const [games, setGames] = useState<GameData[]>([]);
-  const [players, setPlayers] = useState<PlayerInfo[]>([]);
-  const [results, setResults] = useState<ResultsData | null>(null);
-
+  const [results, setResults] = useState<
+    (ResultsData & { players: PlayerInfo[]; session: { totalVoters: number } }) | null
+  >(null);
   const [playerId, setPlayerId] = useState<string>("");
-  const [isHost, setIsHost] = useState(false);
-
-  const [currentIndex, setCurrentIndex] = useState(0);
+  const [votedIds, setVotedIds] = useState<Set<string>>(new Set());
+  const [error, setError] = useState("");
   const [showQR, setShowQR] = useState(false);
 
-  const socketRef = useRef<ReturnType<typeof getSocket> | null>(null);
+  const updateCount = useRef(0);
+  const voting = useRef(false);
 
-  // Load session data and player info
-  useEffect(() => {
-    const loadSession = async () => {
-      // Check for player info in session storage
-      const storedPlayer = sessionStorage.getItem(`player_${code}`);
-      if (!storedPlayer) {
-        // Redirect to join page if not in session
+  const applySession = useCallback((next: SessionInfo) => {
+    updateCount.current++;
+    setSessionInfo((prev) => (prev?.status === "completed" ? prev : next));
+  }, []);
+
+  const load = useCallback(async () => {
+    const seenUpdates = updateCount.current;
+    try {
+      const hint = storedPlayerId(code);
+      const response = await fetch(
+        `/api/pick/sessions/${code}${hint ? `?playerId=${encodeURIComponent(hint)}` : ""}`
+      );
+      if (response.status === 404) {
+        router.push("/pick");
+        return;
+      }
+      if (!response.ok) throw new Error();
+      const data = await response.json();
+
+      if (!data.me && data.session.status === "active") {
         router.push(`/pick/join?code=${code}`);
         return;
       }
-
-      const playerData = JSON.parse(storedPlayer);
-      setPlayerId(playerData.playerId);
-      setIsHost(playerData.isHost);
-
-      // Fetch session data
-      try {
-        const response = await fetch(`/api/pick/sessions/${code}`);
-        if (!response.ok) {
-          router.push("/pick");
-          return;
-        }
-
-        const data = await response.json();
-
-        if (data.session.status === "completed") {
-          // Load results
-          const resultsResponse = await fetch(`/api/pick/sessions/${code}/results`);
-          if (resultsResponse.ok) {
-            const resultsData = await resultsResponse.json();
-            setResults({
-              unanimousMatches: resultsData.unanimousMatches,
-              rankedResults: resultsData.rankedResults,
-            });
-            setPlayers(resultsData.players);
-          }
-          setPhase("results");
-          return;
-        }
-
-        setSessionInfo({
+      if (data.me) {
+        setPlayerId(data.me.playerId);
+        // Votes are never removed, so merging is safe against stale responses
+        setVotedIds((prev) => new Set([...prev, ...data.me.votedGameIds]));
+      }
+      setGames(data.games);
+      // A socket update that arrived meanwhile is newer than this response
+      if (seenUpdates === updateCount.current) {
+        applySession({
           code: data.session.code,
           hostName: data.session.hostName,
           status: data.session.status,
+          startedAt: data.session.startedAt,
           totalGames: data.games.length,
           players: data.players,
         });
-        setGames(data.games);
-        setPlayers(data.players);
-
-        // Find current player's progress
-        const currentPlayer = data.players.find((p: PlayerInfo) => p.id === playerData.playerId);
-        if (currentPlayer) {
-          setCurrentIndex(currentPlayer.progress);
-        }
-
-        setPhase("lobby");
-      } catch (error) {
-        console.error("Failed to load session:", error);
-        router.push("/pick");
       }
+    } catch (err) {
+      console.error("Failed to load session:", err);
+      setError("Failed to load the session. Check your connection and try again.");
+    }
+  }, [code, router, applySession]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  // Join the session's room on every (re)connect and catch up on missed updates
+  useEffect(() => {
+    if (!playerId) return;
+    const socket = getSocket();
+
+    let retry: ReturnType<typeof setTimeout> | undefined;
+
+    const join = () => socket.emit("join-session", { sessionCode: code, playerId });
+    const handleConnect = () => {
+      join();
+      load();
+    };
+    const handleError = ({ message, retry: transient }: { message: string; retry?: boolean }) => {
+      if (!transient) return setError(message);
+      clearTimeout(retry);
+      retry = setTimeout(join, 2000);
     };
 
-    loadSession();
-  }, [code, router]);
-
-  // Setup WebSocket connection
-  useEffect(() => {
-    if (!playerId || phase === "loading") return;
-
-    const socket = connectSocket();
-    socketRef.current = socket;
-
-    socket.emit("join-session", { sessionCode: code, playerId });
-
-    socket.on("session-update", (data) => {
-      setSessionInfo(data);
-      setPlayers(data.players);
-    });
-
-    socket.on("player-joined", (player) => {
-      setPlayers((prev) => {
-        if (prev.find((p) => p.id === player.id)) return prev;
-        return [...prev, player];
-      });
-    });
-
-    socket.on("player-progress-update", ({ playerId: pid, progress }) => {
-      setPlayers((prev) =>
-        prev.map((p) => (p.id === pid ? { ...p, progress } : p))
-      );
-    });
-
-    socket.on("player-completed", ({ playerId: pid }) => {
-      setPlayers((prev) =>
-        prev.map((p) => (p.id === pid ? { ...p, status: "done" } : p))
-      );
-    });
-
-    socket.on("picking-started", () => {
-      // Host has started the picking phase - all players should start
-      setPhase("picking");
-    });
-
-    socket.on("session-ended", async () => {
-      // Load results
-      try {
-        const resultsResponse = await fetch(`/api/pick/sessions/${code}/results`);
-        if (resultsResponse.ok) {
-          const resultsData = await resultsResponse.json();
-          setResults({
-            unanimousMatches: resultsData.unanimousMatches,
-            rankedResults: resultsData.rankedResults,
-          });
-          setPlayers(resultsData.players);
-        }
-      } catch (error) {
-        console.error("Failed to load results:", error);
-      }
-      setPhase("results");
-    });
+    socket.on("connect", handleConnect);
+    socket.on("session-update", applySession);
+    socket.on("error", handleError);
+    if (socket.connected) handleConnect();
+    else connectSocket();
 
     return () => {
+      clearTimeout(retry);
+      socket.off("connect", handleConnect);
+      socket.off("session-update", applySession);
+      socket.off("error", handleError);
       disconnectSocket();
     };
-  }, [code, playerId, phase]);
+  }, [code, playerId, load, applySession]);
 
-  // Mark player as done (can be called when finishing all games or clicking "Done" early)
-  const markPlayerDone = useCallback(async () => {
+  const loadResults = useCallback(async () => {
     try {
-      await fetch(`/api/pick/sessions/${code}/complete`, {
+      const response = await fetch(`/api/pick/sessions/${code}/results`);
+      if (!response.ok) throw new Error();
+      setResults(await response.json());
+    } catch (err) {
+      console.error("Failed to load results:", err);
+      setError("Failed to load the results. Check your connection and try again.");
+    }
+  }, [code]);
+
+  const completed = sessionInfo?.status === "completed";
+  useEffect(() => {
+    if (completed) loadResults();
+  }, [completed, loadResults]);
+
+  const players = (completed ? results?.players : sessionInfo?.players) ?? [];
+  const me = sessionInfo?.players.find((p) => p.id === playerId);
+  const isHost = me?.isHost ?? false;
+
+  // Resume at the first game without a vote
+  const nextIndex = games.findIndex((g) => !votedIds.has(g.id));
+  const currentIndex = nextIndex === -1 ? games.length : nextIndex;
+
+  const phase: SessionPhase = completed
+    ? results ? "results" : "loading"
+    : !sessionInfo || !me ? "loading"
+    : !sessionInfo.startedAt ? "lobby"
+    : me.status === "done" ? "waiting"
+    : "picking";
+
+  // POST a session action; shows the server's error and resyncs if it fails
+  const post = useCallback(async (action: string, body: object = {}) => {
+    setError("");
+    try {
+      const response = await fetch(`/api/pick/sessions/${code}/${action}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ playerId }),
+        body: JSON.stringify({ playerId, ...body }),
       });
-
-      socketRef.current?.emit("player-done", {
-        sessionCode: code,
-        playerId,
-      });
-
-      setPhase("waiting");
-    } catch (error) {
-      console.error("Failed to mark player as done:", error);
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setError(data.error || "Something went wrong. Please try again.");
+        load();
+        return false;
+      }
+      if (data.session) applySession(data.session);
+      return true;
+    } catch (err) {
+      console.error(`Failed to ${action}:`, err);
+      setError("Could not reach the server. Please try again.");
+      return false;
     }
-  }, [code, playerId]);
+  }, [code, playerId, load, applySession]);
 
   // Handle swipe actions (collaborative mode only uses like/skip)
   const handleSwipe = useCallback(async (decision: "like" | "skip") => {
-    if (currentIndex >= games.length) return;
-
     const game = games[currentIndex];
-    const newProgress = currentIndex + 1;
+    if (!game || voting.current) return;
 
-    // Submit vote
-    try {
-      await fetch(`/api/pick/sessions/${code}/vote`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          playerId,
-          gameId: game.id,
-          decision,
-          progress: newProgress,
-        }),
-      });
-
-      // Emit progress update
-      socketRef.current?.emit("player-progress", {
-        sessionCode: code,
-        playerId,
-        progress: newProgress,
-      });
-
-      setCurrentIndex(newProgress);
-
-      // Check if done
-      if (newProgress >= games.length) {
-        await markPlayerDone();
-      }
-    } catch (error) {
-      console.error("Failed to submit vote:", error);
+    voting.current = true;
+    if (await post("vote", { gameId: game.id, decision })) {
+      setVotedIds((prev) => new Set(prev).add(game.id));
     }
-  }, [code, currentIndex, games, playerId, markPlayerDone]);
+    voting.current = false;
+  }, [currentIndex, games, post]);
 
   const handleSwipeLeft = useCallback(() => handleSwipe("skip"), [handleSwipe]);
   const handleSwipeRight = useCallback(() => handleSwipe("like"), [handleSwipe]);
@@ -602,26 +577,9 @@ export default function SessionPage({ params }: { params: Promise<PageParams> })
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [phase, handleSwipeLeft, handleSwipeRight]);
 
-  // Handle host actions
-  const handleStartPicking = () => {
-    // Emit event to notify all players that picking has started
-    socketRef.current?.emit("start-picking", { sessionCode: code });
-    setPhase("picking");
-  };
-
-  const handleEndSession = async () => {
-    try {
-      await fetch(`/api/pick/sessions/${code}/end`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ playerId }),
-      });
-
-      socketRef.current?.emit("end-session", { sessionCode: code, playerId });
-    } catch (error) {
-      console.error("Failed to end session:", error);
-    }
-  };
+  const markPlayerDone = () => post("complete");
+  const handleStartPicking = () => post("start");
+  const handleEndSession = () => post("end");
 
   const handleClose = () => {
     router.push("/");
@@ -647,6 +605,21 @@ export default function SessionPage({ params }: { params: Promise<PageParams> })
         <div className="text-center">
           <div className="w-16 h-16 border-4 border-amber-500 border-t-transparent rounded-full animate-spin mx-auto mb-6" />
           <p className="text-stone-400 text-lg">Loading session...</p>
+          {error && (
+            <div role="alert" className="mt-4 px-6">
+              <p className="text-red-400 mb-3">{error}</p>
+              <button
+                onClick={() => {
+                  setError("");
+                  load();
+                  if (completed) loadResults();
+                }}
+                className="bg-stone-800 hover:bg-stone-700 text-stone-300 px-6 py-2 rounded-full"
+              >
+                Retry
+              </button>
+            </div>
+          )}
         </div>
       </div>
     );
@@ -666,6 +639,18 @@ export default function SessionPage({ params }: { params: Promise<PageParams> })
       >
         <span className="w-5 h-5 text-stone-400 hover:text-white">{Icons.x}</span>
       </Link>
+
+      {/* Action errors */}
+      {error && (
+        <button
+          role="alert"
+          onClick={() => setError("")}
+          className="absolute left-4 right-4 bottom-4 z-50 mx-auto max-w-sm bg-red-950 border border-red-500/50 rounded-xl p-4 text-red-300 text-sm"
+          style={{ bottom: "calc(1rem + env(safe-area-inset-bottom))" }}
+        >
+          {error}
+        </button>
+      )}
 
       {/* QR Modal */}
       {showQR && (
@@ -704,9 +689,14 @@ export default function SessionPage({ params }: { params: Promise<PageParams> })
                 {currentIndex >= games.length ? (
                   <div className="flex items-center justify-center h-full">
                     <div className="text-center px-6">
-                      <div className="w-16 h-16 border-4 border-amber-500 border-t-transparent rounded-full animate-spin mx-auto mb-6" />
                       <h2 className="text-2xl font-bold mb-2">You&apos;re Done!</h2>
-                      <p className="text-stone-400">Waiting for other players...</p>
+                      <p className="text-stone-400 mb-6">No games left to vote on.</p>
+                      <button
+                        onClick={markPlayerDone}
+                        className="bg-amber-500 hover:bg-amber-400 text-black px-8 py-3 rounded-full font-bold"
+                      >
+                        Finish
+                      </button>
                     </div>
                   </div>
                 ) : (
@@ -806,6 +796,7 @@ export default function SessionPage({ params }: { params: Promise<PageParams> })
           <SessionResults
             sessionCode={code}
             players={players}
+            voterCount={results.session.totalVoters}
             unanimousMatches={results.unanimousMatches}
             rankedResults={results.rankedResults}
             onClose={handleClose}

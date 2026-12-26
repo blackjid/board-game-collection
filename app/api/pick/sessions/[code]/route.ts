@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
+import { findMember, getSnapshot, votedGameIds } from "@/lib/pick-sessions";
+import { readSecrets } from "../http";
 
 interface Params {
   params: Promise<{ code: string }>;
@@ -7,7 +9,8 @@ interface Params {
 
 /**
  * GET /api/pick/sessions/[code]
- * Get session info, players, and games for the session
+ * Get session info, players, and games for the session. `me` is the caller's
+ * own player (or null); `?playerId=` picks one when a browser holds several.
  */
 export async function GET(request: NextRequest, { params }: Params) {
   try {
@@ -15,11 +18,6 @@ export async function GET(request: NextRequest, { params }: Params) {
 
     const session = await prisma.pickSession.findUnique({
       where: { code: code.toUpperCase() },
-      include: {
-        players: {
-          orderBy: { joinedAt: "asc" },
-        },
-      },
     });
 
     if (!session) {
@@ -55,6 +53,12 @@ export async function GET(request: NextRequest, { params }: Params) {
       mechanics: game.mechanics ? JSON.parse(game.mechanics) : [],
     }));
 
+    const secrets = readSecrets(request, code);
+    const hint = request.nextUrl.searchParams.get("playerId") ?? undefined;
+    const member =
+      (hint && (await findMember(code, secrets, hint))) ||
+      (await findMember(code, secrets));
+
     // Maintain the order from gameIds
     const orderedGames = gameIds
       .map((id) => parsedGames.find((g) => g.id === id))
@@ -68,16 +72,14 @@ export async function GET(request: NextRequest, { params }: Params) {
         status: session.status,
         filters: JSON.parse(session.filtersJson),
         createdAt: session.createdAt,
+        startedAt: session.startedAt,
         completedAt: session.completedAt,
       },
-      players: session.players.map((p) => ({
-        id: p.id,
-        name: p.name,
-        isHost: p.isHost,
-        status: p.status,
-        progress: p.progress,
-        joinedAt: p.joinedAt,
-      })),
+      players: (await getSnapshot(code)).players,
+      me: member && {
+        playerId: member.playerId,
+        votedGameIds: await votedGameIds(member.playerId),
+      },
       games: orderedGames,
     });
   } catch (error) {

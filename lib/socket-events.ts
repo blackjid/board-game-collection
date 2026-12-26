@@ -8,32 +8,26 @@ export interface PlayerInfo {
   progress: number;
 }
 
+/** Full public state of a session; safe to send to every player. */
 export interface SessionInfo {
   code: string;
   hostName: string;
   status: "active" | "completed" | "cancelled";
+  startedAt: string | null;
   totalGames: number;
   players: PlayerInfo[];
 }
 
-// Events from client to server
+// Events from client to server. Every state change goes through the REST API;
+// the socket only subscribes. Identity comes from the handshake cookie.
 export interface ClientToServerEvents {
   "join-session": (data: { sessionCode: string; playerId: string }) => void;
-  "start-picking": (data: { sessionCode: string }) => void;
-  "player-progress": (data: { sessionCode: string; playerId: string; progress: number }) => void;
-  "player-done": (data: { sessionCode: string; playerId: string }) => void;
-  "end-session": (data: { sessionCode: string; playerId: string }) => void;
 }
 
 // Events from server to client
 export interface ServerToClientEvents {
   "session-update": (data: SessionInfo) => void;
-  "player-joined": (data: PlayerInfo) => void;
-  "picking-started": (data: { sessionCode: string }) => void;
-  "player-progress-update": (data: { playerId: string; progress: number }) => void;
-  "player-completed": (data: { playerId: string }) => void;
-  "session-ended": (data: { sessionCode: string }) => void;
-  "error": (data: { message: string }) => void;
+  "error": (data: { message: string; retry?: boolean }) => void;
 }
 
 // Socket data stored on connection
