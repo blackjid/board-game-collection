@@ -224,6 +224,15 @@ describe("sync", () => {
     expect(await app.sync.getHeldRemovals()).toEqual([]);
   });
 
+  it("holds even one newly missing game during confirmation", async () => {
+    await sync(range(1, 20));
+    await sync(range(1, 10));
+
+    expect(await sync(range(1, 9), range(11, 20))).toMatchObject({ removed: 10, held: 1 });
+    expect(await removedIds()).toEqual(range(11, 20));
+    expect(await app.sync.getHeldRemovals()).toMatchObject([{ id: "10" }]);
+  });
+
   it("does not let a confirmation cover games the admin never saw", async () => {
     await sync(range(1, 20));
     await sync(range(1, 10));
