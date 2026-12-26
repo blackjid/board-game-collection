@@ -46,6 +46,19 @@ describe("XmlApi2Client errors", () => {
     return result;
   }
 
+  it("spaces out calls made at the same time", async () => {
+    const limited = new XmlApi2Client("token", 500);
+    const sentAt: number[] = [];
+    vi.mocked(fetch).mockImplementation(async () => {
+      sentAt.push(Date.now());
+      return respond(200, EMPTY);
+    });
+
+    await settle(Promise.all(["a", "b", "c"].map((u) => limited.getCollection(u))));
+
+    expect(sentAt.map((t) => t - sentAt[0])).toEqual([0, 500, 1000]);
+  });
+
   it("returns [] for a valid empty collection", async () => {
     vi.mocked(fetch).mockResolvedValue(respond(200, EMPTY));
     expect((await settle(client.getCollection("u"))).value).toEqual([]);

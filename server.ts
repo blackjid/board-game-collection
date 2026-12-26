@@ -6,6 +6,7 @@ import next from "next";
 import { Server } from "socket.io";
 import prisma from "./lib/prisma";
 import { attachPickSockets, type PickServer } from "./lib/pick-socket";
+import { stopQueue } from "./lib/scrape-queue";
 
 const dev = process.env.NODE_ENV !== "production";
 const hostname = "localhost";
@@ -57,6 +58,10 @@ async function gracefulShutdown(signal: string): Promise<void> {
 
   try {
     stopPickSockets?.();
+    // Stops claiming jobs right away; awaited before the database goes
+    const queueStopped = stopQueue().catch((error) =>
+      logSync(`Error stopping the scrape queue: ${error}`, true)
+    );
 
     // 1. Close Socket.IO first: it disconnects every client and then closes the
     // HTTP server. Closing HTTP first would wait forever on open sockets.
@@ -74,7 +79,10 @@ async function gracefulShutdown(signal: string): Promise<void> {
     await app.close();
     logSync("Next.js app closed");
 
-    // 3. Disconnect the database
+    // 3. Let the scrape worker finish or hand back its job
+    await queueStopped;
+
+    // 4. Disconnect the database
     await prisma.$disconnect();
 
     clearTimeout(forceExitTimeout);

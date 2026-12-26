@@ -5,7 +5,8 @@ import { XmlApi2Client } from "./xmlapi2-client";
 // Client Factory
 // ============================================================================
 
-let cachedClient: BggClient | null = null;
+// One per process, so every Next.js bundle and server.ts share one rate limiter
+const globalForBgg = globalThis as unknown as { bggClient?: BggClient };
 
 /**
  * Get the BGG client instance.
@@ -16,8 +17,8 @@ let cachedClient: BggClient | null = null;
  * The client instance is cached for reuse.
  */
 export function getBggClient(): BggClient {
-  if (cachedClient) {
-    return cachedClient;
+  if (globalForBgg.bggClient) {
+    return globalForBgg.bggClient;
   }
 
   const token = process.env.BGG_TOKEN;
@@ -30,16 +31,16 @@ export function getBggClient(): BggClient {
   }
 
   console.log("[BGG] Using XML API v2 client");
-  cachedClient = new XmlApi2Client(token);
+  globalForBgg.bggClient = new XmlApi2Client(token);
 
-  return cachedClient;
+  return globalForBgg.bggClient;
 }
 
 /**
  * Reset the cached client (useful for testing or when config changes)
  */
 export function resetBggClient(): void {
-  cachedClient = null;
+  globalForBgg.bggClient = undefined;
 }
 
 /**
