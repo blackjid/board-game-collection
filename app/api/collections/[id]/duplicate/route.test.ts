@@ -332,4 +332,34 @@ describe("POST /api/collections/[id]/duplicate", () => {
       }),
     });
   });
+
+  it("should copy each game's contributor", async () => {
+    vi.mocked(prisma.collection.findUnique).mockResolvedValue({
+      id: "source-id",
+      games: [{ gameId: "game-1", contributorId: "player-1" }],
+    } as any);
+    vi.mocked(prisma.collection.findFirst).mockResolvedValue({
+      games: [{ gameId: "game-1" }],
+    } as any);
+    vi.mocked(prisma.collection.create).mockResolvedValue({ id: "new-id" } as any);
+
+    await POST(
+      new NextRequest("http://localhost/api/collections/123/duplicate", {
+        method: "POST",
+        body: JSON.stringify({ name: "Copy" }),
+      }),
+      { params: Promise.resolve({ id: "source-id" }) }
+    );
+
+    expect(prisma.collectionGame.createMany).toHaveBeenCalledWith({
+      data: [
+        {
+          collectionId: "new-id",
+          gameId: "game-1",
+          addedBy: "manual",
+          contributorId: "player-1",
+        },
+      ],
+    });
+  });
 });

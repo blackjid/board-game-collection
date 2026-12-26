@@ -38,6 +38,8 @@ interface LocationInputProps {
   value: string;
   savedLocationId?: string | null;
   onChange: (locationName: string, savedLocationId?: string | null) => void;
+  /** Fill in a nearby saved location. Only for new plays, never when editing. */
+  autoDetect?: boolean;
   className?: string;
 }
 
@@ -107,6 +109,7 @@ export function LocationInput({
   value,
   savedLocationId,
   onChange,
+  autoDetect = false,
   className,
 }: LocationInputProps) {
   const [open, setOpen] = useState(false);
@@ -125,8 +128,29 @@ export function LocationInput({
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
 
+  // A detection result arrives late: drop it if the user changed the field or
+  // the dialog closed in the meantime
+  const editedRef = useRef(false);
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  const valueRef = useRef(value);
+  valueRef.current = value;
+
+  // Every change made by the user goes through here
+  const change = (name: string, locationId: string | null) => {
+    editedRef.current = true;
+    onChange(name, locationId);
+  };
+
   // Stable callback for auto-detection
   const autoSelectLocation = useCallback((location: SavedLocationData) => {
+    if (editedRef.current || !mountedRef.current) return;
     onChangeRef.current(location.name, location.id);
   }, []);
 
@@ -138,7 +162,14 @@ export function LocationInput({
   // Auto-detect nearby location when locations are loaded
   useEffect(() => {
     // Only attempt once, and only if no location is already selected
-    if (autoDetectAttempted || savedLocationId || value || locations.length === 0) {
+    if (
+      !autoDetect ||
+      autoDetectAttempted ||
+      editedRef.current ||
+      savedLocationId ||
+      value ||
+      locations.length === 0
+    ) {
       return;
     }
 
@@ -171,7 +202,7 @@ export function LocationInput({
         maximumAge: 300000, // Accept cached location up to 5 minutes old
       }
     );
-  }, [locations, autoDetectAttempted, savedLocationId, value, autoSelectLocation]);
+  }, [autoDetect, locations, autoDetectAttempted, savedLocationId, value, autoSelectLocation]);
 
   const loadLocations = async () => {
     setLoading(true);
@@ -190,19 +221,19 @@ export function LocationInput({
 
   // Handle selecting an existing location
   const handleSelectLocation = (location: SavedLocationData) => {
-    onChange(location.name, location.id);
+    change(location.name, location.id);
     setOpen(false);
   };
 
   // Handle clearing location
   const handleClear = () => {
-    onChange("", null);
+    change("", null);
     setOpen(false);
   };
 
   // Handle manual text input (no saved location reference)
   const handleManualInput = (name: string) => {
-    onChange(name, null);
+    change(name, null);
   };
 
   // Get current location using browser's location services
@@ -213,26 +244,33 @@ export function LocationInput({
     }
 
     setGettingLocation(true);
+    const valueAtClick = valueRef.current;
+    // Closing the dialog unmounts this component, so a result that arrives
+    // after a close (and reopen) finds mountedRef false
+    const isStale = () => {
+      if (!mountedRef.current) return true;
+      setGettingLocation(false);
+      return valueRef.current !== valueAtClick;
+    };
 
     navigator.geolocation.getCurrentPosition(
       (position) => {
+        if (isStale()) return;
         const coords = {
           latitude: position.coords.latitude,
           longitude: position.coords.longitude,
         };
         const nearbyLocation = findNearbyLocation(coords, locations, NEARBY_RADIUS_METERS);
         if (nearbyLocation) {
-          onChange(nearbyLocation.name, nearbyLocation.id);
-          setGettingLocation(false);
+          change(nearbyLocation.name, nearbyLocation.id);
           return;
         }
         setPendingCoords(coords);
         setNewLocationName("");
         setShowSaveDialog(true);
-        setGettingLocation(false);
       },
       (error) => {
-        setGettingLocation(false);
+        if (isStale()) return;
         switch (error.code) {
           case error.PERMISSION_DENIED:
             alert("Location permission denied. Please enable location access in your browser settings.");
@@ -276,7 +314,7 @@ export function LocationInput({
         // Refresh locations list
         await loadLocations();
         // Select the new location
-        onChange(data.location.name, data.location.id);
+        change(data.location.name, data.location.id);
         setShowSaveDialog(false);
         setPendingCoords(null);
         setNewLocationName("");

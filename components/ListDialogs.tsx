@@ -31,10 +31,23 @@ import {
 export interface ListData {
   id: string;
   name: string;
-  slug?: string | null;
+  slug: string | null;
   description: string | null;
   isPublic?: boolean;
   shareToken?: string | null;
+}
+
+/**
+ * Run `init` once each time a dialog opens for a list. Parents rebuild the
+ * `list` object on every render, so object identity must not reset the form.
+ */
+function useInitOnOpen(open: boolean, listKey: string | undefined, init: () => void) {
+  const key = open && listKey ? listKey : null;
+  const [seen, setSeen] = useState<string | null>(null);
+  if (key !== seen) {
+    setSeen(key);
+    if (key) init();
+  }
 }
 
 // ============================================================================
@@ -175,26 +188,35 @@ export function EditListDialog({
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [saving, setSaving] = useState(false);
+  // What the form showed on open, so only fields the user changed are saved
+  const [initial, setInitial] = useState({ name: "", description: "" });
 
-  // Populate form when list changes
-  useEffect(() => {
-    if (list) {
-      setName(list.name);
-      setDescription(list.description || "");
-    }
-  }, [list]);
+  useInitOnOpen(open, list?.id, () => {
+    const values = { name: list!.name, description: list!.description || "" };
+    setInitial(values);
+    setName(values.name);
+    setDescription(values.description);
+  });
 
   const handleSave = async () => {
     if (!list || !name.trim()) return;
+
+    const changes: { name?: string; description?: string | null } = {};
+    if (name.trim() !== initial.name) changes.name = name.trim();
+    if (description.trim() !== initial.description) {
+      changes.description = description.trim() || null;
+    }
+    if (Object.keys(changes).length === 0) {
+      onOpenChange(false);
+      return;
+    }
+
     setSaving(true);
     try {
       const response = await fetch(`/api/collections/${list.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: name.trim(),
-          description: description.trim() || null,
-        }),
+        body: JSON.stringify(changes),
       });
       if (response.ok) {
         const data = await response.json();
@@ -344,12 +366,7 @@ export function DuplicateListDialog({
   const [name, setName] = useState("");
   const [duplicating, setDuplicating] = useState(false);
 
-  // Populate default name when list changes
-  useEffect(() => {
-    if (list) {
-      setName(`${list.name} (Copy)`);
-    }
-  }, [list]);
+  useInitOnOpen(open, list?.id, () => setName(`${list!.name} (Copy)`));
 
   const handleDuplicate = async () => {
     if (!list || !name.trim()) return;
@@ -442,14 +459,14 @@ export function ShareListDialog({
   const [updatingVisibility, setUpdatingVisibility] = useState(false);
   const [copied, setCopied] = useState(false);
 
-  // Sync state when list changes or dialog opens
-  useEffect(() => {
-    if (list && open) {
-      setShareToken(list.shareToken || null);
-      setIsPublic(list.isPublic || false);
-      setCopied(false);
-    }
-  }, [list, open]);
+  // Also keyed on what the server holds: a dialog reopened before the refresh
+  // landed must pick the token up, or "Generate" would replace a link already sent
+  const shareKey = list && `${list.id}|${list.shareToken}|${list.isPublic}`;
+  useInitOnOpen(open, shareKey ?? undefined, () => {
+    setShareToken(list!.shareToken || null);
+    setIsPublic(list!.isPublic || false);
+    setCopied(false);
+  });
 
   const updateVisibility = async (newIsPublic: boolean) => {
     if (!list) return;

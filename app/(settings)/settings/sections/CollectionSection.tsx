@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
 import {
   RefreshCw,
@@ -102,6 +102,10 @@ export function CollectionSection() {
   // Queue status
   const [queueStatus, setQueueStatus] = useState<QueueStatus | null>(null);
 
+  // Last username loaded from the server: refetches (polling) must not
+  // overwrite what the user is typing
+  const loadedUsernameRef = useRef("");
+
   const fetchData = useCallback(async () => {
     try {
       const [syncRes, settingsRes] = await Promise.all([
@@ -114,7 +118,10 @@ export function CollectionSection() {
       ]);
       setSyncStatus(syncData);
       setSettings(settingsData);
-      setUsernameInput(settingsData.bggUsername || "");
+      const previous = loadedUsernameRef.current;
+      const next = settingsData.bggUsername || "";
+      loadedUsernameRef.current = next;
+      setUsernameInput((current) => (current === previous ? next : current));
     } catch (error) {
       console.error("Failed to fetch data:", error);
     } finally {
@@ -196,6 +203,11 @@ export function CollectionSection() {
       });
       const data = await response.json();
       setSettings(data);
+      if (response.ok) {
+        // Show what was stored, even if the server normalised it
+        loadedUsernameRef.current = data.bggUsername || "";
+        setUsernameInput(loadedUsernameRef.current);
+      }
       await fetchData();
     } catch (error) {
       console.error("Failed to save username:", error);

@@ -61,6 +61,16 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { cn, normalizeForSearch } from "@/lib/utils";
 
 import { SiteHeader } from "@/components/SiteHeader";
@@ -315,6 +325,8 @@ export function HomeClient({
   // Bulk selection state
   const [selectedGameIds, setSelectedGameIds] = useState<Set<string>>(new Set());
   const [removingGames, setRemovingGames] = useState(false);
+  // Game awaiting confirmation before it is removed from the list
+  const [gameIdToRemove, setGameIdToRemove] = useState<string | null>(null);
 
 
   // Admin game management state
@@ -632,26 +644,14 @@ export function HomeClient({
 
 
   // Admin game management handlers
-  const handleToggleVisibility = async (game: GameData) => {
-    const isVisible = game.collections && game.collections.length > 0;
-
-    if (isVisible && selectedCollection) {
-      // Remove from current collection
-      await fetch(`/api/collections/${selectedCollection.id}/games`, {
-        method: "DELETE",
+  const handleShowInCollection = async (game: GameData) => {
+    const primaryCollection = collections.find((c) => c.type === "bgg_sync");
+    if (primaryCollection) {
+      await fetch(`/api/collections/${primaryCollection.id}/games`, {
+        method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ gameId: game.id }),
       });
-    } else {
-      // Add to primary collection if not visible
-      const primaryCollection = collections.find((c) => c.type === "bgg_sync");
-      if (primaryCollection) {
-        await fetch(`/api/collections/${primaryCollection.id}/games`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ gameId: game.id }),
-        });
-      }
     }
     router.refresh();
   };
@@ -1380,11 +1380,11 @@ export function HomeClient({
                       isAdmin={isAdmin}
                       isSelected={selectedGameIds.has(group.baseGame.id)}
                       onSelect={toggleGameSelection}
-                      onToggleVisibility={handleToggleVisibility}
+                      onToggleVisibility={handleShowInCollection}
                       onScrape={handleScrape}
                       onEditImages={setSelectedGameForImages}
                       onAddToList={(id) => openAddToListDialog([id])}
-                      onRemoveFromList={handleRemoveFromList}
+                      onRemoveFromList={setGameIdToRemove}
                       onEditContributor={setGameForContributorEdit}
                       isScraping={scrapingIds.has(group.baseGame.id)}
                       isInQueue={queuedIds.has(group.baseGame.id)}
@@ -1408,11 +1408,11 @@ export function HomeClient({
                             isAdmin={isAdmin}
                             isSelected={selectedGameIds.has(expansion.id)}
                             onSelect={toggleGameSelection}
-                            onToggleVisibility={handleToggleVisibility}
+                            onToggleVisibility={handleShowInCollection}
                             onScrape={handleScrape}
                             onEditImages={setSelectedGameForImages}
                             onAddToList={(id) => openAddToListDialog([id])}
-                            onRemoveFromList={handleRemoveFromList}
+                            onRemoveFromList={setGameIdToRemove}
                             onEditContributor={setGameForContributorEdit}
                             isScraping={scrapingIds.has(expansion.id)}
                             isInQueue={queuedIds.has(expansion.id)}
@@ -1440,11 +1440,11 @@ export function HomeClient({
                   isAdmin={isAdmin}
                   isSelected={selectedGameIds.has(game.id)}
                   onSelect={toggleGameSelection}
-                  onToggleVisibility={handleToggleVisibility}
+                  onToggleVisibility={handleShowInCollection}
                   onScrape={handleScrape}
                   onEditImages={setSelectedGameForImages}
                   onAddToList={(id) => openAddToListDialog([id])}
-                  onRemoveFromList={handleRemoveFromList}
+                  onRemoveFromList={setGameIdToRemove}
                   onEditContributor={setGameForContributorEdit}
                   isScraping={scrapingIds.has(game.id)}
                   isInQueue={queuedIds.has(game.id)}
@@ -1468,11 +1468,11 @@ export function HomeClient({
               sortField={tableSortField}
               sortDirection={tableSortDirection}
               onSort={handleTableSort}
-              onToggleVisibility={handleToggleVisibility}
+              onToggleVisibility={handleShowInCollection}
               onScrape={handleScrape}
               onEditImages={setSelectedGameForImages}
               onAddToList={(id) => openAddToListDialog([id])}
-              onRemoveFromList={handleRemoveFromList}
+              onRemoveFromList={setGameIdToRemove}
               onEditContributor={setGameForContributorEdit}
               scrapingIds={scrapingIds}
               queuedIds={queuedIds}
@@ -1547,6 +1547,7 @@ export function HomeClient({
             list={{
               id: selectedCollection.id,
               name: selectedCollection.name,
+              slug: selectedCollection.slug ?? null,
               description: selectedCollection.description,
             }}
           />
@@ -1556,6 +1557,7 @@ export function HomeClient({
             list={{
               id: selectedCollection.id,
               name: selectedCollection.name,
+              slug: selectedCollection.slug ?? null,
               description: selectedCollection.description,
             }}
           />
@@ -1565,6 +1567,7 @@ export function HomeClient({
             list={{
               id: selectedCollection.id,
               name: selectedCollection.name,
+              slug: selectedCollection.slug ?? null,
               description: selectedCollection.description,
               isPublic: selectedCollection.isPublic,
               shareToken: selectedCollection.shareToken,
@@ -1577,6 +1580,7 @@ export function HomeClient({
             list={{
               id: selectedCollection.id,
               name: selectedCollection.name,
+              slug: selectedCollection.slug ?? null,
               description: selectedCollection.description,
             }}
           />
@@ -1591,6 +1595,31 @@ export function HomeClient({
           />
         </>
       )}
+
+      {/* Remove from list confirmation */}
+      <AlertDialog
+        open={gameIdToRemove !== null}
+        onOpenChange={(open) => !open && setGameIdToRemove(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remove from list?</AlertDialogTitle>
+            <AlertDialogDescription>
+              &quot;{games.find((g) => g.id === gameIdToRemove)?.name}&quot; will be
+              removed from &quot;{selectedCollection?.name}&quot;. The game itself is
+              not deleted.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => gameIdToRemove && handleRemoveFromList(gameIdToRemove)}
+            >
+              Remove
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* Image Editor Dialog */}
       {selectedGameForImages && (

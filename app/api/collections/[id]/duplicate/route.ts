@@ -94,6 +94,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
           collectionId: newCollection.id,
           gameId: cg.gameId,
           addedBy: "manual",
+          contributorId: cg.contributorId,
         })),
       });
     }

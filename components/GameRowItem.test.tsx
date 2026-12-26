@@ -218,4 +218,13 @@ describe("GameRowItem", () => {
       expect(ratingBadge).toHaveStyle({ backgroundColor: expect.any(String) });
     });
   });
+
+  it("gives admins a link to the game that does not toggle selection", () => {
+    const onSelect = vi.fn();
+    render(<GameRowItem game={createMockGame({ id: "123" })} isAdmin onSelect={onSelect} />);
+    const link = screen.getByRole("link");
+    expect(link).toHaveAttribute("href", "/game/123");
+    fireEvent.click(link);
+    expect(onSelect).not.toHaveBeenCalled();
+  });
 });

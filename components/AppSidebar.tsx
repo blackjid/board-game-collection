@@ -87,6 +87,10 @@ export function AppSidebar({ collections, allGamesCount, user }: AppSidebarProps
 
   const isAdmin = user?.role === "admin";
 
+  // The dialogs follow refreshed data, not the copy taken when the menu opened
+  const dialogList =
+    collections.find((c) => c.id === selectedList?.id) ?? selectedList;
+
   // Separate primary collection from different list types
   const primaryCollection = collections.find((c) => c.isPrimary);
   const manualLists = collections.filter((c) => !c.isPrimary && c.type === "manual");
@@ -370,16 +374,16 @@ export function AppSidebar({ collections, allGamesCount, user }: AppSidebarProps
         open={showCreateDialog}
         onOpenChange={setShowCreateDialog}
       />
-      {selectedList && (
+      {dialogList && (
         <>
           <EditListDialog
             open={showEditDialog}
             onOpenChange={setShowEditDialog}
             list={{
-              id: selectedList.id,
-              name: selectedList.name,
-              slug: selectedList.slug,
-              description: null,
+              id: dialogList.id,
+              name: dialogList.name,
+              slug: dialogList.slug,
+              description: dialogList.description,
             }}
             onUpdated={handleListUpdated}
           />
@@ -387,20 +391,20 @@ export function AppSidebar({ collections, allGamesCount, user }: AppSidebarProps
             open={showDuplicateDialog}
             onOpenChange={setShowDuplicateDialog}
             list={{
-              id: selectedList.id,
-              name: selectedList.name,
-              slug: selectedList.slug,
-              description: null,
+              id: dialogList.id,
+              name: dialogList.name,
+              slug: dialogList.slug,
+              description: dialogList.description,
             }}
           />
           <DeleteListDialog
             open={showDeleteDialog}
             onOpenChange={setShowDeleteDialog}
             list={{
-              id: selectedList.id,
-              name: selectedList.name,
-              slug: selectedList.slug,
-              description: null,
+              id: dialogList.id,
+              name: dialogList.name,
+              slug: dialogList.slug,
+              description: dialogList.description,
             }}
             onDeleted={handleListDeleted}
           />
@@ -408,12 +412,12 @@ export function AppSidebar({ collections, allGamesCount, user }: AppSidebarProps
             open={showShareDialog}
             onOpenChange={setShowShareDialog}
             list={{
-              id: selectedList.id,
-              name: selectedList.name,
-              slug: selectedList.slug,
-              description: selectedList.description,
-              isPublic: selectedList.isPublic,
-              shareToken: selectedList.shareToken,
+              id: dialogList.id,
+              name: dialogList.name,
+              slug: dialogList.slug,
+              description: dialogList.description,
+              isPublic: dialogList.isPublic,
+              shareToken: dialogList.shareToken,
             }}
             onUpdated={handleListUpdated}
           />

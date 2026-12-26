@@ -6,7 +6,6 @@ import {
   Dice6,
   MoreVertical,
   Eye,
-  EyeOff,
   RefreshCw,
   ImageIcon,
   FolderPlus,
@@ -163,19 +162,10 @@ export function GameTable({
 
     return (
       <>
-        {onToggleVisibility && (
+        {onToggleVisibility && !isVisible && (
           <DropdownMenuItem onClick={() => onToggleVisibility(game)} className="gap-2">
-            {isVisible ? (
-              <>
-                <EyeOff className="size-4" />
-                Hide from Collection
-              </>
-            ) : (
-              <>
-                <Eye className="size-4" />
-                Show in Collection
-              </>
-            )}
+            <Eye className="size-4" />
+            Show in Collection
           </DropdownMenuItem>
         )}
 
@@ -249,19 +239,10 @@ export function GameTable({
 
     return (
       <>
-        {onToggleVisibility && (
+        {onToggleVisibility && !isVisible && (
           <ContextMenuItem onClick={() => onToggleVisibility(game)} className="gap-2">
-            {isVisible ? (
-              <>
-                <EyeOff className="size-4" />
-                Hide from Collection
-              </>
-            ) : (
-              <>
-                <Eye className="size-4" />
-                Show in Collection
-              </>
-            )}
+            <Eye className="size-4" />
+            Show in Collection
           </ContextMenuItem>
         )}
 

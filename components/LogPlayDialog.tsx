@@ -309,6 +309,7 @@ export function LogPlayDialog({
           <div className="space-y-2">
             <Label>Location (optional)</Label>
             <LocationInput
+              autoDetect
               value={location}
               savedLocationId={savedLocationId}
               onChange={(name, locId) => {

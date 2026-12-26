@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronDown, ChevronUp } from "lucide-react";
 
@@ -64,20 +64,24 @@ export function AddGamesToListDialog({
   const [contributor, setContributor] = useState<Contributor | null>(null);
   const [showContributorSection, setShowContributorSection] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   
   // Track if we're transitioning to confirm step (to handle async state timing)
   const transitioningToConfirmRef = useRef(false);
 
-  // Reset state when dialog opens/closes
-  useEffect(() => {
+  // Reset state when the dialog opens. Done while rendering, so the selector
+  // never sees the previous selection.
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
     if (open) {
       setStep("select-games");
       setSelectedGames([]);
       setContributor(null);
       setShowContributorSection(false);
-      transitioningToConfirmRef.current = false;
+      setError(null);
     }
-  }, [open]);
+  }
 
   // Handle games selected from the selector
   const handleGamesSelected = (games: SelectedGame[]) => {
@@ -85,12 +89,11 @@ export function AddGamesToListDialog({
     
     setSelectedGames(games);
     
-    // If contributor option is available, show confirmation dialog
-    // Otherwise, submit directly
-    if (showContributor) {
-      transitioningToConfirmRef.current = true;
-      setStep("confirm");
-    } else {
+    // Always move to the confirm step, so the selection stays on screen if
+    // adding fails. Without the contributor option, submit right away.
+    transitioningToConfirmRef.current = true;
+    setStep("confirm");
+    if (!showContributor) {
       submitGames(games, null);
     }
   };
@@ -111,33 +114,46 @@ export function AddGamesToListDialog({
   // Submit games to the API
   const submitGames = async (games: SelectedGame[], contrib: Contributor | null) => {
     setIsSubmitting(true);
-    try {
-      const promises = games.map(async (game) => {
-        await fetch(`/api/collections/${listId}/games`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            gameId: game.id,
-            name: game.name,
-            yearPublished: game.yearPublished,
-            isExpansion: game.isExpansion,
-            contributorId: contrib?.id ?? null,
-          }),
-        });
-      });
+    setError(null);
 
-      await Promise.all(promises);
+    const results = await Promise.all(
+      games.map(async (game) => {
+        try {
+          const response = await fetch(`/api/collections/${listId}/games`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              gameId: game.id,
+              name: game.name,
+              yearPublished: game.yearPublished,
+              isExpansion: game.isExpansion,
+              contributorId: contrib?.id ?? null,
+            }),
+          });
+          if (response.ok) return true;
+          const data = await response.json().catch(() => ({}));
+          // Already there is as good as added
+          return data.error === "Game is already in this collection";
+        } catch (error) {
+          console.error("Failed to add game:", error);
+          return false;
+        }
+      })
+    );
+    const failed = games.filter((_, i) => !results[i]);
+    setIsSubmitting(false);
 
-      onOpenChange(false);
-      if (onGamesAdded) {
-        onGamesAdded();
-      }
+    if (failed.length < games.length) {
+      onGamesAdded?.();
       router.refresh();
-    } catch (error) {
-      console.error("Failed to add games:", error);
-    } finally {
-      setIsSubmitting(false);
     }
+    if (failed.length === 0) {
+      onOpenChange(false);
+      return;
+    }
+    // Keep only what still needs adding, so retrying is safe
+    setSelectedGames(failed);
+    setError(`Couldn't add: ${failed.map((g) => g.name).join(", ")}`);
   };
 
   const handleConfirm = () => {
@@ -145,13 +161,18 @@ export function AddGamesToListDialog({
   };
 
   const handleBack = () => {
+    setError(null);
     setStep("select-games");
   };
 
   // Show confirmation dialog with optional contributor
-  if (step === "confirm" && showContributor) {
+  if (step === "confirm") {
     return (
-      <Dialog open={open} onOpenChange={onOpenChange}>
+      <Dialog
+        open={open}
+        // Esc, X and overlay clicks would lose the result of a running request
+        onOpenChange={(isOpen) => !isSubmitting && onOpenChange(isOpen)}
+      >
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Add Games to &quot;{listName}&quot;</DialogTitle>
@@ -180,44 +201,52 @@ export function AddGamesToListDialog({
               </div>
             </div>
 
+            {error && (
+              <p role="alert" className="text-sm text-destructive">
+                {error}
+              </p>
+            )}
+
             {/* Optional contributor section */}
-            <Collapsible
-              open={showContributorSection}
-              onOpenChange={setShowContributorSection}
-            >
-              <CollapsibleTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="flex w-full justify-between px-0 hover:bg-transparent"
-                >
-                  <span className="text-sm text-muted-foreground">
-                    {contributor
-                      ? `Contributor: ${contributor.displayName}`
-                      : "Set contributor (optional)"}
-                  </span>
-                  {showContributorSection ? (
-                    <ChevronUp className="size-4" />
-                  ) : (
-                    <ChevronDown className="size-4" />
-                  )}
-                </Button>
-              </CollapsibleTrigger>
-              <CollapsibleContent className="pt-2">
-                <ContributorSelector
-                  value={contributor}
-                  onChange={setContributor}
-                  className="w-full"
-                />
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Who brought these games?
-                </p>
-              </CollapsibleContent>
-            </Collapsible>
+            {showContributor && (
+              <Collapsible
+                open={showContributorSection}
+                onOpenChange={setShowContributorSection}
+              >
+                <CollapsibleTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="flex w-full justify-between px-0 hover:bg-transparent"
+                  >
+                    <span className="text-sm text-muted-foreground">
+                      {contributor
+                        ? `Contributor: ${contributor.displayName}`
+                        : "Set contributor (optional)"}
+                    </span>
+                    {showContributorSection ? (
+                      <ChevronUp className="size-4" />
+                    ) : (
+                      <ChevronDown className="size-4" />
+                    )}
+                  </Button>
+                </CollapsibleTrigger>
+                <CollapsibleContent className="pt-2">
+                  <ContributorSelector
+                    value={contributor}
+                    onChange={setContributor}
+                    className="w-full"
+                  />
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Who brought these games?
+                  </p>
+                </CollapsibleContent>
+              </Collapsible>
+            )}
           </div>
 
           <div className="flex justify-end gap-2">
-            <Button variant="outline" onClick={handleBack}>
+            <Button variant="outline" onClick={handleBack} disabled={isSubmitting}>
               Back
             </Button>
             <Button onClick={handleConfirm} disabled={isSubmitting}>
@@ -240,6 +269,7 @@ export function AddGamesToListDialog({
       title={`Add Games to "${listName}"`}
       description="Select games from your collection or search BoardGameGeek."
       existingGameIds={existingGameIds}
+      initialSelected={selectedGames}
       onSelect={handleGamesSelected}
     />
   );

@@ -2,13 +2,12 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronsUpDown, LogIn, LogOut, User } from "lucide-react";
+import { ChevronsUpDown, LogIn, LogOut } from "lucide-react";
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -67,13 +66,6 @@ export function NavUser({ user }: NavUserProps) {
     }
   };
 
-  const handleNavigate = (path: string) => {
-    router.push(path);
-    if (isMobile) {
-      setOpenMobile(false);
-    }
-  };
-
   return (
     <SidebarMenu>
       <SidebarMenuItem>
@@ -121,13 +113,6 @@ export function NavUser({ user }: NavUserProps) {
                 </span>
               </div>
             </DropdownMenuLabel>
-            <DropdownMenuSeparator />
-            <DropdownMenuGroup>
-              <DropdownMenuItem onClick={() => handleNavigate("/profile")}>
-                <User className="size-4" />
-                Profile
-              </DropdownMenuItem>
-            </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={handleLogout}>
               <LogOut className="size-4" />
