@@ -40,6 +40,9 @@ describe("Share Route", () => {
         autoRuleType: null,
         autoRuleConfig: null,
         lastSyncedAt: null,
+        lastAttemptAt: null,
+        syncFailureCount: 0,
+        nextAttemptAt: null,
         createdAt: new Date(),
         updatedAt: new Date(),
       };
@@ -91,6 +94,9 @@ describe("Share Route", () => {
         autoRuleType: null,
         autoRuleConfig: null,
         lastSyncedAt: null,
+        lastAttemptAt: null,
+        syncFailureCount: 0,
+        nextAttemptAt: null,
         createdAt: new Date(),
         updatedAt: new Date(),
       };
@@ -171,6 +177,9 @@ describe("Share Route", () => {
         autoRuleType: null,
         autoRuleConfig: null,
         lastSyncedAt: null,
+        lastAttemptAt: null,
+        syncFailureCount: 0,
+        nextAttemptAt: null,
         createdAt: new Date(),
         updatedAt: new Date(),
       };
@@ -216,6 +225,9 @@ describe("Share Route", () => {
         autoRuleType: null,
         autoRuleConfig: null,
         lastSyncedAt: null,
+        lastAttemptAt: null,
+        syncFailureCount: 0,
+        nextAttemptAt: null,
         createdAt: new Date(),
         updatedAt: new Date(),
       };

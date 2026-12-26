@@ -474,7 +474,7 @@ export function GameDetailClient({ game, currentUser, lists, plays: initialPlays
               {game.description && (
                 <div className="mb-6 sm:mb-8">
                   <h2 className="text-base sm:text-lg font-semibold text-muted-foreground mb-2 sm:mb-3">About</h2>
-                  <p className="text-muted-foreground leading-relaxed text-sm sm:text-base">
+                  <p className="text-muted-foreground leading-relaxed text-sm sm:text-base whitespace-pre-line">
                     {game.description}
                   </p>
                 </div>

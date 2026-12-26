@@ -100,11 +100,10 @@ export async function GET() {
   const withoutBaseGame = totalExpansions - withBaseGame;
 
   // Get sample of expansions without any relationships
-  const idsWithRelations = new Set(expansionsWithRelations.map(r => r.fromGameId));
   const sampleWithoutBaseGame = await prisma.game.findMany({
     where: { 
       isExpansion: true,
-      id: { notIn: Array.from(idsWithRelations) },
+      relationshipsFrom: { none: { type: "expands" } },
     },
     select: { id: true, name: true },
     take: 10,

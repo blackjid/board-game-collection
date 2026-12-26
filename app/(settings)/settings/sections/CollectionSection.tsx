@@ -42,11 +42,18 @@ import {
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 
+// True when saving would switch from one BGG account to another
+function changesAccount(current: string | null | undefined, next: string) {
+  const [a, b] = [current ?? "", next].map((name) => name.trim().toLowerCase());
+  return a !== "" && b !== "" && a !== b;
+}
+
 interface SyncStatus {
   lastSync: {
     syncedAt: string;
     gamesFound: number;
     status: string;
+    error?: string | null;
   } | null;
   bggUsername: string;
   stats: {
@@ -95,6 +102,7 @@ export function CollectionSection() {
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [showUsernameWarning, setShowUsernameWarning] = useState(false);
   const [showSyncDialog, setShowSyncDialog] = useState(false);
   const [syncDialogAutoScrape, setSyncDialogAutoScrape] = useState(true);
@@ -167,12 +175,17 @@ export function CollectionSection() {
   const handleSync = async (skipAutoScrape: boolean) => {
     setShowSyncDialog(false);
     setSyncing(true);
+    setErrorMessage(null);
     try {
-      await fetch("/api/collection/import", {
+      const response = await fetch("/api/collection/import", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ skipAutoScrape }),
       });
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        setErrorMessage(data.error || "Sync failed");
+      }
       await fetchData();
     } catch (error) {
       console.error("Failed to sync:", error);
@@ -183,7 +196,7 @@ export function CollectionSection() {
 
   const handleUsernameChange = () => {
     const hasExistingCollection = syncStatus && syncStatus.stats.total > 0;
-    const isChangingUsername = settings.bggUsername && usernameInput !== settings.bggUsername;
+    const isChangingUsername = changesAccount(settings.bggUsername, usernameInput);
 
     if (hasExistingCollection && isChangingUsername) {
       setShowUsernameWarning(true);
@@ -195,13 +208,19 @@ export function CollectionSection() {
   const saveUsername = async () => {
     setSaving(true);
     setShowUsernameWarning(false);
+    setErrorMessage(null);
     try {
       const response = await fetch("/api/settings", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ bggUsername: usernameInput || null }),
       });
-      const data = await response.json();
+      // A proxy or crash can answer with a body that is not JSON
+      const data = await response.json().catch(() => null);
+      if (!response.ok || !data) {
+        setErrorMessage(data?.error || `Failed to save username (HTTP ${response.status})`);
+        return;
+      }
       setSettings(data);
       if (response.ok) {
         // Show what was stored, even if the server normalised it
@@ -211,6 +230,7 @@ export function CollectionSection() {
       await fetchData();
     } catch (error) {
       console.error("Failed to save username:", error);
+      setErrorMessage("Failed to save username");
     } finally {
       setSaving(false);
     }
@@ -294,10 +314,18 @@ export function CollectionSection() {
               {saving ? "Saving..." : "Save"}
             </Button>
           </div>
-          {settings.bggUsername && usernameInput !== settings.bggUsername && usernameInput && (
+          {changesAccount(settings.bggUsername, usernameInput) && (
             <p className="text-amber-500 text-xs flex items-center gap-1">
               <AlertTriangle className="size-3" />
-              Changing username will clear current collection
+              Changing username will replace synced games
+            </p>
+          )}
+
+          {(errorMessage ||
+            (syncStatus?.lastSync?.status === "failed" && syncStatus.lastSync.error)) && (
+            <p role="alert" className="text-destructive text-sm flex items-center gap-1">
+              <AlertTriangle className="size-4 shrink-0" />
+              {errorMessage || `Last sync failed: ${syncStatus?.lastSync?.error}`}
             </p>
           )}
 
@@ -650,12 +678,12 @@ export function CollectionSection() {
             </p>
             <div className="bg-red-500/10 border border-red-500/30 rounded-lg p-4">
               <p className="text-red-400 text-sm">
-                <strong>Warning:</strong> Your current collection of{" "}
-                <span className="font-bold">{syncStatus?.stats.total} games</span> will be replaced when you import the new collection.
+                <strong>Warning:</strong> Synced games that are not in the new
+                account&apos;s collection will be removed. Games you added by hand are kept.
               </p>
             </div>
             <p className="text-muted-foreground text-sm">
-              After saving, click &quot;Sync Now&quot; to load the new collection.
+              The new collection is imported when you save. This can take a minute.
             </p>
           </div>
 

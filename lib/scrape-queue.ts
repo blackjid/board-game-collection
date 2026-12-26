@@ -7,6 +7,7 @@
 
 import prisma from "./prisma";
 import { scrapeGame } from "./sync";
+import { BggError } from "./bgg/errors";
 
 // Job status types
 export type JobStatus = "pending" | "processing" | "completed" | "failed" | "cancelled";
@@ -52,6 +53,18 @@ let isProcessing = false;
 let currentJobId: string | null = null;
 let stopRequested = false;
 let currentBatchId: string | null = null;
+// Ends the worker's current retry pause early
+let endPause: (() => void) | null = null;
+
+function pause(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(resolve, ms);
+    endPause = () => {
+      clearTimeout(timer);
+      resolve();
+    };
+  });
+}
 
 // How many days to keep completed jobs
 const JOB_RETENTION_DAYS = 7;
@@ -61,6 +74,9 @@ const DEFAULT_MAX_RETRIES = 3;
 
 // Delay between retries (exponential backoff base)
 const RETRY_DELAY_BASE_MS = 2000;
+
+// Longest we pause the queue because BGG asked us to
+const RETRY_AFTER_MAX_MS = 5 * 60 * 1000;
 
 /**
  * Generate a unique batch ID
@@ -252,6 +268,7 @@ export async function cancelQueue(): Promise<{ cancelled: number; stopping: bool
   const wasProcessing = isProcessing;
   if (isProcessing) {
     stopRequested = true;
+    endPause?.();
     console.log("[ScrapeQueue] Stop requested - will stop after current job");
   }
 
@@ -323,12 +340,19 @@ async function handleJobFailure(
   gameName: string,
   errorMessage: string,
   currentRetryCount: number,
-  maxRetries: number
+  maxRetries: number,
+  error?: unknown
 ): Promise<void> {
-  if (currentRetryCount < maxRetries) {
+  const bggError = error instanceof BggError ? error : null;
+
+  // A rejected token will not fix itself by retrying
+  if (bggError?.code !== "BGG_AUTH" && currentRetryCount < maxRetries) {
     // Schedule for retry - increment retry count and reset to pending
     const newRetryCount = currentRetryCount + 1;
-    const retryDelay = RETRY_DELAY_BASE_MS * Math.pow(2, currentRetryCount); // 2s, 4s, 8s...
+    const retryDelay = Math.max(
+      RETRY_DELAY_BASE_MS * Math.pow(2, currentRetryCount), // 2s, 4s, 8s...
+      Math.min(bggError?.retryAfterMs ?? 0, RETRY_AFTER_MAX_MS)
+    );
 
     await prisma.scrapeJob.update({
       where: { id: jobId },
@@ -345,20 +369,20 @@ async function handleJobFailure(
     );
 
     // Add delay before retry
-    await new Promise((resolve) => setTimeout(resolve, retryDelay));
+    await pause(retryDelay);
   } else {
     // Max retries exceeded - mark as permanently failed
     await prisma.scrapeJob.update({
       where: { id: jobId },
       data: {
         status: "failed",
-        error: `Failed after ${maxRetries + 1} attempts: ${errorMessage}`,
+        error: `Failed after ${currentRetryCount + 1} attempt(s): ${errorMessage}`,
         completedAt: new Date(),
       },
     });
 
     console.log(
-      `[ScrapeQueue] Permanently failed: ${gameName} (exhausted ${maxRetries + 1} attempts)`
+      `[ScrapeQueue] Permanently failed: ${gameName} (after ${currentRetryCount + 1} attempts)`
     );
   }
 }
@@ -373,11 +397,13 @@ async function processQueue(): Promise<void> {
 
   isProcessing = true;
   stopRequested = false;
+  let stopped = false;
 
   try {
     while (true) {
       // Check if stop was requested
       if (stopRequested) {
+        stopped = true;
         console.log("[ScrapeQueue] Stop requested, stopping worker.");
         break;
       }
@@ -440,7 +466,8 @@ async function processQueue(): Promise<void> {
           job.gameName,
           errorMessage,
           job.retryCount,
-          job.maxRetries
+          job.maxRetries,
+          error
         );
       }
 
@@ -455,5 +482,11 @@ async function processQueue(): Promise<void> {
     currentBatchId = null;
     stopRequested = false;
     console.log("[ScrapeQueue] Worker idle.");
+  }
+
+  // Cancel removed everything pending at the time, so whatever is pending now
+  // was queued after Stop, while this worker was still winding down
+  if (stopped && (await prisma.scrapeJob.count({ where: { status: "pending" } })) > 0) {
+    processQueue();
   }
 }

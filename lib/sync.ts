@@ -1,5 +1,9 @@
+import type { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { getBggClient } from "@/lib/bgg";
+import { chunk } from "@/lib/chunk";
+import { BggError, type BggErrorCode } from "@/lib/bgg/errors";
+import type { BggCollectionItem, BggGameDetails } from "@/lib/bgg/types";
 
 // ============================================================================
 // Types
@@ -12,6 +16,7 @@ export interface SyncResult {
   updated: number;
   newGameIds: string[];
   error?: string;
+  errorCode?: BggErrorCode;
 }
 
 export interface SyncWithAutoScrapeResult extends SyncResult {
@@ -76,8 +81,91 @@ export async function getSettings() {
 }
 
 // ============================================================================
+// Importing
+// ============================================================================
+
+// Large collections need longer than Prisma's 5 second default
+export const IMPORT_TX_OPTIONS = { maxWait: 10_000, timeout: 120_000 };
+
+/** BGG usernames ignore case, and people paste stray spaces */
+export function sameBggUsername(a?: string | null, b?: string | null): boolean {
+  return (a ?? "").trim().toLowerCase() === (b ?? "").trim().toLowerCase();
+}
+
+/**
+ * Upsert the fetched games and their links to the collection. Only basic info is
+ * updated, so scraped data survives.
+ */
+export async function importCollectionGames(
+  tx: Prisma.TransactionClient,
+  collectionId: string,
+  games: BggCollectionItem[]
+) {
+  let created = 0;
+  let updated = 0;
+  const newGameIds: string[] = [];
+
+  for (const game of games) {
+    const existing = await tx.game.findUnique({ where: { id: game.id } });
+
+    if (existing) {
+      // Update only if name or year changed
+      if (existing.name !== game.name || existing.yearPublished !== game.yearPublished) {
+        await tx.game.update({
+          where: { id: game.id },
+          data: {
+            name: game.name,
+            yearPublished: game.yearPublished,
+            // isExpansion belongs to the scrape: the collection API
+            // reports expansions as "boardgame"
+          },
+        });
+        updated++;
+      }
+    } else {
+      await tx.game.create({
+        data: {
+          id: game.id,
+          name: game.name,
+          yearPublished: game.yearPublished,
+          isExpansion: game.isExpansion,
+        },
+      });
+      created++;
+      newGameIds.push(game.id);
+    }
+
+    // Ensure game is in this collection
+    const link = await tx.collectionGame.findUnique({
+      where: { collectionId_gameId: { collectionId, gameId: game.id } },
+    });
+
+    if (!link) {
+      await tx.collectionGame.create({
+        data: { collectionId, gameId: game.id, addedBy: "sync" },
+      });
+    }
+  }
+
+  return { created, updated, newGameIds };
+}
+
+// ============================================================================
 // Sync Collection (Main Import Function)
 // ============================================================================
+
+const USERNAME_CHANGED = "BGG username changed during the sync; nothing was imported";
+
+// Backoff after failed syncs: 5 min, doubling, at most 6 hours. BGG's
+// Retry-After wins when longer, up to a day.
+const BACKOFF_BASE_MS = 5 * 60 * 1000;
+const BACKOFF_MAX_MS = 6 * 60 * 60 * 1000;
+const RETRY_AFTER_CEILING_MS = 24 * 60 * 60 * 1000;
+
+function nextAttempt(failures: number, retryAfterMs = 0): Date {
+  const backoff = Math.min(BACKOFF_BASE_MS * 2 ** (failures - 1), BACKOFF_MAX_MS);
+  return new Date(Date.now() + Math.max(backoff, Math.min(retryAfterMs, RETRY_AFTER_CEILING_MS)));
+}
 
 /**
  * Sync a specific collection from BGG
@@ -112,6 +200,10 @@ export async function syncCollection(collectionId?: string): Promise<SyncResult>
   }
 
   const bggUsername = collection.bggUsername;
+  await prisma.collection.update({
+    where: { id: collection.id },
+    data: { lastAttemptAt: new Date() },
+  });
   console.log(`[Sync] Starting collection import for user: ${bggUsername}...`);
 
   try {
@@ -120,65 +212,22 @@ export async function syncCollection(collectionId?: string): Promise<SyncResult>
     const games = await client.getCollection(bggUsername);
     console.log(`[Sync] Found ${games.length} games in collection`);
 
-    // Upsert all games - only update basic info, preserve existing scraped data
-    let created = 0;
-    let updated = 0;
-    const newGameIds: string[] = [];
-
-    for (const game of games) {
-      const existing = await prisma.game.findUnique({ where: { id: game.id } });
-
-      if (existing) {
-        // Update only if name or year changed
-        if (existing.name !== game.name || existing.yearPublished !== game.yearPublished) {
-          await prisma.game.update({
-            where: { id: game.id },
-            data: {
-              name: game.name,
-              yearPublished: game.yearPublished,
-              isExpansion: game.isExpansion,
-            },
-          });
-          updated++;
-        }
-      } else {
-        await prisma.game.create({
-          data: {
-            id: game.id,
-            name: game.name,
-            yearPublished: game.yearPublished,
-            isExpansion: game.isExpansion,
-          },
-        });
-        created++;
-        newGameIds.push(game.id);
-      }
-
-      // Ensure game is in this collection
-      const existingLink = await prisma.collectionGame.findUnique({
-        where: {
-          collectionId_gameId: {
-            collectionId: collection.id,
-            gameId: game.id,
-          },
-        },
+    const { created, updated, newGameIds } = await prisma.$transaction(async (tx) => {
+      // The username may have been changed while BGG was answering
+      const current = await tx.collection.findUnique({
+        where: { id: collection.id },
+        select: { bggUsername: true },
       });
-
-      if (!existingLink) {
-        await prisma.collectionGame.create({
-          data: {
-            collectionId: collection.id,
-            gameId: game.id,
-            addedBy: "sync",
-          },
-        });
+      if (!sameBggUsername(current?.bggUsername, bggUsername)) {
+        throw new Error(USERNAME_CHANGED);
       }
-    }
+      return importCollectionGames(tx, collection.id, games);
+    }, IMPORT_TX_OPTIONS);
 
     // Update collection's lastSyncedAt
     await prisma.collection.update({
       where: { id: collection.id },
-      data: { lastSyncedAt: new Date() },
+      data: { lastSyncedAt: new Date(), syncFailureCount: 0, nextAttemptAt: null },
     });
 
     // Log the sync
@@ -200,14 +249,45 @@ export async function syncCollection(collectionId?: string): Promise<SyncResult>
       newGameIds,
     };
   } catch (error) {
+    // If the username changed meanwhile, this attempt says nothing about the
+    // new account: abort without logging a failure or backing off
+    const current = await prisma.collection.findUnique({
+      where: { id: collection.id },
+      select: { bggUsername: true },
+    });
+    if (current && !sameBggUsername(current.bggUsername, bggUsername)) {
+      console.log(`[Sync] ${USERNAME_CHANGED}`);
+      return {
+        success: false,
+        total: 0,
+        created: 0,
+        updated: 0,
+        newGameIds: [],
+        error: USERNAME_CHANGED,
+      };
+    }
+
     console.error("[Sync] Import failed:", error);
 
-    // Log the failed sync
+    const message = error instanceof BggError ? error.message : String(error);
+
+    // Log the failed sync; lastSyncedAt stays where it was
+    await prisma.collection.update({
+      where: { id: collection.id },
+      data: {
+        syncFailureCount: { increment: 1 },
+        nextAttemptAt: nextAttempt(
+          collection.syncFailureCount + 1,
+          error instanceof BggError ? error.retryAfterMs : undefined
+        ),
+      },
+    });
     await prisma.syncLog.create({
       data: {
         username: bggUsername,
         gamesFound: 0,
         status: "failed",
+        error: message,
       },
     });
 
@@ -217,7 +297,8 @@ export async function syncCollection(collectionId?: string): Promise<SyncResult>
       created: 0,
       updated: 0,
       newGameIds: [],
-      error: String(error),
+      error: message,
+      errorCode: error instanceof BggError ? error.code : undefined,
     };
   }
 }
@@ -226,13 +307,26 @@ export async function syncCollection(collectionId?: string): Promise<SyncResult>
 // Sync with Auto-Scrape (Used by both manual and scheduled sync)
 // ============================================================================
 
+/** Queue newly imported games for scraping (non-blocking) */
+export async function queueNewGames(gameIds: string[]): Promise<number> {
+  if (gameIds.length === 0) return 0;
+
+  // Import queue here to avoid circular dependency
+  const { enqueueScrapeMany } = await import("./scrape-queue");
+
+  console.log(`[Sync] Queueing ${gameIds.length} new games for auto-scrape...`);
+  const games = await prisma.game.findMany({
+    where: { id: { in: gameIds } },
+    select: { id: true, name: true },
+  });
+  enqueueScrapeMany(games.map((g) => ({ id: g.id, name: g.name })));
+  return games.length;
+}
+
 export async function performSyncWithAutoScrape(
   collectionId?: string,
   skipAutoScrape: boolean = false
 ): Promise<SyncWithAutoScrapeResult> {
-  // Import queue here to avoid circular dependency
-  const { enqueueScrapeMany } = await import("./scrape-queue");
-
   // Get the collection to sync
   const collection = collectionId
     ? await prisma.collection.findUnique({ where: { id: collectionId } })
@@ -259,23 +353,8 @@ export async function performSyncWithAutoScrape(
   const autoScrapeFailed = 0;
 
   // Auto-scrape new games if enabled and not skipped
-  if (
-    result.success &&
-    collection.autoScrapeNewGames &&
-    !skipAutoScrape &&
-    result.newGameIds.length > 0
-  ) {
-    console.log(`[Sync] Queueing ${result.newGameIds.length} new games for auto-scrape...`);
-
-    // Get game names for the queue
-    const games = await prisma.game.findMany({
-      where: { id: { in: result.newGameIds } },
-      select: { id: true, name: true },
-    });
-
-    // Queue games for scraping (non-blocking)
-    enqueueScrapeMany(games.map(g => ({ id: g.id, name: g.name })));
-    autoScraped = games.length; // This is now "queued" count, not "scraped"
+  if (result.success && collection.autoScrapeNewGames && !skipAutoScrape) {
+    autoScraped = await queueNewGames(result.newGameIds);
   }
 
   return {
@@ -314,7 +393,11 @@ export async function scrapeGame(gameId: string): Promise<boolean> {
     // Fetch game details and gallery images (edition covers for thumbnail selection)
     const [gameDetails, galleryImages] = await Promise.all([
       client.getGameDetails(gameId),
-      client.getGalleryImages(gameId),
+      // Optional: on failure keep whatever images we already have
+      client.getGalleryImages(gameId).catch((error) => {
+        console.error(`[Scrape] Gallery unavailable for ${gameId}:`, error);
+        return undefined;
+      }),
     ]);
 
     if (!gameDetails) {
@@ -340,7 +423,7 @@ export async function scrapeGame(gameId: string): Promise<boolean> {
         categories: JSON.stringify(gameDetails.categories),
         mechanics: JSON.stringify(gameDetails.mechanics),
         isExpansion: gameDetails.isExpansion,
-        availableImages: JSON.stringify(galleryImages),
+        availableImages: galleryImages && JSON.stringify(galleryImages),
         lastScraped: new Date(),
         // Extended BGG statistics
         numRatings: gameDetails.numRatings,
@@ -350,41 +433,61 @@ export async function scrapeGame(gameId: string): Promise<boolean> {
       },
     });
 
-    // Create expansion relationships (many-to-many)
-    if (gameDetails.isExpansion && gameDetails.baseGameIds.length > 0) {
-      // Clear old "expands" relationships for this game
-      await prisma.gameRelationship.deleteMany({
-        where: { fromGameId: gameId, type: "expands" },
-      });
-
-      // Create new relationships for ALL base games (not just ones in collection)
-      for (const baseGameId of gameDetails.baseGameIds) {
-        // Check if the base game exists in our database
-        const baseGameExists = await prisma.game.findUnique({
-          where: { id: baseGameId },
-          select: { id: true },
-        });
-
-        if (baseGameExists) {
-          await prisma.gameRelationship.create({
-            data: {
-              fromGameId: gameId,
-              toGameId: baseGameId,
-              type: "expands",
-            },
-          });
-          console.log(`[Scrape] Linked expansion ${game.name} -> base game ${baseGameId}`);
-        } else {
-          console.log(`[Scrape] Base game ${baseGameId} not in database (skipping relationship)`);
-        }
-      }
-    }
+    await linkExpansions(gameDetails);
 
     return true;
   } catch (error) {
     console.error(`[Scrape] Failed for ${gameId}:`, error);
+    // Let the queue see why BGG failed
+    if (error instanceof BggError) throw error;
     return false;
   }
+}
+
+/**
+ * Store "expands" relationships (from = expansion, to = base game) between a
+ * scraped game and the games we already have, in both directions.
+ */
+async function linkExpansions({ id, isExpansion, baseGameIds, expansionIds }: BggGameDetails) {
+  const bases = isExpansion ? baseGameIds : [];
+  const relatedIds = [...bases, ...expansionIds].filter((other) => other !== id);
+  if (relatedIds.length === 0) return;
+
+  await prisma.$transaction(async (tx) => {
+    const known = new Set(
+      (await tx.game.findMany({ where: { id: { in: relatedIds } }, select: { id: true } })).map(
+        (g) => g.id
+      )
+    );
+
+    const link = (fromGameId: string, toGameId: string) =>
+      tx.gameRelationship.upsert({
+        where: { fromGameId_toGameId_type: { fromGameId, toGameId, type: "expands" } },
+        create: { fromGameId, toGameId, type: "expands" },
+        update: {},
+      });
+
+    // BGG's list of base games is authoritative for an expansion: replace it
+    if (bases.length > 0) {
+      await tx.gameRelationship.deleteMany({ where: { fromGameId: id, type: "expands" } });
+      for (const baseId of bases.filter((b) => known.has(b))) {
+        await link(id, baseId);
+      }
+    }
+
+    // Expansions scraped before their base game was added
+    const expansions = expansionIds.filter((e) => e !== id && known.has(e));
+    for (const expansionId of expansions) {
+      await link(expansionId, id);
+    }
+    // A scraped game already has its real type from BGG
+    for (const ids of chunk(expansions)) {
+      await tx.game.updateMany({
+        where: { id: { in: ids }, lastScraped: null },
+        data: { isExpansion: true },
+      });
+    }
+  });
 }
 
 /**
@@ -395,7 +498,7 @@ export async function scrapeGames(gameIds: string[]): Promise<ScrapeResult> {
   let failed = 0;
 
   for (const gameId of gameIds) {
-    const success = await scrapeGame(gameId);
+    const success = await scrapeGame(gameId).catch(() => false);
     if (success) {
       scraped++;
     } else {
@@ -418,7 +521,16 @@ export async function scrapeGames(gameIds: string[]): Promise<ScrapeResult> {
 export async function isSyncDue(): Promise<boolean> {
   const collection = await getPrimaryCollection();
 
-  if (collection.syncSchedule === "manual") {
+  if (collection.syncSchedule === "manual" || !collection.bggUsername) {
+    return false;
+  }
+
+  // Only the scheduler backs off; a manual sync always runs
+  if (
+    collection.syncFailureCount > 0 &&
+    collection.nextAttemptAt &&
+    Date.now() < collection.nextAttemptAt.getTime()
+  ) {
     return false;
   }
 
@@ -451,7 +563,9 @@ export async function runScheduledSync(): Promise<void> {
   const collection = await getPrimaryCollection();
   const result = await performSyncWithAutoScrape(collection.id);
 
-  if (result.success) {
+  if (!result.success) {
+    console.error(`[Scheduler] Sync failed: ${result.error}`);
+  } else {
     if (result.autoScraped > 0) {
       console.log(`[Scheduler] Auto-scraped ${result.autoScraped} new games`);
     }

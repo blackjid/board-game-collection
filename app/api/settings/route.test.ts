@@ -11,12 +11,6 @@ vi.mock("@/lib/prisma", () => ({
       create: vi.fn(),
       update: vi.fn(),
     },
-    collectionGame: {
-      deleteMany: vi.fn(),
-    },
-    syncLog: {
-      deleteMany: vi.fn(),
-    },
   },
 }));
 
@@ -42,6 +36,9 @@ const mockPrimaryCollection = {
   autoRuleType: null,
   autoRuleConfig: null,
   lastSyncedAt: new Date("2024-01-01"),
+  lastAttemptAt: null,
+  syncFailureCount: 0,
+  nextAttemptAt: null,
   createdAt: new Date(),
   updatedAt: new Date(),
 };
@@ -159,35 +156,6 @@ describe("Settings API Route", () => {
 
       expect(response.status).toBe(200);
       expect(data.bggUsername).toBe("newuser");
-    });
-
-    it("should clear collection games when changing bggUsername", async () => {
-      vi.mocked(requireAdmin).mockResolvedValue({
-        id: "admin-1",
-        email: "admin@example.com",
-        name: "Admin",
-        role: "admin",
-        passwordHash: "hashed",
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      });
-      vi.mocked(prisma.collection.findFirst).mockResolvedValue(mockPrimaryCollection);
-      vi.mocked(prisma.collection.update).mockResolvedValue({
-        ...mockPrimaryCollection,
-        bggUsername: "differentuser",
-      });
-
-      const request = new NextRequest("http://localhost/api/settings", {
-        method: "PATCH",
-        body: JSON.stringify({ bggUsername: "differentuser" }),
-      });
-
-      await PATCH(request);
-
-      expect(prisma.collectionGame.deleteMany).toHaveBeenCalledWith({
-        where: { collectionId: "col-1" },
-      });
-      expect(prisma.syncLog.deleteMany).toHaveBeenCalled();
     });
 
     it("should create primary collection if none exists", async () => {

@@ -1,4 +1,5 @@
 import prisma from "./prisma";
+import { chunk } from "./chunk";
 import type { Collection, CollectionGame, Game } from "@prisma/client";
 
 // ============================================================================
@@ -136,23 +137,30 @@ async function populateGameRelationships(games: GameData[]): Promise<void> {
   const gameMap = new Map(games.map((g) => [g.id, g]));
 
   // Fetch all "expands" relationships where these games are the "from" side
-  const expandsRelations = await prisma.gameRelationship.findMany({
-    where: {
-      fromGameId: { in: gameIds },
-      type: "expands",
-    },
-    include: {
-      toGame: {
-        select: {
-          id: true,
-          name: true,
-          thumbnail: true,
-          selectedThumbnail: true,
-          image: true,
-        },
-      },
-    },
-  });
+  // In chunks: with a second condition, a long `in` exceeds SQLite's limit
+  const expandsRelations = (
+    await Promise.all(
+      chunk(gameIds).map((ids) =>
+        prisma.gameRelationship.findMany({
+          where: {
+            fromGameId: { in: ids },
+            type: "expands",
+          },
+          include: {
+            toGame: {
+              select: {
+                id: true,
+                name: true,
+                thumbnail: true,
+                selectedThumbnail: true,
+                image: true,
+              },
+            },
+          },
+        })
+      )
+    )
+  ).flat();
 
   // Check which related games are in any collection
   const relatedGameIds = new Set<string>();
@@ -899,13 +907,16 @@ export async function getCollectionWithGames(collectionId: string): Promise<Coll
     const gameIds = games.map(g => g.id);
     if (gameIds.length > 0 && primaryCollection) {
       // Only fetch memberships for the primary collection (much more efficient)
-      const primaryMemberships = await prisma.collectionGame.findMany({
-        where: {
-          collectionId: primaryCollection.id,
-          gameId: { in: gameIds },
-        },
-        select: { gameId: true },
-      });
+      const primaryMemberships = (
+        await Promise.all(
+          chunk(gameIds).map((part) =>
+            prisma.collectionGame.findMany({
+              where: { collectionId: primaryCollection.id, gameId: { in: part } },
+              select: { gameId: true },
+            })
+          )
+        )
+      ).flat();
 
       // Create a Set for O(1) lookup
       const gamesInPrimaryCollection = new Set(primaryMemberships.map(m => m.gameId));
@@ -958,13 +969,16 @@ export async function getCollectionWithGames(collectionId: string): Promise<Coll
   let gamesInPrimaryById = new Set<string>();
   
   if (gameIdsById.length > 0 && primaryCollection) {
-    const primaryMemberships = await prisma.collectionGame.findMany({
-      where: {
-        collectionId: primaryCollection.id,
-        gameId: { in: gameIdsById },
-      },
-      select: { gameId: true },
-    });
+    const primaryMemberships = (
+      await Promise.all(
+        chunk(gameIdsById).map((part) =>
+          prisma.collectionGame.findMany({
+            where: { collectionId: primaryCollection.id, gameId: { in: part } },
+            select: { gameId: true },
+          })
+        )
+      )
+    ).flat();
     gamesInPrimaryById = new Set(primaryMemberships.map(m => m.gameId));
   }
 
@@ -1054,13 +1068,16 @@ export async function getCollectionBySlug(
     const gameIds = games.map(g => g.id);
     if (gameIds.length > 0 && primaryCollection) {
       // Only fetch memberships for the primary collection (much more efficient)
-      const primaryMemberships = await prisma.collectionGame.findMany({
-        where: {
-          collectionId: primaryCollection.id,
-          gameId: { in: gameIds },
-        },
-        select: { gameId: true },
-      });
+      const primaryMemberships = (
+        await Promise.all(
+          chunk(gameIds).map((part) =>
+            prisma.collectionGame.findMany({
+              where: { collectionId: primaryCollection.id, gameId: { in: part } },
+              select: { gameId: true },
+            })
+          )
+        )
+      ).flat();
 
       // Create a Set for O(1) lookup
       const gamesInPrimaryCollection = new Set(primaryMemberships.map(m => m.gameId));
@@ -1113,13 +1130,16 @@ export async function getCollectionBySlug(
   let gamesInPrimaryBySlug = new Set<string>();
   
   if (gameIdsBySlug.length > 0 && primaryCollection) {
-    const primaryMemberships = await prisma.collectionGame.findMany({
-      where: {
-        collectionId: primaryCollection.id,
-        gameId: { in: gameIdsBySlug },
-      },
-      select: { gameId: true },
-    });
+    const primaryMemberships = (
+      await Promise.all(
+        chunk(gameIdsBySlug).map((part) =>
+          prisma.collectionGame.findMany({
+            where: { collectionId: primaryCollection.id, gameId: { in: part } },
+            select: { gameId: true },
+          })
+        )
+      )
+    ).flat();
     gamesInPrimaryBySlug = new Set(primaryMemberships.map(m => m.gameId));
   }
 

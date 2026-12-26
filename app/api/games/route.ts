@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
+import { chunk } from "@/lib/chunk";
 import { enqueueScrape } from "@/lib/scrape-queue";
 import type { Prisma } from "@prisma/client";
 
@@ -32,19 +33,11 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ games: [] });
     }
 
-    // First get game IDs in the primary collection
-    const collectionGameIds = await prisma.collectionGame.findMany({
-      where: {
-        collectionId: primaryCollectionId,
-      },
-      select: { gameId: true },
-    });
-    const gameIds = collectionGameIds.map((cg) => cg.gameId);
-
-    // Then query games
+    // A relation filter, not a list of ids: with orderBy, a long `in` exceeds
+    // SQLite's parameter limit
     games = await prisma.game.findMany({
       where: {
-        id: { in: gameIds },
+        collections: { some: { collectionId: primaryCollectionId } },
         ...(scrapedOnly ? { lastScraped: { not: null } } : {}),
       },
       orderBy: { name: "asc" },
@@ -62,19 +55,24 @@ export async function GET(request: NextRequest) {
 
   // Fetch "expands" relationships for expansion games
   const expansionGameIds = games.filter(g => g.isExpansion).map(g => g.id);
-  const expandsRelations = expansionGameIds.length > 0
-    ? await prisma.gameRelationship.findMany({
-        where: {
-          fromGameId: { in: expansionGameIds },
-          type: "expands",
-        },
-        include: {
-          toGame: {
-            select: { id: true, name: true, thumbnail: true, selectedThumbnail: true, image: true },
+  // In chunks: with a second condition, a long `in` exceeds SQLite's limit
+  const expandsRelations = (
+    await Promise.all(
+      chunk(expansionGameIds).map((ids) =>
+        prisma.gameRelationship.findMany({
+          where: {
+            fromGameId: { in: ids },
+            type: "expands",
           },
-        },
-      })
-    : [];
+          include: {
+            toGame: {
+              select: { id: true, name: true, thumbnail: true, selectedThumbnail: true, image: true },
+            },
+          },
+        })
+      )
+    )
+  ).flat();
 
   // Build a map of gameId -> array of base games it expands
   const expandsGamesMap = new Map<string, typeof expandsRelations[number]["toGame"][]>();

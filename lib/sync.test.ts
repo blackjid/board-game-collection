@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import prisma from "@/lib/prisma";
+import { BggError } from "@/lib/bgg/errors";
 import {
   isSyncDue,
   getSettings,
@@ -25,10 +26,12 @@ vi.mock("@/lib/prisma", () => ({
       findMany: vi.fn(),
       create: vi.fn(),
       update: vi.fn(),
+      updateMany: vi.fn(),
     },
     collectionGame: {
       findUnique: vi.fn(),
       create: vi.fn(),
+      update: vi.fn(),
     },
     syncLog: {
       create: vi.fn(),
@@ -37,7 +40,9 @@ vi.mock("@/lib/prisma", () => ({
       findMany: vi.fn(),
       create: vi.fn(),
       deleteMany: vi.fn(),
+      upsert: vi.fn(),
     },
+    $transaction: vi.fn(),
   },
 }));
 
@@ -65,6 +70,13 @@ describe("lib/sync", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     global.fetch = vi.fn();
+    // The username check inside the import transaction
+    vi.mocked(prisma.collection.findUnique).mockResolvedValue({
+      bggUsername: "testuser",
+    } as never);
+    // Interactive transactions run against the same mocks
+    vi.mocked(prisma.$transaction).mockImplementation(((run: (tx: typeof prisma) => unknown) =>
+      run(prisma)) as never);
   });
 
   afterEach(() => {
@@ -84,6 +96,15 @@ describe("lib/sync", () => {
     syncSchedule: "daily",
     autoScrapeNewGames: true,
     lastSyncedAt: new Date("2025-01-01"),
+    lastAttemptAt: null as Date | null,
+    syncFailureCount: 0,
+    nextAttemptAt: null as Date | null,
+    slug: null,
+    description: null,
+    isPublic: false,
+    shareToken: null,
+    autoRuleType: null,
+    autoRuleConfig: null,
     createdAt: new Date(),
     updatedAt: new Date(),
   };
@@ -332,6 +353,201 @@ describe("lib/sync", () => {
   });
 
   // ============================================================================
+  // Failed syncs and scheduler backoff
+  // ============================================================================
+
+  describe("existing links", () => {
+    const existing = { id: "1", name: "A", yearPublished: 2020 };
+
+    beforeEach(() => {
+      vi.mocked(prisma.collection.findFirst).mockResolvedValue(mockPrimaryCollection);
+      mockBggClient.getCollection.mockResolvedValue([{ ...existing, isExpansion: false }]);
+      vi.mocked(prisma.game.findUnique).mockResolvedValue(existing as never);
+    });
+
+    it("never turns a manual link into a synced one", async () => {
+      vi.mocked(prisma.collectionGame.findUnique).mockResolvedValue({
+        id: "link-1",
+        addedBy: "manual",
+        contributorId: null,
+      } as never);
+
+      await syncCollection();
+
+      expect(prisma.collectionGame.update).not.toHaveBeenCalled();
+    });
+
+    it("imports nothing if the username changed while fetching", async () => {
+      vi.mocked(prisma.collection.findUnique).mockResolvedValue({
+        bggUsername: "someoneelse",
+      } as never);
+
+      const result = await syncCollection();
+
+      expect(result.success).toBe(false);
+      expect(prisma.collectionGame.create).not.toHaveBeenCalled();
+      expect(prisma.syncLog.create).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("sync and isExpansion", () => {
+    it("never overwrites isExpansion on an existing game", async () => {
+      vi.mocked(prisma.collection.findFirst).mockResolvedValue(mockPrimaryCollection);
+      mockBggClient.getCollection.mockResolvedValue([
+        { id: "1", name: "Renamed", yearPublished: 2020, isExpansion: false },
+      ]);
+      vi.mocked(prisma.game.findUnique).mockResolvedValue({
+        id: "1",
+        name: "Old",
+        yearPublished: 2020,
+        isExpansion: true,
+      } as never);
+
+      await syncCollection();
+
+      expect(prisma.game.update).toHaveBeenCalledWith({
+        where: { id: "1" },
+        data: { name: "Renamed", yearPublished: 2020 },
+      });
+    });
+  });
+
+  describe("failed syncs", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("logs the reason and does not advance lastSyncedAt", async () => {
+      vi.mocked(prisma.collection.findFirst).mockResolvedValue(mockPrimaryCollection);
+      mockBggClient.getCollection.mockRejectedValue(
+        new BggError("BGG_QUEUED", "still preparing")
+      );
+
+      const result = await syncCollection();
+
+      expect(result).toMatchObject({
+        success: false,
+        errorCode: "BGG_QUEUED",
+        error: "still preparing",
+      });
+      expect(prisma.syncLog.create).toHaveBeenCalledWith({
+        data: {
+          username: "testuser",
+          gamesFound: 0,
+          status: "failed",
+          error: "still preparing",
+        },
+      });
+      for (const [args] of vi.mocked(prisma.collection.update).mock.calls) {
+        expect(args.data).not.toHaveProperty("lastSyncedAt");
+      }
+      expect(prisma.collection.update).toHaveBeenCalledWith({
+        where: { id: "col-1" },
+        data: { syncFailureCount: { increment: 1 }, nextAttemptAt: expect.any(Date) },
+      });
+    });
+
+    it.each([
+      [0, 5],
+      [1, 10],
+      [3, 40],
+      [29, 360], // capped at 6 hours
+    ])("with %i earlier failure(s) waits %i minutes", async (failures, minutes) => {
+      vi.useFakeTimers();
+      const now = new Date("2026-01-01T00:00:00Z");
+      vi.setSystemTime(now);
+      vi.mocked(prisma.collection.findFirst).mockResolvedValue({
+        ...mockPrimaryCollection,
+        syncFailureCount: failures,
+      });
+      mockBggClient.getCollection.mockRejectedValue(new BggError("BGG_UPSTREAM", "down"));
+
+      await syncCollection();
+
+      expect(prisma.collection.update).toHaveBeenCalledWith({
+        where: { id: "col-1" },
+        data: {
+          syncFailureCount: { increment: 1 },
+          nextAttemptAt: new Date(now.getTime() + minutes * 60_000),
+        },
+      });
+    });
+
+    it.each([
+      [7_200_000, 7_200_000], // longer than the backoff: wins
+      [1_000, 300_000], // shorter: backoff wins
+      [999_000_000, 86_400_000], // absurd: a day at most
+    ])("Retry-After %i ms schedules %i ms ahead", async (retryAfter, wait) => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date("2026-01-01T00:00:00Z"));
+      vi.mocked(prisma.collection.findFirst).mockResolvedValue(mockPrimaryCollection);
+      mockBggClient.getCollection.mockRejectedValue(
+        new BggError("BGG_RATE_LIMITED", "slow down", retryAfter)
+      );
+
+      await syncCollection();
+
+      expect(prisma.collection.update).toHaveBeenCalledWith({
+        where: { id: "col-1" },
+        data: expect.objectContaining({ nextAttemptAt: new Date(Date.now() + wait) }),
+      });
+    });
+
+    it("is not due until nextAttemptAt", async () => {
+      vi.useFakeTimers();
+      const next = new Date("2026-01-01T02:00:00Z");
+      vi.mocked(prisma.collection.findFirst).mockResolvedValue({
+        ...mockPrimaryCollection,
+        syncFailureCount: 1,
+        nextAttemptAt: next,
+      });
+
+      vi.setSystemTime(next.getTime() - 1000);
+      expect(await isSyncDue()).toBe(false);
+      vi.setSystemTime(next.getTime() + 1000);
+      expect(await isSyncDue()).toBe(true);
+    });
+
+    it("treats a username change during a failing fetch as an abort", async () => {
+      vi.mocked(prisma.collection.findFirst).mockResolvedValue(mockPrimaryCollection);
+      vi.mocked(prisma.collection.findUnique).mockResolvedValue({
+        bggUsername: "someoneelse",
+      } as never);
+      mockBggClient.getCollection.mockRejectedValue(new BggError("BGG_UPSTREAM", "down"));
+
+      const result = await syncCollection();
+
+      expect(result.success).toBe(false);
+      expect(result.error).toContain("username changed");
+      expect(prisma.syncLog.create).not.toHaveBeenCalled();
+      // only the lastAttemptAt stamp
+      expect(prisma.collection.update).toHaveBeenCalledTimes(1);
+    });
+
+    it("lets a manual sync run during backoff", async () => {
+      vi.mocked(prisma.collection.findFirst).mockResolvedValue({
+        ...mockPrimaryCollection,
+        syncFailureCount: 5,
+        nextAttemptAt: new Date(Date.now() + 3_600_000),
+      });
+      mockBggClient.getCollection.mockResolvedValue([]);
+
+      expect((await syncCollection()).success).toBe(true);
+      expect(mockBggClient.getCollection).toHaveBeenCalled();
+    });
+
+    it("is never due without a username", async () => {
+      vi.mocked(prisma.collection.findFirst).mockResolvedValue({
+        ...mockPrimaryCollection,
+        bggUsername: null,
+        lastSyncedAt: null,
+      });
+
+      expect(await isSyncDue()).toBe(false);
+    });
+  });
+
+  // ============================================================================
   // scrapeGame tests
   // ============================================================================
 
@@ -392,43 +608,46 @@ describe("lib/sync", () => {
       );
     });
 
-    it("should handle expansion relationships", async () => {
-      vi.mocked(prisma.game.findUnique).mockResolvedValue({
-        id: "123",
-        name: "Test Expansion",
-        isExpansion: true,
-      } as Awaited<ReturnType<typeof prisma.game.findUnique>>);
+    const details = (over: object) => ({
+      id: "123",
+      name: "Game",
+      categories: [],
+      mechanics: [],
+      designers: [],
+      isExpansion: false,
+      baseGameIds: [],
+      expansionIds: [],
+      ...over,
+    });
 
-      mockBggClient.getGameDetails.mockResolvedValue({
-        id: "123",
-        name: "Test Expansion",
-        yearPublished: 2021,
-        description: "Expansion description",
-        image: "http://example.com/expansion.jpg",
-        thumbnail: "http://example.com/thumb.jpg",
-        rating: 8.0,
-        minPlayers: 2,
-        maxPlayers: 4,
-        minPlaytime: 30,
-        maxPlaytime: 60,
-        minAge: 12,
-        categories: ["Expansion"],
-        mechanics: [],
-        isExpansion: true,
-        baseGameIds: ["100"],
-        expansionIds: [],
-      });
-
+    const scrape = async (over: object, existing: string[]) => {
+      vi.mocked(prisma.game.findUnique).mockResolvedValue({ id: "123", name: "Game" } as never);
+      vi.mocked(prisma.game.findMany).mockResolvedValue(existing.map((id) => ({ id })) as never);
+      mockBggClient.getGameDetails.mockResolvedValue(details(over));
       mockBggClient.getGalleryImages.mockResolvedValue([]);
+      expect(await scrapeGame("123")).toBe(true);
+    };
 
-      vi.mocked(prisma.gameRelationship.findMany).mockResolvedValue([]);
-      vi.mocked(prisma.game.findUnique).mockResolvedValue({
-        id: "100",
-      } as Awaited<ReturnType<typeof prisma.game.findUnique>>);
+    const links = () =>
+      vi.mocked(prisma.gameRelationship.upsert).mock.calls.map(([a]) => a.create);
 
-      const success = await scrapeGame("123");
+    it("links an expansion to the base games we have", async () => {
+      await scrape({ isExpansion: true, baseGameIds: ["100", "200"] }, ["100"]);
 
-      expect(success).toBe(true);
+      expect(links()).toEqual([{ fromGameId: "123", toGameId: "100", type: "expands" }]);
+    });
+
+    it("links existing expansions when the base game is scraped later", async () => {
+      await scrape({ expansionIds: ["500", "600"] }, ["500"]);
+
+      expect(links()).toEqual([{ fromGameId: "500", toGameId: "123", type: "expands" }]);
+      expect(prisma.game.updateMany).toHaveBeenCalledWith({
+        // A scraped game keeps the type BGG gave it
+        where: { id: { in: ["500"] }, lastScraped: null },
+        data: { isExpansion: true },
+      });
+      expect(prisma.gameRelationship.deleteMany).not.toHaveBeenCalled();
+      expect(prisma.$transaction).toHaveBeenCalled();
     });
   });
 

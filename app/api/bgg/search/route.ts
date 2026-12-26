@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { getBggClient } from "@/lib/bgg";
+import { BggError, bggErrorStatus } from "@/lib/bgg/errors";
 
 interface BggSearchResultWithCollection {
   id: string;
@@ -56,6 +57,7 @@ export async function GET(request: NextRequest) {
         headers: {
           Accept: "application/json",
         },
+        signal: AbortSignal.timeout(4_000),
       });
 
       if (geekdoResponse.ok) {
@@ -65,7 +67,11 @@ export async function GET(request: NextRequest) {
         if (items.length > 0) {
           // Get game IDs and fetch full details from XML API for thumbnails
           const gameIds = items.map((item) => item.objectid);
-          const details = await client.getGamesDetails(gameIds);
+          // Only used for thumbnails, so keep the results if this fails
+          const details = await client.getGamesDetails(gameIds, { timeoutMs: 5_000 }).catch((error) => {
+            console.log("[Search] Thumbnails unavailable:", error);
+            return [];
+          });
           const detailsMap = new Map(details.map((d) => [d.id, d]));
 
           searchResults = items.map((item) => {
@@ -73,7 +79,8 @@ export async function GET(request: NextRequest) {
             return {
               id: item.objectid,
               name: item.name,
-              yearPublished: item.yearpublished ? parseInt(item.yearpublished, 10) : null,
+              // BGG uses 0 for an unknown year
+              yearPublished: parseInt(item.yearpublished ?? "", 10) || null,
               thumbnail: detail?.thumbnail || item.thumbnail || null,
               isExpansion: item.subtype === "boardgameexpansion",
             };
@@ -85,8 +92,15 @@ export async function GET(request: NextRequest) {
     }
 
     // Fallback to XML API v2 search if Geekdo API fails or returns no results
+    let bggError: BggError | null = null;
     if (searchResults.length === 0) {
-      searchResults = await client.search(query, 15);
+      try {
+        searchResults = await client.search(query, 15);
+      } catch (error) {
+        if (!(error instanceof BggError)) throw error;
+        console.error("BGG search failed:", error.message);
+        bggError = error;
+      }
     }
 
     // If still no results, return games from our own database that match
@@ -117,7 +131,15 @@ export async function GET(request: NextRequest) {
         isExpansion: game.isExpansion,
       }));
 
-      return NextResponse.json({ results });
+      // Nothing local to show either: report why BGG failed
+      if (bggError && results.length === 0) {
+        return NextResponse.json(
+          { error: bggError.message, code: bggError.code },
+          { status: bggErrorStatus(bggError.code) }
+        );
+      }
+
+      return NextResponse.json({ results, ...(bggError && { code: bggError.code }) });
     }
 
     // Get IDs of games from search results

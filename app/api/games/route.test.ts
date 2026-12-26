@@ -158,7 +158,7 @@ describe("Games API Route", () => {
       expect(prisma.game.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: expect.objectContaining({
-            id: { in: ["1"] },
+            collections: { some: { collectionId: "primary-collection-id" } },
             lastScraped: { not: null },
           }),
         })

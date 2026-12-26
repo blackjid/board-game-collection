@@ -75,7 +75,10 @@ export interface BggClient {
    * Get detailed information about multiple games
    * Note: XML API v2 limits to 20 games per request, so this may batch internally
    */
-  getGamesDetails(gameIds: string[]): Promise<BggGameDetails[]>;
+  getGamesDetails(
+    gameIds: string[],
+    options?: { timeoutMs?: number }
+  ): Promise<BggGameDetails[]>;
 
   /**
    * Get a user's owned collection

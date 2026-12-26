@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
 import { performSyncWithAutoScrape, getBggUsername } from "@/lib/sync";
+import { bggErrorStatus } from "@/lib/bgg/errors";
 
 export async function POST(request: NextRequest) {
   try {
@@ -25,8 +26,8 @@ export async function POST(request: NextRequest) {
 
   if (!result.success) {
     return NextResponse.json(
-      { success: false, error: result.error },
-      { status: 500 }
+      { success: false, error: result.error, code: result.errorCode },
+      { status: result.errorCode ? bggErrorStatus(result.errorCode) : 500 }
     );
   }
 

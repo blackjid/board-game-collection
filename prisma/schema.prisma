@@ -83,6 +83,7 @@ model SyncLog {
   syncedAt   DateTime @default(now())
   gamesFound Int
   status     String   // 'success', 'failed'
+  error      String?  // Why a failed sync failed
 }
 
 model Settings {
@@ -209,7 +210,10 @@ model Collection {
   bggUsername        String?
   syncSchedule       String   @default("manual")  // "manual" | "daily" | "weekly"
   autoScrapeNewGames Boolean  @default(false)
-  lastSyncedAt       DateTime?
+  lastSyncedAt       DateTime?               // Last successful sync
+  lastAttemptAt      DateTime?               // Last sync attempt, successful or not
+  nextAttemptAt      DateTime?               // Scheduler waits until then after a failure
+  syncFailureCount   Int       @default(0)   // Consecutive failures, drives scheduler backoff
 
   // Automatic list configuration (only used when type = "automatic")
   autoRuleType    String?   // "top_played" | "recently_played" | "highest_rated" etc.

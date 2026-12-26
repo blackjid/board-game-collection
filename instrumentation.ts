@@ -27,12 +27,12 @@ export async function register() {
       }
 
       try {
-        const due = await isSyncDue();
-        if (due) {
+        // Set before the first await so two checks cannot both start a sync
+        isSyncing = true;
+        if (await isSyncDue()) {
           console.log("[Scheduler] Sync is due, starting...");
-          isSyncing = true;
           await runScheduledSync();
-          console.log("[Scheduler] Sync completed.");
+          console.log("[Scheduler] Sync finished.");
         }
       } catch (error) {
         console.error("[Scheduler] Error during sync check:", error);
