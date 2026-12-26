@@ -2,6 +2,7 @@ import { XMLParser, XMLValidator } from "fast-xml-parser";
 import { decode } from "html-entities";
 import { BggError } from "./errors";
 import { RequestQueue } from "./request-queue";
+import type { PlayerCountPoll } from "../player-count";
 import type {
   BggClient,
   GameDetailsOptions,
@@ -122,6 +123,19 @@ function parseRetryAfter(retryAfter: string | null): number | null {
   }
 
   return null;
+}
+
+/** The suggested_numplayers poll; null when nobody has voted */
+function parsePlayerCountPoll(polls: Poll[] | undefined): PlayerCountPoll | null {
+  const poll = polls?.find((p) => p["@_name"] === "suggested_numplayers");
+  const rows = (poll?.results ?? []).flatMap((row): PlayerCountPoll => {
+    const votes = (value: string) =>
+      Number(row.result?.find((r) => r["@_value"] === value)?.["@_numvotes"]) || 0;
+    const counts = [votes("Best"), votes("Recommended"), votes("Not Recommended")] as const;
+    const players = row["@_numplayers"];
+    return players && counts.some(Boolean) ? [[players, ...counts]] : [];
+  });
+  return rows.length > 0 ? rows : null;
 }
 
 // ============================================================================
@@ -474,6 +488,7 @@ export class XmlApi2Client implements BggClient {
         // Credits
         designers,
         galleryImages,
+        playerCountPoll: parsePlayerCountPoll(item.poll),
       };
     } catch (error) {
       console.error("[XmlApi2Client] Error parsing thing item:", error);
@@ -659,6 +674,7 @@ interface ThingItem {
   minage?: { "@_value": string };
   link?: ThingLink[] | ThingLink;
   versions?: { item?: VersionItem[] | VersionItem };
+  poll?: Poll[];
   statistics?: {
     ratings?: {
       average?: { "@_value": string };
@@ -699,6 +715,14 @@ interface HotItem {
   name?: { "@_value": string }[] | { "@_value": string };
   yearpublished?: { "@_value": string }[] | { "@_value": string };
   thumbnail?: { "@_value": string }[] | { "@_value": string };
+}
+
+interface Poll {
+  "@_name": string;
+  results?: {
+    "@_numplayers"?: string;
+    result?: { "@_value": string; "@_numvotes": string }[];
+  }[];
 }
 
 interface VersionItem {

@@ -41,6 +41,7 @@ const bare = (id: string) => ({
   weight: null,
   designers: [],
   galleryImages: [],
+  playerCountPoll: null,
 });
 
 describe("rolling refresh against a real database", () => {
@@ -120,6 +121,7 @@ describe("rolling refresh against a real database", () => {
       availableImages: '["a.jpg","b.jpg"]',
       selectedThumbnail: "b.jpg",
       componentImages: '["c.jpg"]',
+      playerCountPoll: '[["2",5,1,0]]',
     };
     await prisma.game.update({ where: { id: "1" }, data: kept });
 

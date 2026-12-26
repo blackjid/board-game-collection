@@ -616,6 +616,7 @@ describe("lib/sync", () => {
       baseGameIds: [],
       expansionIds: [],
       galleryImages: [],
+      playerCountPoll: null,
       ...over,
     });
 

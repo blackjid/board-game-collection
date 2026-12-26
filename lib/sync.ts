@@ -481,6 +481,7 @@ async function saveGame(game: BggGameDetails) {
       bggRank: game.bggRank ?? undefined,
       weight: game.weight ?? undefined,
       designers: list(game.designers),
+      playerCountPoll: game.playerCountPoll ? JSON.stringify(game.playerCountPoll) : undefined,
     },
   });
 

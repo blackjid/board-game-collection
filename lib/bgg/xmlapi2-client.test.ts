@@ -220,6 +220,62 @@ describe("lib/bgg/xmlapi2-client", () => {
   });
 
   // ============================================================================
+  // suggested_numplayers poll
+  // ============================================================================
+
+  describe("player count poll", () => {
+    const row = (players: string, best: number, rec: number, not: number) =>
+      `<results numplayers="${players}">
+        <result value="Best" numvotes="${best}" />
+        <result value="Recommended" numvotes="${rec}" />
+        <result value="Not Recommended" numvotes="${not}" />
+      </results>`;
+
+    // As documented for thing items, with the other polls BGG sends along
+    const pollOf = async (totalvotes: number, rows: string) => {
+      vi.mocked(global.fetch).mockResolvedValue(
+        createMockResponse(
+          200,
+          `<?xml version="1.0" encoding="utf-8"?>
+          <items termsofuse="https://boardgamegeek.com/xmlapi/termsofuse">
+            <item type="boardgame" id="13">
+              <name type="primary" sortindex="1" value="CATAN" />
+              <poll name="suggested_numplayers" title="User Suggested Number of Players" totalvotes="${totalvotes}">
+                ${rows}
+              </poll>
+              <poll-summary name="suggested_numplayers" title="User Suggested Number of Players">
+                <result name="bestwith" value="Best with 4 players" />
+                <result name="recommmendedwith" value="Recommended with 3–4 players" />
+              </poll-summary>
+              <poll name="suggested_playerage" title="User Suggested Player Age" totalvotes="1">
+                <results><result value="8" numvotes="1" /></results>
+              </poll>
+            </item>
+          </items>`
+        )
+      );
+      return (await client.getGameDetails("13"))?.playerCountPoll;
+    };
+
+    it("keeps the votes per player count", async () => {
+      const poll = await pollOf(
+        900,
+        row("1", 0, 2, 600) + row("2", 4, 50, 700) + row("3", 200, 500, 60) + row("4+", 0, 0, 0)
+      );
+
+      expect(poll).toEqual([
+        ["1", 0, 2, 600],
+        ["2", 4, 50, 700],
+        ["3", 200, 500, 60],
+      ]);
+    });
+
+    it("is null without votes", async () => {
+      expect(await pollOf(0, `<results numplayers="1+"></results>`)).toBeNull();
+    });
+  });
+
+  // ============================================================================
   // Version images (versions=1)
   // ============================================================================
 

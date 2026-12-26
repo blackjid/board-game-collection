@@ -2,6 +2,8 @@
 // BGG Client Types
 // ============================================================================
 
+import type { PlayerCountPoll } from "../player-count";
+
 /**
  * Game details returned by the BGG API client
  */
@@ -31,6 +33,8 @@ export interface BggGameDetails {
   designers: string[];
   /** Edition box art; empty unless versions were asked for */
   galleryImages: string[];
+  /** Community votes on player counts; null when there are none */
+  playerCountPoll: PlayerCountPoll | null;
 }
 
 export interface GameDetailsOptions {

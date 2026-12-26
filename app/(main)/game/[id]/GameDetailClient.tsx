@@ -62,6 +62,7 @@ import { apiFetch } from "@/lib/api-client";
 import { addToCollection, removeFromCollection } from "@/lib/collection-requests";
 import { toastError } from "@/lib/toast-error";
 import { useGameHref, useShareToken } from "@/components/ShareTokenProvider";
+import { formatPlayerCounts } from "@/lib/player-count";
 
 interface CurrentUser {
   id: string;
@@ -125,6 +126,11 @@ export function GameDetailClient({ game, currentUser, lists, plays: initialPlays
         ? `${game.minPlayers} players`
         : `${game.minPlayers}-${game.maxPlayers} players`
       : null;
+
+  const communityCounts = [
+    { label: "Best at", counts: game.playerCounts?.best ?? [] },
+    { label: "Recommended at", counts: game.playerCounts?.recommended ?? [] },
+  ].filter(({ counts }) => counts.length > 0);
 
   const playtime =
     game.minPlaytime && game.maxPlaytime
@@ -383,6 +389,15 @@ export function GameDetailClient({ game, currentUser, lists, plays: initialPlays
                     </span>
                   </div>
                 )}
+                {communityCounts.map(({ label, counts }) => (
+                  <div key={label} className="px-3 sm:px-5 py-2 sm:py-3 bg-muted rounded-lg sm:rounded-xl text-xs sm:text-sm font-medium backdrop-blur-sm border border-border">
+                    <span className="text-muted-foreground block text-[10px] sm:text-xs mb-0.5 sm:mb-1">{label}</span>
+                    <span className="text-foreground flex items-center gap-1.5">
+                      <Users className="size-4" />
+                      {formatPlayerCounts(counts)} players
+                    </span>
+                  </div>
+                ))}
                 {playtime && (
                   <div className="px-3 sm:px-5 py-2 sm:py-3 bg-muted rounded-lg sm:rounded-xl text-xs sm:text-sm font-medium backdrop-blur-sm border border-border">
                     <span className="text-muted-foreground block text-[10px] sm:text-xs mb-0.5 sm:mb-1">Playtime</span>
