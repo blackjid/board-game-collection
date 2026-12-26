@@ -29,8 +29,8 @@ const eslintConfig = defineConfig([
       "react-hooks/refs": "warn",
     },
   },
-  // Ignore coverage folder
-  globalIgnores(["coverage/**"]),
+  // Ignore coverage and Playwright output
+  globalIgnores(["coverage/**", "test-results/**", "playwright-report/**"]),
 ]);
 
 export default eslintConfig;
