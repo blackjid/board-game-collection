@@ -1,25 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
-import { removeLinks, REVIVED } from "@/lib/ownership";
+import { OWNED, removeLinks, REVIVED } from "@/lib/ownership";
 import { enqueueScrapeMany } from "@/lib/scrape-queue";
 import { denyUnlessAdmin } from "@/lib/api-auth";
 import { apiRoute, check, isObject, isOptionalText, isText, readJson } from "@/lib/api-route";
 import { isBggId } from "@/lib/game-id";
 import { chunk } from "@/lib/chunk";
-
-const MAX_GAMES = 1000;
-
-interface BulkGame {
-  gameId: string;
-  // Only used to create a game that is not in the database yet
-  name?: string;
-  yearPublished?: number | null;
-  isExpansion?: boolean;
-}
+import { BULK_GAME_LIMIT_MESSAGE, MAX_BULK_GAMES, type BulkGame } from "@/lib/collection-requests";
 
 function parseGames(value: unknown): BulkGame[] {
   check(Array.isArray(value) && value.length > 0, "games is required");
-  check(value.length <= MAX_GAMES, `At most ${MAX_GAMES} games at a time`);
+  check(value.length <= MAX_BULK_GAMES, BULK_GAME_LIMIT_MESSAGE);
   for (const game of value) {
     check(isObject(game) && isText(game.gameId, 64) && game.gameId, "Each game needs a gameId");
     check(isOptionalText(game.name, 300), "name must be at most 300 characters");
@@ -32,8 +23,9 @@ function parseGames(value: unknown): BulkGame[] {
 /**
  * POST /api/collections/[id]/games/bulk
  * { action: "add" | "remove" | "contributor", games, contributorId? }
- * All of it happens or none of it. Games already as asked (in the collection
- * for "add", not in it otherwise) are skipped; `count` is how many changed.
+ * All of it happens or none of it. Remove and contributor apply to games
+ * currently owned. Add can also revive previously owned games.
+ * `count` is how many changed.
  */
 export const POST = apiRoute(
   "Failed to update games",
@@ -57,20 +49,25 @@ export const POST = apiRoute(
       const links = [];
       for (const part of chunk(ids)) {
         links.push(
-          ...(await tx.collectionGame.findMany({ where: { collectionId, gameId: { in: part } } }))
+          ...(await tx.collectionGame.findMany({
+            where: { collectionId, gameId: { in: part }, ...(action !== "add" && OWNED) },
+          }))
         );
       }
-      let count = links.length;
+      let count = 0;
       let created: { id: string; name: string }[] = [];
 
       if (action === "remove") {
-        await removeLinks(tx, collection.isPrimary, links);
+        count = await removeLinks(tx, collection.isPrimary, links);
       } else if (action === "contributor") {
-        for (const part of chunk(links)) {
-          await tx.collectionGame.updateMany({
-            where: { id: { in: part.map((l) => l.id) } },
-            data: { contributorId: contributorId ?? null },
+        const nextContributor = contributorId ?? null;
+        const changed = links.filter((link) => link.contributorId !== nextContributor);
+        for (const part of chunk(changed)) {
+          const updated = await tx.collectionGame.updateMany({
+            where: { id: { in: part.map((link) => link.id) }, ...OWNED },
+            data: { contributorId: nextContributor },
           });
+          count += updated.count;
         }
       } else {
         const known = new Set<string>();
@@ -106,7 +103,9 @@ export const POST = apiRoute(
         count = added.length + revived.length;
       }
 
-      await tx.collection.update({ where: { id: collectionId }, data: { updatedAt: new Date() } });
+      if (count > 0) {
+        await tx.collection.update({ where: { id: collectionId }, data: { updatedAt: new Date() } });
+      }
       return { count, created };
     });
 

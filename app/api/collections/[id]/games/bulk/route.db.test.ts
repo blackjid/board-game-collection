@@ -166,24 +166,28 @@ describe("add", () => {
 describe("remove", () => {
   it("keeps the primary collection's history, and deletes the rest", async () => {
     const soldOn = new Date("2020-01-01");
+    await prisma.game.create({ data: { id: "4", name: "Game 4" } });
     await prisma.collectionGame.createMany({
       data: [
         { collectionId: "main", gameId: "1", notes: "Gift" },
         { collectionId: "main", gameId: "2" },
-        { collectionId: "main", gameId: "3", acquisitionDate: soldOn, removedAt: soldOn },
+        { collectionId: "main", gameId: "3", removedAt: soldOn },
+        { collectionId: "main", gameId: "4", acquisitionDate: soldOn, removedAt: soldOn },
         { collectionId: "list", gameId: "1", notes: "Only the primary keeps one" },
       ],
     });
 
-    expect(await bulk("main", { action: "remove", games: games("1", "2", "3", "missing") }))
-      .toMatchObject({ status: 200, count: 3 });
+    const request = { action: "remove", games: games("1", "2", "3", "4", "missing") };
+    expect(await bulk("main", request)).toMatchObject({ status: 200, count: 2 });
+    expect(await bulk("main", request)).toMatchObject({ status: 200, count: 0 });
     await bulk("list", { action: "remove", games: games("1") });
 
     const kept = await links("main");
-    expect(kept.map((l) => l.gameId)).toEqual(["1", "3"]);
+    expect(kept.map((l) => l.gameId)).toEqual(["1", "3", "4"]);
     expect(kept[0].removedAt).toBeInstanceOf(Date);
     // Already marked: keeps its day
     expect(kept[1].removedAt).toEqual(soldOn);
+    expect(kept[2]).toMatchObject({ acquisitionDate: soldOn, removedAt: soldOn });
     expect(await links("list")).toEqual([]);
   });
 });
@@ -201,6 +205,27 @@ describe("contributor", () => {
 
     await bulk("list", { action: "contributor", games: games("1"), contributorId: null });
     expect((await links("list")).map((l) => l.contributorId)).toEqual([null, null]);
+  });
+
+  it.each(["ana", null])("counts only current games whose contributor changes to %s", async (contributorId) => {
+    const removedAt = new Date("2020-01-01");
+    const previousContributor = contributorId ? null : "ana";
+    await prisma.collectionGame.createMany({
+      data: [
+        { collectionId: "main", gameId: "1", contributorId },
+        { collectionId: "main", gameId: "2", contributorId: previousContributor },
+        { collectionId: "main", gameId: "3", contributorId: previousContributor, removedAt },
+      ],
+    });
+
+    const request = { action: "contributor", games: games("1", "2", "3", "missing"), contributorId };
+    expect(await bulk("main", request)).toMatchObject({ status: 200, count: 1 });
+    expect(await bulk("main", request)).toMatchObject({ status: 200, count: 0 });
+    expect(await links("main")).toMatchObject([
+      { contributorId },
+      { contributorId },
+      { contributorId: previousContributor, removedAt },
+    ]);
   });
 
   it("changes nothing for an unknown player", async () => {

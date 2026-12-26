@@ -872,6 +872,8 @@ const ItemActions = ({ asContext = false }: { asContext?: boolean }) => {
 - Dialog width: `sm:max-w-*` on `DialogContent`. A plain `max-w-*` loses to the base `sm:max-w-lg`.
 - Fields go in `<form onSubmit={onFormSubmit(save)}>` (`lib/utils.ts`) so Enter saves; other buttons get `type="button"`.
 - Adding, removing or assigning games in a list goes through `updateListGames` (`lib/collection-requests.ts`): one request, all or nothing.
+- List changes accept up to `MAX_BULK_GAMES` games per request. Show the limit in the selection UI and disable list actions until the visible selection fits.
+- Bulk removal and contributor changes apply to current members. Adding may revive a previously owned game. Report the number of games changed.
 
 ### Usage Patterns
 

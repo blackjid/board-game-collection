@@ -29,6 +29,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn, normalizeForSearch } from "@/lib/utils";
 import { ErrorNote } from "@/components/ErrorNote";
 import { apiFetch, explainBggError } from "@/lib/api-client";
+import { BULK_GAME_LIMIT_MESSAGE, MAX_BULK_GAMES } from "@/lib/collection-requests";
 
 // ============================================================================
 // Types
@@ -189,8 +190,9 @@ export function GameSelectorDialog({
   };
 
   // Handle multi-select confirm
+  const overSelectionLimit = selected.size > MAX_BULK_GAMES;
   const handleMultiSelectConfirm = () => {
-    if (selected.size === 0) return;
+    if (selected.size === 0 || overSelectionLimit) return;
     onSelect(Array.from(selected.values()));
     onOpenChange(false);
   };
@@ -670,6 +672,11 @@ export function GameSelectorDialog({
 
         {mode === "multi" && (
           <div className="flex-shrink-0 border-t pt-3 space-y-2">
+            {overSelectionLimit && (
+              <p role="status" className="text-sm text-warning">
+                {BULK_GAME_LIMIT_MESSAGE}. Deselect some games to continue.
+              </p>
+            )}
             {selected.size > 0 && (
               <ul
                 aria-label="Selected games"
@@ -704,7 +711,10 @@ export function GameSelectorDialog({
                 <Button variant="ghost" onClick={() => onOpenChange(false)}>
                   Cancel
                 </Button>
-                <Button onClick={handleMultiSelectConfirm} disabled={selected.size === 0}>
+                <Button
+                  onClick={handleMultiSelectConfirm}
+                  disabled={selected.size === 0 || overSelectionLimit}
+                >
                   <Plus className="size-4 mr-2" />
                   Add {selected.size > 0 ? selected.size : ""} Game
                   {selected.size !== 1 ? "s" : ""}
