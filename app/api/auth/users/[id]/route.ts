@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { passwordError } from "@/lib/password-policy";
-import { assertAdminRemains } from "@/lib/users";
+import { assertAdminRemains, exceptSession } from "@/lib/users";
 import { requireAdmin, hashPassword, getCurrentSessionId } from "@/lib/auth";
 import { apiRoute, check, isOptionalText, readJson } from "@/lib/api-route";
 
@@ -64,9 +64,7 @@ export const PATCH = apiRoute(
         data: {
           ...updateData,
           ...(updateData.passwordHash && {
-            sessions: {
-              deleteMany: currentSessionId ? { id: { not: currentSessionId } } : {},
-            },
+            sessions: { deleteMany: exceptSession(currentSessionId) },
           }),
         },
         select: {

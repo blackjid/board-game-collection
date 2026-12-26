@@ -1,0 +1,25 @@
+import { redirect } from "next/navigation";
+import { getCurrentSessionId, getCurrentUser } from "@/lib/auth";
+import prisma from "@/lib/prisma";
+import { exceptSession } from "@/lib/users";
+import { ProfileClient } from "@/components/ProfileClient";
+
+export const dynamic = "force-dynamic";
+
+export default async function ProfilePage() {
+  const user = await getCurrentUser();
+
+  if (!user) {
+    redirect("/login?redirect=/profile");
+  }
+
+  const otherSessions = await prisma.session.count({
+    where: {
+      userId: user.id,
+      expiresAt: { gt: new Date() },
+      ...exceptSession(await getCurrentSessionId()),
+    },
+  });
+
+  return <ProfileClient name={user.name} email={user.email} otherSessions={otherSessions} />;
+}

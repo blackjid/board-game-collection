@@ -24,6 +24,7 @@ import { getStats, getPlayerStats } from "@/lib/stats";
 import StatsPage from "./(main)/stats/page";
 import PlayerPage from "./(main)/players/[id]/page";
 import SettingsLayout from "./(settings)/layout";
+import ProfilePage from "./(main)/profile/page";
 
 const as = (role: string | null) =>
   vi.mocked(getCurrentUser).mockResolvedValue(role ? ({ id: "u", role } as never) : null);
@@ -53,6 +54,12 @@ describe("server page guards", () => {
     await expect(PlayerPage({ params: Promise.resolve({ id: "p" }) })).rejects.toThrow("REDIRECT /login");
     expect(getStats).not.toHaveBeenCalled();
     expect(getPlayerStats).not.toHaveBeenCalled();
+  });
+
+  it("sends anonymous visitors of /profile to login and back", async () => {
+    as(null);
+
+    await expect(ProfilePage()).rejects.toThrow("REDIRECT /login?redirect=/profile");
   });
 
   it.each([

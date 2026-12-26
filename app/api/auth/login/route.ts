@@ -1,31 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getClientIp } from "@/lib/client-ip";
-import { startLoginAttempt } from "@/lib/rate-limit";
-import { withPasswordSlot } from "@/lib/password-gate";
+import { checkPassword } from "@/lib/password-check";
 import {
   DEVICE_COOKIE_NAME,
   createDeviceToken,
   deviceCookieOptions,
-  readDeviceToken,
 } from "@/lib/login-device";
-import { findUserByEmail, normalizeEmail } from "@/lib/users";
-import {
-  burnPasswordCheck,
-  verifyPassword,
-  createSession,
-  getSessionCookieOptions,
-} from "@/lib/auth";
+import { findUserByEmail } from "@/lib/users";
+import { createSession, getSessionCookieOptions } from "@/lib/auth";
 import { apiRoute, readJson } from "@/lib/api-route";
 
 function invalidCredentials() {
   return NextResponse.json({ error: "Invalid email or password" }, { status: 401 });
-}
-
-function retryLater(status: number, error: string, seconds: number) {
-  return NextResponse.json(
-    { error },
-    { status, headers: { "Retry-After": String(seconds) } }
-  );
 }
 
 export const POST = apiRoute(
@@ -48,38 +33,9 @@ export const POST = apiRoute(
 
     const user = await findUserByEmail(email);
 
-    const device = user
-      ? readDeviceToken(request.cookies.get(DEVICE_COOKIE_NAME)?.value, user.passwordHash)
-      : null;
-
-    // Unknown emails are limited and timed exactly like known ones
-    const attempt = startLoginAttempt({
-      account: normalizeEmail(email),
-      ip: getClientIp(request.headers),
-      device,
-    });
-    if (!attempt.allowed) {
-      const seconds = attempt.retryAfterSeconds;
-      const wait =
-        seconds < 120 ? `${seconds} seconds` : `${Math.ceil(seconds / 60)} minutes`;
-      return retryLater(429, `Too many login attempts. Try again in ${wait}.`, seconds);
-    }
-
-    // Verify password
-    const check = withPasswordSlot(device !== null, async () => {
-      if (user) return verifyPassword(password, user.passwordHash);
-      await burnPasswordCheck(password);
-      return false;
-    });
-    if (!check) {
-      // Nothing was checked, so it does not count
-      attempt.refund();
-      return retryLater(503, "The server is busy. Try again in a few seconds.", 2);
-    }
-    if (!(await check) || !user) {
-      return invalidCredentials();
-    }
-    attempt.refund();
+    const matched = await checkPassword(request, email, user, password);
+    if (matched instanceof NextResponse) return matched;
+    if (!matched || !user) return invalidCredentials();
 
     // Create session and set cookie on response
     const sessionId = await createSession(user.id, user.passwordHash);

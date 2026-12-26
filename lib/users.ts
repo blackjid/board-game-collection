@@ -10,6 +10,11 @@ export async function findUserByEmail(email: string): Promise<User | null> {
   return prisma.user.findUnique({ where: { email: normalizeEmail(email) } });
 }
 
+/** Session filter matching every session but `sessionId` (all of them without one) */
+export function exceptSession(sessionId: string | null): Prisma.SessionWhereInput {
+  return sessionId ? { id: { not: sessionId } } : {};
+}
+
 /**
  * Call after a demotion or delete, in the same transaction: throws (rolling it
  * back) if the caller stopped being an admin meanwhile or no admin would be left.
