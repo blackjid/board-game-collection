@@ -1,7 +1,9 @@
 import type { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { getBggClient } from "@/lib/bgg";
+import { decodeHtmlEntities } from "@/lib/bgg/xmlapi2-client";
 import { chunk } from "@/lib/chunk";
+import { isBggId } from "@/lib/game-id";
 import { BggError, type BggErrorCode } from "@/lib/bgg/errors";
 import type { BggCollectionItem, BggGameDetails } from "@/lib/bgg/types";
 
@@ -22,12 +24,6 @@ export interface SyncResult {
 export interface SyncWithAutoScrapeResult extends SyncResult {
   autoScraped: number;
   autoScrapeFailed: number;
-}
-
-export interface ScrapeResult {
-  success: boolean;
-  scraped: number;
-  failed: number;
 }
 
 // ============================================================================
@@ -167,11 +163,27 @@ function nextAttempt(failures: number, retryAfterMs = 0): Date {
   return new Date(Date.now() + Math.max(backoff, Math.min(retryAfterMs, RETRY_AFTER_CEILING_MS)));
 }
 
+// Shared by every bundle, so the rolling refresh can stay out of a sync's way
+const globalForSync = globalThis as unknown as { syncsRunning?: number };
+
+export function isSyncRunning(): boolean {
+  return !!globalForSync.syncsRunning;
+}
+
+export async function syncCollection(collectionId?: string): Promise<SyncResult> {
+  globalForSync.syncsRunning = (globalForSync.syncsRunning ?? 0) + 1;
+  try {
+    return await runSync(collectionId);
+  } finally {
+    globalForSync.syncsRunning--;
+  }
+}
+
 /**
  * Sync a specific collection from BGG
  * @param collectionId - The collection ID to sync. If not provided, syncs the primary collection.
  */
-export async function syncCollection(collectionId?: string): Promise<SyncResult> {
+async function runSync(collectionId?: string): Promise<SyncResult> {
   // Get the collection to sync
   const collection = collectionId
     ? await prisma.collection.findUnique({ where: { id: collectionId } })
@@ -382,72 +394,99 @@ export function stripHtml(html: string): string {
 }
 
 /**
- * Scrape a single game using the BGG client
+ * Fetch and store games, one BGG request per 20. Returns why each failed game
+ * failed; throws when the request itself did, or brought none of them, so
+ * nothing was learned.
  */
-export async function scrapeGame(gameId: string): Promise<boolean> {
-  const game = await prisma.game.findUnique({ where: { id: gameId } });
-  if (!game) {
-    console.log(`[Scrape] Game not found: ${gameId}`);
-    return false;
+export async function scrapeGames(gameIds: string[]): Promise<Map<string, string>> {
+  const failed = new Map<string, string>();
+  const wanted: string[] = [];
+
+  for (const id of gameIds) {
+    const game = await prisma.game.findUnique({ where: { id } });
+    if (!game) failed.set(id, "Game is not in the database");
+    // One malformed id could get the whole request rejected
+    else if (!isBggId(id)) failed.set(id, "Not a BoardGameGeek id");
+    else wanted.push(id);
+  }
+  if (wanted.length === 0) return failed;
+
+  console.log(`[Scrape] Fetching ${wanted.length} game(s) from BGG`);
+  const details = await getBggClient().getGamesDetails(wanted, { versions: true });
+  const byId = new Map(details.map((d) => [d.id, d]));
+  if (!wanted.some((id) => byId.has(id))) {
+    const which = wanted.length === 1 ? "this game" : "any of these games";
+    const message = `BoardGameGeek returned no data for ${which}`;
+    throw new BggError("BGG_UPSTREAM", message, undefined, true);
   }
 
-  console.log(`[Scrape] Scraping game: ${game.name} (${gameId})`);
-
-  try {
-    const client = getBggClient();
-
-    // Fetch game details and gallery images (edition covers for thumbnail selection)
-    const [gameDetails, galleryImages] = await Promise.all([
-      client.getGameDetails(gameId),
-      // Optional: on failure keep whatever images we already have
-      client.getGalleryImages(gameId).catch((error) => {
-        console.error(`[Scrape] Gallery unavailable for ${gameId}:`, error);
-        return undefined;
-      }),
-    ]);
-
-    if (!gameDetails) {
-      console.error(`[Scrape] No details found for ${gameId}`);
-      return false;
+  for (const id of wanted) {
+    const game = byId.get(id);
+    if (!game) {
+      failed.set(id, "BoardGameGeek returned no data for this game");
+      continue;
     }
-
-    // Update the game with scraped data
-    // Also update name to fix any HTML entities (name is already decoded by BGG client)
-    await prisma.game.update({
-      where: { id: gameId },
-      data: {
-        name: gameDetails.name, // Update name to fix HTML entities
-        image: gameDetails.image,
-        thumbnail: gameDetails.thumbnail || gameDetails.image,
-        rating: gameDetails.rating,
-        description: gameDetails.description,
-        minPlayers: gameDetails.minPlayers,
-        maxPlayers: gameDetails.maxPlayers,
-        minPlaytime: gameDetails.minPlaytime,
-        maxPlaytime: gameDetails.maxPlaytime,
-        minAge: gameDetails.minAge,
-        categories: JSON.stringify(gameDetails.categories),
-        mechanics: JSON.stringify(gameDetails.mechanics),
-        isExpansion: gameDetails.isExpansion,
-        availableImages: galleryImages && JSON.stringify(galleryImages),
-        lastScraped: new Date(),
-        // Extended BGG statistics
-        numRatings: gameDetails.numRatings,
-        bggRank: gameDetails.bggRank,
-        weight: gameDetails.weight,
-        designers: JSON.stringify(gameDetails.designers),
-      },
-    });
-
-    await linkExpansions(gameDetails);
-
-    return true;
-  } catch (error) {
-    console.error(`[Scrape] Failed for ${gameId}:`, error);
-    // Let the queue see why BGG failed
-    if (error instanceof BggError) throw error;
-    return false;
+    try {
+      await saveGame(game);
+    } catch (error) {
+      console.error(`[Scrape] Failed for ${id}:`, error);
+      failed.set(id, error instanceof Error ? error.message : String(error));
+    }
   }
+
+  return failed;
+}
+
+/**
+ * The name belongs to the user's list (the collection sync, or whoever added the
+ * game): BGG's primary name only fills an empty one. Otherwise the stored name
+ * just has its HTML entities decoded.
+ */
+async function saveName(id: string, bggName: string) {
+  const current = await prisma.game.findUnique({ where: { id }, select: { name: true } });
+  if (!current) return;
+  const name = current.name ? decodeHtmlEntities(current.name) : bggName;
+  if (name === current.name) return;
+  // Unless a sync renamed it just now
+  await prisma.game.updateMany({ where: { id, name: current.name }, data: { name } });
+}
+
+/**
+ * Store what BGG sent. Empty values are left out, so they never replace data we
+ * have, and the user's own choices (selectedThumbnail, componentImages) are not
+ * touched.
+ */
+async function saveGame(game: BggGameDetails) {
+  const list = (values: unknown[]) => (values.length > 0 ? JSON.stringify(values) : undefined);
+
+  await prisma.game.update({
+    where: { id: game.id },
+    data: {
+      image: game.image || undefined,
+      thumbnail: game.thumbnail || game.image || undefined,
+      rating: game.rating ?? undefined,
+      description: game.description || undefined,
+      minPlayers: game.minPlayers ?? undefined,
+      maxPlayers: game.maxPlayers ?? undefined,
+      minPlaytime: game.minPlaytime ?? undefined,
+      maxPlaytime: game.maxPlaytime ?? undefined,
+      minAge: game.minAge ?? undefined,
+      categories: list(game.categories),
+      mechanics: list(game.mechanics),
+      isExpansion: game.isExpansion,
+      availableImages: list(game.galleryImages),
+      lastScraped: new Date(),
+      // Extended BGG statistics
+      numRatings: game.numRatings ?? undefined,
+      bggRank: game.bggRank ?? undefined,
+      weight: game.weight ?? undefined,
+      designers: list(game.designers),
+      playerCountPoll: game.playerCountPoll ? JSON.stringify(game.playerCountPoll) : undefined,
+    },
+  });
+
+  await saveName(game.id, game.name);
+  await linkExpansions(game);
 }
 
 /**
@@ -494,30 +533,6 @@ async function linkExpansions({ id, isExpansion, baseGameIds, expansionIds }: Bg
       });
     }
   });
-}
-
-/**
- * Scrape multiple games
- */
-export async function scrapeGames(gameIds: string[]): Promise<ScrapeResult> {
-  let scraped = 0;
-  let failed = 0;
-
-  for (const gameId of gameIds) {
-    const success = await scrapeGame(gameId).catch(() => false);
-    if (success) {
-      scraped++;
-    } else {
-      failed++;
-    }
-
-    // Small delay between scrapes to be nice to BGG
-    await new Promise((resolve) => setTimeout(resolve, 500));
-  }
-
-  console.log(`[Scrape] Completed: ${scraped} scraped, ${failed} failed`);
-
-  return { success: true, scraped, failed };
 }
 
 // ============================================================================

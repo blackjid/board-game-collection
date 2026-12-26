@@ -1,8 +1,11 @@
 import { XMLParser, XMLValidator } from "fast-xml-parser";
 import { decode } from "html-entities";
 import { BggError } from "./errors";
+import { RequestQueue } from "./request-queue";
+import type { PlayerCountPoll } from "../player-count";
 import type {
   BggClient,
+  GameDetailsOptions,
   BggGameDetails,
   BggCollectionItem,
   BggSearchResult,
@@ -24,6 +27,7 @@ const MAX_RETRY_AFTER_MS = 60_000; // longer than this: give up and report it
 // Total time per call, waits and retries included
 const CALL_BUDGET_MS = 60_000;
 const SEARCH_BUDGET_MS = 10_000; // someone is watching the spinner
+const REQUEST_TIMEOUT_MS = 30_000; // one attempt; 20 games with versions is large
 
 // ============================================================================
 // XML Parser Configuration
@@ -121,6 +125,19 @@ function parseRetryAfter(retryAfter: string | null): number | null {
   return null;
 }
 
+/** The suggested_numplayers poll; null when nobody has voted */
+function parsePlayerCountPoll(polls: Poll[] | undefined): PlayerCountPoll | null {
+  const poll = polls?.find((p) => p["@_name"] === "suggested_numplayers");
+  const rows = (poll?.results ?? []).flatMap((row): PlayerCountPoll => {
+    const votes = (value: string) =>
+      Number(row.result?.find((r) => r["@_value"] === value)?.["@_numvotes"]) || 0;
+    const counts = [votes("Best"), votes("Recommended"), votes("Not Recommended")] as const;
+    const players = row["@_numplayers"];
+    return players && counts.some(Boolean) ? [[players, ...counts]] : [];
+  });
+  return rows.length > 0 ? rows : null;
+}
+
 // ============================================================================
 // XmlApi2Client - Uses BGG's official XML API v2
 // ============================================================================
@@ -135,70 +152,74 @@ export class XmlApi2Client implements BggClient {
   readonly clientType = "xmlapi2" as const;
 
   private readonly token: string;
-  private readonly rateLimitMs: number;
-  private lastRequestTime = 0;
+  private readonly queue: RequestQueue;
 
   constructor(token: string, rateLimitMs: number = DEFAULT_RATE_LIMIT_MS) {
     this.token = token;
-    this.rateLimitMs = rateLimitMs;
+    this.queue = new RequestQueue(rateLimitMs);
+  }
+
+  /** For BGG calls made outside this client: same queue, ahead of background work */
+  urgentRequest<T>(task: () => Promise<T>, maxWaitMs: number): Promise<T> {
+    return this.queue.run(task, { urgent: true, deadline: Date.now() + maxWaitMs });
   }
 
   /**
-   * Make a rate-limited fetch request with authentication
+   * One authenticated request, in turn. The body is read while holding the turn,
+   * and a request that hangs is cut off.
    */
-  private async rateLimitedFetch(url: string, signal: AbortSignal): Promise<Response> {
-    // Reserve the slot before waiting, so concurrent calls line up
-    const now = Date.now();
-    const slot = Math.max(now, this.lastRequestTime + this.rateLimitMs);
-    this.lastRequestTime = slot;
-
-    if (slot > now) {
-      await sleep(slot - now);
-    }
-
-    return fetch(url, {
-      headers: {
-        Authorization: `Bearer ${this.token}`,
-        Accept: "application/xml",
+  private send(url: string, deadline: number, urgent: boolean) {
+    return this.queue.run(
+      async () => {
+        const abort = new AbortController();
+        const timer = setTimeout(
+          () => abort.abort(new Error("timed out")),
+          Math.max(Math.min(deadline - Date.now(), REQUEST_TIMEOUT_MS), 0)
+        );
+        try {
+          const response = await fetch(url, {
+            headers: {
+              Authorization: `Bearer ${this.token}`,
+              Accept: "application/xml",
+            },
+            signal: abort.signal,
+          });
+          // Log rate limit headers for debugging (if present)
+          logRateLimitInfo(response, url);
+          const body = response.status === 200 ? await response.text() : "";
+          return { response, body };
+        } catch (error) {
+          throw abort.signal.aborted ? abort.signal.reason : error;
+        } finally {
+          clearTimeout(timer);
+        }
       },
-      signal,
-    });
+      { urgent, deadline }
+    );
   }
 
   /**
    * Fetch with retry logic for 202 (queued), 429 (rate limit), 5xx and network
    * errors. Returns the body of a 200 response, otherwise throws a BggError.
    */
-  private async fetchWithRetry(url: string, deadline: number): Promise<string> {
+  private async fetchWithRetry(url: string, deadline: number, urgent: boolean): Promise<string> {
     let queued = 0;
     let failures = 0;
 
     for (;;) {
       let response: Response;
-      // Also cuts off a request that hangs
-      const abort = new AbortController();
-      const timer = setTimeout(() => abort.abort(), Math.max(deadline - Date.now(), 0));
       try {
-        response = await this.rateLimitedFetch(url, abort.signal);
-        // Log rate limit headers for debugging (if present)
-        logRateLimitInfo(response, url);
-        if (response.status === 200) {
-          return await response.text();
-        }
+        const answer = await this.send(url, deadline, urgent);
+        response = answer.response;
+        if (response.status === 200) return answer.body;
       } catch (error) {
-        const reason = abort.signal.aborted
-          ? "timed out"
-          : error instanceof Error
-            ? error.message
-            : String(error);
+        const reason = error instanceof Error ? error.message : String(error);
         const delay = RETRY_DELAY_MS * Math.pow(2, failures);
         if (++failures >= MAX_RETRIES || Date.now() + delay >= deadline) {
           throw new BggError("BGG_UPSTREAM", `Could not reach BoardGameGeek: ${reason}`);
         }
         await sleep(delay);
         continue;
-      } finally {
-        clearTimeout(timer);
       }
 
       const { status } = response;
@@ -211,7 +232,8 @@ export class XmlApi2Client implements BggClient {
       }
 
       if (status !== 202 && status !== 429 && status < 500) {
-        throw new BggError("BGG_UPSTREAM", `BoardGameGeek request failed (HTTP ${status})`);
+        const message = `BoardGameGeek request failed (HTTP ${status})`;
+        throw new BggError("BGG_UPSTREAM", message, undefined, true);
       }
 
       const retryAfter = parseRetryAfter(response.headers.get("Retry-After"));
@@ -257,9 +279,10 @@ export class XmlApi2Client implements BggClient {
    */
   private async fetchItems<T>(
     url: string,
-    deadline = Date.now() + CALL_BUDGET_MS
+    deadline = Date.now() + CALL_BUDGET_MS,
+    urgent = false
   ): Promise<T[]> {
-    const xmlString = await this.fetchWithRetry(url, deadline);
+    const xmlString = await this.fetchWithRetry(url, deadline, urgent);
 
     let data: {
       items?: { item?: T[] | T; "@_totalitems"?: string };
@@ -273,7 +296,8 @@ export class XmlApi2Client implements BggClient {
       data = xmlParser.parse(xmlString);
     } catch (error) {
       console.error("[XmlApi2Client] XML parsing error:", error);
-      throw new BggError("BGG_UPSTREAM", "BoardGameGeek returned an unreadable response");
+      const message = "BoardGameGeek returned an unreadable response";
+      throw new BggError("BGG_UPSTREAM", message, undefined, true);
     }
 
     if (data.errors) {
@@ -282,18 +306,20 @@ export class XmlApi2Client implements BggClient {
       if (/invalid username/i.test(message)) {
         throw new BggError("BGG_INVALID_USER", "BoardGameGeek does not know that username");
       }
-      throw new BggError("BGG_UPSTREAM", `BoardGameGeek error: ${message}`);
+      throw new BggError("BGG_UPSTREAM", `BoardGameGeek error: ${message}`, undefined, true);
     }
 
     // An empty <items></items> parses to "", so test for the key, not the value
     if (data.items === undefined) {
-      throw new BggError("BGG_UPSTREAM", "BoardGameGeek returned an unexpected response");
+      const message = "BoardGameGeek returned an unexpected response";
+      throw new BggError("BGG_UPSTREAM", message, undefined, true);
     }
 
     const item = data.items.item;
     if (!item) {
       if (Number(data.items["@_totalitems"]) > 0) {
-        throw new BggError("BGG_UPSTREAM", "BoardGameGeek returned an incomplete list");
+        const message = "BoardGameGeek returned an incomplete list";
+        throw new BggError("BGG_UPSTREAM", message, undefined, true);
       }
       return [];
     }
@@ -314,7 +340,7 @@ export class XmlApi2Client implements BggClient {
    */
   async getGamesDetails(
     gameIds: string[],
-    { timeoutMs }: { timeoutMs?: number } = {}
+    { timeoutMs, urgent, versions }: GameDetailsOptions = {}
   ): Promise<BggGameDetails[]> {
     const deadline = timeoutMs === undefined ? undefined : Date.now() + timeoutMs;
     const results: BggGameDetails[] = [];
@@ -322,7 +348,7 @@ export class XmlApi2Client implements BggClient {
     // Split into batches of MAX_THINGS_PER_REQUEST
     for (let i = 0; i < gameIds.length; i += MAX_THINGS_PER_REQUEST) {
       const batch = gameIds.slice(i, i + MAX_THINGS_PER_REQUEST);
-      const batchResults = await this.fetchThingDetails(batch, deadline);
+      const batchResults = await this.fetchThingDetails(batch, { deadline, urgent, versions });
       results.push(...batchResults);
     }
 
@@ -334,10 +360,11 @@ export class XmlApi2Client implements BggClient {
    */
   private async fetchThingDetails(
     gameIds: string[],
-    deadline?: number
+    { deadline, urgent, versions }: { deadline?: number; urgent?: boolean; versions?: boolean }
   ): Promise<BggGameDetails[]> {
-    const url = `${BGG_API_BASE}/thing?id=${gameIds.map(encodeURIComponent).join(",")}&stats=1`;
-    const items = await this.fetchItems<ThingItem>(url, deadline);
+    const ids = gameIds.map(encodeURIComponent).join(",");
+    const url = `${BGG_API_BASE}/thing?id=${ids}&stats=1${versions ? "&versions=1" : ""}`;
+    const items = await this.fetchItems<ThingItem>(url, deadline, urgent);
 
     return items.map((item) => this.parseThingItem(item)).filter((x): x is BggGameDetails => x !== null);
   }
@@ -428,6 +455,14 @@ export class XmlApi2Client implements BggClient {
 
       const isExpansion = type === "boardgameexpansion";
 
+      // Box art of the other editions, only sent with versions=1
+      const versionImages = item.versions?.item;
+      const galleryImages = versionImages
+        ? [...new Set([image, ...[versionImages].flat().map((v) => v.image)])].filter(
+            (url): url is string => !!url
+          )
+        : [];
+
       return {
         id,
         name,
@@ -452,6 +487,8 @@ export class XmlApi2Client implements BggClient {
         weight,
         // Credits
         designers,
+        galleryImages,
+        playerCountPoll: parsePlayerCountPoll(item.poll),
       };
     } catch (error) {
       console.error("[XmlApi2Client] Error parsing thing item:", error);
@@ -506,49 +543,12 @@ export class XmlApi2Client implements BggClient {
   }
 
   /**
-   * Get gallery images for a game (version/edition box art)
-   * Uses versions=1 parameter to get images for all editions/versions
-   * These are used for thumbnail selection (availableImages)
-   */
-  async getGalleryImages(gameId: string): Promise<string[]> {
-    const url = `${BGG_API_BASE}/thing?id=${encodeURIComponent(gameId)}&versions=1`;
-    const items = await this.fetchItems<{
-      image?: string;
-      versions?: { item?: VersionItem[] | VersionItem };
-    }>(url);
-
-    const images = new Set<string>();
-
-    for (const item of items) {
-      // Add main game image
-      if (item.image) {
-        images.add(item.image);
-      }
-
-      // Add version images
-      if (item.versions?.item) {
-        const versions = Array.isArray(item.versions.item)
-          ? item.versions.item
-          : [item.versions.item];
-
-        for (const version of versions) {
-          if (version.image) {
-            images.add(version.image);
-          }
-        }
-      }
-    }
-
-    return Array.from(images);
-  }
-
-  /**
    * Search for games by name
    */
   async search(query: string, limit: number = 15): Promise<BggSearchResult[]> {
     const url = `${BGG_API_BASE}/search?query=${encodeURIComponent(query)}&type=boardgame,boardgameexpansion`;
     const deadline = Date.now() + SEARCH_BUDGET_MS;
-    const items = await this.fetchItems<SearchItem>(url, deadline);
+    const items = await this.fetchItems<SearchItem>(url, deadline, true);
 
     // Limit results
     const limitedItems = items.slice(0, limit);
@@ -558,6 +558,7 @@ export class XmlApi2Client implements BggClient {
     const gameIds = limitedItems.map((item) => item["@_id"]).filter(Boolean);
     const details = await this.getGamesDetails(gameIds, {
       timeoutMs: deadline - Date.now(),
+      urgent: true,
     }).catch((error) => {
       console.error("[XmlApi2Client] Thumbnails unavailable for search:", error);
       return [];
@@ -672,6 +673,8 @@ interface ThingItem {
   maxplaytime?: { "@_value": string };
   minage?: { "@_value": string };
   link?: ThingLink[] | ThingLink;
+  versions?: { item?: VersionItem[] | VersionItem };
+  poll?: Poll[];
   statistics?: {
     ratings?: {
       average?: { "@_value": string };
@@ -712,6 +715,14 @@ interface HotItem {
   name?: { "@_value": string }[] | { "@_value": string };
   yearpublished?: { "@_value": string }[] | { "@_value": string };
   thumbnail?: { "@_value": string }[] | { "@_value": string };
+}
+
+interface Poll {
+  "@_name": string;
+  results?: {
+    "@_numplayers"?: string;
+    result?: { "@_value": string; "@_numvotes": string }[];
+  }[];
 }
 
 interface VersionItem {

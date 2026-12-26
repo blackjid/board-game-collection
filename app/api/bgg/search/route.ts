@@ -64,22 +64,25 @@ export async function GET(request: NextRequest) {
     // Try Geekdo autocomplete API first (more accurate search)
     if (!cached) try {
       const geekdoUrl = `https://boardgamegeek.com/search/boardgame?q=${encodeURIComponent(query)}&showcount=15`;
-      const geekdoResponse = await fetch(geekdoUrl, {
-        headers: {
-          Accept: "application/json",
-        },
-        signal: AbortSignal.timeout(4_000),
-      });
+      // In the same queue as every other BGG request
+      const data = await client.urgentRequest(async () => {
+        const response = await fetch(geekdoUrl, {
+          headers: {
+            Accept: "application/json",
+          },
+          signal: AbortSignal.timeout(4_000),
+        });
+        return response.ok ? ((await response.json()) as GeekdoSearchResponse) : null;
+      }, 4_000);
 
-      if (geekdoResponse.ok) {
-        const data: GeekdoSearchResponse = await geekdoResponse.json();
+      if (data) {
         const items = data.items || [];
         
         if (items.length > 0) {
           // Get game IDs and fetch full details from XML API for thumbnails
           const gameIds = items.map((item) => item.objectid);
           // Only used for thumbnails, so keep the results if this fails
-          const details = await client.getGamesDetails(gameIds, { timeoutMs: 5_000 }).catch((error) => {
+          const details = await client.getGamesDetails(gameIds, { timeoutMs: 5_000, urgent: true }).catch((error) => {
             console.log("[Search] Thumbnails unavailable:", error);
             complete = false;
             return [];

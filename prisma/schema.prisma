@@ -36,6 +36,7 @@ model Game {
   bggRank         Int?     // Overall BGG rank
   weight          Float?   // Complexity (1-5 scale)
   designers       String?  // JSON string array
+  playerCountPoll String?  // JSON, see lib/player-count.ts
 
   // All available images from BGG gallery
   availableImages String?  // JSON string array

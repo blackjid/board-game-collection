@@ -28,12 +28,16 @@ export async function register() {
     // Check interval: every minute
     const CHECK_INTERVAL_MS = 60 * 1000;
 
+    const { refreshStaleGames } = await import("@/lib/bgg-refresh");
+    const REFRESH_INTERVAL_MS = 60 * 60 * 1000;
+    let lastRefresh = Date.now(); // the first one an hour after start
+
     // Flag to prevent concurrent syncs
     let isSyncing = false;
 
     const checkAndSync = async () => {
       if (isSyncing) {
-        console.log("[Scheduler] Sync already in progress, skipping...");
+        console.log("[Scheduler] Still busy, skipping...");
         return;
       }
 
@@ -44,6 +48,11 @@ export async function register() {
           console.log("[Scheduler] Sync is due, starting...");
           await runScheduledSync();
           console.log("[Scheduler] Sync finished.");
+        }
+        // In here so a scheduled sync cannot start while it runs
+        if (Date.now() - lastRefresh >= REFRESH_INTERVAL_MS) {
+          lastRefresh = Date.now();
+          await refreshStaleGames();
         }
       } catch (error) {
         console.error("[Scheduler] Error during sync check:", error);

@@ -81,6 +81,17 @@ describe("XmlApi2Client errors", () => {
     expect(fetch).toHaveBeenCalledTimes(calls);
   });
 
+  it.each([
+    ["an HTML page", respond(200, "<html><body>Oops</body></html>"), true],
+    ["truncated XML", respond(200, TRUNCATED), true],
+    ["a 400", respond(400), true],
+    ["a 503", respond(503), false],
+  ])("tells a bad answer from a passing problem: %s", async (_name, response, badAnswer) => {
+    vi.mocked(fetch).mockResolvedValue(response);
+
+    expect((await settle(client.getCollection("u"))).error).toMatchObject({ badAnswer });
+  });
+
   it("retries network errors, then reports upstream", async () => {
     vi.mocked(fetch).mockRejectedValue(new Error("ECONNRESET"));
 
@@ -125,7 +136,7 @@ describe("XmlApi2Client errors", () => {
 
   it.each([
     ["details", (c: XmlApi2Client) => c.getGameDetails("1")],
-    ["gallery", (c: XmlApi2Client) => c.getGalleryImages("1")],
+    ["versions", (c: XmlApi2Client) => c.getGamesDetails(["1"], { versions: true })],
     ["search", (c: XmlApi2Client) => c.search("x")],
     ["hot", (c: XmlApi2Client) => c.getHotGames()],
   ])("%s throws instead of returning empty", async (_name, call) => {
@@ -141,7 +152,103 @@ describe("XmlApi2Client errors", () => {
     });
   });
 
+  describe("request queue", () => {
+    /** Requests that stay open until answered by hand */
+    const open: { url: string; answer: () => void }[] = [];
+    const manual = (url: unknown) =>
+      new Promise<Response>((resolve) =>
+        open.push({ url: String(url), answer: () => resolve(respond(200, EMPTY)) })
+      );
+    const name = (url: string) => new URL(url).searchParams.get("username") ?? "search";
+
+    beforeEach(() => {
+      open.length = 0;
+      vi.mocked(fetch).mockImplementation(manual);
+    });
+
+    it("has one background request at a time, and does not make search wait for it", async () => {
+      const limited = new XmlApi2Client("token", 500);
+      const calls = [limited.getCollection("a"), limited.getCollection("b"), limited.search("x")];
+      const sent = () => open.map((request) => name(request.url));
+
+      await vi.advanceTimersByTimeAsync(499);
+      expect(sent()).toEqual(["a"]);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(sent()).toEqual(["a", "search"]); // while "a" is still in flight
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(sent()).toEqual(["a", "search"]);
+
+      open.shift()!.answer();
+      await vi.advanceTimersByTimeAsync(500);
+      expect(sent()).toEqual(["search", "b"]);
+
+      open.shift()!.answer();
+      open.shift()!.answer();
+      await Promise.all(calls);
+    });
+
+    it("lets a user-facing call through while a background one is slow", async () => {
+      const background = client.getCollection("a");
+
+      await expect(client.urgentRequest(async () => "ran", 1_000)).resolves.toBe("ran");
+
+      await vi.advanceTimersByTimeAsync(0);
+      open[0].answer();
+      await background;
+    });
+
+    it("gives up on a request whose turn does not come in time", async () => {
+      let finish!: () => void;
+      const first = client.urgentRequest(() => new Promise<void>((done) => (finish = done)), 1_000);
+      const late = client.urgentRequest(async () => "ran", 1_000).catch((error) => error.message);
+
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(await late).toMatch(/timed out/);
+
+      finish();
+      await first;
+      // The queue is free again
+      await expect(client.urgentRequest(async () => "ran", 1_000)).resolves.toBe("ran");
+    });
+
+    it("cuts a hung request off after 30s and lets the next one through", async () => {
+      vi.mocked(fetch)
+        .mockImplementationOnce(
+          (_url, init) =>
+            new Promise((_resolve, reject) => {
+              init!.signal!.addEventListener("abort", () => reject(new Error("aborted")));
+            })
+        )
+        .mockResolvedValue(respond(200, EMPTY));
+
+      const calls = [client.getCollection("a"), client.getCollection("b")];
+      await vi.advanceTimersByTimeAsync(29_000);
+      expect(fetch).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(3_000);
+
+      await expect(Promise.all(calls)).resolves.toEqual([[], []]);
+    });
+  });
+
   describe("time budget", () => {
+    it("covers reading the body, not only the headers", async () => {
+      vi.mocked(fetch).mockImplementation(
+        async (_url, init) =>
+          ({
+            ...respond(200),
+            text: () =>
+              new Promise<string>((_resolve, reject) => {
+                init!.signal!.addEventListener("abort", () => reject(new Error("aborted")));
+              }),
+          }) as Response
+      );
+
+      const { error } = await settle(client.getCollection("u"));
+
+      expect(error).toMatchObject({ code: "BGG_UPSTREAM" });
+      expect(error!.message).toContain("timed out");
+    });
+
     /** A request that only ends when aborted */
     const hang = (_url: unknown, init?: RequestInit) =>
       new Promise<Response>((_resolve, reject) => {

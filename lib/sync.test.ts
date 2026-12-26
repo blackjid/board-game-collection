@@ -8,7 +8,7 @@ import {
   stripHtml,
   getPrimaryCollection,
   syncCollection,
-  scrapeGame,
+  scrapeGames,
   performSyncWithAutoScrape,
 } from "./sync";
 
@@ -52,7 +52,6 @@ const mockBggClient = {
   getCollection: vi.fn(),
   getGameDetails: vi.fn(),
   getGamesDetails: vi.fn(),
-  getGalleryImages: vi.fn(),
   search: vi.fn(),
   getHotGames: vi.fn(),
 };
@@ -551,7 +550,9 @@ describe("lib/sync", () => {
   // scrapeGame tests
   // ============================================================================
 
-  describe("scrapeGame", () => {
+  describe("scrapeGames", () => {
+    const scrapeGame = async (id: string) => !(await scrapeGames([id])).has(id);
+
     it("should return false if game not found in DB", async () => {
       vi.mocked(prisma.game.findUnique).mockResolvedValue(null);
       const success = await scrapeGame("123");
@@ -566,7 +567,7 @@ describe("lib/sync", () => {
       } as Awaited<ReturnType<typeof prisma.game.findUnique>>);
 
       // Mock BGG client responses
-      mockBggClient.getGameDetails.mockResolvedValue({
+      mockBggClient.getGamesDetails.mockResolvedValue([{
         id: "123",
         name: "Test Game",
         yearPublished: 2020,
@@ -584,12 +585,9 @@ describe("lib/sync", () => {
         isExpansion: false,
         baseGameIds: [],
         expansionIds: [],
-      });
-
-      mockBggClient.getGalleryImages.mockResolvedValue([
-        "http://example.com/image.jpg",
-        "http://example.com/version1.jpg",
-      ]);
+        designers: [],
+        galleryImages: ["http://example.com/image.jpg", "http://example.com/version1.jpg"],
+      }]);
 
       vi.mocked(prisma.gameRelationship.findMany).mockResolvedValue([]);
 
@@ -617,16 +615,89 @@ describe("lib/sync", () => {
       isExpansion: false,
       baseGameIds: [],
       expansionIds: [],
+      galleryImages: [],
+      playerCountPoll: null,
       ...over,
     });
 
     const scrape = async (over: object, existing: string[]) => {
       vi.mocked(prisma.game.findUnique).mockResolvedValue({ id: "123", name: "Game" } as never);
       vi.mocked(prisma.game.findMany).mockResolvedValue(existing.map((id) => ({ id })) as never);
-      mockBggClient.getGameDetails.mockResolvedValue(details(over));
-      mockBggClient.getGalleryImages.mockResolvedValue([]);
+      mockBggClient.getGamesDetails.mockResolvedValue([details(over)]);
       expect(await scrapeGame("123")).toBe(true);
     };
+
+    it("never replaces stored data with empty values, nor the user's choices", async () => {
+      await scrape({ name: "", description: null, image: null, rating: null }, []);
+
+      const { data } = vi.mocked(prisma.game.update).mock.calls[0][0];
+      const written = Object.entries(data).filter(([, value]) => value !== undefined);
+      expect(written.map(([key]) => key).sort()).toEqual(["isExpansion", "lastScraped"]);
+      expect(prisma.game.updateMany).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      // The name of the user's edition stays
+      ["¡Toma 6!", "6 nimmt!", null],
+      ["That&#039;s Not a Hat", "That's Not a Hat", "That's Not a Hat"],
+      ["Tom &amp; Jerry", "Another name", "Tom & Jerry"],
+      ["", "6 nimmt!", "6 nimmt!"],
+    ])("stored name %j, BGG's %j: writes %j", async (stored, fromBgg, written) => {
+      vi.mocked(prisma.game.findUnique).mockResolvedValue({ id: "432", name: stored } as never);
+      mockBggClient.getGamesDetails.mockResolvedValue([details({ id: "432", name: fromBgg })]);
+
+      await scrapeGames(["432"]);
+
+      expect(vi.mocked(prisma.game.update).mock.calls[0][0].data).not.toHaveProperty("name");
+      if (written === null) expect(prisma.game.updateMany).not.toHaveBeenCalled();
+      else {
+        expect(prisma.game.updateMany).toHaveBeenCalledWith({
+          where: { id: "432", name: stored },
+          data: { name: written },
+        });
+      }
+    });
+
+    it.each([
+      [["1"], "BoardGameGeek returned no data for this game"],
+      [["1", "2"], "BoardGameGeek returned no data for any of these games"],
+    ])("treats an answer with none of %j as a failed request", async (ids, message) => {
+      vi.mocked(prisma.game.findUnique).mockResolvedValue({ id: "1", name: "A" } as never);
+      mockBggClient.getGamesDetails.mockResolvedValue([]);
+
+      await expect(scrapeGames(ids)).rejects.toMatchObject({ message, badAnswer: true });
+      expect(prisma.game.update).not.toHaveBeenCalled();
+    });
+
+    it("fetches many games with one request, and fails only the missing or broken ones", async () => {
+      vi.mocked(prisma.game.findUnique).mockImplementation((async ({ where }: never) =>
+        (where as { id: string }).id === "9" ? null : { id: "x" }) as never);
+      mockBggClient.getGamesDetails.mockResolvedValue([details({ id: "1" }), details({ id: "3" })]);
+      vi.mocked(prisma.game.update)
+        .mockResolvedValueOnce({} as never)
+        .mockRejectedValueOnce(new Error("disk full"));
+
+      const failed = await scrapeGames(["1", "2", "3", "9", "abc"]);
+
+      expect(mockBggClient.getGamesDetails).toHaveBeenCalledTimes(1);
+      expect(mockBggClient.getGamesDetails).toHaveBeenCalledWith(["1", "2", "3"], {
+        versions: true,
+      });
+      expect(Object.fromEntries(failed)).toEqual({
+        "2": "BoardGameGeek returned no data for this game",
+        "3": "disk full",
+        "9": "Game is not in the database",
+        abc: "Not a BoardGameGeek id",
+      });
+    });
+
+    it("throws when the request itself fails", async () => {
+      vi.mocked(prisma.game.findUnique).mockResolvedValue({ id: "1" } as never);
+      mockBggClient.getGamesDetails.mockRejectedValue(new BggError("BGG_UPSTREAM", "down"));
+
+      await expect(scrapeGames(["1"])).rejects.toThrow("down");
+      expect(prisma.game.update).not.toHaveBeenCalled();
+    });
 
     const links = () =>
       vi.mocked(prisma.gameRelationship.upsert).mock.calls.map(([a]) => a.create);

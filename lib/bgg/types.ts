@@ -2,6 +2,8 @@
 // BGG Client Types
 // ============================================================================
 
+import type { PlayerCountPoll } from "../player-count";
+
 /**
  * Game details returned by the BGG API client
  */
@@ -29,6 +31,19 @@ export interface BggGameDetails {
   weight: number | null; // Complexity (1-5 scale)
   // Credits
   designers: string[];
+  /** Edition box art; empty unless versions were asked for */
+  galleryImages: string[];
+  /** Community votes on player counts; null when there are none */
+  playerCountPoll: PlayerCountPoll | null;
+}
+
+export interface GameDetailsOptions {
+  /** Total time allowed, waiting for a turn included */
+  timeoutMs?: number;
+  /** Someone is waiting: go ahead of background requests */
+  urgent?: boolean;
+  /** Also fetch edition box art (much larger response) */
+  versions?: boolean;
 }
 
 /**
@@ -75,10 +90,7 @@ export interface BggClient {
    * Get detailed information about multiple games
    * Note: XML API v2 limits to 20 games per request, so this may batch internally
    */
-  getGamesDetails(
-    gameIds: string[],
-    options?: { timeoutMs?: number }
-  ): Promise<BggGameDetails[]>;
+  getGamesDetails(gameIds: string[], options?: GameDetailsOptions): Promise<BggGameDetails[]>;
 
   /**
    * Get a user's owned collection
@@ -86,10 +98,9 @@ export interface BggClient {
   getCollection(username: string): Promise<BggCollectionItem[]>;
 
   /**
-   * Get gallery images for a game (version/edition box art)
-   * These are used for thumbnail selection (availableImages)
+   * Run a BGG call made outside this client in the same request queue
    */
-  getGalleryImages(gameId: string): Promise<string[]>;
+  urgentRequest<T>(task: () => Promise<T>, maxWaitMs: number): Promise<T>;
 
   /**
    * Search for games by name
@@ -117,7 +128,7 @@ export interface BggClientConfig {
   token?: string;
 
   /**
-   * Rate limit delay in milliseconds (default: 500 for XML API v2 - 2 requests per second)
+   * Gap between request starts in milliseconds (default: 500)
    */
   rateLimitMs?: number;
 }

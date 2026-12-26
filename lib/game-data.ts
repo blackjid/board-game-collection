@@ -3,6 +3,8 @@
  * database code may be imported here (see lib/client-bundle.test.ts).
  */
 
+import type { PlayerCounts } from "./player-count";
+
 // Game info for relationship references (base games, expansions, requirements)
 export interface GameRelationshipRef {
   id: string;
@@ -21,6 +23,8 @@ export interface GameData {
   description: string | null;
   minPlayers: number | null;
   maxPlayers: number | null;
+  /** From BGG's community poll; null until scraped, or without votes */
+  playerCounts: PlayerCounts | null;
   minPlaytime: number | null;
   maxPlaytime: number | null;
   rating: number | null;

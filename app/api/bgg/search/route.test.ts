@@ -5,7 +5,11 @@ import prisma from "@/lib/prisma";
 import { BggError } from "@/lib/bgg/errors";
 import { bggSearchCache } from "@/lib/bgg-search-cache";
 
-const client = { search: vi.fn(), getGamesDetails: vi.fn() };
+const client = {
+  search: vi.fn(),
+  getGamesDetails: vi.fn(),
+  urgentRequest: (task: () => unknown) => task(),
+};
 vi.mock("@/lib/bgg", () => ({ getBggClient: () => client }));
 vi.mock("@/lib/auth", () => ({ requireAuth: async () => ({ id: "u1", role: "user" }) }));
 

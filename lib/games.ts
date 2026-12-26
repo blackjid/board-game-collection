@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import prisma from "./prisma";
 import { chunk } from "./chunk";
+import { playerCounts } from "./player-count";
 import type { Collection, CollectionGame, Game } from "@prisma/client";
 import type { Visibility } from "./visibility";
 import type { GameData } from "./game-data";
@@ -26,11 +27,6 @@ type CollectionGameWithGamePreview = CollectionGame & {
   game: Pick<Game, "selectedThumbnail" | "thumbnail" | "image">;
 };
 
-
-// ============================================================================
-// Game Data Types
-// ============================================================================
-
 function parseJsonArray(json: string | null): string[] {
   if (!json) return [];
   try {
@@ -53,6 +49,7 @@ function transformGame(game: Awaited<ReturnType<typeof prisma.game.findFirst>>):
     description: game.description,
     minPlayers: game.minPlayers,
     maxPlayers: game.maxPlayers,
+    playerCounts: playerCounts(game.playerCountPoll),
     minPlaytime: game.minPlaytime,
     maxPlaytime: game.maxPlaytime,
     rating: game.rating,

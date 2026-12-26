@@ -1,13 +1,14 @@
 /**
  * Database-backed scrape queue with background worker
  *
- * Jobs are stored in SQLite and processed sequentially.
+ * Jobs are stored in SQLite and processed in batches of up to 20 games, one BGG
+ * request per batch. Each game keeps its own job, status and retry count.
  * Survives server restarts and provides full job history.
  */
 
 import type { Prisma } from "@prisma/client";
 import prisma from "./prisma";
-import { scrapeGame } from "./sync";
+import { scrapeGames } from "./sync";
 import { BggError } from "./bgg/errors";
 
 // Job status types
@@ -52,15 +53,20 @@ export interface QueueStatus {
 // Worker state (in-memory, but jobs are in DB)
 interface WorkerState {
   worker: Promise<void> | null;
-  currentJobId: string | null;
+  // The jobs claimed for the request in progress
+  currentJobIds: string[];
   currentBatchId: string | null;
   stopRequested: boolean;
   // Something was queued while the worker was running: look again when it ends
   wake: boolean;
-  // The running job, asked for again after Cancel: it must not be dropped
-  requeuedJobId: string | null;
-  // A job the database would not let us finish or release yet
-  stuckJobId: string | null;
+  // Running jobs asked for again after Cancel: they must not be dropped
+  requeuedJobIds: Set<string>;
+  // Jobs the database would not let us finish or release yet
+  stuckJobIds: string[];
+  // Jobs that were running when Cancel was pressed
+  cancelledJobIds: Set<string>;
+  // Times in a row BGG told us to slow down
+  limitedCount: number;
   shuttingDown: boolean;
   // Cancel's write while it is in flight: nothing is claimed until it lands
   cancelling: Promise<unknown> | null;
@@ -73,19 +79,21 @@ interface WorkerState {
 const globalForQueue = globalThis as unknown as { scrapeQueue?: WorkerState };
 const state = (globalForQueue.scrapeQueue ??= {
   worker: null,
-  currentJobId: null,
+  currentJobIds: [],
   currentBatchId: null,
   stopRequested: false,
   wake: false,
-  requeuedJobId: null,
-  stuckJobId: null,
+  requeuedJobIds: new Set(),
+  stuckJobIds: [],
+  cancelledJobIds: new Set(),
+  limitedCount: 0,
   shuttingDown: false,
   cancelling: null,
   endPause: null,
 });
 
-function pause(ms: number): Promise<void> {
-  if (state.stopRequested) return Promise.resolve();
+function pause(ms: number, { evenIfStopping = false } = {}): Promise<void> {
+  if (state.stopRequested && !evenIfStopping) return Promise.resolve();
   return new Promise((resolve) => {
     const timer = setTimeout(resolve, ms);
     state.endPause = () => {
@@ -101,13 +109,26 @@ const JOB_RETENTION_DAYS = 7;
 // Default max retries for failed jobs
 const DEFAULT_MAX_RETRIES = 3;
 
+// What one BGG request can carry
+const BATCH_SIZE = 20;
+
+// Error prefix of jobs whose shared request failed: each is then tried alone,
+// so one bad game cannot take the others down with it
+const ALONE = "Batch request failed: ";
+
+// Pause when BGG says to slow down: doubles each time in a row, and a longer
+// Retry-After wins
+const RATE_LIMIT_DELAY_MS = 60 * 1000;
+const RATE_LIMIT_MAX_MS = 60 * 60 * 1000;
+const RATE_LIMIT_CEILING_MS = 24 * 60 * 60 * 1000;
+
 // Delay between retries (exponential backoff base)
 const RETRY_DELAY_BASE_MS = 2000;
 
 // Pause after the database failed under the worker, before it tries again
 const DB_ERROR_DELAY_MS = 2000;
 
-// Longest we pause the queue because BGG asked us to
+// Longest a retry waits because BGG asked us to
 const RETRY_AFTER_MAX_MS = 5 * 60 * 1000;
 
 /**
@@ -123,11 +144,13 @@ function generateBatchId(): string {
  * @param gameName - The game name for display
  * @param batchId - Optional batch ID to group jobs together
  */
-export async function enqueueScrape(
-  gameId: string,
-  gameName: string,
-  batchId?: string
-): Promise<ScrapeJob> {
+export async function enqueueScrape(gameId: string, gameName: string): Promise<ScrapeJob> {
+  const job = await createJob(gameId, gameName);
+  startWorker();
+  return job;
+}
+
+async function createJob(gameId: string, gameName: string, batchId?: string): Promise<ScrapeJob> {
   // One transaction, so two requests for the same game cannot both create a job
   const job = await prisma.$transaction(async (tx) => {
     // Check if already in queue (pending or processing)
@@ -141,7 +164,7 @@ export async function enqueueScrape(
     if (existing) {
       // Decided in here so a failure being written right now sees it
       if (existing.status === "processing" && state.stopRequested) {
-        state.requeuedJobId = existing.id;
+        state.requeuedJobIds.add(existing.id);
       }
       return existing;
     }
@@ -158,8 +181,6 @@ export async function enqueueScrape(
     });
   });
 
-  startWorker();
-
   return job as ScrapeJob;
 }
 
@@ -174,9 +195,13 @@ export async function enqueueScrapeMany(games: Array<{ id: string; name: string 
 
   const jobs: ScrapeJob[] = [];
 
-  for (const game of games) {
-    const job = await enqueueScrape(game.id, game.name, batchId);
-    jobs.push(job);
+  // Start the worker once everything is queued, so it can fill its requests
+  try {
+    for (const game of games) {
+      jobs.push(await createJob(game.id, game.name, batchId));
+    }
+  } finally {
+    startWorker();
   }
 
   return jobs;
@@ -241,8 +266,8 @@ export async function getQueueStatus(): Promise<QueueStatus> {
       orderBy: { createdAt: "desc" },
       take: 20,
     }),
-    state.currentJobId
-      ? prisma.scrapeJob.findUnique({ where: { id: state.currentJobId } })
+    state.currentJobIds.length > 0
+      ? prisma.scrapeJob.findUnique({ where: { id: state.currentJobIds[0] } })
       : null,
   ]);
 
@@ -257,6 +282,15 @@ export async function getQueueStatus(): Promise<QueueStatus> {
     recentJobs: recentJobs as ScrapeJob[],
     currentBatch,
   };
+}
+
+/** Anything running or waiting to run */
+export async function isQueueBusy(): Promise<boolean> {
+  if (state.worker) return true;
+  const open = await prisma.scrapeJob.count({
+    where: { status: { in: ["pending", "processing"] } },
+  });
+  return open > 0;
 }
 
 /**
@@ -289,9 +323,12 @@ export async function cancelQueue(): Promise<{ cancelled: number; stopping: bool
   const stopping = !!state.worker;
   if (stopping) {
     state.stopRequested = true;
-    state.requeuedJobId = null;
+    state.requeuedJobIds.clear();
+    for (const id of [...state.currentJobIds, ...state.stuckJobIds]) {
+      state.cancelledJobIds.add(id);
+    }
     state.endPause?.();
-    console.log("[ScrapeQueue] Stop requested - will stop after current job");
+    console.log("[ScrapeQueue] Stop requested - will stop after the current request");
   }
 
   const update = prisma.scrapeJob.updateMany({
@@ -373,21 +410,17 @@ export async function resumeInterruptedJobs(): Promise<void> {
   await cleanupOldJobs();
 }
 
-/** Put a job we were working on back in the queue */
-async function releaseJob(jobId: string, retry: boolean): Promise<void> {
+/** Put jobs we were working on back in the queue */
+async function releaseJobs(jobIds: string[]): Promise<void> {
   await prisma.scrapeJob.updateMany({
-    where: { id: jobId, status: "processing" },
-    data: {
-      status: "pending",
-      startedAt: null,
-      ...(retry && { retryCount: { increment: 1 } }),
-    },
+    where: { id: { in: jobIds }, status: "processing" },
+    data: { status: "pending", startedAt: null },
   });
 }
 
 /**
- * Stop the worker for a server shutdown. The current job gets a moment to
- * finish, otherwise it goes back to the queue for the next start.
+ * Stop the worker for a server shutdown. The current request gets a moment to
+ * finish, otherwise its jobs go back to the queue for the next start.
  */
 export async function stopQueue(graceMs = 5000): Promise<void> {
   state.shuttingDown = true;
@@ -402,87 +435,181 @@ export async function stopQueue(graceMs = 5000): Promise<void> {
   ]);
   clearTimeout(timer);
 
-  if (state.currentJobId) {
-    await releaseJob(state.currentJobId, false);
-    console.log("[ScrapeQueue] Interrupted job returned to the queue");
+  if (state.currentJobIds.length > 0) {
+    await releaseJobs(state.currentJobIds);
+    console.log("[ScrapeQueue] Interrupted jobs returned to the queue");
   }
 }
 
 /**
- * Handle a failed job - either retry or mark as permanently failed
+ * Handle a failed job - either retry or mark as permanently failed. Returns how
+ * long the queue should pause. An uncharged failure does not use up a retry.
  */
 async function handleJobFailure(
-  jobId: string,
-  gameName: string,
+  job: ScrapeJob,
   errorMessage: string,
-  currentRetryCount: number,
-  maxRetries: number,
-  error?: unknown
-): Promise<void> {
+  error?: unknown,
+  { charge = true, alone = false } = {}
+): Promise<number> {
   // Most likely cut off by the shutdown itself: does not count as an attempt
   if (state.shuttingDown) {
-    await releaseJob(jobId, false);
-    return;
+    await releaseJobs([job.id]);
+    return 0;
   }
 
+  const { id: jobId, gameName, retryCount, maxRetries } = job;
   const bggError = error instanceof BggError ? error : null;
+  const retryAfter = Math.min(bggError?.retryAfterMs ?? 0, RETRY_AFTER_MAX_MS);
 
   // A rejected token will not fix itself by retrying
-  const canRetry = bggError?.code !== "BGG_AUTH" && currentRetryCount < maxRetries;
-  const attemptError = `Attempt ${currentRetryCount + 1} failed: ${errorMessage}`;
+  const canRetry = bggError?.code !== "BGG_AUTH" && (!charge || retryCount < maxRetries);
+  const attemptError = charge
+    ? `Attempt ${retryCount + 1} failed: ${errorMessage}`
+    : `${alone ? ALONE : ""}${errorMessage}`;
 
-  // In a transaction, like enqueueScrape: a request for this game lands either
+  // In a transaction, like createJob: a request for this game lands either
   // before this decision or after the job has left "processing"
   const retryDelay = await prisma.$transaction(async (tx) => {
     const write = (data: Prisma.ScrapeJobUpdateInput) =>
       tx.scrapeJob.update({ where: { id: jobId }, data });
 
-    if (state.requeuedJobId === jobId) {
+    if (state.requeuedJobIds.has(jobId)) {
       // Asked for again after Cancel: that request starts from scratch
       await write({ status: "pending", retryCount: 0, error: attemptError, startedAt: null });
     } else if (canRetry && state.stopRequested) {
       await write({ status: "cancelled", error: attemptError, completedAt: new Date() });
     } else if (canRetry) {
-      // Schedule for retry - increment retry count and reset to pending
+      // Back to pending, one attempt down if this one counts
       await write({
         status: "pending",
-        retryCount: currentRetryCount + 1,
+        retryCount: retryCount + (charge ? 1 : 0),
         error: attemptError,
         startedAt: null,
       });
-      return Math.max(
-        RETRY_DELAY_BASE_MS * Math.pow(2, currentRetryCount), // 2s, 4s, 8s...
-        Math.min(bggError?.retryAfterMs ?? 0, RETRY_AFTER_MAX_MS)
-      );
+      if (!charge) return RETRY_DELAY_BASE_MS;
+      return Math.max(RETRY_DELAY_BASE_MS * Math.pow(2, retryCount), retryAfter); // 2s, 4s, 8s...
     } else {
       // Max retries exceeded - mark as permanently failed
       await write({
         status: "failed",
-        error: `Failed after ${currentRetryCount + 1} attempt(s): ${errorMessage}`,
+        error: `Failed after ${retryCount + 1} attempt(s): ${errorMessage}`,
         completedAt: new Date(),
       });
       console.log(
-        `[ScrapeQueue] Permanently failed: ${gameName} (after ${currentRetryCount + 1} attempts)`
+        `[ScrapeQueue] Permanently failed: ${gameName} (after ${retryCount + 1} attempts)`
       );
     }
     return 0;
   });
 
   if (retryDelay) {
-    console.log(
-      `[ScrapeQueue] Will retry ${gameName} (attempt ${currentRetryCount + 2}/${maxRetries + 1}) after ${retryDelay}ms`
-    );
-
-    // Add delay before retry
-    await pause(retryDelay);
+    console.log(`[ScrapeQueue] Will retry ${gameName} after ${retryDelay}ms`);
   }
+  return retryDelay;
 }
 
-/** Release the job a database error left in "processing", if any */
-async function releaseStuckJob(): Promise<void> {
-  if (!state.stuckJobId) return;
-  await releaseJob(state.stuckJobId, true);
-  state.stuckJobId = null;
+/**
+ * Claim the next jobs: the oldest pending one and, unless it failed before,
+ * up to 19 more that have not either. `claimed` is filled as we go, so the
+ * caller can release them if this throws.
+ */
+async function claimJobs(claimed: string[]): Promise<ScrapeJob[] | null> {
+  const pending = (await prisma.scrapeJob.findMany({
+    where: { status: "pending" },
+    orderBy: { createdAt: "asc" },
+    take: BATCH_SIZE,
+  })) as ScrapeJob[];
+  if (pending.length === 0) return null;
+
+  const fresh = (job: ScrapeJob) => job.retryCount === 0 && !job.error?.startsWith(ALONE);
+  // Failed ones wait until they reach the front, then go alone
+  const wanted = fresh(pending[0]) ? pending.filter(fresh) : [pending[0]];
+
+  state.requeuedJobIds.clear();
+  state.cancelledJobIds.clear();
+  const jobs: ScrapeJob[] = [];
+  for (const job of wanted) {
+    if (state.stopRequested) break;
+    // Claim it: only one worker can move a job out of "pending"
+    claimed.push(job.id); // first: a claim can fail after it was written
+    const claim = await prisma.scrapeJob.updateMany({
+      where: { id: job.id, status: "pending" },
+      data: { status: "processing", startedAt: new Date() },
+    });
+    if (claim.count === 0) claimed.pop();
+    else jobs.push(job);
+  }
+  return jobs;
+}
+
+function rateLimitDelay({ retryAfterMs = 0 }: BggError): number {
+  const backoff = Math.min(RATE_LIMIT_DELAY_MS * 2 ** state.limitedCount++, RATE_LIMIT_MAX_MS);
+  const delay = Math.max(backoff, Math.min(retryAfterMs, RATE_LIMIT_CEILING_MS));
+  console.log(`[ScrapeQueue] BGG asks us to slow down: waiting ${Math.round(delay / 1000)}s`);
+  return delay;
+}
+
+/** Fetch the claimed games and record how each job went */
+async function runJobs(jobs: ScrapeJob[]): Promise<number> {
+  console.log(`[ScrapeQueue] Processing: ${jobs.map((j) => j.gameName).join(", ")}`);
+
+  let delay = 0;
+  let failed: Map<string, string>;
+  try {
+    failed = await scrapeGames(jobs.map((j) => j.gameId));
+  } catch (error) {
+    // The request failed as a whole, so it says little about any one game
+    const message = error instanceof Error ? error.message : String(error);
+    console.error("[ScrapeQueue] BGG request failed:", error);
+    const code = error instanceof BggError ? error.code : null;
+    // Told to wait: no game is to blame. Otherwise one of several might be.
+    const limited = code === "BGG_RATE_LIMITED" || code === "BGG_QUEUED";
+    const alone = !limited && code !== "BGG_AUTH" && jobs.length > 1;
+    for (const job of jobs) {
+      const options = { charge: !limited && !alone, alone };
+      delay = Math.max(delay, await handleJobFailure(job, message, error, options));
+    }
+    return limited ? rateLimitDelay(error as BggError) : delay;
+  }
+  state.limitedCount = 0;
+
+  for (const job of jobs) {
+    const reason = failed.get(job.gameId);
+    if (reason === undefined) {
+      await prisma.scrapeJob.update({
+        where: { id: job.id },
+        data: {
+          status: "completed",
+          completedAt: new Date(),
+          error: null, // Clear any previous error
+        },
+      });
+      console.log(`[ScrapeQueue] Completed: ${job.gameName}`);
+    } else {
+      delay = Math.max(delay, await handleJobFailure(job, reason));
+    }
+  }
+  return delay;
+}
+
+/**
+ * Release the jobs a database error left in "processing", if any. It was not the
+ * jobs' doing, so no retry is charged. Those the user cancelled stay cancelled,
+ * unless asked for again (or the server is only shutting down).
+ */
+async function releaseStuckJobs(): Promise<void> {
+  if (state.stuckJobIds.length === 0) return;
+  const cancelled = state.stuckJobIds.filter(
+    (id) => state.cancelledJobIds.has(id) && !state.requeuedJobIds.has(id)
+  );
+  if (cancelled.length > 0 && !state.shuttingDown) {
+    await prisma.scrapeJob.updateMany({
+      where: { id: { in: cancelled }, status: "processing" },
+      data: { status: "cancelled", completedAt: new Date() },
+    });
+  }
+  await releaseJobs(state.stuckJobIds);
+  state.stuckJobIds = [];
 }
 
 /**
@@ -501,7 +628,7 @@ function startWorker(): void {
     .catch((error) => console.error("[ScrapeQueue] Worker crashed:", error))
     .finally(() => {
       state.worker = null;
-      state.currentJobId = null;
+      state.currentJobIds = [];
       state.currentBatchId = null;
       state.stopRequested = false;
       console.log("[ScrapeQueue] Worker idle.");
@@ -513,88 +640,33 @@ function startWorker(): void {
  * Process the queue (runs in background)
  */
 async function processQueue(): Promise<void> {
-  while (!state.stopRequested) {
-    let jobId: string | null = null;
+  // After Cancel, stays until the database lets go of any stuck job
+  while (!state.stopRequested || (state.stuckJobIds.length > 0 && !state.shuttingDown)) {
+    const claimed: string[] = [];
     try {
       await state.cancelling;
-      await releaseStuckJob();
-
-      // Get next pending job
-      const job = await prisma.scrapeJob.findFirst({
-        where: { status: "pending" },
-        orderBy: { createdAt: "asc" },
-      });
-
-      if (!job) return; // No more jobs
+      await releaseStuckJobs();
       if (state.stopRequested) return;
 
-      // Claim it: only one worker can move a job out of "pending"
-      jobId = job.id; // set first: a claim can fail after it was written
-      const claim = await prisma.scrapeJob.updateMany({
-        where: { id: job.id, status: "pending" },
-        data: {
-          status: "processing",
-          startedAt: new Date(),
-        },
-      });
-      if (claim.count === 0) continue;
+      state.currentJobIds = claimed;
+      const jobs = await claimJobs(claimed);
+      if (!jobs) return; // No more jobs
+      if (jobs.length === 0) continue; // Taken by someone else, or Cancel
+      state.currentBatchId = jobs[0].batchId ?? null;
 
-      state.requeuedJobId = null;
-      state.currentJobId = job.id;
-      state.currentBatchId = job.batchId;
+      const retryDelay = await runJobs(jobs);
+      state.currentJobIds = [];
 
-      const retryInfo = job.retryCount > 0 ? ` (retry ${job.retryCount}/${job.maxRetries})` : "";
-      console.log(`[ScrapeQueue] Processing: ${job.gameName} (${job.gameId})${retryInfo}`);
-
-      try {
-        const success = await scrapeGame(job.gameId);
-
-        if (success) {
-          await prisma.scrapeJob.update({
-            where: { id: job.id },
-            data: {
-              status: "completed",
-              completedAt: new Date(),
-              error: null, // Clear any previous error
-            },
-          });
-          console.log(`[ScrapeQueue] Completed: ${job.gameName}`);
-        } else {
-          // Scrape returned false - handle as failure with possible retry
-          await handleJobFailure(
-            job.id,
-            job.gameName,
-            "Scrape returned false",
-            job.retryCount,
-            job.maxRetries
-          );
-        }
-      } catch (error) {
-        const errorMessage = error instanceof Error ? error.message : String(error);
-        console.error(`[ScrapeQueue] Error scraping ${job.gameName}:`, error);
-
-        // Handle failure with possible retry
-        await handleJobFailure(
-          job.id,
-          job.gameName,
-          errorMessage,
-          job.retryCount,
-          job.maxRetries,
-          error
-        );
-      }
-
-      state.currentJobId = null;
-
-      // Small delay between jobs to be nice to BGG
+      // Before retrying, and a little between requests to be nice to BGG
+      if (retryDelay) await pause(retryDelay);
       await pause(500);
     } catch (error) {
       console.error("[ScrapeQueue] Queue error:", error);
-      // Don't leave the job stuck in "processing"; retried until it works
-      state.stuckJobId ??= jobId;
-      await pause(DB_ERROR_DELAY_MS);
-      await releaseStuckJob().catch(() => {});
-      state.currentJobId = null;
+      // Don't leave jobs stuck in "processing"; retried until it works
+      if (state.stuckJobIds.length === 0) state.stuckJobIds = claimed;
+      await pause(DB_ERROR_DELAY_MS, { evenIfStopping: !state.shuttingDown });
+      await releaseStuckJobs().catch(() => {});
+      state.currentJobIds = [];
     }
   }
 }
