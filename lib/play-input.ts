@@ -2,11 +2,12 @@ import { check, isObject, isOptionalText, isText } from "./api-route";
 
 /** Types and sizes of a play body; the routes check what is required */
 export function checkPlayInput(body: Record<string, unknown>) {
-  const { playedAt, location, savedLocationId, duration, notes, players, expansionIds } = body;
+  const { playedAt, location, savedLocationId, duration, notes, players, expansionIds, sessionCode } = body;
 
   check(isOptionalText(playedAt, 40), "Invalid date");
   check(isOptionalText(location, 200), "Location must be at most 200 characters");
   check(isOptionalText(savedLocationId, 64), "Invalid savedLocationId");
+  check(isOptionalText(sessionCode, 16), "Invalid sessionCode");
   check(isOptionalText(notes, 5000), "Notes must be at most 5000 characters");
   check(
     duration === undefined || duration === null ||

@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
 import { AppSidebar, type CurrentUser } from "@/components/AppSidebar";
 import type { SidebarCollection } from "@/lib/games";
+import { SignedInContext } from "@/lib/signed-in";
 
 interface MainLayoutClientProps {
   collections: SidebarCollection[];
@@ -28,7 +29,9 @@ export function MainLayoutClient({
       {!fullscreen && (
         <AppSidebar collections={collections} allGamesCount={allGamesCount} user={user} />
       )}
-      <SidebarInset>{children}</SidebarInset>
+      <SidebarInset>
+        <SignedInContext.Provider value={!!user}>{children}</SignedInContext.Provider>
+      </SidebarInset>
     </SidebarProvider>
   );
 }

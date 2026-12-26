@@ -106,6 +106,8 @@ export function ExpansionSelector({
               placeholder="Filter expansions..."
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
+              // It only filters: Enter must not submit the form around it
+              onKeyDown={(e) => e.key === "Enter" && e.preventDefault()}
               className="pl-8 h-8 text-sm"
             />
           </div>

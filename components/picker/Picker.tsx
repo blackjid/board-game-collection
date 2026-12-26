@@ -25,7 +25,8 @@ function useScrollLock() {
 
     // Prevent pull-to-refresh and overscroll
     const preventOverscroll = (e: TouchEvent) => {
-      if ((e.target as HTMLElement).closest("[data-allow-scroll]")) return;
+      // Dialogs and popovers are portaled outside the picker, and scroll
+      if ((e.target as HTMLElement).closest("[data-allow-scroll], [role=dialog]")) return;
       if (e.touches.length > 1) return; // Allow pinch zoom
       e.preventDefault();
     };

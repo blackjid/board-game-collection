@@ -32,6 +32,8 @@ interface PlayerInputProps {
   value: string;
   playerId?: string | null;
   isGuest?: boolean;
+  /** Shown for a linked player instead of the name, when others share it */
+  label?: string;
   onChange: (name: string, playerId?: string | null, isGuest?: boolean) => void;
   placeholder?: string;
   className?: string;
@@ -45,6 +47,7 @@ export function PlayerInput({
   value,
   playerId,
   isGuest = false,
+  label,
   onChange,
   placeholder = "Player name",
   className,
@@ -161,6 +164,7 @@ export function PlayerInput({
     >
       <PopoverTrigger asChild>
         <Button
+          type="button"
           variant="outline"
           role="combobox"
           aria-expanded={open}
@@ -171,7 +175,7 @@ export function PlayerInput({
           )}
         >
           <span className={cn("flex items-center gap-2", !value && "text-muted-foreground")}>
-            {value || placeholder}
+            {(playerId && label) || value || placeholder}
             {typeLabel && (
               <span className="text-xs px-1.5 py-0.5 rounded bg-muted text-muted-foreground">
                 {typeLabel}

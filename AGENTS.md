@@ -248,6 +248,11 @@ export function PlaysClient({ plays: initialPlays }: Props) {
 - Components that don't need `router.refresh()` behavior
 - Simple useState with no server synchronization needs
 
+### Play Form and Signed-in UI
+
+- Logging and editing a play share one form, `components/PlayFormDialog.tsx`; `LogPlayDialog` and `EditPlayDialog` only supply its start values and save.
+- Client UI for signed-in users only asks `useSignedIn()` (`lib/signed-in.ts`), so visitors get no dead buttons. It is not a security check: the API still authorizes.
+
 ### API Route Pattern
 
 ```tsx

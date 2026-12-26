@@ -20,12 +20,15 @@ import {
   Plus,
   Dice6,
   Package,
+  RotateCcw,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { SiteHeader } from "@/components/SiteHeader";
 import { EditPlayDialog } from "@/components/EditPlayDialog";
 import { LogPlayDialog } from "@/components/LogPlayDialog";
+import { useExpansions } from "@/lib/use-expansions";
+import { playAgain } from "@/lib/play-prefill";
 import { GameSelectorDialog, type SelectedGame } from "@/components/GameSelectorDialog";
 import {
   AlertDialog,
@@ -40,7 +43,7 @@ import {
 import { ErrorNote } from "@/components/ErrorNote";
 import { apiFetch } from "@/lib/api-client";
 import { toastError } from "@/lib/toast-error";
-import type { GamePlayData, GamePlayPage } from "@/types/play";
+import type { GamePlayData, GamePlayPage, PlayPrefill } from "@/types/play";
 
 // ============================================================================
 // Types
@@ -72,11 +75,13 @@ interface PlaysClientProps {
 function PlayCard({
   play,
   currentUser,
+  onPlayAgain,
   onEdit,
   onDelete,
 }: {
   play: GamePlayData;
   currentUser: CurrentUser;
+  onPlayAgain: () => void;
   onEdit: () => void;
   onDelete: () => void;
 }) {
@@ -189,8 +194,14 @@ function PlayCard({
         )}
 
         {/* Logged by */}
-        <div className="mt-2 text-xs text-muted-foreground/70">
-          Logged by {play.loggedById ? play.loggedBy?.name || "Unknown" : "Deleted user"}
+        <div className="mt-2 flex items-center justify-between gap-2">
+          <span className="text-xs text-muted-foreground/70">
+            Logged by {play.loggedById ? play.loggedBy?.name || "Unknown" : "Deleted user"}
+          </span>
+          <Button variant="outline" size="sm" onClick={onPlayAgain} className="h-8">
+            <RotateCcw className="size-3.5" />
+            Play again
+          </Button>
         </div>
       </div>
     </div>
@@ -206,9 +217,6 @@ export function PlaysClient({ plays: initialPlays, games, currentUser }: PlaysCl
   const { plays, total, hasMore, loading, error, loadMore, remove } =
     usePagedPlays(initialPlays, 100);
   const [editingPlay, setEditingPlay] = useState<GamePlayData | null>(null);
-  const [editExpansions, setEditExpansions] = useState<
-    { id: string; name: string; thumbnail: string | null }[]
-  >([]);
   const [deletingPlay, setDeletingPlay] = useState<GamePlayData | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<unknown>(null);
@@ -219,56 +227,29 @@ export function PlaysClient({ plays: initialPlays, games, currentUser }: PlaysCl
     id: string;
     name: string;
   } | null>(null);
-  const [availableExpansions, setAvailableExpansions] = useState<
-    { id: string; name: string; thumbnail: string | null }[]
-  >([]);
   const [showLogPlayDialog, setShowLogPlayDialog] = useState(false);
-  const [loadingExpansions, setLoadingExpansions] = useState(false);
+  const [prefill, setPrefill] = useState<PlayPrefill | null>(null);
 
-  // Expansions of a game that are in the collection
-  const fetchExpansions = useCallback(async (gameId: string) => {
-    try {
-      const data = await apiFetch<{
-        game: {
-          expansions?: { id: string; name: string; thumbnail: string | null; inCollection: boolean }[];
-        };
-      }>(`/api/games/${gameId}`);
-      return (data.game.expansions || [])
-        .filter((e) => e.inCollection)
-        .map((e) => ({ id: e.id, name: e.name, thumbnail: e.thumbnail }));
-    } catch (error) {
-      toastError(error, "Could not load expansions");
-      return [];
+  const editExpansions = useExpansions(editingPlay?.gameId);
+  const availableExpansions = useExpansions(selectedGame?.id);
+
+  const handleGameSelect = useCallback((selectedGames: SelectedGame[]) => {
+    if (selectedGames.length > 0) {
+      const game = selectedGames[0];
+      setPrefill(null);
+      setSelectedGame({ id: game.id, name: game.name });
+      setShowLogPlayDialog(true);
     }
   }, []);
 
-  // Fetch expansions when editing a play
-  const handleEdit = useCallback(async (play: GamePlayData) => {
-    setEditingPlay(play);
-    if (play.game?.id) {
-      setEditExpansions(await fetchExpansions(play.game.id));
-    }
-  }, [fetchExpansions]);
-
-  const handleGameSelect = useCallback(async (selectedGames: SelectedGame[]) => {
-    if (selectedGames.length > 0) {
-      const game = selectedGames[0];
-      setSelectedGame({
-        id: game.id,
-        name: game.name,
-      });
-
-      setLoadingExpansions(true);
-      setAvailableExpansions(await fetchExpansions(game.id));
-      setLoadingExpansions(false);
-
-      setShowLogPlayDialog(true);
-    }
-  }, [fetchExpansions]);
+  const handlePlayAgain = (play: GamePlayData) => {
+    setPrefill(playAgain(play));
+    setSelectedGame({ id: play.gameId, name: play.game?.name || "Game" });
+    setShowLogPlayDialog(true);
+  };
 
   const handlePlayLogged = () => {
     setSelectedGame(null);
-    setAvailableExpansions([]);
     setShowLogPlayDialog(false);
     router.refresh();
   };
@@ -339,7 +320,8 @@ export function PlaysClient({ plays: initialPlays, games, currentUser }: PlaysCl
                 key={play.id}
                 play={play}
                 currentUser={currentUser}
-                onEdit={() => handleEdit(play)}
+                onPlayAgain={() => handlePlayAgain(play)}
+                onEdit={() => setEditingPlay(play)}
                 onDelete={() => setDeletingPlay(play)}
               />
             ))}
@@ -363,7 +345,6 @@ export function PlaysClient({ plays: initialPlays, games, currentUser }: PlaysCl
           onOpenChange={(open) => {
             if (!open) {
               setEditingPlay(null);
-              setEditExpansions([]);
             }
           }}
           play={editingPlay}
@@ -420,18 +401,18 @@ export function PlaysClient({ plays: initialPlays, games, currentUser }: PlaysCl
       />
 
       {/* Log Play Dialog */}
-      {selectedGame && !loadingExpansions && (
+      {selectedGame && (
         <LogPlayDialog
           open={showLogPlayDialog}
           onOpenChange={(open) => {
             if (!open) {
               setShowLogPlayDialog(false);
               setSelectedGame(null);
-              setAvailableExpansions([]);
             }
           }}
           gameId={selectedGame.id}
           gameName={selectedGame.name}
+          prefill={prefill}
           onPlayLogged={handlePlayLogged}
           availableExpansions={availableExpansions}
         />

@@ -174,6 +174,29 @@ async function resolvePlayers(tx: Prisma.TransactionClient, players: GamePlayPla
 }
 
 /**
+ * The session to link a new play to; null if it is gone, which must not stop the
+ * play from being logged. Only a finished session that had the game can be
+ * linked, once per game.
+ */
+async function unloggedSessionId(tx: Prisma.TransactionClient, code: string, gameId: string) {
+  const session = await tx.pickSession.findUnique({
+    where: { code: code.toUpperCase() },
+    select: { id: true, status: true, gameIdsJson: true },
+  });
+  if (!session) return null;
+  if (session.status !== "completed") {
+    throw new PlayError("That pick session has not finished yet", 400);
+  }
+  if (!(JSON.parse(session.gameIdsJson) as string[]).includes(gameId)) {
+    throw new PlayError("That game was not part of the pick session", 400);
+  }
+  if (await tx.gamePlay.findFirst({ where: { pickSessionId: session.id, gameId } })) {
+    throw new PlayError("This game was already logged from this session", 409);
+  }
+  return session.id;
+}
+
+/**
  * Create a new game play record
  */
 export async function createGamePlay(
@@ -182,6 +205,9 @@ export async function createGamePlay(
 ): Promise<GamePlayData> {
   const play = await prisma.$transaction(async (tx) => tx.gamePlay.create({
     data: {
+      pickSessionId: input.sessionCode
+        ? await unloggedSessionId(tx, input.sessionCode, input.gameId)
+        : null,
       gameId: input.gameId,
       loggedById: userId,
       playedAt: input.playedAt ? parsePlayedAt(input.playedAt) : new Date(),

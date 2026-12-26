@@ -250,6 +250,7 @@ describe("LogPlayDialog", () => {
     fireEvent.click(screen.getByRole("button", { name: /log play/i }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Please choose a date");
-    expect(global.fetch).not.toHaveBeenCalled();
+    // Only the prefill was asked for: nothing was saved
+    expect(vi.mocked(global.fetch).mock.calls.map(([url]) => url)).not.toContain("/api/plays");
   });
 });

@@ -28,7 +28,7 @@ import {
   Star,
 } from "lucide-react";
 import type { GameData, ManualListSummary } from "@/lib/games";
-import type { GamePlayData, GamePlayPage } from "@/types/play";
+import type { GamePlayData, GamePlayPage, PlayPrefill } from "@/types/play";
 
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -44,6 +44,7 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { CreateListDialog } from "@/components/ListDialogs";
 import { PlayerName } from "@/components/PlayerName";
 import { LogPlayDialog } from "@/components/LogPlayDialog";
+import { playAgain } from "@/lib/play-prefill";
 import { EditPlayDialog } from "@/components/EditPlayDialog";
 import {
   AlertDialog,
@@ -97,6 +98,7 @@ export function GameDetailClient({ game, currentUser, lists, plays: initialPlays
   } = usePagedPlays(initialPlays, 20, game.id);
   const [showCreateListDialog, setShowCreateListDialog] = useState(false);
   const [showLogPlayDialog, setShowLogPlayDialog] = useState(false);
+  const [prefill, setPrefill] = useState<PlayPrefill | null>(null);
   const [editingPlay, setEditingPlay] = useState<GamePlayData | null>(null);
   const [deletingPlay, setDeletingPlay] = useState<GamePlayData | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -261,7 +263,10 @@ export function GameDetailClient({ game, currentUser, lists, plays: initialPlays
       {/* Log Play / Let's Play Button - Only show for base games, not expansions */}
       {isLoggedIn && !game.isExpansion ? (
         <Button
-          onClick={() => setShowLogPlayDialog(true)}
+          onClick={() => {
+            setPrefill(null);
+            setShowLogPlayDialog(true);
+          }}
           className="rounded-full font-bold gap-2 shadow-lg shadow-primary/20"
           size="sm"
         >
@@ -722,6 +727,17 @@ export function GameDetailClient({ game, currentUser, lists, plays: initialPlays
                             )}
                           </div>
 
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setPrefill(playAgain(play));
+                              setShowLogPlayDialog(true);
+                            }}
+                            className="float-right mt-2 ml-2 text-xs font-medium text-primary hover:underline"
+                          >
+                            Play again
+                          </button>
+
                           {/* Expansions Used */}
                           {play.expansionsUsed && play.expansionsUsed.length > 0 && (
                             <div className="flex items-center gap-1.5 mt-1 text-xs text-muted-foreground">
@@ -819,6 +835,7 @@ export function GameDetailClient({ game, currentUser, lists, plays: initialPlays
         onOpenChange={setShowLogPlayDialog}
         gameId={game.id}
         gameName={game.name}
+        prefill={prefill}
         onPlayLogged={() => {
           router.refresh();
         }}

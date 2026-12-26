@@ -67,6 +67,7 @@ import * as locations from "./locations/route";
 import * as location from "./locations/[id]/route";
 import * as plays from "./plays/route";
 import * as play from "./plays/[id]/route";
+import * as playDefaults from "./plays/defaults/route";
 import * as users from "./auth/users/route";
 import * as user from "./auth/users/[id]/route";
 import * as sessionsAdmin from "./pick/sessions/admin/route";
@@ -123,6 +124,7 @@ const loggedIn: Entry[] = [
   ["players/[id]", "GET", player],
   ["plays", "GET", plays],
   ["plays/[id]", "GET", play],
+  ["plays/defaults", "GET", playDefaults],
   ["players", "POST", players],
   ["locations", "POST", locations],
   ["plays", "POST", plays],

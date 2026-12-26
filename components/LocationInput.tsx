@@ -43,6 +43,8 @@ interface LocationInputProps {
   onChange: (locationName: string, savedLocationId?: string | null) => void;
   /** Fill in a nearby saved location. Only for new plays, never when editing. */
   autoDetect?: boolean;
+  /** The value is only a default: a detected nearby location replaces it */
+  replaceable?: boolean;
   className?: string;
 }
 
@@ -113,6 +115,7 @@ export function LocationInput({
   savedLocationId,
   onChange,
   autoDetect = false,
+  replaceable = false,
   className,
 }: LocationInputProps) {
   const [open, setOpen] = useState(false);
@@ -146,6 +149,8 @@ export function LocationInput({
 
   const valueRef = useRef(value);
   valueRef.current = value;
+  const replaceableRef = useRef(replaceable);
+  replaceableRef.current = replaceable;
 
   // Every change made by the user goes through here
   const change = (name: string, locationId: string | null) => {
@@ -166,13 +171,12 @@ export function LocationInput({
 
   // Auto-detect nearby location when locations are loaded
   useEffect(() => {
-    // Only attempt once, and only if no location is already selected
+    // Only attempt once, and never over a location somebody chose
     if (
       !autoDetect ||
       autoDetectAttempted ||
       editedRef.current ||
-      savedLocationId ||
-      value ||
+      (!replaceable && (savedLocationId || value)) ||
       locations.length === 0
     ) {
       return;
@@ -207,7 +211,7 @@ export function LocationInput({
         maximumAge: 300000, // Accept cached location up to 5 minutes old
       }
     );
-  }, [autoDetect, locations, autoDetectAttempted, savedLocationId, value, autoSelectLocation]);
+  }, [autoDetect, replaceable, locations, autoDetectAttempted, savedLocationId, value, autoSelectLocation]);
 
   const loadLocations = async () => {
     setLoading(true);
@@ -253,7 +257,8 @@ export function LocationInput({
     const isStale = () => {
       if (!mountedRef.current) return true;
       setGettingLocation(false);
-      return valueRef.current !== valueAtClick;
+      // A default that arrived meanwhile does not beat the tap
+      return valueRef.current !== valueAtClick && !replaceableRef.current;
     };
 
     navigator.geolocation.getCurrentPosition(
@@ -337,12 +342,13 @@ export function LocationInput({
         <Popover open={open} onOpenChange={setOpen}>
           <PopoverTrigger asChild>
             <Button
+              type="button"
               variant="outline"
               role="combobox"
               aria-expanded={open}
               className="flex-1 justify-between font-normal"
             >
-              <span className={cn("flex items-center gap-2", !value && "text-muted-foreground")}>
+              <span className={cn("flex items-center gap-2 truncate", !value && "text-muted-foreground")}>
                 {selectedLocation && <MapPin className="size-3 text-muted-foreground" />}
                 {value || "Select or enter location..."}
               </span>
