@@ -1,0 +1,39 @@
+{
+  $schema: "https://docs.renovatebot.com/renovate-schema.json",
+  extends: [
+    "config:recommended",
+    ":dependencyDashboard",
+    ":semanticCommits",
+    "helpers:pinGitHubActionDigests",
+  ],
+  enabledManagers: ["npm", "github-actions", "dockerfile", "mise"],
+  // Time for a broken or hijacked release to be noticed and pulled
+  minimumReleaseAge: "3 days",
+  lockFileMaintenance: {
+    enabled: true,
+  },
+  packageRules: [
+    {
+      description: "One PR per ecosystem; major versions still get their own",
+      matchManagers: ["npm"],
+      matchUpdateTypes: ["minor", "patch"],
+      groupName: "npm",
+    },
+    {
+      matchManagers: ["github-actions"],
+      groupName: "github actions",
+    },
+    {
+      description: "Prisma 8 needs a planned migration",
+      matchPackageNames: ["prisma", "@prisma/**"],
+      groupName: "prisma",
+      allowedVersions: "<8",
+    },
+    {
+      description: "One Node version everywhere. To move: raise this cap, and engines plus the esbuild --target in the Dockerfile by hand",
+      matchDepNames: ["node", "@types/node"],
+      groupName: "node",
+      allowedVersions: "<25",
+    },
+  ],
+}
