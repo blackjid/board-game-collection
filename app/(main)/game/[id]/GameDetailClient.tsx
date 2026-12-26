@@ -212,7 +212,7 @@ export function GameDetailClient({ game, currentUser, lists, plays: initialPlays
           <DropdownMenuTrigger asChild>
             <Button variant="outline" size="sm" className="gap-2">
               <FolderPlus className="size-4" />
-              <span className="hidden sm:inline">Add to List</span>
+              <span className="sr-only sm:not-sr-only">Add to List</span>
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-56">
@@ -230,6 +230,8 @@ export function GameDetailClient({ game, currentUser, lists, plays: initialPlays
                     key={list.id}
                     onClick={() => toggleListMembership(list.id)}
                     disabled={isToggling}
+                    role="menuitemcheckbox"
+                    aria-checked={inList}
                     className="flex items-center gap-2"
                   >
                     <div
@@ -270,7 +272,7 @@ export function GameDetailClient({ game, currentUser, lists, plays: initialPlays
           className="rounded-full font-bold gap-2 shadow-lg shadow-primary/20"
           size="sm"
         >
-          <span className="hidden sm:inline">Log Play</span>
+          <span className="sr-only sm:not-sr-only">Log Play</span>
           <Dice6 className="size-5" />
         </Button>
       ) : isLoggedIn && game.isExpansion ? null : (
@@ -281,7 +283,7 @@ export function GameDetailClient({ game, currentUser, lists, plays: initialPlays
           className="rounded-full font-bold gap-2 shadow-lg shadow-primary/20"
           size="sm"
         >
-          <span className="hidden sm:inline">Let&apos;s Play!</span>
+          <span className="sr-only sm:not-sr-only">Let&apos;s Play!</span>
           <Dice6 className="size-5" />
         </Button>
       )}
@@ -706,11 +708,12 @@ export function GameDetailClient({ game, currentUser, lists, plays: initialPlays
 
                             {/* Edit/Delete Actions */}
                             {canModifyPlay(play) && (
-                              <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                              <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100 transition-opacity">
                                 <Button
                                   variant="ghost"
                                   size="sm"
                                   onClick={() => setEditingPlay(play)}
+                                  aria-label={`Edit play from ${dateStr}`}
                                   className="h-7 w-7 p-0"
                                 >
                                   <Pencil className="size-3.5" />
@@ -719,6 +722,7 @@ export function GameDetailClient({ game, currentUser, lists, plays: initialPlays
                                   variant="ghost"
                                   size="sm"
                                   onClick={() => setDeletingPlay(play)}
+                                  aria-label={`Delete play from ${dateStr}`}
                                   className="h-7 w-7 p-0 text-destructive hover:text-destructive"
                                 >
                                   <Trash2 className="size-3.5" />

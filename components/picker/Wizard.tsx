@@ -84,6 +84,8 @@ export function Wizard({
                   value={picker.hostName}
                   onChange={(e) => picker.setHostName(e.target.value)}
                   placeholder="Your name"
+                  aria-label="Your name"
+                  autoComplete="nickname"
                   className="w-full bg-stone-900 border border-stone-700 rounded-xl px-4 py-3 text-lg text-white text-center placeholder:text-stone-600 focus:outline-none focus:border-amber-500 transition-colors mb-4"
                   maxLength={30}
                   autoFocus
@@ -250,6 +252,7 @@ export function Wizard({
                 <button
                   key={cat}
                   onClick={() => picker.toggleCategory(cat)}
+                  aria-pressed={filters.categories.includes(cat)}
                   className={`px-4 py-3 rounded-xl text-sm font-medium transition-all flex items-center justify-center gap-2 ${
                     filters.categories.includes(cat)
                       ? "bg-amber-500 text-black"

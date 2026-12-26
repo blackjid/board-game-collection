@@ -201,6 +201,35 @@ html {
   outline-offset: 2px;
 }
 
+/* Less motion: no bouncing, pulsing, sliding or zooming. Spinners stay: they say "busy" */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .animate-bounce,
+  .animate-ping,
+  .animate-pulse,
+  .pulse-glow {
+    animation: none !important;
+  }
+
+  /* Not "none": Radix waits for animationend before removing a closed dialog */
+  .animate-in,
+  [class*="animate-in"],
+  [class*="animate-out"],
+  .animate-scale-in {
+    animation-duration: 1ms !important;
+  }
+
+  .transition-all,
+  .transition-transform,
+  [data-slot^="sidebar"],
+  [data-slot="sheet-content"] {
+    transition-duration: 1ms !important;
+  }
+}
+
 /* Range slider styling for theme support */
 input[type="range"] {
   -webkit-appearance: none;

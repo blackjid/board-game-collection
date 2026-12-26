@@ -173,6 +173,11 @@ function SwipeCard({ game, isTop, onSwipeLeft, onSwipeRight, onSwipeUp }: SwipeC
     setPosition({ x: clientX - startPos.x, y: clientY - startPos.y });
   };
 
+  const cancel = () => {
+    setIsDragging(false);
+    setPosition({ x: 0, y: 0 });
+  };
+
   const handleEnd = async () => {
     if (!isDragging) return;
     setIsDragging(false);
@@ -197,9 +202,11 @@ function SwipeCard({ game, isTop, onSwipeLeft, onSwipeRight, onSwipeUp }: SwipeC
       onMouseMove={(e) => handleMove(e.clientX, e.clientY)}
       onMouseUp={handleEnd}
       onMouseLeave={handleEnd}
-      onTouchStart={(e) => handleStart(e.touches[0].clientX, e.touches[0].clientY)}
+      // A second finger means the user is zooming, not swiping
+      onTouchStart={(e) => (e.touches.length > 1 ? cancel() : handleStart(e.touches[0].clientX, e.touches[0].clientY))}
       onTouchMove={(e) => handleMove(e.touches[0].clientX, e.touches[0].clientY)}
       onTouchEnd={handleEnd}
+      onTouchCancel={cancel}
     >
       <GameCardDisplay
         game={game}

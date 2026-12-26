@@ -155,7 +155,7 @@ export function Picker({ list }: { list?: { slug: string; token: string | null }
 
   return (
     <div
-      className={`${SCREEN} text-white overflow-hidden touch-pan-x touch-pan-y`}
+      className={`${SCREEN} text-white overflow-hidden touch-pan-x touch-pan-y touch-pinch-zoom`}
       style={{
         paddingTop: "env(safe-area-inset-top)",
         paddingBottom: "env(safe-area-inset-bottom)",

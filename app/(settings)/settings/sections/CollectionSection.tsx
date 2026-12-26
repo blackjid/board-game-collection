@@ -414,7 +414,7 @@ export function CollectionSection() {
                 value={settings.syncSchedule}
                 onValueChange={(value) => updateSetting({ syncSchedule: value })}
               >
-                <SelectTrigger className="w-28">
+                <SelectTrigger id="sync-schedule" className="w-28">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

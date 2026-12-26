@@ -104,7 +104,7 @@ export function GameCard({ game, sizes = "(max-width: 640px) 50vw, 16vw" }: Game
             >
               <div className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-500/90 text-white text-[10px] font-medium shadow-md">
                 <AlertTriangle className="size-3" />
-                <span className="hidden sm:inline">Missing base</span>
+                <span className="sr-only sm:not-sr-only">Missing base</span>
               </div>
             </div>
           )}

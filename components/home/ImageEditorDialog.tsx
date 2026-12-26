@@ -106,6 +106,8 @@ export function ImageEditorDialog({ game, onClose, onSave }: ImageEditorProps) {
                   <button
                     key={i}
                     onClick={() => handleThumbnailSelect(img)}
+                    aria-label={`Cover ${i + 1}`}
+                    aria-pressed={selectedThumbnail === img}
                     className={cn(
                       "aspect-square rounded-lg overflow-hidden border-2 transition-all relative",
                       selectedThumbnail === img

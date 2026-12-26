@@ -617,6 +617,7 @@ export function ShareListDialog({
                 <div className="flex gap-2">
                   <Input
                     value={publicUrl}
+                    aria-label="Public link"
                     readOnly
                     className="font-mono text-sm"
                   />
@@ -655,6 +656,7 @@ export function ShareListDialog({
                   <div className="flex gap-2">
                     <Input
                       value={shareUrl}
+                      aria-label="Share link"
                       readOnly
                       className="font-mono text-sm"
                     />

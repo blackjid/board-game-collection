@@ -290,7 +290,7 @@ export const GameRowItem = memo(function GameRowItem({
               title={`Works with: ${game.expandsGames.map(g => g.name).join(", ")}`}
             >
               <AlertTriangle className="size-3" />
-              <span className="hidden sm:inline text-[10px]">Missing base</span>
+              <span className="sr-only sm:not-sr-only text-[10px]">Missing base</span>
             </div>
           )}
         </div>

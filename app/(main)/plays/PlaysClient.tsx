@@ -90,7 +90,7 @@ function PlayCard({
   return (
     <div className="flex gap-4 p-4 rounded-lg border border-border bg-card hover:bg-card/80 transition-colors">
       {/* Game Thumbnail */}
-      <Link href={`/game/${play.gameId}`} className="shrink-0">
+      <Link href={`/game/${play.gameId}`} className="shrink-0" aria-label={play.game?.name || "Game"}>
         <div className="relative w-16 h-16 rounded-md overflow-hidden bg-muted">
           {play.game?.thumbnail ? (
             <Image
@@ -152,6 +152,7 @@ function PlayCard({
                 variant="ghost"
                 size="sm"
                 onClick={onEdit}
+                aria-label={`Edit play of ${play.game?.name || "this game"}`}
                 className="h-8 w-8 p-0"
               >
                 <Pencil className="size-4" />
@@ -160,6 +161,7 @@ function PlayCard({
                 variant="ghost"
                 size="sm"
                 onClick={onDelete}
+                aria-label={`Delete play of ${play.game?.name || "this game"}`}
                 className="h-8 w-8 p-0 text-destructive hover:text-destructive"
               >
                 <Trash2 className="size-4" />
@@ -283,7 +285,7 @@ export function PlaysClient({ plays: initialPlays, games, currentUser }: PlaysCl
       size="sm"
     >
       <Plus className="size-4" />
-      <span className="hidden sm:inline">Log Play</span>
+      <span className="sr-only sm:not-sr-only">Log Play</span>
     </Button>
   );
 

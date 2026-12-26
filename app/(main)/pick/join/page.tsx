@@ -161,11 +161,13 @@ function JoinPageContent() {
           <form onSubmit={handleJoin} className="space-y-6">
             {/* Session Code Input */}
             <div>
-              <label className="block text-sm font-medium text-stone-400 mb-2">
+              <label htmlFor="session-code" className="block text-sm font-medium text-stone-400 mb-2">
                 Session Code
               </label>
               <input
+                id="session-code"
                 type="text"
+                autoComplete="off"
                 value={code}
                 onChange={handleCodeChange}
                 placeholder="ABC123"
@@ -189,11 +191,13 @@ function JoinPageContent() {
 
             {/* Name Input */}
             <div>
-              <label className="block text-sm font-medium text-stone-400 mb-2">
+              <label htmlFor="player-name" className="block text-sm font-medium text-stone-400 mb-2">
                 Your Name
               </label>
               <input
+                id="player-name"
                 type="text"
+                autoComplete="nickname"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Enter your name"
@@ -204,7 +208,7 @@ function JoinPageContent() {
 
             {/* Error Message */}
             {error && (
-              <div className="bg-red-500/10 border border-red-500/30 rounded-xl p-4 text-center">
+              <div role="alert" className="bg-red-500/10 border border-red-500/30 rounded-xl p-4 text-center">
                 <p className="text-red-400">{error}</p>
               </div>
             )}

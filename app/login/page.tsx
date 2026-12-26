@@ -127,6 +127,7 @@ function LoginContent() {
                 <input
                   id="name"
                   type="text"
+                  autoComplete="name"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   className="w-full px-4 py-3 bg-stone-800 border border-stone-700 rounded-lg text-white placeholder-stone-500 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-transparent transition-colors"
@@ -146,6 +147,7 @@ function LoginContent() {
               <input
                 id="email"
                 type="email"
+                autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
@@ -165,6 +167,7 @@ function LoginContent() {
               <input
                 id="password"
                 type="password"
+                autoComplete={mode === "register" ? "new-password" : "current-password"}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
@@ -198,7 +201,7 @@ function LoginContent() {
 
             {/* Error message */}
             {error && (
-              <div className="p-3 bg-red-500/10 border border-red-500/30 rounded-lg text-red-400 text-sm">
+              <div role="alert" className="p-3 bg-red-500/10 border border-red-500/30 rounded-lg text-red-400 text-sm">
                 {error}
               </div>
             )}
@@ -212,6 +215,7 @@ function LoginContent() {
               {loading ? (
                 <>
                   <svg
+                    aria-hidden="true"
                     className="w-5 h-5 animate-spin"
                     fill="none"
                     viewBox="0 0 24 24"

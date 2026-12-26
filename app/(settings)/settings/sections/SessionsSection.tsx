@@ -255,7 +255,7 @@ export function SessionsSection() {
           <div className="flex flex-col sm:flex-row gap-4 sm:items-center sm:justify-between">
             <div className="flex flex-wrap gap-3">
               <Select value={typeFilter} onValueChange={setTypeFilter}>
-                <SelectTrigger className="w-[140px]">
+                <SelectTrigger className="w-[140px]" aria-label="Type">
                   <SelectValue placeholder="Type" />
                 </SelectTrigger>
                 <SelectContent>
@@ -266,7 +266,7 @@ export function SessionsSection() {
               </Select>
 
               <Select value={statusFilter} onValueChange={setStatusFilter}>
-                <SelectTrigger className="w-[140px]">
+                <SelectTrigger className="w-[140px]" aria-label="Status">
                   <SelectValue placeholder="Status" />
                 </SelectTrigger>
                 <SelectContent>
@@ -277,7 +277,7 @@ export function SessionsSection() {
                 </SelectContent>
               </Select>
 
-              <Button variant="outline" size="icon" onClick={() => fetchSessions(sessions.length)} disabled={loading}>
+              <Button variant="outline" size="icon" aria-label="Refresh sessions" onClick={() => fetchSessions(sessions.length)} disabled={loading}>
                 <RefreshCw className={`size-4 ${loading ? "animate-spin" : ""}`} />
               </Button>
             </div>
@@ -319,8 +319,15 @@ export function SessionsSection() {
               {/* Select all row */}
               <div className="flex items-center gap-3 py-3 px-2 border-b border-border">
                 <Checkbox
-                  checked={selectedIds.size === sessions.length && sessions.length > 0}
+                  checked={
+                    selectedIds.size === sessions.length && sessions.length > 0
+                      ? true
+                      : selectedIds.size > 0
+                        ? "indeterminate"
+                        : false
+                  }
                   onCheckedChange={toggleSelectAll}
+                  aria-label="Select all sessions"
                 />
                 <span className="text-sm text-muted-foreground">
                   {selectedIds.size > 0
@@ -341,6 +348,7 @@ export function SessionsSection() {
                     <Checkbox
                       checked={selectedIds.has(session.id)}
                       onCheckedChange={() => toggleSelect(session.id)}
+                      aria-label={`Select session ${session.code}`}
                       className="mt-1"
                     />
 

@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Dice6,
@@ -288,6 +289,9 @@ export function GameTable({
     );
   };
 
+  const ariaSort = (field: SortField) =>
+    sortField === field ? (sortDirection === "asc" ? "ascending" : "descending") : undefined;
+
   return (
     <div className="overflow-x-auto">
       <Table className="min-w-[600px]">
@@ -297,7 +301,7 @@ export function GameTable({
               <TableHead className="w-10 pl-4 pr-3"></TableHead>
             )}
             <TableHead className={cn("w-10", isAdmin ? "px-2" : "pl-4 pr-2")}></TableHead>
-            <TableHead className="px-2">
+            <TableHead className="px-2" aria-sort={ariaSort("name")}>
               <SortableHeader
                 label="Name"
                 field="name"
@@ -306,7 +310,7 @@ export function GameTable({
                 onSort={onSort}
               />
             </TableHead>
-            <TableHead className="w-16 px-2">
+            <TableHead className="w-16 px-2" aria-sort={ariaSort("year")}>
               <SortableHeader
                 label="Year"
                 field="year"
@@ -315,7 +319,7 @@ export function GameTable({
                 onSort={onSort}
               />
             </TableHead>
-            <TableHead className="w-20 px-2">
+            <TableHead className="w-20 px-2" aria-sort={ariaSort("rating")}>
               <SortableHeader
                 label="BGG Rating"
                 field="rating"
@@ -324,7 +328,7 @@ export function GameTable({
                 onSort={onSort}
               />
             </TableHead>
-            <TableHead className="w-20 px-2">
+            <TableHead className="w-20 px-2" aria-sort={ariaSort("players")}>
               <SortableHeader
                 label="Players"
                 field="players"
@@ -333,7 +337,7 @@ export function GameTable({
                 onSort={onSort}
               />
             </TableHead>
-            <TableHead className="w-16 px-2">
+            <TableHead className="w-16 px-2" aria-sort={ariaSort("playtime")}>
               <SortableHeader
                 label="Time"
                 field="playtime"
@@ -342,7 +346,7 @@ export function GameTable({
                 onSort={onSort}
               />
             </TableHead>
-            <TableHead className="w-16 px-2">
+            <TableHead className="w-16 px-2" aria-sort={ariaSort("weight")}>
               <SortableHeader
                 label="Weight"
                 field="weight"
@@ -351,7 +355,7 @@ export function GameTable({
                 onSort={onSort}
               />
             </TableHead>
-            <TableHead className="w-20 px-2">
+            <TableHead className="w-20 px-2" aria-sort={ariaSort("rank")}>
               <SortableHeader
                 label="BGG Rank"
                 field="rank"
@@ -361,7 +365,7 @@ export function GameTable({
               />
             </TableHead>
             {showContributorEdit && (
-              <TableHead className="w-24 px-2">
+              <TableHead className="w-24 px-2" aria-sort={ariaSort("contributor")}>
                 <SortableHeader
                   label="Contributor"
                   field="contributor"
@@ -372,7 +376,7 @@ export function GameTable({
               </TableHead>
             )}
             {isAdmin && showInCollectionColumn && (
-              <TableHead className="w-24 px-2">
+              <TableHead className="w-24 px-2" aria-sort={ariaSort("inCollection")}>
                 <SortableHeader
                   label="In Collection"
                   field="inCollection"
@@ -449,9 +453,14 @@ export function GameTable({
               </TableCell>
               <TableCell className="px-2 py-1">
                 <div className="flex items-center gap-1.5 min-w-0">
-                  <span className="text-sm font-medium text-foreground truncate">
+                  <Link
+                    href={gameHref(game.id)}
+                    // A viewport of prefetches for every row is not worth it
+                    prefetch={false}
+                    className="text-sm font-medium text-foreground truncate hover:underline"
+                  >
                     {game.name}
-                  </span>
+                  </Link>
                   {game.isExpansion && (
                     <Badge variant="secondary" className="text-[9px] px-1 py-0 h-4 flex-shrink-0 bg-purple-600/20 text-purple-400 border-purple-500/30">
                       Exp

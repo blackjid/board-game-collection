@@ -105,7 +105,7 @@ export function SettingsSidebar() {
                       isActive={isActive}
                       tooltip={section.label}
                     >
-                      <Link href={section.href} onClick={handleItemClick}>
+                      <Link href={section.href} onClick={handleItemClick} aria-current={isActive ? "page" : undefined}>
                         <section.Icon className="size-4" />
                         <span>{section.label}</span>
                       </Link>
