@@ -4,13 +4,15 @@ import { generateUniqueSlug } from "@/lib/slug";
 import { denyUnlessAdmin } from "@/lib/api-auth";
 import { getCurrentUser } from "@/lib/auth";
 import { canViewCollection } from "@/lib/visibility";
+import { apiRoute, check, checkLength, isOptionalText, readJson } from "@/lib/api-route";
 
 /**
  * GET /api/collections
  * List the collections the caller may view
  */
-export async function GET() {
-  try {
+export const GET = apiRoute(
+  "Failed to list collections",
+  async () => {
     const collections = await prisma.collection.findMany({
       include: {
         games: {
@@ -59,33 +61,31 @@ export async function GET() {
     }));
 
     return NextResponse.json({ collections: result });
-  } catch (error) {
-    console.error("Failed to list collections:", error);
-    return NextResponse.json(
-      { error: "Failed to list collections" },
-      { status: 500 }
-    );
   }
-}
+);
 
 /**
  * POST /api/collections
  * Create a new custom collection
  */
-export async function POST(request: NextRequest) {
-  try {
+export const POST = apiRoute(
+  "Failed to create collection",
+  async (request: NextRequest) => {
     const denied = await denyUnlessAdmin();
     if (denied) return denied;
 
-    const body = await request.json();
+    const body = await readJson(request);
     const { name, description, isPublic } = body;
 
+    checkLength(name, "Name", 100);
     if (!name || typeof name !== "string" || name.trim().length === 0) {
       return NextResponse.json(
         { error: "Collection name is required" },
         { status: 400 }
       );
     }
+
+    check(isOptionalText(description, 2000), "Description must be at most 2000 characters");
 
     // Generate a unique slug from the name
     const slug = await generateUniqueSlug(name.trim());
@@ -113,11 +113,5 @@ export async function POST(request: NextRequest) {
         previewImages: [],
       },
     });
-  } catch (error) {
-    console.error("Failed to create collection:", error);
-    return NextResponse.json(
-      { error: "Failed to create collection" },
-      { status: 500 }
-    );
   }
-}
+);

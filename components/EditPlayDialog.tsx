@@ -331,6 +331,7 @@ export function EditPlayDialog({
             <Label htmlFor="edit-notes">Notes (optional)</Label>
             <Input
               id="edit-notes"
+              maxLength={5000}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Great game! Close finish..."

@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireAuth } from "@/lib/auth";
+import { requireAdmin } from "@/lib/auth";
 import { denyUnlessUser } from "@/lib/api-auth";
 import { getSavedLocation, updateSavedLocation, deleteSavedLocation } from "@/lib/locations";
+import { apiRoute, checkLength, readJson } from "@/lib/api-route";
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -11,8 +12,9 @@ interface RouteParams {
  * GET /api/locations/[id]
  * Get a single saved location
  */
-export async function GET(request: NextRequest, { params }: RouteParams) {
-  try {
+export const GET = apiRoute(
+  "Failed to get location",
+  async (request: NextRequest, { params }: RouteParams) => {
     const denied = await denyUnlessUser();
     if (denied) return denied;
 
@@ -27,24 +29,19 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
     }
 
     return NextResponse.json({ location });
-  } catch (error) {
-    console.error("Error getting location:", error);
-    return NextResponse.json(
-      { error: "Failed to get location" },
-      { status: 500 }
-    );
   }
-}
+);
 
 /**
  * PATCH /api/locations/[id]
  * Update a saved location
  */
-export async function PATCH(request: NextRequest, { params }: RouteParams) {
-  try {
-    await requireAuth();
+export const PATCH = apiRoute(
+  "Failed to update location",
+  async (request: NextRequest, { params }: RouteParams) => {
+    await requireAdmin();
     const { id } = await params;
-    const body = await request.json();
+    const body = await readJson(request);
 
     const { name, latitude, longitude } = body;
 
@@ -57,6 +54,7 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
     }
 
     // Validate name if provided
+    checkLength(name, "Name", 200);
     if (name !== undefined && (!name || typeof name !== "string" || name.trim().length === 0)) {
       return NextResponse.json(
         { error: "Name must be a non-empty string" },
@@ -80,9 +78,9 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
     }
 
     const location = await updateSavedLocation(id, {
-      ...(name !== undefined && { name }),
-      ...(latitude !== undefined && { latitude }),
-      ...(longitude !== undefined && { longitude }),
+      ...(name !== undefined && { name: name as string }),
+      ...(latitude !== undefined && { latitude: latitude as number }),
+      ...(longitude !== undefined && { longitude: longitude as number }),
     });
 
     if (!location) {
@@ -93,30 +91,18 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
     }
 
     return NextResponse.json({ location });
-  } catch (error) {
-    console.error("Error updating location:", error);
-
-    if (error instanceof Error && error.message === "Unauthorized") {
-      return NextResponse.json(
-        { error: "Unauthorized" },
-        { status: 401 }
-      );
-    }
-
-    return NextResponse.json(
-      { error: "Failed to update location" },
-      { status: 500 }
-    );
-  }
-}
+  },
+  "Location not found"
+);
 
 /**
  * DELETE /api/locations/[id]
  * Delete a saved location
  */
-export async function DELETE(request: NextRequest, { params }: RouteParams) {
-  try {
-    await requireAuth();
+export const DELETE = apiRoute(
+  "Failed to delete location",
+  async (request: NextRequest, { params }: RouteParams) => {
+    await requireAdmin();
     const { id } = await params;
 
     const deleted = await deleteSavedLocation(id);
@@ -129,19 +115,6 @@ export async function DELETE(request: NextRequest, { params }: RouteParams) {
     }
 
     return NextResponse.json({ success: true });
-  } catch (error) {
-    console.error("Error deleting location:", error);
-
-    if (error instanceof Error && error.message === "Unauthorized") {
-      return NextResponse.json(
-        { error: "Unauthorized" },
-        { status: 401 }
-      );
-    }
-
-    return NextResponse.json(
-      { error: "Failed to delete location" },
-      { status: 500 }
-    );
-  }
-}
+  },
+  "Location not found"
+);

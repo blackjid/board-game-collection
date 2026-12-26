@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { AuthError } from "@/lib/http-error";
 import { NextRequest } from "next/server";
 import { GET, PATCH } from "./route";
 import prisma from "@/lib/prisma";
@@ -39,10 +40,10 @@ describe("Game Preferences API Route", () => {
       vi.mocked(prisma.game.findUnique).mockResolvedValue(dbGame({
         id: "123",
         yearPublished: 2020,
-        image: "https://example.com/main.jpg",
-        selectedThumbnail: "https://example.com/selected.jpg",
+        image: "https://cf.geekdo-images.com/main.jpg",
+        selectedThumbnail: "https://cf.geekdo-images.com/selected.jpg",
         availableImages: '["img1.jpg", "img2.jpg", "img3.jpg"]',
-        componentImages: '["comp1.jpg", "comp2.jpg"]',
+        componentImages: '["https://cf.geekdo-images.com/comp1.jpg", "https://cf.geekdo-images.com/comp2.jpg"]',
       }));
 
       const request = new NextRequest("http://localhost:3000/api/games/123/preferences");
@@ -51,10 +52,10 @@ describe("Game Preferences API Route", () => {
 
       expect(response.status).toBe(200);
       expect(data.gameId).toBe("123");
-      expect(data.selectedThumbnail).toBe("https://example.com/selected.jpg");
-      expect(data.componentImages).toEqual(["comp1.jpg", "comp2.jpg"]);
+      expect(data.selectedThumbnail).toBe("https://cf.geekdo-images.com/selected.jpg");
+      expect(data.componentImages).toEqual(["https://cf.geekdo-images.com/comp1.jpg", "https://cf.geekdo-images.com/comp2.jpg"]);
       expect(data.availableImages).toEqual(["img1.jpg", "img2.jpg", "img3.jpg"]);
-      expect(data.defaultImage).toBe("https://example.com/main.jpg");
+      expect(data.defaultImage).toBe("https://cf.geekdo-images.com/main.jpg");
     });
 
     it("should return 404 when game not found", async () => {
@@ -88,11 +89,11 @@ describe("Game Preferences API Route", () => {
 
   describe("PATCH /api/games/[id]/preferences", () => {
     it("should return 403 when not admin", async () => {
-      vi.mocked(requireAdmin).mockRejectedValue(new Error("Forbidden"));
+      vi.mocked(requireAdmin).mockRejectedValue(new AuthError("Forbidden"));
 
       const request = new NextRequest("http://localhost:3000/api/games/123/preferences", {
         method: "PATCH",
-        body: JSON.stringify({ selectedThumbnail: "new.jpg" }),
+        body: JSON.stringify({ selectedThumbnail: "https://cf.geekdo-images.com/new.jpg" }),
       });
 
       const response = await PATCH(request, createMockParams("123"));
@@ -116,7 +117,7 @@ describe("Game Preferences API Route", () => {
 
       const request = new NextRequest("http://localhost:3000/api/games/999/preferences", {
         method: "PATCH",
-        body: JSON.stringify({ selectedThumbnail: "new.jpg" }),
+        body: JSON.stringify({ selectedThumbnail: "https://cf.geekdo-images.com/new.jpg" }),
       });
 
       const response = await PATCH(request, createMockParams("999"));
@@ -140,13 +141,13 @@ describe("Game Preferences API Route", () => {
       vi.mocked(prisma.game.update).mockResolvedValue(dbGame({
         id: "123",
         yearPublished: 2020,
-        selectedThumbnail: "https://example.com/new-thumb.jpg",
+        selectedThumbnail: "https://cf.geekdo-images.com/new-thumb.jpg",
         componentImages: "[]",
       }));
 
       const request = new NextRequest("http://localhost:3000/api/games/123/preferences", {
         method: "PATCH",
-        body: JSON.stringify({ selectedThumbnail: "https://example.com/new-thumb.jpg" }),
+        body: JSON.stringify({ selectedThumbnail: "https://cf.geekdo-images.com/new-thumb.jpg" }),
       });
 
       const response = await PATCH(request, createMockParams("123"));
@@ -154,10 +155,10 @@ describe("Game Preferences API Route", () => {
 
       expect(response.status).toBe(200);
       expect(data.success).toBe(true);
-      expect(data.selectedThumbnail).toBe("https://example.com/new-thumb.jpg");
+      expect(data.selectedThumbnail).toBe("https://cf.geekdo-images.com/new-thumb.jpg");
       expect(prisma.game.update).toHaveBeenCalledWith({
         where: { id: "123" },
-        data: { selectedThumbnail: "https://example.com/new-thumb.jpg" },
+        data: { selectedThumbnail: "https://cf.geekdo-images.com/new-thumb.jpg" },
       });
     });
 
@@ -175,22 +176,22 @@ describe("Game Preferences API Route", () => {
       vi.mocked(prisma.game.update).mockResolvedValue(dbGame({
         id: "123",
         yearPublished: 2020,
-        componentImages: '["comp1.jpg", "comp2.jpg", "comp3.jpg"]',
+        componentImages: '["https://cf.geekdo-images.com/comp1.jpg", "https://cf.geekdo-images.com/comp2.jpg", "https://cf.geekdo-images.com/comp3.jpg"]',
       }));
 
       const request = new NextRequest("http://localhost:3000/api/games/123/preferences", {
         method: "PATCH",
-        body: JSON.stringify({ componentImages: ["comp1.jpg", "comp2.jpg", "comp3.jpg"] }),
+        body: JSON.stringify({ componentImages: ["https://cf.geekdo-images.com/comp1.jpg", "https://cf.geekdo-images.com/comp2.jpg", "https://cf.geekdo-images.com/comp3.jpg"] }),
       });
 
       const response = await PATCH(request, createMockParams("123"));
       const data = await response.json();
 
       expect(response.status).toBe(200);
-      expect(data.componentImages).toEqual(["comp1.jpg", "comp2.jpg", "comp3.jpg"]);
+      expect(data.componentImages).toEqual(["https://cf.geekdo-images.com/comp1.jpg", "https://cf.geekdo-images.com/comp2.jpg", "https://cf.geekdo-images.com/comp3.jpg"]);
       expect(prisma.game.update).toHaveBeenCalledWith({
         where: { id: "123" },
-        data: { componentImages: '["comp1.jpg","comp2.jpg","comp3.jpg"]' },
+        data: { componentImages: '["https://cf.geekdo-images.com/comp1.jpg","https://cf.geekdo-images.com/comp2.jpg","https://cf.geekdo-images.com/comp3.jpg"]' },
       });
     });
 
@@ -208,15 +209,15 @@ describe("Game Preferences API Route", () => {
       vi.mocked(prisma.game.update).mockResolvedValue(dbGame({
         id: "123",
         yearPublished: 2020,
-        selectedThumbnail: "thumb.jpg",
-        componentImages: '["comp.jpg"]',
+        selectedThumbnail: "https://cf.geekdo-images.com/thumb.jpg",
+        componentImages: '["https://cf.geekdo-images.com/comp.jpg"]',
       }));
 
       const request = new NextRequest("http://localhost:3000/api/games/123/preferences", {
         method: "PATCH",
         body: JSON.stringify({
-          selectedThumbnail: "thumb.jpg",
-          componentImages: ["comp.jpg"],
+          selectedThumbnail: "https://cf.geekdo-images.com/thumb.jpg",
+          componentImages: ["https://cf.geekdo-images.com/comp.jpg"],
         }),
       });
 
@@ -225,8 +226,8 @@ describe("Game Preferences API Route", () => {
       expect(prisma.game.update).toHaveBeenCalledWith({
         where: { id: "123" },
         data: {
-          selectedThumbnail: "thumb.jpg",
-          componentImages: '["comp.jpg"]',
+          selectedThumbnail: "https://cf.geekdo-images.com/thumb.jpg",
+          componentImages: '["https://cf.geekdo-images.com/comp.jpg"]',
         },
       });
     });

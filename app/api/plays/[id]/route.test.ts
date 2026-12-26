@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { AuthError } from "@/lib/http-error";
 import { NextRequest } from "next/server";
 import { GET, PATCH, DELETE } from "./route";
 
@@ -155,7 +156,7 @@ describe("app/api/plays/[id]/route", () => {
     });
 
     it("should require authentication", async () => {
-      vi.mocked(requireAuth).mockRejectedValue(new Error("Unauthorized"));
+      vi.mocked(requireAuth).mockRejectedValue(new AuthError("Unauthorized"));
 
       const request = new NextRequest("http://localhost:3000/api/plays/play1", {
         method: "PATCH",
@@ -291,7 +292,7 @@ describe("app/api/plays/[id]/route", () => {
     });
 
     it("should require authentication", async () => {
-      vi.mocked(requireAuth).mockRejectedValue(new Error("Unauthorized"));
+      vi.mocked(requireAuth).mockRejectedValue(new AuthError("Unauthorized"));
 
       const request = new NextRequest("http://localhost:3000/api/plays/play1", {
         method: "DELETE",

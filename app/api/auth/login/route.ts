@@ -15,6 +15,7 @@ import {
   createSession,
   getSessionCookieOptions,
 } from "@/lib/auth";
+import { apiRoute, readJson } from "@/lib/api-route";
 
 function invalidCredentials() {
   return NextResponse.json({ error: "Invalid email or password" }, { status: 401 });
@@ -27,9 +28,10 @@ function retryLater(status: number, error: string, seconds: number) {
   );
 }
 
-export async function POST(request: NextRequest) {
-  try {
-    const body = await request.json();
+export const POST = apiRoute(
+  "An error occurred during login",
+  async (request: NextRequest) => {
+    const body = await readJson(request, { maxBytes: 4096 });
     const { email, password } = body;
 
     if (!email || !password) {
@@ -101,11 +103,5 @@ export async function POST(request: NextRequest) {
     );
 
     return response;
-  } catch (error) {
-    console.error("Login error:", error);
-    return NextResponse.json(
-      { error: "An error occurred during login" },
-      { status: 500 }
-    );
   }
-}
+);

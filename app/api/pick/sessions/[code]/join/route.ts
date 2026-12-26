@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { broadcastSession, cleanName, joinSession } from "@/lib/pick-sessions";
-import { pickErrorResponse, readSecrets, setSecretCookie } from "../../http";
+import { PLAYER_BODY, readSecrets, setSecretCookie } from "../../http";
+import { apiRoute, readJson } from "@/lib/api-route";
 
 interface Params {
   params: Promise<{ code: string }>;
@@ -10,11 +11,12 @@ interface Params {
  * POST /api/pick/sessions/[code]/join
  * Join as a new player, or rejoin with the secret cookie of that name
  */
-export async function POST(request: NextRequest, { params }: Params) {
-  try {
+export const POST = apiRoute(
+  "Failed to join session",
+  async (request: NextRequest, { params }: Params) => {
     const { code } = await params;
-    const body = await request.json().catch(() => null);
-    const playerName = cleanName(body?.playerName);
+    const body = await readJson(request, PLAYER_BODY);
+    const playerName = cleanName(body.playerName);
 
     if (!playerName) {
       return NextResponse.json(
@@ -41,7 +43,5 @@ export async function POST(request: NextRequest, { params }: Params) {
     });
     setSecretCookie(request, response, session.code, secret);
     return response;
-  } catch (error) {
-    return pickErrorResponse(error, "Failed to join session");
   }
-}
+);

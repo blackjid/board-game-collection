@@ -3,17 +3,17 @@ import prisma from "@/lib/prisma";
 import { passwordError } from "@/lib/password-policy";
 import { assertAdminRemains } from "@/lib/users";
 import { requireAdmin, hashPassword, getCurrentSessionId } from "@/lib/auth";
+import { apiRoute, check, isOptionalText, readJson } from "@/lib/api-route";
 
 // PATCH - Update a user (admin only)
-export async function PATCH(
-  request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
-  try {
+export const PATCH = apiRoute(
+  "An error occurred",
+  async (request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }) => {
     const currentUser = await requireAdmin();
     const { id } = await params;
 
-    const body = await request.json();
+    const body = await readJson(request);
     const { name, role, password } = body;
 
     // Prevent admin from removing their own admin role
@@ -24,12 +24,14 @@ export async function PATCH(
       );
     }
 
-    if (role && !["user", "admin"].includes(role)) {
+    if (role && !["user", "admin"].includes(role as string)) {
       return NextResponse.json(
         { error: "Invalid role" },
         { status: 400 }
       );
     }
+
+    check(isOptionalText(name, 100), "Name must be at most 100 characters");
 
     const updateData: {
       name?: string | null;
@@ -42,7 +44,7 @@ export async function PATCH(
     }
 
     if (role) {
-      updateData.role = role;
+      updateData.role = role as string;
     }
 
     if (password) {
@@ -50,7 +52,7 @@ export async function PATCH(
       if (invalidPassword) {
         return NextResponse.json({ error: invalidPassword }, { status: 400 });
       }
-      updateData.passwordHash = await hashPassword(password);
+      updateData.passwordHash = await hashPassword(password as string);
     }
 
     // A new password ends the user's sessions, all but the one making the change
@@ -80,27 +82,15 @@ export async function PATCH(
     });
 
     return NextResponse.json({ user });
-  } catch (error) {
-    if (error instanceof Error && error.message === "Forbidden") {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-    }
-    if (error instanceof Error && error.message === "Unauthorized") {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-    console.error("Update user error:", error);
-    return NextResponse.json(
-      { error: "An error occurred" },
-      { status: 500 }
-    );
-  }
-}
+  },
+  "User not found"
+);
 
 // DELETE - Delete a user (admin only)
-export async function DELETE(
-  request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
-  try {
+export const DELETE = apiRoute(
+  "An error occurred",
+  async (request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }) => {
     const currentUser = await requireAdmin();
     const { id } = await params;
 
@@ -126,17 +116,6 @@ export async function DELETE(
     });
 
     return NextResponse.json({ success: true });
-  } catch (error) {
-    if (error instanceof Error && error.message === "Forbidden") {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-    }
-    if (error instanceof Error && error.message === "Unauthorized") {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-    console.error("Delete user error:", error);
-    return NextResponse.json(
-      { error: "An error occurred" },
-      { status: 500 }
-    );
-  }
-}
+  },
+  "User not found"
+);

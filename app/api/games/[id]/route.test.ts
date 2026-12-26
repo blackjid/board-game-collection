@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { AuthError } from "@/lib/http-error";
 import { NextRequest } from "next/server";
 import { GET, PATCH } from "./route";
 import prisma from "@/lib/prisma";
@@ -138,7 +139,7 @@ describe("Game [id] API Route", () => {
     };
 
     it("should return 403 when not admin", async () => {
-      vi.mocked(requireAdmin).mockRejectedValue(new Error("Forbidden"));
+      vi.mocked(requireAdmin).mockRejectedValue(new AuthError("Forbidden"));
 
       const request = new NextRequest("http://localhost:3000/api/games/123", {
         method: "PATCH",

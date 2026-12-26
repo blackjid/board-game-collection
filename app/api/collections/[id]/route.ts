@@ -8,6 +8,7 @@ import {
   contributorAccess,
   redactContributors,
 } from "@/lib/visibility";
+import { apiRoute, check, checkLength, isOptionalText, readJson } from "@/lib/api-route";
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -143,14 +144,15 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
  * PATCH /api/collections/[id]
  * Update collection name/description
  */
-export async function PATCH(request: NextRequest, { params }: RouteParams) {
-  const { id } = await params;
+export const PATCH = apiRoute(
+  "Failed to update collection",
+  async (request: NextRequest, { params }: RouteParams) => {
+    const { id } = await params;
 
-  try {
     const denied = await denyUnlessAdmin();
     if (denied) return denied;
 
-    const body = await request.json();
+    const body = await readJson(request);
     const { name, description, isPublic } = body;
 
     // Validate that at least one field is being updated
@@ -173,6 +175,7 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
     // Build update data
     const updateData: { name?: string; slug?: string; description?: string | null; isPublic?: boolean } = {};
     if (name !== undefined) {
+      checkLength(name, "Name", 100);
       if (typeof name !== "string" || name.trim().length === 0) {
         return NextResponse.json(
           { error: "Collection name cannot be empty" },
@@ -184,6 +187,7 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
       updateData.slug = await generateUniqueSlug(name.trim(), id);
     }
     if (description !== undefined) {
+      check(isOptionalText(description, 2000), "Description must be at most 2000 characters");
       updateData.description = description?.trim() || null;
     }
     if (isPublic !== undefined) {
@@ -210,23 +214,19 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
         updatedAt: collection.updatedAt,
       },
     });
-  } catch (error) {
-    console.error("Failed to update collection:", error);
-    return NextResponse.json(
-      { error: "Failed to update collection" },
-      { status: 500 }
-    );
-  }
-}
+  },
+  "Collection not found"
+);
 
 /**
  * DELETE /api/collections/[id]
  * Delete a collection (does not delete games, just the association)
  */
-export async function DELETE(request: NextRequest, { params }: RouteParams) {
-  const { id } = await params;
+export const DELETE = apiRoute(
+  "Failed to delete collection",
+  async (request: NextRequest, { params }: RouteParams) => {
+    const { id } = await params;
 
-  try {
     const denied = await denyUnlessAdmin();
     if (denied) return denied;
 
@@ -250,11 +250,6 @@ export async function DELETE(request: NextRequest, { params }: RouteParams) {
     await prisma.collection.delete({ where: { id } });
 
     return NextResponse.json({ success: true });
-  } catch (error) {
-    console.error("Failed to delete collection:", error);
-    return NextResponse.json(
-      { error: "Failed to delete collection" },
-      { status: 500 }
-    );
-  }
-}
+  },
+  "Collection not found"
+);

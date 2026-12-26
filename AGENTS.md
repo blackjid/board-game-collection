@@ -275,6 +275,12 @@ export async function POST(request: NextRequest) {
 }
 ```
 
+### Route Errors and Input
+
+- Wrap handlers: `export const POST = apiRoute("Failed to ...", handler)` (`lib/api-route.ts`). It maps `HttpError`/`AuthError` to their status, Prisma not-found to 404, constraint errors to 400/409, and logs the rest as 500.
+- Read bodies with `readJson(request)`, never `request.json()`; validate with `check()`, `checkLength()` and `isText()`.
+- Throw typed errors from `lib/http-error.ts` (`AuthError`, `HttpError`); don't match error message strings.
+
 ### Data Access Layer Pattern (lib/)
 
 ```tsx

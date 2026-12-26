@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { enqueueScrape } from "@/lib/scrape-queue";
 import { denyUnlessAdmin } from "@/lib/api-auth";
+import { apiRoute, check, isOptionalText, isText, readJson } from "@/lib/api-route";
+import { isBggId } from "@/lib/game-id";
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -22,22 +24,28 @@ interface AddGameBody {
  * Add a game to a collection
  * If the game doesn't exist locally, it will be created and queued for scraping
  */
-export async function POST(request: NextRequest, { params }: RouteParams) {
-  const { id: collectionId } = await params;
+export const POST = apiRoute(
+  "Failed to add game to collection",
+  async (request: NextRequest, { params }: RouteParams) => {
+    const { id: collectionId } = await params;
 
-  try {
     const denied = await denyUnlessAdmin();
     if (denied) return denied;
 
-    const body: AddGameBody = await request.json();
+    const body = await readJson<AddGameBody>(request);
     const { gameId, name, yearPublished, isExpansion, contributorId } = body;
 
-    if (!gameId) {
+    if (!isText(gameId, 64) || !gameId) {
       return NextResponse.json(
         { error: "gameId is required" },
         { status: 400 }
       );
     }
+
+    check(isOptionalText(contributorId, 64), "Invalid contributorId");
+    check(isOptionalText(name, 300), "name must be at most 300 characters");
+    check(yearPublished == null || Number.isInteger(yearPublished), "Invalid yearPublished");
+    check(isExpansion === undefined || typeof isExpansion === "boolean", "Invalid isExpansion");
 
     // Check collection exists
     const collection = await prisma.collection.findUnique({
@@ -76,6 +84,8 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
         );
       }
 
+      check(isBggId(gameId), "gameId must be a BoardGameGeek id (digits only)");
+
       game = await prisma.game.create({
         data: {
           id: gameId,
@@ -86,8 +96,12 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       });
       wasCreated = true;
 
-      // Queue for background scraping
-      enqueueScrape(gameId, name);
+      // Queue for background scraping; the game is added either way
+      try {
+        await enqueueScrape(gameId, name);
+      } catch (error) {
+        console.error(`Failed to queue game ${gameId} for scraping:`, error);
+      }
     }
 
     // Add game to collection
@@ -132,35 +146,32 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
           : null,
       },
     });
-  } catch (error) {
-    console.error("Failed to add game to collection:", error);
-    return NextResponse.json(
-      { error: "Failed to add game to collection" },
-      { status: 500 }
-    );
   }
-}
+);
 
 /**
  * PATCH /api/collections/[id]/games
  * Update a game's metadata in a collection (e.g., contributor)
  */
-export async function PATCH(request: NextRequest, { params }: RouteParams) {
-  const { id: collectionId } = await params;
+export const PATCH = apiRoute(
+  "Failed to update game in collection",
+  async (request: NextRequest, { params }: RouteParams) => {
+    const { id: collectionId } = await params;
 
-  try {
     const denied = await denyUnlessAdmin();
     if (denied) return denied;
 
-    const body = await request.json();
+    const body = await readJson(request);
     const { gameId, contributorId } = body;
 
-    if (!gameId) {
+    if (!isText(gameId, 64) || !gameId) {
       return NextResponse.json(
         { error: "gameId is required" },
         { status: 400 }
       );
     }
+
+    check(isOptionalText(contributorId, 64), "Invalid contributorId");
 
     // Check collection exists
     const collection = await prisma.collection.findUnique({
@@ -220,30 +231,25 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
           : null,
       },
     });
-  } catch (error) {
-    console.error("Failed to update game in collection:", error);
-    return NextResponse.json(
-      { error: "Failed to update game in collection" },
-      { status: 500 }
-    );
   }
-}
+);
 
 /**
  * DELETE /api/collections/[id]/games
  * Remove a game from a collection (does not delete the game itself)
  */
-export async function DELETE(request: NextRequest, { params }: RouteParams) {
-  const { id: collectionId } = await params;
+export const DELETE = apiRoute(
+  "Failed to remove game from collection",
+  async (request: NextRequest, { params }: RouteParams) => {
+    const { id: collectionId } = await params;
 
-  try {
     const denied = await denyUnlessAdmin();
     if (denied) return denied;
 
-    const body = await request.json();
+    const body = await readJson(request);
     const { gameId } = body;
 
-    if (!gameId) {
+    if (!isText(gameId, 64) || !gameId) {
       return NextResponse.json(
         { error: "gameId is required" },
         { status: 400 }
@@ -288,11 +294,5 @@ export async function DELETE(request: NextRequest, { params }: RouteParams) {
     });
 
     return NextResponse.json({ success: true });
-  } catch (error) {
-    console.error("Failed to remove game from collection:", error);
-    return NextResponse.json(
-      { error: "Failed to remove game from collection" },
-      { status: 500 }
-    );
   }
-}
+);

@@ -3,39 +3,37 @@ import { requireAuth } from "@/lib/auth";
 import { denyUnlessUser } from "@/lib/api-auth";
 import { listSavedLocations, createSavedLocation } from "@/lib/locations";
 import type { CreateSavedLocationInput } from "@/types/play";
+import { apiRoute, checkLength, readJson } from "@/lib/api-route";
 
 /**
  * GET /api/locations
  * List all saved locations
  */
-export async function GET() {
-  try {
+export const GET = apiRoute(
+  "Failed to list locations",
+  async () => {
     const denied = await denyUnlessUser();
     if (denied) return denied;
 
     const locations = await listSavedLocations();
     return NextResponse.json({ locations });
-  } catch (error) {
-    console.error("Error listing locations:", error);
-    return NextResponse.json(
-      { error: "Failed to list locations" },
-      { status: 500 }
-    );
   }
-}
+);
 
 /**
  * POST /api/locations
  * Create a new saved location
  * Body: { name: string, latitude: number, longitude: number }
  */
-export async function POST(request: NextRequest) {
-  try {
+export const POST = apiRoute(
+  "Failed to create location",
+  async (request: NextRequest) => {
     await requireAuth();
-    const body: CreateSavedLocationInput = await request.json();
+    const body = await readJson<CreateSavedLocationInput>(request);
 
     // Validation
-    if (!body.name || body.name.trim() === "") {
+    checkLength(body.name, "Name", 200);
+    if (typeof body.name !== "string" || body.name.trim() === "") {
       return NextResponse.json(
         { error: "Name is required" },
         { status: 400 }
@@ -66,19 +64,5 @@ export async function POST(request: NextRequest) {
 
     const location = await createSavedLocation(body);
     return NextResponse.json({ location }, { status: 201 });
-  } catch (error) {
-    console.error("Error creating location:", error);
-
-    if (error instanceof Error && error.message === "Unauthorized") {
-      return NextResponse.json(
-        { error: "Unauthorized" },
-        { status: 401 }
-      );
-    }
-
-    return NextResponse.json(
-      { error: "Failed to create location" },
-      { status: 500 }
-    );
   }
-}
+);

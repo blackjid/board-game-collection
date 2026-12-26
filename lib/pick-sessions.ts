@@ -7,6 +7,8 @@ import { createHash, randomBytes } from "node:crypto";
 import type { Server } from "socket.io";
 import type { Prisma } from "@prisma/client";
 import prisma from "./prisma";
+import { HttpError } from "./http-error";
+import { SlidingWindow, WINDOW_MS } from "./rate-limit";
 import type { ServerToClientEvents, SessionInfo, PlayerInfo } from "./socket-events";
 
 type Db = Prisma.TransactionClient;
@@ -16,17 +18,26 @@ export type Decision = (typeof DECISIONS)[number];
 
 const MAX_PLAYERS_PER_BROWSER = 20;
 const MAX_NAME_LENGTH = 30;
+export const MAX_PLAYERS_PER_SESSION = 50;
+export const MAX_SESSION_GAMES = 5000;
+
+/** Sessions created per 15 minutes, by address; or by everyone if it is unknown */
+export const CREATIONS_PER_IP = 30;
+export const CREATIONS_WITHOUT_IP = 300;
+/** All guests together, however many addresses they come from */
+export const CREATIONS_ALL_GUESTS = 600;
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+// Rejoining renews the player cookie, so a week-old session can still be resumed:
+// only give up after a month with no start, join or vote
+const ABANDONED_MS = 30 * DAY_MS;
 
 /** Trimmed and capped player name; empty if there is none. */
 export function cleanName(name: unknown): string {
   return typeof name === "string" ? name.trim().slice(0, MAX_NAME_LENGTH).trim() : "";
 }
 
-export class PickError extends Error {
-  constructor(message: string, readonly status: number) {
-    super(message);
-  }
-}
+export class PickError extends HttpError {}
 
 // ============================================================================
 // Secrets and cookies
@@ -165,6 +176,64 @@ export async function votedGameIds(playerId: string): Promise<string[]> {
 }
 
 // ============================================================================
+// Creation limit and clean-up
+// ============================================================================
+
+function createWindows() {
+  return {
+    ip: new SlidingWindow(CREATIONS_PER_IP),
+    guests: new SlidingWindow(CREATIONS_ALL_GUESTS),
+  };
+}
+
+// Route handlers can be bundled separately; share one state per process
+const globalForCreations = globalThis as unknown as {
+  pickCreations?: ReturnType<typeof createWindows>;
+};
+const creations = (globalForCreations.pickCreations ??= createWindows());
+
+export function resetCreationLimiter() {
+  Object.values(creations).forEach((w) => w.clear());
+}
+
+/** Count one new guest session; throws a 429 once there have been too many */
+export function takeCreationSlot(ip: string | null, now = Date.now()) {
+  const limits: [SlidingWindow, string, number][] = ip
+    ? [
+        [creations.ip, ip, CREATIONS_PER_IP],
+        [creations.guests, "all", CREATIONS_ALL_GUESTS],
+      ]
+    : [[creations.guests, "all", CREATIONS_WITHOUT_IP]];
+
+  for (const [window, key, limit] of limits) {
+    const recent = window.recent(key, now);
+    if (recent.length >= limit) {
+      const freeAt = recent[recent.length - limit] + WINDOW_MS;
+      const minutes = Math.max(1, Math.ceil((freeAt - now) / 60_000));
+      throw new PickError(`Too many new sessions. Try again in ${minutes} minutes.`, 429);
+    }
+  }
+  limits.forEach(([window, key]) => window.add(key, now));
+}
+
+/**
+ * Drop abandoned sessions (players and votes cascade). Finished sessions are
+ * history and are never deleted.
+ */
+export async function expireOldSessions(now = Date.now()) {
+  const cutoff = new Date(now - ABANDONED_MS);
+  await prisma.pickSession.deleteMany({
+    where: {
+      status: "active",
+      createdAt: { lt: cutoff },
+      OR: [{ startedAt: null }, { startedAt: { lt: cutoff } }],
+      players: { none: { joinedAt: { gte: cutoff } } },
+      votes: { none: { createdAt: { gte: cutoff } } },
+    },
+  });
+}
+
+// ============================================================================
 // Create and join
 // ============================================================================
 
@@ -208,6 +277,10 @@ export async function joinSession(code: string, name: string, secrets: string[])
         `This device has already joined this session with ${MAX_PLAYERS_PER_BROWSER} names. Rejoin with one of them or use another device.`,
         409
       );
+    }
+
+    if (session.players.length >= MAX_PLAYERS_PER_SESSION) {
+      throw new PickError("This session is full", 409);
     }
 
     const { secret, secretHash } = newSecret();

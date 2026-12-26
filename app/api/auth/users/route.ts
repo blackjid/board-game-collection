@@ -3,10 +3,12 @@ import prisma from "@/lib/prisma";
 import { passwordError } from "@/lib/password-policy";
 import { findUserByEmail, normalizeEmail } from "@/lib/users";
 import { requireAdmin, hashPassword } from "@/lib/auth";
+import { apiRoute, check, isOptionalText, isText, readJson } from "@/lib/api-route";
 
 // GET - List all users (admin only)
-export async function GET() {
-  try {
+export const GET = apiRoute(
+  "An error occurred",
+  async () => {
     await requireAdmin();
 
     const users = await prisma.user.findMany({
@@ -22,27 +24,17 @@ export async function GET() {
     });
 
     return NextResponse.json({ users });
-  } catch (error) {
-    if (error instanceof Error && error.message === "Forbidden") {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-    }
-    if (error instanceof Error && error.message === "Unauthorized") {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-    console.error("List users error:", error);
-    return NextResponse.json(
-      { error: "An error occurred" },
-      { status: 500 }
-    );
-  }
-}
+  },
+  "User not found"
+);
 
 // POST - Create a new user (admin only)
-export async function POST(request: NextRequest) {
-  try {
+export const POST = apiRoute(
+  "An error occurred",
+  async (request: NextRequest) => {
     await requireAdmin();
 
-    const body = await request.json();
+    const body = await readJson(request);
     const { email, password, name, role } = body;
 
     if (!email || !password) {
@@ -52,12 +44,15 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    check(isText(email, 254), "Invalid email");
+    check(isOptionalText(name, 100), "Name must be at most 100 characters");
+
     const invalidPassword = passwordError(password);
     if (invalidPassword) {
       return NextResponse.json({ error: invalidPassword }, { status: 400 });
     }
 
-    if (role && !["user", "admin"].includes(role)) {
+    if (role && !["user", "admin"].includes(role as string)) {
       return NextResponse.json(
         { error: "Invalid role" },
         { status: 400 }
@@ -75,13 +70,13 @@ export async function POST(request: NextRequest) {
     }
 
     // Hash password and create user
-    const passwordHash = await hashPassword(password);
+    const passwordHash = await hashPassword(password as string);
     const user = await prisma.user.create({
       data: {
         email: normalizeEmail(email),
         passwordHash,
         name: name || null,
-        role: role || "user",
+        role: (role as string) || "user",
       },
     });
 
@@ -94,17 +89,6 @@ export async function POST(request: NextRequest) {
         createdAt: user.createdAt,
       },
     });
-  } catch (error) {
-    if (error instanceof Error && error.message === "Forbidden") {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-    }
-    if (error instanceof Error && error.message === "Unauthorized") {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-    console.error("Create user error:", error);
-    return NextResponse.json(
-      { error: "An error occurred" },
-      { status: 500 }
-    );
-  }
-}
+  },
+  "User not found"
+);

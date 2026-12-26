@@ -182,6 +182,7 @@ export function ContributorSelector({
           <CommandInput
             placeholder="Search players..."
             value={searchValue}
+            maxLength={100}
             onValueChange={setSearchValue}
           />
           <CommandList>

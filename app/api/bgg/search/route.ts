@@ -3,6 +3,7 @@ import prisma from "@/lib/prisma";
 import { getBggClient } from "@/lib/bgg";
 import { BggError, bggErrorStatus } from "@/lib/bgg/errors";
 import { denyUnlessUser } from "@/lib/api-auth";
+import { bggSearchCache, type BggSearchHit } from "@/lib/bgg-search-cache";
 
 interface BggSearchResultWithCollection {
   id: string;
@@ -38,6 +39,13 @@ export async function GET(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams;
   const query = searchParams.get("q");
 
+  if (query && query.length > 100) {
+    return NextResponse.json(
+      { error: "Search query must be at most 100 characters" },
+      { status: 400 }
+    );
+  }
+
   if (!query || query.length < 2) {
     return NextResponse.json(
       { error: "Search query must be at least 2 characters" },
@@ -47,16 +55,14 @@ export async function GET(request: NextRequest) {
 
   try {
     const client = getBggClient();
-    let searchResults: Array<{
-      id: string;
-      name: string;
-      yearPublished: number | null;
-      thumbnail: string | null;
-      isExpansion: boolean;
-    }> = [];
+    const cacheKey = query.trim().toLowerCase();
+    const cached = bggSearchCache.get(cacheKey);
+    let searchResults: BggSearchHit[] = cached ?? [];
+    // A result without its thumbnails is worth asking for again
+    let complete = true;
 
     // Try Geekdo autocomplete API first (more accurate search)
-    try {
+    if (!cached) try {
       const geekdoUrl = `https://boardgamegeek.com/search/boardgame?q=${encodeURIComponent(query)}&showcount=15`;
       const geekdoResponse = await fetch(geekdoUrl, {
         headers: {
@@ -75,6 +81,7 @@ export async function GET(request: NextRequest) {
           // Only used for thumbnails, so keep the results if this fails
           const details = await client.getGamesDetails(gameIds, { timeoutMs: 5_000 }).catch((error) => {
             console.log("[Search] Thumbnails unavailable:", error);
+            complete = false;
             return [];
           });
           const detailsMap = new Map(details.map((d) => [d.id, d]));
@@ -98,7 +105,7 @@ export async function GET(request: NextRequest) {
 
     // Fallback to XML API v2 search if Geekdo API fails or returns no results
     let bggError: BggError | null = null;
-    if (searchResults.length === 0) {
+    if (!cached && searchResults.length === 0) {
       try {
         searchResults = await client.search(query, 15);
       } catch (error) {
@@ -106,6 +113,11 @@ export async function GET(request: NextRequest) {
         console.error("BGG search failed:", error.message);
         bggError = error;
       }
+    }
+
+    // An empty or picture-less answer is often a passing BGG problem: ask again
+    if (!cached && complete && searchResults.some((r) => r.thumbnail)) {
+      bggSearchCache.set(cacheKey, searchResults);
     }
 
     // If still no results, return games from our own database that match

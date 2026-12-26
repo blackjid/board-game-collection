@@ -376,6 +376,7 @@ export function LocationsSection() {
               <Label htmlFor="locationName">Name *</Label>
               <Input
                 id="locationName"
+                maxLength={200}
                 type="text"
                 value={formData.name}
                 onChange={(e) => setFormData({ ...formData, name: e.target.value })}

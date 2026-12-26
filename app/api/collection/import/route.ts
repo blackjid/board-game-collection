@@ -14,7 +14,7 @@ export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
     skipAutoScrape = body.skipAutoScrape === true;
-    collectionId = body.collectionId;
+    collectionId = typeof body.collectionId === "string" ? body.collectionId : undefined;
   } catch {
     // No body or invalid JSON - use defaults
   }

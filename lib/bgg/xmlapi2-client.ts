@@ -336,7 +336,7 @@ export class XmlApi2Client implements BggClient {
     gameIds: string[],
     deadline?: number
   ): Promise<BggGameDetails[]> {
-    const url = `${BGG_API_BASE}/thing?id=${gameIds.join(",")}&stats=1`;
+    const url = `${BGG_API_BASE}/thing?id=${gameIds.map(encodeURIComponent).join(",")}&stats=1`;
     const items = await this.fetchItems<ThingItem>(url, deadline);
 
     return items.map((item) => this.parseThingItem(item)).filter((x): x is BggGameDetails => x !== null);
@@ -511,7 +511,7 @@ export class XmlApi2Client implements BggClient {
    * These are used for thumbnail selection (availableImages)
    */
   async getGalleryImages(gameId: string): Promise<string[]> {
-    const url = `${BGG_API_BASE}/thing?id=${gameId}&versions=1`;
+    const url = `${BGG_API_BASE}/thing?id=${encodeURIComponent(gameId)}&versions=1`;
     const items = await this.fetchItems<{
       image?: string;
       versions?: { item?: VersionItem[] | VersionItem };

@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { compare, hash } from "@node-rs/bcrypt";
 import { cookies } from "next/headers";
 import prisma from "./prisma";
+import { AuthError } from "./http-error";
 import {
   SESSION_COOKIE_NAME,
   SESSION_EXPIRY_DAYS,
@@ -139,7 +140,7 @@ export async function getCurrentUser() {
 export async function requireAuth() {
   const user = await getCurrentUser();
   if (!user) {
-    throw new Error("Unauthorized");
+    throw new AuthError("Unauthorized");
   }
   return user;
 }
@@ -147,7 +148,7 @@ export async function requireAuth() {
 export async function requireAdmin() {
   const user = await requireAuth();
   if (user.role !== "admin") {
-    throw new Error("Forbidden");
+    throw new AuthError("Forbidden");
   }
   return user;
 }

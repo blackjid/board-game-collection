@@ -2,16 +2,16 @@ import { NextRequest, NextResponse } from "next/server";
 import { denyUnlessAdmin, denyUnlessUser } from "@/lib/api-auth";
 import { getPlayerById, updatePlayer, deletePlayer } from "@/lib/players";
 import type { UpdatePlayerInput } from "@/types/player";
+import { apiRoute, check, isOptionalText, isText, readJson } from "@/lib/api-route";
 
 /**
  * GET /api/players/[id]
  * Get a single player by ID
  */
-export async function GET(
-  request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
-  try {
+export const GET = apiRoute(
+  "Failed to fetch player",
+  async (request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }) => {
     const denied = await denyUnlessUser();
     if (denied) return denied;
 
@@ -26,29 +26,29 @@ export async function GET(
     }
 
     return NextResponse.json({ player });
-  } catch (error) {
-    console.error("Error fetching player:", error);
-    return NextResponse.json(
-      { error: "Failed to fetch player" },
-      { status: 500 }
-    );
-  }
-}
+  },
+  "Player not found"
+);
 
 /**
  * PATCH /api/players/[id]
  * Update a player
  * Body: UpdatePlayerInput
  */
-export async function PATCH(
-  request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
-  try {
+export const PATCH = apiRoute(
+  "Failed to update player",
+  async (request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }) => {
     const denied = await denyUnlessAdmin();
     if (denied) return denied;
     const { id } = await params;
-    const body: UpdatePlayerInput = await request.json();
+    const body = await readJson<UpdatePlayerInput>(request);
+    check(
+      (body.displayName === undefined || isText(body.displayName, 100)) &&
+        isOptionalText(body.firstName, 100) &&
+        isOptionalText(body.lastName, 100),
+      "Names must be text of at most 100 characters"
+    );
 
     // Validation
     if (body.displayName !== undefined && body.displayName.trim() === "") {
@@ -65,25 +65,18 @@ export async function PATCH(
     });
 
     return NextResponse.json({ player });
-  } catch (error) {
-    console.error("Error updating player:", error);
-
-    return NextResponse.json(
-      { error: "Failed to update player" },
-      { status: 500 }
-    );
-  }
-}
+  },
+  "Player not found"
+);
 
 /**
  * DELETE /api/players/[id]
  * Delete a player
  */
-export async function DELETE(
-  request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
-  try {
+export const DELETE = apiRoute(
+  "Failed to delete player",
+  async (request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }) => {
     const denied = await denyUnlessAdmin();
     if (denied) return denied;
     const { id } = await params;
@@ -91,12 +84,6 @@ export async function DELETE(
     await deletePlayer(id);
 
     return NextResponse.json({ success: true });
-  } catch (error) {
-    console.error("Error deleting player:", error);
-
-    return NextResponse.json(
-      { error: "Failed to delete player" },
-      { status: 500 }
-    );
-  }
-}
+  },
+  "Player not found"
+);

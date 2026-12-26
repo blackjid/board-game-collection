@@ -108,6 +108,8 @@ const adminOnly: Entry[] = [
   ["pick/sessions/admin", "GET", sessionsAdmin],
   ["pick/sessions/admin", "DELETE", sessionsAdmin],
   ["pick/sessions", "GET", sessions],
+  ["locations/[id]", "PATCH", location],
+  ["locations/[id]", "DELETE", location],
 ];
 
 const loggedIn: Entry[] = [
@@ -121,8 +123,6 @@ const loggedIn: Entry[] = [
   ["plays/[id]", "GET", play],
   ["players", "POST", players],
   ["locations", "POST", locations],
-  ["locations/[id]", "PATCH", location],
-  ["locations/[id]", "DELETE", location],
   ["plays", "POST", plays],
   ["plays/[id]", "PATCH", play],
   ["plays/[id]", "DELETE", play],

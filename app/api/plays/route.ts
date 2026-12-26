@@ -3,35 +3,30 @@ import { requireAuth } from "@/lib/auth";
 import { denyUnlessUser } from "@/lib/api-auth";
 import { createGamePlay, listGamePlays } from "@/lib/plays";
 import type { CreateGamePlayInput } from "@/types/play";
+import { apiRoute, errorResponse, intParam, isText, readJson } from "@/lib/api-route";
+import { checkPlayInput } from "@/lib/play-input";
 
 /**
  * GET /api/plays
  * List game plays with optional filters
  * Query params: gameId, userId, limit
  */
-export async function GET(request: NextRequest) {
-  try {
+export const GET = apiRoute(
+  "Failed to list plays",
+  async (request: NextRequest) => {
     const denied = await denyUnlessUser();
     if (denied) return denied;
 
     const searchParams = request.nextUrl.searchParams;
     const gameId = searchParams.get("gameId") || undefined;
     const userId = searchParams.get("userId") || undefined;
-    const limit = searchParams.get("limit")
-      ? parseInt(searchParams.get("limit")!, 10)
-      : undefined;
+    const limit = intParam(searchParams, "limit", { min: 1, max: 500, fallback: undefined });
 
     const plays = await listGamePlays({ gameId, userId, limit });
 
     return NextResponse.json({ plays });
-  } catch (error) {
-    console.error("Error listing plays:", error);
-    return NextResponse.json(
-      { error: "Failed to list plays" },
-      { status: 500 }
-    );
   }
-}
+);
 
 /**
  * POST /api/plays
@@ -41,10 +36,11 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const user = await requireAuth();
-    const body: CreateGamePlayInput = await request.json();
+    const body = await readJson<CreateGamePlayInput>(request);
+    checkPlayInput(body as unknown as Record<string, unknown>);
 
     // Validation
-    if (!body.gameId) {
+    if (!isText(body.gameId, 64) || !body.gameId) {
       return NextResponse.json(
         { error: "gameId is required" },
         { status: 400 }
@@ -82,15 +78,6 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ play }, { status: 201 });
   } catch (error) {
-    console.error("Error creating play:", error);
-
-    if (error instanceof Error && error.message === "Unauthorized") {
-      return NextResponse.json(
-        { error: "Unauthorized" },
-        { status: 401 }
-      );
-    }
-
     if (error instanceof Error && error.message === "Invalid date") {
       return NextResponse.json(
         { error: "Invalid date" },
@@ -98,9 +85,6 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    return NextResponse.json(
-      { error: "Failed to create play" },
-      { status: 500 }
-    );
+    return errorResponse(error, "Failed to create play");
   }
 }
