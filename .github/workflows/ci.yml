@@ -4,7 +4,6 @@ on:
   push:
     branches: [master, main]
   pull_request:
-    branches: [master, main]
 
 # Cancel in-progress runs when a new push is made to the same branch
 concurrency:
