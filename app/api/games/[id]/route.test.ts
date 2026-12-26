@@ -15,6 +15,8 @@ vi.mock("@/lib/prisma", () => ({
     },
     collectionGame: {
       upsert: vi.fn(),
+      updateMany: vi.fn(),
+      findFirst: vi.fn(),
       deleteMany: vi.fn(),
       findMany: vi.fn(),
     },

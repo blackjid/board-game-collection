@@ -29,6 +29,8 @@ vi.mock("@/lib/prisma", () => ({
       updateMany: vi.fn(),
     },
     collectionGame: {
+      findMany: vi.fn(async () => []),
+      updateMany: vi.fn(),
       findUnique: vi.fn(),
       create: vi.fn(),
       update: vi.fn(),
@@ -104,6 +106,8 @@ describe("lib/sync", () => {
     shareToken: null,
     autoRuleType: null,
     autoRuleConfig: null,
+    heldRemovals: null,
+    tracksRemovals: true,
     createdAt: new Date(),
     updatedAt: new Date(),
   };
@@ -280,10 +284,10 @@ describe("lib/sync", () => {
       );
 
       // Mock BGG client to return games
-      mockBggClient.getCollection.mockResolvedValue([
+      mockBggClient.getCollection.mockResolvedValue({ games: [
         { id: "1", name: "Game 1", yearPublished: 2020, isExpansion: false },
         { id: "2", name: "Game 2", yearPublished: 2021, isExpansion: true },
-      ]);
+      ], complete: true });
 
       // Mock DB responses
       vi.mocked(prisma.game.findUnique).mockResolvedValue(null); // Game doesn't exist
@@ -308,9 +312,9 @@ describe("lib/sync", () => {
         mockPrimaryCollection
       );
 
-      mockBggClient.getCollection.mockResolvedValue([
+      mockBggClient.getCollection.mockResolvedValue({ games: [
         { id: "1", name: "Game 1 Updated", yearPublished: 2020, isExpansion: false },
-      ]);
+      ], complete: true });
 
       // Mock DB: Game exists with different name
       vi.mocked(prisma.game.findUnique).mockResolvedValue({
@@ -360,7 +364,7 @@ describe("lib/sync", () => {
 
     beforeEach(() => {
       vi.mocked(prisma.collection.findFirst).mockResolvedValue(mockPrimaryCollection);
-      mockBggClient.getCollection.mockResolvedValue([{ ...existing, isExpansion: false }]);
+      mockBggClient.getCollection.mockResolvedValue({ games: [{ ...existing, isExpansion: false }], complete: true });
       vi.mocked(prisma.game.findUnique).mockResolvedValue(existing as never);
     });
 
@@ -392,9 +396,9 @@ describe("lib/sync", () => {
   describe("sync and isExpansion", () => {
     it("never overwrites isExpansion on an existing game", async () => {
       vi.mocked(prisma.collection.findFirst).mockResolvedValue(mockPrimaryCollection);
-      mockBggClient.getCollection.mockResolvedValue([
+      mockBggClient.getCollection.mockResolvedValue({ games: [
         { id: "1", name: "Renamed", yearPublished: 2020, isExpansion: false },
-      ]);
+      ], complete: true });
       vi.mocked(prisma.game.findUnique).mockResolvedValue({
         id: "1",
         name: "Old",
@@ -529,7 +533,7 @@ describe("lib/sync", () => {
         syncFailureCount: 5,
         nextAttemptAt: new Date(Date.now() + 3_600_000),
       });
-      mockBggClient.getCollection.mockResolvedValue([]);
+      mockBggClient.getCollection.mockResolvedValue({ games: [], complete: true });
 
       expect((await syncCollection()).success).toBe(true);
       expect(mockBggClient.getCollection).toHaveBeenCalled();
@@ -737,9 +741,9 @@ describe("lib/sync", () => {
       vi.mocked(prisma.collection.findFirst).mockResolvedValue(collection);
       vi.mocked(prisma.collection.findUnique).mockResolvedValue(collection);
 
-      mockBggClient.getCollection.mockResolvedValue([
+      mockBggClient.getCollection.mockResolvedValue({ games: [
         { id: "1", name: "Game 1", yearPublished: 2020, isExpansion: false },
-      ]);
+      ], complete: true });
 
       // Game is new
       vi.mocked(prisma.game.findUnique).mockResolvedValue(null);

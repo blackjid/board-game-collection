@@ -193,7 +193,7 @@ describe("rolling refresh against a real database", () => {
   it("does nothing while a sync is running", async () => {
     await addGame("1", 40);
     await prisma.collection.update({ where: { id: "c" }, data: { bggUsername: "u" } });
-    let answer!: (games: never[]) => void;
+    let answer!: (collection: { games: never[]; complete: boolean }) => void;
     getCollection.mockReturnValue(new Promise((resolve) => (answer = resolve)));
     vi.spyOn(console, "log").mockImplementation(() => {});
     const { syncCollection } = await import("./sync");
@@ -203,7 +203,7 @@ describe("rolling refresh against a real database", () => {
     expect(await refresh.refreshStaleGames()).toBe(0);
     expect(getGamesDetails).not.toHaveBeenCalled();
 
-    answer([]);
+    answer({ games: [], complete: true });
     await sync;
     expect(await refresh.refreshStaleGames()).toBe(1);
   });

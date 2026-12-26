@@ -4,6 +4,7 @@ import { denyUnlessAdmin } from "@/lib/api-auth";
 import { apiRoute, readJson } from "@/lib/api-route";
 import { getCurrentUser } from "@/lib/auth";
 import { getVisibility } from "@/lib/visibility";
+import { hasHistory, OWNED } from "@/lib/ownership";
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -50,12 +51,12 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
     return NextResponse.json({ error: "Game not found" }, { status: 404 });
   }
 
-  const memberOf = visibility
-    ? game.collections.filter((cg) => visibility.collectionIds.has(cg.collection.id))
-    : game.collections;
+  const memberOf = game.collections.filter(
+    (cg) => !cg.removedAt && (!visibility || visibility.collectionIds.has(cg.collection.id))
+  );
 
   const relationshipsTo = visibility
-    ? game.relationshipsTo.filter((r) => visibility.gameIds.has(r.fromGameId))
+    ? game.relationshipsTo.filter((r) => visibility.ownedIds.has(r.fromGameId))
     : game.relationshipsTo;
 
   // Get expansion IDs that are scraped
@@ -64,14 +65,26 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
     .map((r) => r.fromGame.id);
 
   // Check which expansions are in a collection
-  const expansionsInCollection = new Set<string>(visibility?.gameIds);
+  const expansionsInCollection = new Set<string>(visibility?.ownedIds);
   if (!visibility && expansionIds.length > 0) {
     const memberships = await prisma.collectionGame.findMany({
-      where: { gameId: { in: expansionIds } },
+      where: { gameId: { in: expansionIds }, ...OWNED },
       select: { gameId: true },
       distinct: ["gameId"],
     });
     memberships.forEach((m) => expansionsInCollection.add(m.gameId));
+  }
+
+  // Sold expansions can still have been played: signed-in viewers may pick them
+  const soldExpansions = new Set<string>();
+  if (!visibility && expansionIds.length > 0) {
+    const links = await prisma.collectionGame.findMany({
+      where: { gameId: { in: expansionIds }, removedAt: { not: null } },
+      select: { gameId: true },
+    });
+    links
+      .filter((l) => !expansionsInCollection.has(l.gameId))
+      .forEach((l) => soldExpansions.add(l.gameId));
   }
 
   // Build expansions array with inCollection status
@@ -82,6 +95,7 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
       name: r.fromGame.name,
       thumbnail: r.fromGame.selectedThumbnail || r.fromGame.thumbnail || r.fromGame.image,
       inCollection: expansionsInCollection.has(r.fromGame.id),
+      ...(soldExpansions.has(r.fromGame.id) && { previouslyOwned: true }),
     }))
     .sort((a, b) => a.name.localeCompare(b.name));
 
@@ -144,14 +158,23 @@ async function updateGame(request: NextRequest, { params }: RouteParams) {
           },
           update: {},
         });
-      } else {
-        // Remove from primary collection
-        await prisma.collectionGame.deleteMany({
-          where: {
-            collectionId: primaryCollection.id,
-            gameId: id,
-          },
+        // Put back by hand: the sync must not mark it again
+        await prisma.collectionGame.updateMany({
+          where: { collectionId: primaryCollection.id, gameId: id, removedAt: { not: null } },
+          data: { removedAt: null, addedBy: "manual" },
         });
+      } else {
+        // Remove from primary collection, keeping a record with a date or notes
+        const where = { collectionId: primaryCollection.id, gameId: id };
+        const link = await prisma.collectionGame.findFirst({ where });
+        if (link && hasHistory(link)) {
+          await prisma.collectionGame.update({
+            where: { id: link.id },
+            data: { removedAt: link.removedAt ?? new Date() },
+          });
+        } else {
+          await prisma.collectionGame.deleteMany({ where });
+        }
       }
     }
   }

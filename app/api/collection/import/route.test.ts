@@ -23,6 +23,7 @@ vi.mock("@/lib/prisma", () => ({
 vi.mock("@/lib/sync", () => ({
   performSyncWithAutoScrape: vi.fn(),
   getBggUsername: vi.fn(),
+  getHeldRemovals: vi.fn(async () => []),
 }));
 
 // Mock auth
@@ -194,6 +195,9 @@ describe("Collection Import API Route", () => {
         created: 10,
         updated: 5,
         newGameIds: ["1", "2", "3"],
+        added: 10,
+        removed: 0,
+        held: 0,
         autoScraped: 3,
         autoScrapeFailed: 0,
       });
@@ -204,7 +208,7 @@ describe("Collection Import API Route", () => {
 
       expect(response.status).toBe(200);
       expect(data.success).toBe(true);
-      expect(data.message).toBe("Sync complete: 10 new games, 5 updated");
+      expect(data.message).toBe("Sync complete: 10 added, 0 removed");
       expect(data.total).toBe(50);
       expect(data.created).toBe(10);
       expect(data.updated).toBe(5);
@@ -222,6 +226,9 @@ describe("Collection Import API Route", () => {
         created: 10,
         updated: 5,
         newGameIds: ["1", "2", "3"],
+        added: 10,
+        removed: 0,
+        held: 0,
         autoScraped: 0,
         autoScrapeFailed: 0,
       });
@@ -243,6 +250,9 @@ describe("Collection Import API Route", () => {
         created: 10,
         updated: 5,
         newGameIds: ["1", "2", "3"],
+        added: 10,
+        removed: 0,
+        held: 0,
         autoScraped: 3,
         autoScrapeFailed: 0,
       });
@@ -261,6 +271,9 @@ describe("Collection Import API Route", () => {
         created: 0,
         updated: 0,
         newGameIds: [],
+        added: 0,
+        removed: 0,
+        held: 0,
         autoScraped: 0,
         autoScrapeFailed: 0,
         error: "Failed to fetch collection from BGG",
@@ -283,6 +296,9 @@ describe("Collection Import API Route", () => {
         created: 0,
         updated: 0,
         newGameIds: [],
+        added: 0,
+        removed: 0,
+        held: 0,
         autoScraped: 0,
         autoScrapeFailed: 0,
       });
@@ -293,7 +309,7 @@ describe("Collection Import API Route", () => {
 
       expect(response.status).toBe(200);
       expect(data.success).toBe(true);
-      expect(data.message).toBe("Sync complete: 0 new games, 0 updated");
+      expect(data.message).toBe("Sync complete: 0 added, 0 removed");
     });
 
     it("should report auto-scrape failures", async () => {
@@ -304,6 +320,9 @@ describe("Collection Import API Route", () => {
         created: 5,
         updated: 0,
         newGameIds: ["1", "2", "3", "4", "5"],
+        added: 5,
+        removed: 0,
+        held: 0,
         autoScraped: 3,
         autoScrapeFailed: 2,
       });
@@ -331,6 +350,9 @@ describe("Collection Import API Route", () => {
         created: 0,
         updated: 0,
         newGameIds: [],
+        added: 0,
+        removed: 0,
+        held: 0,
         autoScraped: 0,
         autoScrapeFailed: 0,
         error: "nope",

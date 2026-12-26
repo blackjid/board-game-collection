@@ -91,7 +91,7 @@ export const POST = apiRoute(
     const user = await getCurrentUser();
     const visibility = await getVisibility(user, shareToken);
     const gameIds = [...new Set(body.gameIds)].filter(
-      (id) => isText(id, 64) && (visibility?.gameIds.has(id) ?? true)
+      (id) => isText(id, 64) && (visibility?.ownedIds.has(id) ?? true)
     );
     if (gameIds.length === 0 || (winnerGameId && !gameIds.includes(winnerGameId))) {
       return NextResponse.json(

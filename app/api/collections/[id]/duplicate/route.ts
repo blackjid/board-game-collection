@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
+import { OWNED } from "@/lib/ownership";
 import { generateUniqueSlug } from "@/lib/slug";
 import { denyUnlessAdmin } from "@/lib/api-auth";
 import { apiRoute, checkLength, readJson } from "@/lib/api-route";
@@ -37,6 +38,7 @@ export const POST = apiRoute(
       where: { id: sourceCollectionId },
       include: {
         games: {
+          where: OWNED,
           include: {
             game: true,
           },
@@ -56,6 +58,7 @@ export const POST = apiRoute(
       where: { isPrimary: true },
       include: {
         games: {
+          where: OWNED,
           select: {
             gameId: true,
           },

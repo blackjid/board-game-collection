@@ -478,6 +478,15 @@ model CollectionGame {
 }
 ```
 
+**Previously owned games:** a link with `removedAt` set is history, not membership.
+
+- Every query of what a collection holds now must use `OWNED` (or `NOT_PREVIOUSLY_OWNED` for lists not built from links) from `lib/ownership.ts`
+- A sync marks only `addedBy: "sync"` links without a contributor, and never deletes. It marks nothing from an incomplete BGG list, and holds removals for an admin to confirm when they are large (`lib/held-removals.ts`) or the first ever (`Collection.tracksRemovals`)
+- Whatever is claimed or changed by hand (adding again, "I still own this", "Keep these", clearing the BGG username) makes the link `manual`, out of the sync's reach
+- Removing by hand from the primary collection keeps a link that has a date or notes, as previously owned
+- Notes, acquisition date and the "Previously owned" filter are for signed-in viewers only
+- Anonymous relation lists use `visibility.ownedIds`; `gameIds` only decides whether a game page opens
+
 **Querying active games:**
 
 ```tsx

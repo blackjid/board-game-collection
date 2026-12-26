@@ -141,6 +141,7 @@ describe("Scrape Active Games API Route", () => {
           },
         },
         distinct: ["gameId"],
+        where: { removedAt: null },
       });
     });
 

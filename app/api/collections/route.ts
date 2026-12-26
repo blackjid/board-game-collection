@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
+import { OWNED } from "@/lib/ownership";
 import { generateUniqueSlug } from "@/lib/slug";
 import { denyUnlessAdmin } from "@/lib/api-auth";
 import { getCurrentUser } from "@/lib/auth";
@@ -28,10 +29,11 @@ export const GET = apiRoute(
               },
             },
           },
+          where: OWNED,
           orderBy: { addedAt: "desc" },
         },
         _count: {
-          select: { games: true },
+          select: { games: { where: OWNED } },
         },
       },
       orderBy: { updatedAt: "desc" },

@@ -55,6 +55,7 @@ import * as games from "./games/route";
 import * as game from "./games/[id]/route";
 import * as preferences from "./games/[id]/preferences/route";
 import * as scrape from "./games/[id]/scrape/route";
+import * as ownership from "./games/[id]/ownership/route";
 import * as rescrape from "./games/rescrape-expansions/route";
 import * as scrapeActive from "./games/scrape-active/route";
 import * as settings from "./settings/route";
@@ -91,6 +92,7 @@ const adminOnly: Entry[] = [
   ["games/[id]/preferences", "PATCH", preferences],
   ["games/[id]/preferences", "GET", preferences],
   ["games/[id]/scrape", "POST", scrape],
+  ["games/[id]/ownership", "PATCH", ownership],
   ["games/rescrape-expansions", "POST", rescrape],
   ["games/rescrape-expansions", "GET", rescrape],
   ["settings", "GET", settings],

@@ -53,6 +53,8 @@ export interface GameData {
   isInPrimaryCollection?: boolean;
   /** When it joined the collection being listed (not on automatic lists) */
   addedAt?: string;
+  /** Only on the games of the "Previously owned" filter */
+  previouslyOwned?: boolean;
 }
 
 // ============================================================================
@@ -89,6 +91,7 @@ export type GameListData = Pick<
   | "contributor"
   | "isInPrimaryCollection"
   | "addedAt"
+  | "previouslyOwned"
 > & {
   /** Play data: only present for signed-in viewers */
   playCount?: number;
@@ -139,6 +142,7 @@ export function toListGame(game: GameData): GameListData {
       isInPrimaryCollection: game.isInPrimaryCollection,
     }),
     ...(game.addedAt !== undefined && { addedAt: game.addedAt }),
+    ...(game.previouslyOwned && { previouslyOwned: true }),
   };
 }
 

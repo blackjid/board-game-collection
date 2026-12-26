@@ -64,7 +64,7 @@ describe("XmlApi2Client values", () => {
   it("keeps numeric titles as text in a collection", async () => {
     vi.mocked(fetch).mockResolvedValue(respond(COLLECTION));
 
-    const games = await client.getCollection("u");
+    const { games } = await client.getCollection("u");
 
     expect(games.map((g) => [g.name, g.yearPublished])).toEqual([
       ["1846", 2005],
