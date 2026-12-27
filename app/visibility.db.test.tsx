@@ -16,6 +16,7 @@ vi.mock("@/lib/auth", () => ({
   getCurrentUser,
   requireAuth: vi.fn(),
   requireAdmin: vi.fn(),
+  requireCollectionManager: vi.fn(),
 }));
 vi.mock("@/lib/cookies.server", () => ({
   getSidebarOpen: async () => true,

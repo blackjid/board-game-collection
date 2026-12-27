@@ -9,6 +9,7 @@ import { dbGame } from "@/test/factories";
 vi.mock("@/lib/auth", () => ({
   requireAuth: vi.fn(),
   requireAdmin: vi.fn(),
+  requireCollectionManager: vi.fn(),
   getCurrentUser: vi.fn(async () => ({ id: "u", role: "user" })),
 }));
 

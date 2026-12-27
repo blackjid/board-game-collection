@@ -60,6 +60,7 @@ import { toast } from "sonner";
 import { ErrorNote } from "@/components/ErrorNote";
 import { apiFetch } from "@/lib/api-client";
 import { updateListGames } from "@/lib/collection-requests";
+import { canManageCollection } from "@/lib/roles";
 import { toastError } from "@/lib/toast-error";
 import { useGameHref, useShareToken } from "@/components/ShareTokenProvider";
 import { formatPlayerCounts } from "@/lib/player-count";
@@ -118,7 +119,7 @@ export function GameDetailClient({ game, parent = { label: "Collection", href: "
     return map;
   });
 
-  const isAdmin = currentUser?.role === "admin";
+  const canManage = canManageCollection(currentUser);
   const isLoggedIn = !!currentUser;
 
   // Use selectedThumbnail if available, otherwise fall back to image/thumbnail
@@ -216,8 +217,7 @@ export function GameDetailClient({ game, parent = { label: "Collection", href: "
   // Header actions for SiteHeader
   const headerActions = (
     <div className="flex items-center gap-2">
-      {/* Add to List Button - Admin only */}
-      {isAdmin && (
+      {canManage && (
         <DropdownMenu>
           <DropdownMenuTrigger render={<Button variant="outline" size="sm" className="gap-2" />}>
               <FolderPlus className="size-4" />

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { Trash2, Edit, UserPlus, ChevronDown, MoreVertical, Shield, User } from "lucide-react";
+import { Trash2, Edit, UserPlus, ChevronDown, Library, MoreVertical, Shield, User } from "lucide-react";
 
 import { useSettings } from "../SettingsClient";
 import { Button } from "@/components/ui/button";
@@ -48,6 +48,7 @@ import {
 import { cn, onFormSubmit } from "@/lib/utils";
 import { ErrorNote } from "@/components/ErrorNote";
 import { useConfirm } from "@/components/useConfirm";
+import { ROLES, roleLabel, type Role } from "@/lib/roles";
 import { apiFetch, settleEach } from "@/lib/api-client";
 import { toastError } from "@/lib/toast-error";
 import { useRowSelection } from "@/lib/hooks";
@@ -66,10 +67,15 @@ function keptPlaysNotice(users: UserData[]) {
   return `${count} logged play(s) will be kept and shown as logged by "Deleted user".`;
 }
 
-const ROLE_OPTIONS = [
-  { value: "user", label: "User" },
-  { value: "admin", label: "Admin" },
-];
+const ROLE_OPTIONS = (Object.keys(ROLES) as Role[]).map((value) => ({ value, label: ROLES[value] }));
+
+const ROLE_ICONS = { user: User, manager: Library, admin: Shield };
+
+const ROLE_HINTS: Record<string, string> = {
+  user: "Logs plays. Cannot change the collection.",
+  manager: "Also adds, edits and removes games and lists. No access to settings.",
+  admin: "Can do everything, settings and users included.",
+};
 
 export function UsersSection() {
   const { currentUser } = useSettings();
@@ -261,7 +267,7 @@ export function UsersSection() {
         <div>
           <h2 className="text-xl sm:text-2xl font-bold text-foreground">Users</h2>
           <p className="text-muted-foreground text-sm mt-1">
-            Manage who can access the settings
+            Manage who can sign in and what they can change
           </p>
         </div>
         <Button onClick={() => handleOpenUserModal()}>
@@ -302,14 +308,15 @@ export function UsersSection() {
                         <ChevronDown className="size-4" />
                       </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
-                      <DropdownMenuItem onClick={() => handleBulkRoleChange("admin")}>
-                        <Shield className="size-4" />
-                        Make Admin
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => handleBulkRoleChange("user")}>
-                        <User className="size-4" />
-                        Make User
-                      </DropdownMenuItem>
+                      {ROLE_OPTIONS.map(({ value, label }) => {
+                        const Icon = ROLE_ICONS[value];
+                        return (
+                          <DropdownMenuItem key={value} onClick={() => handleBulkRoleChange(value)}>
+                            <Icon className="size-4" />
+                            Make {label}
+                          </DropdownMenuItem>
+                        );
+                      })}
                       <DropdownMenuSeparator />
                       <DropdownMenuItem
                         className="text-destructive focus:text-destructive"
@@ -346,19 +353,15 @@ export function UsersSection() {
                     {!isCurrentUser && (
                       <>
                         <MenuSeparator />
-                        <MenuItem onClick={() => handleSetRole(user.id, user.role === "admin" ? "user" : "admin")}>
-                          {user.role === "admin" ? (
-                            <>
-                              <User className="size-4" />
-                              Make User
-                            </>
-                          ) : (
-                            <>
-                              <Shield className="size-4" />
-                              Make Admin
-                            </>
-                          )}
-                        </MenuItem>
+                        {ROLE_OPTIONS.filter(({ value }) => value !== user.role).map(({ value, label }) => {
+                          const Icon = ROLE_ICONS[value];
+                          return (
+                            <MenuItem key={value} onClick={() => handleSetRole(user.id, value)}>
+                              <Icon className="size-4" />
+                              Make {label}
+                            </MenuItem>
+                          );
+                        })}
                         <MenuSeparator />
                         <MenuItem
                           className="text-destructive focus:text-destructive"
@@ -411,7 +414,7 @@ export function UsersSection() {
                         <div className="flex items-center gap-2 sm:gap-3 text-xs text-muted-foreground mt-0.5">
                           <span className="truncate">{user.email}</span>
                           <span className="hidden sm:inline">•</span>
-                          <span className="hidden sm:inline capitalize">{user.role}</span>
+                          <span className="hidden sm:inline">{roleLabel(user.role)}</span>
                         </div>
                       </div>
 
@@ -423,7 +426,7 @@ export function UsersSection() {
                           user.role === "admin" && "bg-primary/20 text-warning hover:bg-primary/30"
                         )}
                       >
-                        {user.role === "admin" ? "Admin" : "User"}
+                        {roleLabel(user.role)}
                       </Badge>
 
                       {/* Status dot for mobile */}
@@ -432,7 +435,7 @@ export function UsersSection() {
                           "size-2 rounded-full sm:hidden flex-shrink-0",
                           user.role === "admin" ? "bg-primary" : "bg-muted-foreground"
                         )}
-                        title={user.role}
+                        title={roleLabel(user.role)}
                       />
 
                       {/* Actions Menu */}
@@ -533,6 +536,7 @@ export function UsersSection() {
                     ))}
                   </SelectContent>
                 </Select>
+                <p className="text-xs text-muted-foreground">{ROLE_HINTS[userFormData.role]}</p>
                 {editingUser?.id === currentUser?.id && (
                   <p className="text-xs text-muted-foreground">You cannot change your own role</p>
                 )}

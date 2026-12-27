@@ -2,12 +2,13 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { Plus } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { RemoveFromCollectionDialog } from "@/components/RemoveFromCollectionDialog";
 import { apiFetch } from "@/lib/api-client";
 import { formatDay } from "@/lib/format-day";
 import { toastError } from "@/lib/toast-error";
@@ -15,19 +16,22 @@ import type { Ownership } from "@/lib/ownership";
 
 /** The game's record in the collection, on its page. Signed-in viewers only */
 export function OwnershipPanel({
-  gameId,
+  game,
   ownership,
   canEdit,
 }: {
-  gameId: string;
-  ownership: Ownership;
+  game: { id: string; name: string };
+  /** Null when the game was never in the collection */
+  ownership: Ownership | null;
   canEdit: boolean;
 }) {
   const router = useRouter();
   // The form's values while it is open
   const [draft, setDraft] = useState<Ownership | null>(null);
   const [saving, setSaving] = useState(false);
-  const { previouslyOwned, synced, acquisitionDate, notes } = ownership;
+  const [removing, setRemoving] = useState(false);
+
+  const ownershipPath = `/api/games/${game.id}/ownership`;
 
   // Opening and closing the form removes what had focus: hand it on
   const editButton = useRef<HTMLButtonElement>(null);
@@ -40,10 +44,10 @@ export function OwnershipPanel({
     wasEditing.current = editing;
   }, [editing]);
 
-  const patch = async (body: object) => {
+  const patch = async (path: string, body: object) => {
     setSaving(true);
     try {
-      await apiFetch(`/api/games/${gameId}/ownership`, { method: "PATCH", body });
+      await apiFetch(path, { method: "PATCH", body });
       setDraft(null);
       router.refresh();
     } catch (error) {
@@ -56,13 +60,31 @@ export function OwnershipPanel({
   const save = (event: FormEvent) => {
     event.preventDefault();
     if (!draft) return;
-    void patch({
+    void patch(ownershipPath, {
       acquisitionDate: draft.acquisitionDate || null,
       notes: draft.notes,
-      ...(!draft.synced && { owned: !draft.previouslyOwned }),
     });
   };
 
+  if (!ownership) {
+    if (!canEdit) return null;
+    return (
+      <div className="mb-6 sm:mb-8 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-muted/30 p-3 text-sm">
+        <span className="text-muted-foreground">Not in your collection</span>
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={saving}
+          onClick={() => void patch(`/api/games/${game.id}`, { isActive: true })}
+        >
+          <Plus className="size-4" />
+          Add to Collection
+        </Button>
+      </div>
+    );
+  }
+
+  const { previouslyOwned, synced, acquisitionDate, notes } = ownership;
   if (!canEdit && !previouslyOwned && !acquisitionDate && !notes) return null;
 
   return (
@@ -91,17 +113,6 @@ export function OwnershipPanel({
               className="w-full rounded-md border border-input bg-background px-3 py-2 text-base sm:text-sm"
             />
           </div>
-          {!draft.synced && (
-            <Label className="flex items-center gap-2">
-              <Checkbox
-                checked={draft.previouslyOwned}
-                onCheckedChange={(checked) =>
-                  setDraft({ ...draft, previouslyOwned: checked === true })
-                }
-              />
-              Previously owned
-            </Label>
-          )}
           <div className="flex gap-2">
             <Button type="submit" size="sm" disabled={saving}>
               {saving ? "Saving..." : "Save"}
@@ -124,14 +135,14 @@ export function OwnershipPanel({
           </div>
           {canEdit && (
             <div className="flex flex-wrap gap-2">
-              {previouslyOwned && synced && (
+              {previouslyOwned && (
                 <Button
                   size="sm"
                   variant="outline"
                   disabled={saving}
-                  onClick={() => void patch({ owned: true })}
+                  onClick={() => void patch(ownershipPath, { owned: true })}
                 >
-                  I still own this
+                  {synced ? "I still own this" : "I own this again"}
                 </Button>
               )}
               <Button
@@ -142,10 +153,22 @@ export function OwnershipPanel({
               >
                 Edit collection details
               </Button>
+              {!previouslyOwned && (
+                <Button size="sm" variant="ghost" onClick={() => setRemoving(true)}>
+                  Remove from Collection
+                </Button>
+              )}
             </div>
           )}
         </div>
       )}
+      <RemoveFromCollectionDialog
+        open={removing}
+        onOpenChange={setRemoving}
+        game={game}
+        synced={synced}
+        onRemoved={() => router.refresh()}
+      />
     </div>
   );
 }

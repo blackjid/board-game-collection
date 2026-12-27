@@ -9,6 +9,7 @@ import { getGameStats } from "@/lib/stats";
 import { GameStats } from "@/components/GameStats";
 import { GameDetailClient } from "./GameDetailClient";
 import { getVisibility } from "@/lib/visibility";
+import { canManageCollection } from "@/lib/roles";
 import { getOwnership } from "@/lib/ownership";
 import { OwnershipPanel } from "@/components/OwnershipPanel";
 import { ShareTokenProvider } from "@/components/ShareTokenProvider";
@@ -54,10 +55,12 @@ export default async function GameDetailPage({ params, searchParams }: PageProps
   // Missing and hidden games answer the same 404
   if (!game) notFound();
 
-  // Play history is for logged-in users and list management for admins:
+  const canManage = canManageCollection(currentUser);
+
+  // Play history is for logged-in users and list management for those who may edit:
   // never serialize either to anyone else.
   const [lists, plays, stats, ownership, sharedList] = await Promise.all([
-    currentUser?.role === "admin" ? getManualLists() : [],
+    canManage ? getManualLists() : [],
     currentUser
       ? getGamePlaysPage({ gameId: id, limit: 5 })
       : { items: [], nextCursor: null, total: 0 },
@@ -88,11 +91,11 @@ export default async function GameDetailPage({ params, searchParams }: PageProps
         plays={plays}
         stats={stats && <GameStats stats={stats} />}
         ownership={
-          ownership && (
+          (ownership || canManage) && (
             <OwnershipPanel
-              gameId={id}
+              game={{ id: game.id, name: game.name }}
               ownership={ownership}
-              canEdit={currentUser?.role === "admin"}
+              canEdit={canManage}
             />
           )
         }

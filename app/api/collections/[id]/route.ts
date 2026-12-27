@@ -7,7 +7,8 @@ import { OWNED } from "@/lib/ownership";
 import { generateUniqueSlug } from "@/lib/slug";
 import { getSmartListGames, smartListResolver, storedRule } from "@/lib/smart-lists";
 import { parseRule, ruleColumns } from "@/lib/smart-list-rules";
-import { denyUnlessAdmin } from "@/lib/api-auth";
+import { denyUnlessAdmin, denyUnlessCollectionManager } from "@/lib/api-auth";
+import { canShareCollection } from "@/lib/roles";
 import { getCurrentUser } from "@/lib/auth";
 import {
   canViewCollection,
@@ -127,7 +128,7 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
         type: collection.type,
         isPrimary: collection.isPrimary,
         isPublic: collection.isPublic,
-        shareToken: user?.role === "admin" ? collection.shareToken : undefined, // Admins only
+        shareToken: canShareCollection(user, collection) ? collection.shareToken : undefined, // Admins only
         createdAt: user ? collection.createdAt : undefined,
         updatedAt: user ? collection.updatedAt : undefined,
         gameCount: games.length,
@@ -152,7 +153,7 @@ export const PATCH = apiRoute(
   async (request: NextRequest, { params }: RouteParams) => {
     const { id } = await params;
 
-    const denied = await denyUnlessAdmin();
+    const denied = await denyUnlessCollectionManager();
     if (denied) return denied;
 
     const body = await readJson(request);
@@ -174,6 +175,10 @@ export const PATCH = apiRoute(
         { status: 404 }
       );
     }
+
+    // The main collection's own name and sharing are settings
+    const adminOnly = existing.isPrimary ? await denyUnlessAdmin() : null;
+    if (adminOnly) return adminOnly;
 
     // Build update data
     const updateData: Prisma.CollectionUpdateInput = {};
@@ -236,7 +241,7 @@ export const DELETE = apiRoute(
   async (request: NextRequest, { params }: RouteParams) => {
     const { id } = await params;
 
-    const denied = await denyUnlessAdmin();
+    const denied = await denyUnlessCollectionManager();
     if (denied) return denied;
 
     // Check collection exists

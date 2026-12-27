@@ -76,6 +76,8 @@ export interface CollectionWithGames extends CollectionSummary {
 // ============================================================================
 
 export interface CollectionSettings {
+  /** Null until there is a primary collection */
+  id: string | null;
   collectionName: string | null;
   bggUsername: string | null;
 }
@@ -88,6 +90,7 @@ export async function getCollectionSettings(): Promise<CollectionSettings> {
   const primaryCollection = await getPrimaryCollection();
 
   return {
+    id: primaryCollection?.id ?? null,
     collectionName: primaryCollection?.name || null,
     bggUsername: primaryCollection?.bggUsername || null,
   };

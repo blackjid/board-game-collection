@@ -47,6 +47,9 @@ import { useConfirm } from "@/components/useConfirm";
 import { apiFetch, explainBggError, settleEach } from "@/lib/api-client";
 import { toastError } from "@/lib/toast-error";
 import { updateListGames } from "@/lib/collection-requests";
+import { AddGamesToListDialog } from "@/components/AddGamesToListDialog";
+import { RemoveFromCollectionDialog } from "@/components/RemoveFromCollectionDialog";
+import { canManageCollection } from "@/lib/roles";
 import { AddToListDialog } from "@/components/home/AddToListDialog";
 import { HomeFooter } from "@/components/home/HomeFooter";
 import { ListManagementDialogs, type ListDialog } from "@/components/home/ListManagementDialogs";
@@ -89,6 +92,7 @@ interface CollectionSummary {
   id: string;
   name: string;
   type: string;
+  isPrimary: boolean;
   gameCount: number;
 }
 
@@ -98,6 +102,8 @@ interface HomeClientProps {
   previousGames?: GameListData[];
   totalGames: number;
   collectionName: string | null;
+  /** Home page, for those who may edit it: the main collection */
+  primaryId?: string | null;
   bggUsername: string | null;
   lastSyncedAt: string | null;
   currentUser: CurrentUser | null;
@@ -135,6 +141,7 @@ export function HomeClient({
   previousGames = [],
   totalGames,
   collectionName,
+  primaryId = null,
   bggUsername,
   lastSyncedAt,
   currentUser,
@@ -165,6 +172,7 @@ export function HomeClient({
 
   // Admin list management state
   const [listDialog, setListDialog] = useState<ListDialog | null>(null);
+  const [removing, setRemoving] = useState<GameListData | null>(null);
   // Whose contributor is being changed: one game, or the selected ones
   const [contributorFor, setContributorFor] = useState<GameListData | "selection" | null>(null);
 
@@ -187,8 +195,10 @@ export function HomeClient({
   const [addToListError, setAddToListError] = useState<unknown>(null);
   const [confirm, confirmDialog] = useConfirm();
 
+  // Syncing with BoardGameGeek is for admins; the rest for managers too
   const isAdmin = currentUser?.role === "admin";
-  const queue = useScrapeQueue(isAdmin);
+  const canManage = canManageCollection(currentUser);
+  const queue = useScrapeQueue(canManage);
   const fetchQueueStatus = queue.refresh;
   const queuedIds = useMemo(() => new Set(queue.queued.split(",")), [queue.queued]);
   const pendingIds = useMemo(() => new Set(queue.pending.split(",")), [queue.pending]);
@@ -197,7 +207,7 @@ export function HomeClient({
   const canManageList = !!isViewingList || isAutomaticList;
 
   // Manual collections only (for add to list)
-  const manualCollections = collections.filter((c) => c.type === "manual");
+  const manualCollections = collections.filter((c) => c.type === "manual" && !c.isPrimary);
   // A failed load keeps the menu entry: its dialog explains and retries
   const hasManualLists = manualCollections.length > 0 || !!collectionsError;
 
@@ -221,8 +231,8 @@ export function HomeClient({
 
   // Set of existing game IDs in this list (for AddGamesToListDialog)
   const existingGameIds = useMemo(
-    () => new Set(games.map((g) => g.id)),
-    [games]
+    () => new Set(ownedGames.map((g) => g.id)),
+    [ownedGames]
   );
 
   // Build breadcrumbs
@@ -242,8 +252,8 @@ export function HomeClient({
   }, []);
 
   useEffect(() => {
-    if (isAdmin) void (async () => fetchCollections())();
-  }, [isAdmin, fetchCollections]);
+    if (canManage) void (async () => fetchCollections())();
+  }, [canManage, fetchCollections]);
 
   // Persist UI preferences to cookies when they change
   useEffect(() => {
@@ -401,7 +411,7 @@ export function HomeClient({
 
   // Admin game management handlers
   const handleShowInCollection = async (game: GameListData) => {
-    const primaryCollection = collections.find((c) => c.type === "bgg_sync");
+    const primaryCollection = collections.find((c) => c.isPrimary);
     if (!primaryCollection && collectionsError) {
       toastError(collectionsError, "Failed to add game");
       fetchCollections();
@@ -480,7 +490,7 @@ export function HomeClient({
 
   // Rows are memoized: their callbacks must keep their identity
   const rowProps: SharedRowProps = {
-    isAdmin,
+    canManage,
     onSelect: toggleGameSelection,
     onToggleVisibility: useStableCallback(handleShowInCollection),
     onScrape: useStableCallback(handleScrape),
@@ -491,10 +501,19 @@ export function HomeClient({
     showRemoveFromList: !!isViewingList,
     hasManualLists,
     showContributorEdit: !!isViewingList,
+    onRemoveFromCollection: selectedCollection ? undefined : setRemoving,
   };
 
   // Selection state derived values
   const allSelected = actionIds.length === filteredAndSortedGames.length && actionIds.length > 0;
+
+  // To the list on screen or, on the home page, to the collection
+  const canAddGames = canManage && (!!isViewingList || (!selectedCollection && !!primaryId));
+  const handleGamesAdded = () => {
+    router.refresh();
+    // New games were queued for their details: start following them
+    void fetchQueueStatus();
+  };
 
   // Header actions
   const headerActions = isSharedView ? (
@@ -508,8 +527,7 @@ export function HomeClient({
     </div>
   ) : (
     <div className="flex items-center gap-2">
-      {/* Add Games Button - Admin only when viewing a list */}
-      {isAdmin && isViewingList && (
+      {canAddGames && (
         <Button
           variant="outline"
           size="sm"
@@ -538,8 +556,8 @@ export function HomeClient({
 
       {pickGameButton}
 
-      {/* List Actions Menu - Admin only when viewing a list */}
-      {isAdmin && canManageList && (
+      {/* List Actions Menu - when viewing a list */}
+      {canManage && canManageList && (
         <DropdownMenu>
           <DropdownMenuTrigger render={<Button variant="ghost" size="icon" className="size-9" aria-label="List actions" />}>
               <MoreVertical className="size-5" />
@@ -588,7 +606,7 @@ export function HomeClient({
         </p>
       )}
 
-      {isAdmin && <QueueBanner queue={queue.store} onStop={handleStopQueue} />}
+      {canManage && <QueueBanner queue={queue.store} onStop={handleStopQueue} />}
 
       {/* Content Header - Meta info and search */}
       <div className="bg-gradient-to-b from-card to-card/95 border-b border-border print:hidden px-4 sm:px-6 py-3 sm:py-4">
@@ -662,8 +680,8 @@ export function HomeClient({
           <div className="max-w-7xl mx-auto lg:mx-0 lg:max-w-none flex items-center justify-between">
             {/* Left: Selection controls and View toggle */}
             <div className="flex flex-wrap items-center gap-3 sm:gap-4">
-              {/* Select All checkbox for admin */}
-              {isAdmin && (
+              {/* Select All checkbox for those who may edit */}
+              {canManage && (
                 <div className="flex items-center gap-2">
                   <Checkbox
                     checked={allSelected}
@@ -678,7 +696,7 @@ export function HomeClient({
                 </div>
               )}
 
-              {isAdmin && actionIds.length + hiddenSelected > 0 && (
+              {canManage && actionIds.length + hiddenSelected > 0 && (
                 <SelectionBar
                   count={actionIds.length}
                   hidden={hiddenSelected}
@@ -694,7 +712,7 @@ export function HomeClient({
               )}
 
               {/* Separator between selection and view controls */}
-              {isAdmin && <div className="h-4 w-px bg-border hidden sm:block" />}
+              {canManage && <div className="h-4 w-px bg-border hidden sm:block" />}
 
               {/* View Toggle */}
               <div className="flex items-center gap-0.5 bg-muted rounded-lg p-0.5">
@@ -817,7 +835,7 @@ export function HomeClient({
                 ? "No game matches this list's rule right now."
                 : <>Add games to &quot;{selectedCollection.name}&quot; to get started.</>}
             </p>
-            {isAdmin && isViewingList && (
+            {canManage && isViewingList && (
               <Button onClick={() => setListDialog("addGames")} className="gap-2">
                 <Plus className="size-4" />
                 Add Games
@@ -864,7 +882,7 @@ export function HomeClient({
           // Table View - no container styling, full width
           <GameTable
               games={filteredAndSortedGames}
-              isAdmin={isAdmin}
+              canManage={canManage}
               selectedIds={selectedGameIds}
               onSelectGame={toggleGameSelection}
               sortField={view.sort as SortField}
@@ -883,6 +901,7 @@ export function HomeClient({
               // A smart list holds only games of the collection
               showInCollectionColumn={!!selectedCollection && !selectedCollection.isPrimary && !isAutomaticList}
               showContributorEdit={!!isViewingList}
+              onRemoveFromCollection={rowProps.onRemoveFromCollection}
             />
         )}
       </main>
@@ -900,6 +919,28 @@ export function HomeClient({
           onClose={() => setListDialog(null)}
           existingGameIds={existingGameIds}
           showContributor={!!isViewingList}
+          onGamesAdded={handleGamesAdded}
+        />
+      )}
+
+      {!selectedCollection && canAddGames && primaryId && (
+        <AddGamesToListDialog
+          open={listDialog === "addGames"}
+          onOpenChange={(open) => !open && setListDialog(null)}
+          listId={primaryId}
+          listName={collectionName || "My Collection"}
+          existingGameIds={existingGameIds}
+          isPrimary
+          onGamesAdded={handleGamesAdded}
+        />
+      )}
+
+      {removing && (
+        <RemoveFromCollectionDialog
+          open
+          onOpenChange={(open) => !open && setRemoving(null)}
+          game={removing}
+          onRemoved={() => router.refresh()}
         />
       )}
 

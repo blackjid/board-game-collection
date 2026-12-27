@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
 import { getQueueStatus, cleanupOldJobs, cancelQueue } from "@/lib/scrape-queue";
-import { denyUnlessAdmin } from "@/lib/api-auth";
+import { denyUnlessAdmin, denyUnlessCollectionManager } from "@/lib/api-auth";
 
 /**
  * GET /api/scrape-status
  * Get current scrape queue status
  */
 export async function GET() {
-  const denied = await denyUnlessAdmin();
+  const denied = await denyUnlessCollectionManager();
   if (denied) return denied;
 
   const status = await getQueueStatus();
@@ -19,7 +19,7 @@ export async function GET() {
  * Cancel all pending jobs and stop the worker
  */
 export async function POST() {
-  const denied = await denyUnlessAdmin();
+  const denied = await denyUnlessCollectionManager();
   if (denied) return denied;
 
   const result = await cancelQueue();

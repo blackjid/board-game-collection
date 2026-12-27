@@ -370,6 +370,8 @@ All game lists (BGG-synced collections, manual curated lists) use a single `Coll
 - A sync marks only `addedBy: "sync"` links without a contributor, and never deletes. It marks nothing from an incomplete BGG list, and holds removals for an admin to confirm when they are large (`lib/held-removals.ts`) or the first ever (`Collection.tracksRemovals`)
 - Whatever is claimed or changed by hand (adding again, "I still own this", "Keep these", clearing the BGG username) makes the link `manual`, out of the sync's reach
 - Removing by hand from the primary collection keeps a link that has a date or notes, as previously owned
+- The UI asks why (`RemoveFromCollectionDialog`): "No longer own it" always keeps the link, "Added by mistake" deletes it (`DELETE /api/games/[id]/ownership`; refused for synced links, which the next sync would add back)
+- A game added by hand is on the home page at once, a synced one only once scraped (`homeGamesWhere`)
 - Notes, acquisition date and the "Previously owned" filter are for signed-in viewers only
 - Anonymous relation lists use `visibility.ownedIds`; `gameIds` only decides whether a game page opens
 
@@ -439,7 +441,17 @@ const user = await requireAuth();
 
 // Require admin role (throws if not admin)
 const admin = await requireAdmin();
+
+// Require an admin or a collection manager
+const editor = await requireCollectionManager();
 ```
+
+### Roles
+
+`lib/roles.ts` (client-safe) names them: `user`, `manager` ("Collection manager") and `admin`.
+
+- Editing games, lists and their sharing: `denyUnlessCollectionManager()` in handlers, `canManageCollection(user)` in pages and components
+- Users, settings, the BGG connection, backups, and the primary collection's own name and sharing: admins only
 
 ### Checking a Password
 
@@ -477,7 +489,7 @@ Never serve collections or games without checking the viewer:
   everything; anonymous sees public, primary, or the share-token collection.
 - `getVisibility(user, token)` - collection/game ids an anonymous viewer may
   see (`null` = unrestricted); use it for game queries.
-- `shareToken` is sent to admins only (API responses and client props).
+- `shareToken` is sent only to those who may edit the collection (API responses and client props).
 - Server pages must not pass anonymous users data they may not read (props are
   serialized to the browser).
 - In-app game links use `useGameHref()` so share-token visitors keep access.
@@ -596,7 +608,7 @@ const createMockGame = (overrides = {}): GameData => ({
 ### New API Handlers Must Be Classified
 
 `app/api/authorization.test.ts` lists every exported route handler as admin,
-signed-in or public, and fails when one is missing from the lists (or a listed
+collection manager, signed-in or public, and fails when one is missing from the lists (or a listed
 one is gone). Decide who may call a new handler, then add it.
 
 ### Real Database Tests

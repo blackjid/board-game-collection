@@ -12,13 +12,13 @@ import { cn, getRatingColor } from "@/lib/utils";
 import { useGameHref } from "@/components/ShareTokenProvider";
 
 export interface GameRowItemProps extends GameMenuProps {
-  isAdmin?: boolean;
+  canManage?: boolean;
   isSelected?: boolean;
   onSelect?: (gameId: string) => void;
 }
 
 export const GameRowItem = memo(function GameRowItem({
-  isAdmin = false,
+  canManage = false,
   isSelected = false,
   onSelect,
   ...menu
@@ -36,11 +36,11 @@ export const GameRowItem = memo(function GameRowItem({
       className={cn(
         "p-3 sm:p-4 flex items-center gap-3 sm:gap-4 hover:bg-muted/50 transition-colors",
         isSelected && "bg-primary/5",
-        !isAdmin && "cursor-pointer"
+        !canManage && "cursor-pointer"
       )}
     >
       {/* Selection checkbox - admin only */}
-      {isAdmin && onSelect && (
+      {canManage && onSelect && (
         <Checkbox
           checked={isSelected}
           onCheckedChange={() => onSelect(game.id)}
@@ -71,7 +71,7 @@ export const GameRowItem = memo(function GameRowItem({
         <div className="flex items-center gap-2">
           <h4 className="font-medium text-foreground truncate text-sm sm:text-base">
             {/* Non-admins get the whole row as a link instead */}
-            {isAdmin ? (
+            {canManage ? (
               <Link
                 href={`/game/${game.id}`}
                 className="hover:underline focus-visible:underline"
@@ -104,6 +104,11 @@ export const GameRowItem = memo(function GameRowItem({
           {game.previouslyOwned && (
             <Badge variant="outline" className="text-[10px] sm:text-xs text-muted-foreground">
               Previously owned
+            </Badge>
+          )}
+          {!game.lastScraped && (
+            <Badge variant="outline" className="text-[10px] sm:text-xs text-muted-foreground">
+              No details yet
             </Badge>
           )}
           {game.lastScraped && (
@@ -144,7 +149,7 @@ export const GameRowItem = memo(function GameRowItem({
       {/* Status and actions */}
       <div className="flex items-center gap-2">
         {/* Status badge - admin only */}
-        {isAdmin && !game.previouslyOwned && (
+        {canManage && !game.previouslyOwned && (
           <>
             <Badge
               variant={isVisible ? "default" : "secondary"}
@@ -168,13 +173,13 @@ export const GameRowItem = memo(function GameRowItem({
         )}
 
         {/* Actions dropdown - admin only */}
-        {isAdmin && <GameKebab {...menu} />}
+        {canManage && <GameKebab {...menu} />}
       </div>
     </div>
   );
 
   // Wrap with context menu for admin, link for non-admin
-  if (isAdmin) {
+  if (canManage) {
     return (
       <GameContextMenu {...menu}>
         <div className="cursor-default">{rowContent}</div>

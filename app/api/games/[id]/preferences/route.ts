@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
-import { denyUnlessAdmin } from "@/lib/api-auth";
+import { denyUnlessCollectionManager } from "@/lib/api-auth";
 import { apiRoute, check, readJson } from "@/lib/api-route";
 import { isAllowedImageUrl } from "@/lib/image-url";
 import { parseJsonArray } from "@/lib/json-array";
@@ -10,7 +10,7 @@ interface RouteParams {
 }
 
 export async function GET(request: NextRequest, { params }: RouteParams) {
-  const denied = await denyUnlessAdmin();
+  const denied = await denyUnlessCollectionManager();
   if (denied) return denied;
 
   const { id } = await params;
@@ -42,7 +42,7 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
 export const PATCH = apiRoute("Failed to update preferences", updateGame, "Game not found");
 
 async function updateGame(request: NextRequest, { params }: RouteParams) {
-  const denied = await denyUnlessAdmin();
+  const denied = await denyUnlessCollectionManager();
   if (denied) return denied;
 
   const { id } = await params;

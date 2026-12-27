@@ -536,12 +536,74 @@ describe("HomeClient remove from list", () => {
     });
   });
 
-  it("offers no removal on the home page", () => {
+  it("asks why on the home page", async () => {
     renderWithSidebar(view(false));
     openRowMenu();
-    expect(
-      screen.queryByRole("menuitem", { name: /hide from|remove from/i })
-    ).not.toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Remove from List" })).not.toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Remove from Collection" }));
+    fireEvent.click(await screen.findByRole("button", { name: /No longer own it/ }));
+
+    await waitFor(() =>
+      expect(mockFetch).toHaveBeenCalledWith(
+        "/api/games/1/ownership",
+        expect.objectContaining({ method: "PATCH", body: JSON.stringify({ owned: false }) })
+      )
+    );
+  });
+});
+
+describe("HomeClient for a collection manager", () => {
+  const view = (role: string) => (
+    <HomeClient
+      games={[]}
+      previousGames={[]}
+      totalGames={0}
+      collectionName="Ours"
+      primaryId={role === "user" ? null : "main"}
+      bggUsername="owner"
+      lastSyncedAt={null}
+      currentUser={{ id: "u", name: "A", email: "a@b.c", role }}
+      selectedCollection={null}
+    />
+  );
+  const found = { id: "42", name: "Azul", yearPublished: 2017, thumbnail: null, isExpansion: false };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockFetch.mockImplementation(async (url: string) => ({
+      ok: true,
+      json: async () =>
+        url.startsWith("/api/bgg/search")
+          ? { results: [{ ...found, isInMainCollection: false }] }
+          : { recentJobs: [] },
+    }));
+  });
+
+  it("adds games from BoardGameGeek to the collection, without a sync button", async () => {
+    renderWithSidebar(view("manager"));
+    expect(screen.queryByTitle("Sync collection")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Add Games" }));
+
+    // Straight to the search: the collection is what is being added to
+    const search = await screen.findByPlaceholderText("Search BoardGameGeek...");
+    expect(screen.queryByRole("tab")).not.toBeInTheDocument();
+    fireEvent.change(search, { target: { value: "azul" } });
+    fireEvent.keyDown(search, { key: "Enter" });
+    fireEvent.click(await screen.findByText("Azul"));
+    fireEvent.click(screen.getByRole("button", { name: /^Add/ }));
+
+    await waitFor(() => {
+      const call = mockFetch.mock.calls.find(([url]) => url === "/api/collections/main/games/bulk");
+      expect(JSON.parse(call![1].body)).toMatchObject({
+        action: "add",
+        games: [{ gameId: "42", name: "Azul" }],
+      });
+    });
+  });
+
+  it("offers a plain user no way to add", () => {
+    renderWithSidebar(view("user"));
+    expect(screen.queryByRole("button", { name: "Add Games" })).not.toBeInTheDocument();
   });
 });
 

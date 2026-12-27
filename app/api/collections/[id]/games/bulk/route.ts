@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { OWNED, removeLinks, REVIVED } from "@/lib/ownership";
 import { enqueueScrapeMany } from "@/lib/scrape-queue";
-import { denyUnlessAdmin } from "@/lib/api-auth";
+import { denyUnlessCollectionManager } from "@/lib/api-auth";
 import { apiRoute, check, isObject, isOptionalText, isText, readJson } from "@/lib/api-route";
 import { isBggId } from "@/lib/game-id";
 import { assertChosenByHand } from "@/lib/smart-lists";
@@ -33,7 +33,7 @@ export const POST = apiRoute(
   async (request: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
     const { id: collectionId } = await params;
 
-    const denied = await denyUnlessAdmin();
+    const denied = await denyUnlessCollectionManager();
     if (denied) return denied;
 
     const body = await readJson(request);
@@ -57,7 +57,8 @@ export const POST = apiRoute(
         );
       }
       let count = 0;
-      let created: { id: string; name: string }[] = [];
+      // Games without details yet
+      let toScrape: { id: string; name: string }[] = [];
 
       if (action === "remove") {
         count = await removeLinks(tx, collection.isPrimary, links);
@@ -72,10 +73,10 @@ export const POST = apiRoute(
           count += updated.count;
         }
       } else {
-        const known = new Set<string>();
+        const known = new Map<string, { id: string; name: string; lastScraped: Date | null }>();
         for (const part of chunk(ids)) {
-          const found = await tx.game.findMany({ where: { id: { in: part } }, select: { id: true } });
-          found.forEach((game) => known.add(game.id));
+          const found = await tx.game.findMany({ where: { id: { in: part } }, select: { id: true, name: true, lastScraped: true } });
+          found.forEach((game) => known.set(game.id, game));
         }
         const newGames = games
           .filter((game) => !known.has(game.gameId))
@@ -85,7 +86,10 @@ export const POST = apiRoute(
             return { id: gameId, name, yearPublished: yearPublished ?? null, isExpansion: isExpansion ?? false };
           });
         if (newGames.length) await tx.game.createMany({ data: newGames });
-        created = newGames;
+        toScrape = [
+          ...newGames.map(({ id, name }) => ({ id, name: name! })),
+          ...[...known.values()].filter((g) => !g.lastScraped).map(({ id, name }) => ({ id, name })),
+        ];
 
         // Previously owned games come back; the rest of the links stay as they are
         const revived = links.filter((link) => link.removedAt);
@@ -95,6 +99,16 @@ export const POST = apiRoute(
             data: { ...REVIVED, ...(contributorId !== undefined && { contributorId }) },
           });
         }
+        // The home page hides synced games without details: adding one claims it
+        const claimed = collection.isPrimary
+          ? links.filter((l) => !l.removedAt && l.addedBy === "sync" && !known.get(l.gameId)?.lastScraped)
+          : [];
+        for (const part of chunk(claimed)) {
+          await tx.collectionGame.updateMany({
+            where: { id: { in: part.map((l) => l.id) } },
+            data: { addedBy: "manual" },
+          });
+        }
         const linked = new Set(links.map((link) => link.gameId));
         const added = ids.filter((id) => !linked.has(id));
         if (added.length) {
@@ -102,22 +116,22 @@ export const POST = apiRoute(
             data: added.map((gameId) => ({ collectionId, gameId, contributorId: contributorId ?? null })),
           });
         }
-        count = added.length + revived.length;
+        count = added.length + revived.length + claimed.length;
       }
 
       if (count > 0) {
         await tx.collection.update({ where: { id: collectionId }, data: { updatedAt: new Date() } });
       }
-      return { count, created };
+      return { count, toScrape };
     });
 
     if (!result) {
       return NextResponse.json({ error: "Collection not found" }, { status: 404 });
     }
-    // Queue new games for background scraping; they are added either way
-    if (result.created.length) {
+    // Fetch missing details in the background; the games are added either way
+    if (result.toScrape.length) {
       try {
-        await enqueueScrapeMany(result.created);
+        await enqueueScrapeMany(result.toScrape);
       } catch (error) {
         console.error("Failed to queue new games for scraping:", error);
       }

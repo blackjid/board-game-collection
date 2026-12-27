@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
-import { denyUnlessAdmin } from "@/lib/api-auth";
+import { denyUnlessCollectionManager } from "@/lib/api-auth";
 import { enqueueScrape } from "@/lib/scrape-queue";
 
 interface RouteParams {
@@ -12,7 +12,7 @@ interface RouteParams {
  * Queue a single game for scraping (fire-and-forget)
  */
 export async function POST(request: NextRequest, { params }: RouteParams) {
-  const denied = await denyUnlessAdmin();
+  const denied = await denyUnlessCollectionManager();
   if (denied) return denied;
 
   const { id } = await params;

@@ -3,6 +3,7 @@ import { compare, hash } from "@node-rs/bcrypt";
 import { cookies } from "next/headers";
 import prisma from "./prisma";
 import { AuthError } from "./http-error";
+import { canManageCollection } from "./roles";
 import {
   SESSION_COOKIE_NAME,
   SESSION_EXPIRY_DAYS,
@@ -148,6 +149,15 @@ export async function requireAuth() {
 export async function requireAdmin() {
   const user = await requireAuth();
   if (user.role !== "admin") {
+    throw new AuthError("Forbidden");
+  }
+  return user;
+}
+
+/** Admins and collection managers (lib/roles.ts) */
+export async function requireCollectionManager() {
+  const user = await requireAuth();
+  if (!canManageCollection(user)) {
     throw new AuthError("Forbidden");
   }
   return user;

@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { getPrimaryCollection } from "@/lib/collections";
 import { parseGameArrays } from "@/lib/game-data";
-import { denyUnlessAdmin } from "@/lib/api-auth";
+import { enqueueScrape } from "@/lib/scrape-queue";
+import { denyUnlessCollectionManager } from "@/lib/api-auth";
 import { apiRoute, readJson } from "@/lib/api-route";
 import { getCurrentUser } from "@/lib/auth";
 import { getVisibility } from "@/lib/visibility";
@@ -123,7 +124,7 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
 export const PATCH = apiRoute("Failed to update game", updateGame, "Game not found");
 
 async function updateGame(request: NextRequest, { params }: RouteParams) {
-  const denied = await denyUnlessAdmin();
+  const denied = await denyUnlessCollectionManager();
   if (denied) return denied;
 
   const { id } = await params;
@@ -159,6 +160,12 @@ async function updateGame(request: NextRequest, { params }: RouteParams) {
           where: { collectionId: primaryCollection.id, gameId: id, removedAt: { not: null } },
           data: REVIVED,
         });
+        if (!game.lastScraped) {
+          // Added either way
+          await enqueueScrape(id, game.name).catch((error) =>
+            console.error(`Failed to queue game ${id} for scraping:`, error)
+          );
+        }
       } else {
         // Remove from primary collection
         const link = await prisma.collectionGame.findFirst({

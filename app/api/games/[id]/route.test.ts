@@ -25,11 +25,11 @@ vi.mock("@/lib/prisma", () => ({
 
 // Mock auth
 vi.mock("@/lib/auth", () => ({
-  requireAdmin: vi.fn(),
+  requireCollectionManager: vi.fn(),
   getCurrentUser: vi.fn(async () => ({ id: "u", role: "user" })),
 }));
 
-import { requireAdmin } from "@/lib/auth";
+import { requireCollectionManager } from "@/lib/auth";
 
 describe("Game [id] API Route", () => {
   beforeEach(() => {
@@ -142,7 +142,7 @@ describe("Game [id] API Route", () => {
     };
 
     it("should return 403 when not admin", async () => {
-      vi.mocked(requireAdmin).mockRejectedValue(new AuthError("Forbidden"));
+      vi.mocked(requireCollectionManager).mockRejectedValue(new AuthError("Forbidden"));
 
       const request = new NextRequest("http://localhost:3000/api/games/123", {
         method: "PATCH",
@@ -157,7 +157,7 @@ describe("Game [id] API Route", () => {
     });
 
     it("should return 404 when game not found", async () => {
-      vi.mocked(requireAdmin).mockResolvedValue({
+      vi.mocked(requireCollectionManager).mockResolvedValue({
         id: "admin-1",
         email: "admin@example.com",
         name: "Admin",
@@ -181,7 +181,7 @@ describe("Game [id] API Route", () => {
     });
 
     it("should add game to primary collection when isActive=true", async () => {
-      vi.mocked(requireAdmin).mockResolvedValue({
+      vi.mocked(requireCollectionManager).mockResolvedValue({
         id: "admin-1",
         email: "admin@example.com",
         name: "Admin",
@@ -219,7 +219,7 @@ describe("Game [id] API Route", () => {
     });
 
     it("should remove game from primary collection when isActive=false", async () => {
-      vi.mocked(requireAdmin).mockResolvedValue({
+      vi.mocked(requireCollectionManager).mockResolvedValue({
         id: "admin-1",
         email: "admin@example.com",
         name: "Admin",
@@ -249,7 +249,7 @@ describe("Game [id] API Route", () => {
     });
 
     it("should not modify collection when isActive not provided", async () => {
-      vi.mocked(requireAdmin).mockResolvedValue({
+      vi.mocked(requireCollectionManager).mockResolvedValue({
         id: "admin-1",
         email: "admin@example.com",
         name: "Admin",

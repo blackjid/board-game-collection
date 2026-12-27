@@ -3,7 +3,7 @@ import prisma from "@/lib/prisma";
 import { getPrimaryCollection } from "@/lib/collections";
 import { OWNED } from "@/lib/ownership";
 import { generateUniqueSlug } from "@/lib/slug";
-import { denyUnlessAdmin } from "@/lib/api-auth";
+import { denyUnlessCollectionManager } from "@/lib/api-auth";
 import { apiRoute, checkLength, readJson } from "@/lib/api-route";
 import { assertChosenByHand } from "@/lib/smart-lists";
 
@@ -21,7 +21,7 @@ export const POST = apiRoute(
   async (request: NextRequest, { params }: RouteParams) => {
     const { id: sourceCollectionId } = await params;
 
-    const denied = await denyUnlessAdmin();
+    const denied = await denyUnlessCollectionManager();
     if (denied) return denied;
 
     const body = await readJson(request);

@@ -91,7 +91,7 @@ model User {
   email        String    @unique
   passwordHash String
   name         String?
-  role         String    @default("user") // "user" or "admin"
+  role         String    @default("user") // see lib/roles.ts
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
   sessions     Session[]

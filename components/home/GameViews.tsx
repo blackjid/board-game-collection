@@ -19,13 +19,13 @@ type SelectableCardProps = GameRowItemProps & { sizes: string };
 
 const SelectableCard = memo(function SelectableCard({
   sizes,
-  isAdmin,
+  canManage,
   isSelected = false,
   onSelect,
   ...menu
 }: SelectableCardProps) {
   const { game } = menu;
-  if (!isAdmin) return <GameCard game={game} sizes={sizes} />;
+  if (!canManage) return <GameCard game={game} sizes={sizes} />;
 
   return (
     <GameContextMenu {...menu}>

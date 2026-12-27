@@ -176,6 +176,13 @@ export function GameCard({ game, sizes = "(max-width: 640px) 50vw, 16vw" }: Game
               </Badge>
             </div>
           )}
+          {!game.lastScraped && (
+            <div className="mt-1 print:hidden">
+              <Badge variant="outline" className="text-[10px] text-muted-foreground">
+                No details yet
+              </Badge>
+            </div>
+          )}
           {/* Contributor badge - only show when someone else contributed */}
           {game.contributor && (
             <div className="mt-1">

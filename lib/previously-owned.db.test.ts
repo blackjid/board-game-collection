@@ -21,6 +21,7 @@ vi.mock("@/lib/auth", () => ({
   getCurrentUser,
   requireAuth: vi.fn(),
   requireAdmin: vi.fn(),
+  requireCollectionManager: vi.fn(),
 }));
 vi.mock("@/lib/scrape-queue", () => ({
   enqueueScrape: vi.fn(),
@@ -631,12 +632,73 @@ describe("listings", () => {
       expect((await patch("1", { acquisitionDate: null })).ownership.acquisitionDate).toBeNull();
     });
 
-    it("marks only links that are not synced", async () => {
-      expect((await patch("1", { owned: false })).status).toBe(409);
-      await app.prisma.collectionGame.updateMany({ data: { addedBy: "manual" } });
+    it("marks a synced game too, and the next sync leaves it so", async () => {
       expect((await patch("1", { owned: false })).ownership.previouslyOwned).toBe(true);
+      await sync([1]);
+      expect(await removedIds()).toEqual(["1", "2", "3"]);
       expect((await patch("1", { owned: true })).ownership.previouslyOwned).toBe(false);
       expect((await patch("99", { notes: "x" })).status).toBe(404);
+    });
+
+    it.each([
+      ["the list", () => app.listGames.DELETE(
+        req("/api/collections/primary/games", "DELETE", { gameId: "1" }), params({ id: "primary" }))],
+      ["the game", () => app.apiGame.PATCH(
+        req("/api/games/1", "PATCH", { isActive: false }), params({ id: "1" }))],
+    ])("keeps the mark when removed again from %s, so no sync revives it", async (_, remove) => {
+      await patch("1", { owned: false });
+      expect((await remove()).status).toBe(200);
+      await sync([1]);
+      expect(await removedIds()).toEqual(["1", "2", "3"]);
+    });
+
+    it("adds a hidden synced game: shown, claimed and queued for details", async () => {
+      await app.prisma.game.updateMany({ data: { lastScraped: null } });
+      const { enqueueScrapeMany } = await import("@/lib/scrape-queue");
+      vi.mocked(enqueueScrapeMany).mockClear();
+      const bulk = await import("@/app/api/collections/[id]/games/bulk/route");
+      const response = await bulk.POST(
+        req("/api/collections/primary/games/bulk", "POST", { action: "add", games: [{ gameId: "1" }] }),
+        params({ id: "primary" })
+      );
+      expect(await response.json()).toEqual({ count: 1 });
+      expect(ids(await app.games.getActiveGames())).toEqual(["1"]);
+      expect(enqueueScrapeMany).toHaveBeenCalledWith([{ id: "1", name: "Game 1" }]);
+    });
+
+    it("forgets a game added by mistake, but not the game or its plays", async () => {
+      const forget = async (id: string) =>
+        (
+          await app.ownershipRoute.DELETE(
+            req(`/api/games/${id}/ownership`, "DELETE"),
+            params({ id })
+          )
+        ).status;
+      // BoardGameGeek would add it back
+      expect(await forget("1")).toBe(409);
+      expect(await app.ownership.getOwnership("1")).not.toBeNull();
+
+      await patch("1", { notes: "gift" });
+      await app.prisma.collectionGame.updateMany({
+        where: { gameId: "1" },
+        data: { addedBy: "manual" },
+      });
+      expect(await forget("1")).toBe(200);
+      expect(await app.ownership.getOwnership("1")).toBeNull();
+      expect(await app.prisma.gamePlay.count({ where: { gameId: "1" } })).toBe(1);
+      expect(await forget("1")).toBe(404);
+    });
+
+    it("shows a game added by hand before it has details, a synced one after", async () => {
+      await app.prisma.game.updateMany({ data: { lastScraped: null } });
+      expect(ids(await app.games.getActiveGames())).toEqual([]);
+
+      await app.listGames.POST(
+        req("/api/collections/primary/games", "POST", { gameId: "77", name: "New" }),
+        params({ id: "primary" })
+      );
+      expect(ids(await app.games.getActiveGames())).toEqual(["77"]);
+      expect((await app.games.getGameCount()).active).toBe(1);
     });
   });
 });

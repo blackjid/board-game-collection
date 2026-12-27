@@ -10,7 +10,7 @@ vi.unmock("@/lib/prisma");
 vi.mock("@/lib/auth", () => ({
   getCurrentUser,
   requireAuth: vi.fn(),
-  requireAdmin: async () => {
+  requireCollectionManager: async () => {
     const { AuthError } = await import("@/lib/http-error");
     const user = await getCurrentUser();
     if (user?.role !== "admin") {
@@ -86,7 +86,7 @@ beforeEach(async () => {
   await add("expansion", { isExpansion: true });
   // Not on the home page: sold, not scraped, or only on a manual list
   await add("sold", { maxPlaytime: 20, playerCountPoll: poll }, { removedAt: NOW, addedAt: NOW });
-  await add("unscraped", { lastScraped: null }, { addedAt: NOW });
+  await add("unscraped", { lastScraped: null }, { addedAt: NOW, addedBy: "sync" });
   await prisma.game.create({
     data: {
       id: "listed",
