@@ -30,6 +30,11 @@
       allowedVersions: "<8",
     },
     {
+      description: "typescript-eslint (used by eslint-config-next) supports TypeScript below 6.1 only",
+      matchPackageNames: ["typescript"],
+      allowedVersions: "<6.1",
+    },
+    {
       description: "One Node version everywhere. To move: raise this cap, and engines plus the esbuild --target in the Dockerfile by hand",
       matchDepNames: ["node", "@types/node"],
       groupName: "node",
