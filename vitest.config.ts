@@ -8,6 +8,8 @@ export default defineConfig({
     environment: "jsdom",
     globals: true,
     setupFiles: ["./vitest.setup.ts"],
+    // Tests with a real database or bcrypt can take over 5s on a busy runner
+    testTimeout: 15_000,
     include: ["**/*.test.{ts,tsx}"],
     coverage: {
       // Files no test imports count too
