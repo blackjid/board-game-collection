@@ -19,7 +19,7 @@ describe("NavUser", () => {
         <NavUser user={{ id: "u", name: "Ann", email: "a@b.c", role: "admin" }} />
       </SidebarProvider>
     );
-    fireEvent.keyDown(screen.getByRole("button", { name: /ann/i }), { key: "Enter" });
+    fireEvent.click(screen.getByRole("button", { name: /ann/i }));
     expect(await screen.findByRole("menuitem", { name: "Log out" })).toBeInTheDocument();
     expect(screen.getByRole("menuitem", { name: "Profile" })).toHaveAttribute("href", "/profile");
   });

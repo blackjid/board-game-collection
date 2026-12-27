@@ -66,6 +66,11 @@ function keptPlaysNotice(users: UserData[]) {
   return `${count} logged play(s) will be kept and shown as logged by "Deleted user".`;
 }
 
+const ROLE_OPTIONS = [
+  { value: "user", label: "User" },
+  { value: "admin", label: "Admin" },
+];
+
 export function UsersSection() {
   const { currentUser } = useSettings();
   const [users, setUsers] = useState<UserData[]>([]);
@@ -278,7 +283,8 @@ export function UsersSection() {
               selectedCount > 0 ? "bg-primary/10" : "bg-muted/30"
             )}>
               <Checkbox
-                checked={someSelected ? "indeterminate" : allSelected}
+                checked={!someSelected && allSelected}
+                indeterminate={someSelected}
                 onCheckedChange={toggleAll}
                 disabled={bulkRunning}
                 aria-label="Select all"
@@ -291,12 +297,10 @@ export function UsersSection() {
               {selectedCount > 0 && (
                 <div className="flex items-center gap-2">
                   <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button variant="outline" size="sm" disabled={bulkRunning}>
+                    <DropdownMenuTrigger render={<Button variant="outline" size="sm" disabled={bulkRunning} />}>
                         Actions
                         <ChevronDown className="size-4" />
-                      </Button>
-                    </DropdownMenuTrigger>
+                      </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
                       <DropdownMenuItem onClick={() => handleBulkRoleChange("admin")}>
                         <Shield className="size-4" />
@@ -371,13 +375,10 @@ export function UsersSection() {
 
               return (
                 <ContextMenu key={user.id}>
-                  <ContextMenuTrigger asChild>
-                    <div
-                      className={cn(
+                  <ContextMenuTrigger className={cn(
                         "p-3 sm:p-4 flex items-center gap-3 sm:gap-4 hover:bg-muted/50 transition-colors cursor-default",
                         !isCurrentUser && isSelected(user.id) && "bg-primary/5"
-                      )}
-                    >
+                      )}>
                       {/* Checkbox - only for non-current users */}
                       {!isCurrentUser ? (
                         <Checkbox
@@ -436,18 +437,15 @@ export function UsersSection() {
 
                       {/* Actions Menu */}
                       <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="sm" className="h-8 w-8 p-0 flex-shrink-0">
+                        <DropdownMenuTrigger render={<Button variant="ghost" size="sm" className="h-8 w-8 p-0 flex-shrink-0" />}>
                             <MoreVertical className="size-4" />
                             <span className="sr-only">Open menu</span>
-                          </Button>
-                        </DropdownMenuTrigger>
+                          </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
                           <UserActions />
                         </DropdownMenuContent>
                       </DropdownMenu>
-                    </div>
-                  </ContextMenuTrigger>
+                    </ContextMenuTrigger>
                   <ContextMenuContent>
                     <UserActions asContext />
                   </ContextMenuContent>
@@ -519,16 +517,20 @@ export function UsersSection() {
               <div className="space-y-2">
                 <Label htmlFor="role">Role</Label>
                 <Select
+                  items={ROLE_OPTIONS}
                   value={userFormData.role}
-                  onValueChange={(value) => setUserFormData({ ...userFormData, role: value })}
+                  onValueChange={(value) =>
+                    value !== null && setUserFormData({ ...userFormData, role: value })
+                  }
                   disabled={editingUser?.id === currentUser?.id}
                 >
                   <SelectTrigger id="role">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="user">User</SelectItem>
-                    <SelectItem value="admin">Admin</SelectItem>
+                    {ROLE_OPTIONS.map((o) => (
+                      <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
                 {editingUser?.id === currentUser?.id && (

@@ -72,18 +72,12 @@ export function SettingsSidebar() {
         </button>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton
-              asChild
-              size="lg"
-              tooltip="Back to Collection"
-            >
-              <Link href="/" onClick={handleItemClick}>
+            <SidebarMenuButton size="lg" tooltip="Back to Collection" render={<Link href="/" onClick={handleItemClick} />}>
                 <div className="flex-shrink-0">
                   <ArrowLeft className="size-4" />
                 </div>
                 <span className="font-semibold">Back to Collection</span>
-              </Link>
-            </SidebarMenuButton>
+              </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarHeader>
@@ -102,16 +96,10 @@ export function SettingsSidebar() {
 
                 return (
                   <SidebarMenuItem key={section.id}>
-                    <SidebarMenuButton
-                      asChild
-                      isActive={isActive}
-                      tooltip={section.label}
-                    >
-                      <Link href={section.href} onClick={handleItemClick} aria-current={isActive ? "page" : undefined}>
+                    <SidebarMenuButton isActive={isActive} tooltip={section.label} render={<Link href={section.href} onClick={handleItemClick} aria-current={isActive ? "page" : undefined} />}>
                         <section.Icon className="size-4" />
                         <span>{section.label}</span>
-                      </Link>
-                    </SidebarMenuButton>
+                      </SidebarMenuButton>
                   </SidebarMenuItem>
                 );
               })}

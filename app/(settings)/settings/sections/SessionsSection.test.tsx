@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, render, screen, fireEvent } from "@testing-library/react";
 import { SessionsSection } from "./SessionsSection";
 import { response, stubBrowser, stubFetch } from "@/test/http";
+import { pickOption } from "@/test/pick-option";
 
 const session = (code: string) => ({
   id: code,
@@ -42,8 +43,8 @@ describe("SessionsSection", () => {
     render(<SessionsSection />);
 
     fireEvent.click(await screen.findByRole("button", { name: "Load more" }));
-    fireEvent.keyDown(screen.getAllByRole("combobox")[0], { key: "Enter" });
-    fireEvent.keyDown(await screen.findByRole("option", { name: "Solo" }), { key: "Enter" });
+    fireEvent.click(screen.getAllByRole("combobox")[0]);
+    pickOption(await screen.findByRole("option", { name: "Solo" }));
     expect(await screen.findByText("NEW")).toBeInTheDocument();
 
     await act(async () => finishOld(page(["LATE"])));
@@ -78,8 +79,8 @@ describe("SessionsSection", () => {
     render(<SessionsSection />);
     await screen.findByText("OLD");
     const pick = async (name: string) => {
-      fireEvent.keyDown(screen.getAllByRole("combobox")[0], { key: "Enter" });
-      fireEvent.keyDown(await screen.findByRole("option", { name }), { key: "Enter" });
+      fireEvent.click(screen.getAllByRole("combobox")[0]);
+      pickOption(await screen.findByRole("option", { name }));
     };
 
     await pick("All Types");

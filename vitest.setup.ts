@@ -2,7 +2,7 @@ import { vi } from "vitest";
 import "@testing-library/dom";
 import "@testing-library/jest-dom/vitest";
 
-// jsdom has none; Radix switches and checkboxes inside a form measure themselves
+// jsdom has none; popups and scroll areas measure themselves
 globalThis.ResizeObserver ??= class {
   observe() {}
   unobserve() {}

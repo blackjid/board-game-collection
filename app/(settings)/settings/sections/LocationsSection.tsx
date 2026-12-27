@@ -238,7 +238,8 @@ export function LocationsSection() {
               selectedCount > 0 ? "bg-primary/10" : "bg-muted/30"
             )}>
               <Checkbox
-                checked={someSelected ? "indeterminate" : allSelected}
+                checked={!someSelected && allSelected}
+                indeterminate={someSelected}
                 onCheckedChange={toggleAll}
                 disabled={bulkRunning}
                 aria-label="Select all"
@@ -295,13 +296,10 @@ export function LocationsSection() {
 
               return (
                 <ContextMenu key={location.id}>
-                  <ContextMenuTrigger asChild>
-                    <div
-                      className={cn(
+                  <ContextMenuTrigger className={cn(
                         "p-3 sm:p-4 flex items-center gap-3 sm:gap-4 hover:bg-muted/50 transition-colors cursor-default",
                         isSelected(location.id) && "bg-primary/5"
-                      )}
-                    >
+                      )}>
                       {/* Checkbox */}
                       <Checkbox
                         checked={isSelected(location.id)}
@@ -329,18 +327,15 @@ export function LocationsSection() {
 
                       {/* Actions Menu */}
                       <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="sm" className="h-8 w-8 p-0 flex-shrink-0">
+                        <DropdownMenuTrigger render={<Button variant="ghost" size="sm" className="h-8 w-8 p-0 flex-shrink-0" />}>
                             <MoreVertical className="size-4" />
                             <span className="sr-only">Open menu</span>
-                          </Button>
-                        </DropdownMenuTrigger>
+                          </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
                           <LocationActions />
                         </DropdownMenuContent>
                       </DropdownMenu>
-                    </div>
-                  </ContextMenuTrigger>
+                    </ContextMenuTrigger>
                   <ContextMenuContent>
                     <LocationActions asContext />
                   </ContextMenuContent>

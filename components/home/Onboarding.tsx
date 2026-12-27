@@ -72,19 +72,15 @@ export function Onboarding({ loggedIn, bggUsername }: { loggedIn: boolean; bggUs
       </div>
 
       {loggedIn ? (
-        <Button asChild size="lg" className="gap-2 shadow-lg shadow-primary/20">
-          <Link href="/settings?section=collection">
+        <Button size="lg" className="gap-2 shadow-lg shadow-primary/20" render={<Link href="/settings?section=collection" />}>
             <SettingsIcon className="size-5" />
             Go to Settings
-          </Link>
-        </Button>
+          </Button>
       ) : (
-        <Button asChild size="lg" className="gap-2 shadow-lg shadow-primary/20">
-          <Link href="/login">
+        <Button size="lg" className="gap-2 shadow-lg shadow-primary/20" render={<Link href="/login" />}>
             <LogIn className="size-5" />
             Login to Get Started
-          </Link>
-        </Button>
+          </Button>
       )}
     </div>
   );

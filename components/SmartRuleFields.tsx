@@ -101,13 +101,19 @@ export function SmartRuleFields({
 }) {
   const param = isRuleType(draft.type) ? ruleInfo(draft.type).param : undefined;
   const invalid = !!param && !draftRule(draft);
+  const options = [
+    ...(allowByHand ? [{ value: BY_HAND, label: "Chosen by hand" }] : []),
+    ...Object.entries(SMART_RULES).map(([value, { label }]) => ({ value, label })),
+  ];
 
   return (
     <div className="space-y-2">
       <Label htmlFor="list-rule">Games</Label>
       <Select
-        value={draft.type}
+        items={options}
+        value={draft.type || null}
         onValueChange={(value) => {
+          if (value === null) return;
           const type = value as RuleDraft["type"];
           onChange({ type, value: isRuleType(type) ? startValue(type) : "" });
         }}
@@ -116,9 +122,8 @@ export function SmartRuleFields({
           <SelectValue placeholder="Choose a rule" />
         </SelectTrigger>
         <SelectContent>
-          {allowByHand && <SelectItem value={BY_HAND}>Chosen by hand</SelectItem>}
-          {Object.entries(SMART_RULES).map(([type, { label }]) => (
-            <SelectItem key={type} value={type}>
+          {options.map(({ value, label }) => (
+            <SelectItem key={value} value={value}>
               {label}
             </SelectItem>
           ))}

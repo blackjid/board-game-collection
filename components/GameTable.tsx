@@ -385,12 +385,10 @@ export function GameTable({
               {isAdmin && (
                 <TableCell className="px-1 py-1" onClick={(e) => e.stopPropagation()}>
                   <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button variant="ghost" size="sm" className="h-6 w-6 p-0">
+                    <DropdownMenuTrigger render={<Button variant="ghost" size="sm" className="h-6 w-6 p-0" />}>
                         <MoreVertical className="size-3.5" />
                         <span className="sr-only">Open menu</span>
-                      </Button>
-                    </DropdownMenuTrigger>
+                      </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="w-48">
                       <GameMenuItems {...menu} />
                     </DropdownMenuContent>
@@ -404,7 +402,7 @@ export function GameTable({
           if (isAdmin) {
             return (
               <ContextMenu key={game.id}>
-                <ContextMenuTrigger asChild>{rowContent}</ContextMenuTrigger>
+                <ContextMenuTrigger render={rowContent} />
                 <ContextMenuContent className="w-48">
                   <GameMenuItems {...menu} asContext />
                 </ContextMenuContent>

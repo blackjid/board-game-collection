@@ -299,7 +299,7 @@ describe("AddGamesToListDialog selection", () => {
   };
 
   const pickTwoFromTwoSearches = async () => {
-    fireEvent.mouseDown(screen.getByRole("tab", { name: "Search BGG" }), { button: 0 });
+    fireEvent.click(screen.getByRole("tab", { name: "Search BGG" }));
     await searchAndTick("azul", "Azul");
     await searchAndTick("brass", "Brass");
   };

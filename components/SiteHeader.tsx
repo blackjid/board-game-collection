@@ -80,11 +80,9 @@ export function SiteHeader({ breadcrumbs = [], actions, showSidebarTrigger = tru
                     </BreadcrumbPage>
                   ) : item.href ? (
                     // Intermediate items with links
-                    <BreadcrumbLink asChild>
-                      <Link href={item.href} className="max-w-32 truncate">
+                    <BreadcrumbLink render={<Link href={item.href} className="max-w-32 truncate" />}>
                         {item.label}
-                      </Link>
-                    </BreadcrumbLink>
+                      </BreadcrumbLink>
                   ) : (
                     // Intermediate items without links
                     <span className="text-muted-foreground max-w-32 truncate">

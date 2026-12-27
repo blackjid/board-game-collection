@@ -195,12 +195,7 @@ export function AddGamesToListDialog({
                 open={showContributorSection}
                 onOpenChange={setShowContributorSection}
               >
-                <CollapsibleTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="flex w-full justify-between px-0 hover:bg-transparent"
-                  >
+                <CollapsibleTrigger render={<Button variant="ghost" size="sm" className="flex w-full justify-between px-0 hover:bg-transparent" />}>
                     <span className="text-sm text-muted-foreground">
                       {contributor
                         ? `Contributor: ${contributor.displayName}`
@@ -211,8 +206,7 @@ export function AddGamesToListDialog({
                     ) : (
                       <ChevronDown className="size-4" />
                     )}
-                  </Button>
-                </CollapsibleTrigger>
+                  </CollapsibleTrigger>
                 <CollapsibleContent className="pt-2">
                   <ContributorSelector
                     value={contributor}

@@ -138,7 +138,7 @@ describe("game page lists", () => {
       </SidebarProvider>
     );
 
-    fireEvent.keyDown(screen.getByRole("button", { name: /add to list/i }), { key: "Enter" });
+    fireEvent.click(screen.getByRole("button", { name: /add to list/i }));
     fireEvent.click(await screen.findByRole("menuitemcheckbox", { name: "Party" }));
 
     await waitFor(() =>

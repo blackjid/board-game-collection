@@ -115,7 +115,7 @@ describe("failed changes", () => {
     render(<PlayersSection />);
 
     fireEvent.click(await screen.findByRole("checkbox", { name: "Select all" }));
-    fireEvent.keyDown(screen.getByRole("button", { name: /actions/i }), { key: "Enter" });
+    fireEvent.click(screen.getByRole("button", { name: /actions/i }));
     fireEvent.click(await screen.findByRole("menuitem", { name: "Delete Selected" }));
     click("Delete");
 
@@ -153,7 +153,7 @@ describe("failed changes", () => {
     render(<UsersSection />);
 
     fireEvent.click(await screen.findByRole("checkbox", { name: "Select all" }));
-    fireEvent.keyDown(screen.getByRole("button", { name: /actions/i }), { key: "Enter" });
+    fireEvent.click(screen.getByRole("button", { name: /actions/i }));
     fireEvent.click(await screen.findByRole("menuitem", { name: "Delete Selected" }));
     expect(screen.getByRole("alertdialog")).toHaveTextContent(
       '3 logged play(s) will be kept and shown as logged by "Deleted user".'

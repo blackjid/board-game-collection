@@ -168,7 +168,7 @@ describe("contributor and player pickers", () => {
     expect(await alertText()).toContain("Games down");
     expect(screen.queryByText("No games in collection")).not.toBeInTheDocument();
 
-    fireEvent.mouseDown(screen.getByRole("tab", { name: "Search BGG" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Search BGG" }));
     const search = screen.getByPlaceholderText("Search BoardGameGeek...");
     type(search, "azul");
     fireEvent.keyDown(search, { key: "Enter" });
@@ -228,7 +228,7 @@ describe("NavUser", () => {
       </SidebarProvider>
     );
 
-    fireEvent.keyDown(screen.getByRole("button", { name: /ana/i }), { key: "Enter" });
+    fireEvent.click(screen.getByRole("button", { name: /ana/i }));
     fireEvent.click(await screen.findByRole("menuitem", { name: /(sign|log) ?out/i }));
 
     await waitFor(() => expect(toast.error).toHaveBeenCalled());
@@ -260,7 +260,9 @@ describe("LocationInput", () => {
 });
 
 describe("HomeClient", () => {
-  const games = ["Azul", "Brass"].map((name) => gameData({ id: name, name }));
+  const games = ["Azul", "Brass"].map((name) =>
+    gameData({ id: name, name, lastScraped: "2025-01-01T00:00:00.000Z" })
+  );
   const renderList = () =>
     render(
       <SidebarProvider defaultOpen={false}>
@@ -286,7 +288,7 @@ describe("HomeClient", () => {
     const removals = () => fetchMock.mock.calls.filter(([, init]) => init?.method === "POST");
 
     fireEvent.click(screen.getByRole("checkbox", { name: "Select all games" }));
-    fireEvent.keyDown(screen.getByRole("button", { name: /Actions \(2\)/ }), { key: "Enter" });
+    fireEvent.click(screen.getByRole("button", { name: /Actions \(2\)/ }));
     fireEvent.click(await screen.findByRole("menuitem", { name: "Remove from List" }));
     const dialog = screen.getByRole("alertdialog");
     expect(dialog).toHaveTextContent('2 games will be removed from "Party"');
@@ -308,9 +310,9 @@ describe("HomeClient", () => {
     });
     renderList();
 
-    fireEvent.keyDown(screen.getAllByRole("button", { name: "Open menu" })[0], { key: "Enter" });
+    fireEvent.click(screen.getAllByRole("button", { name: "Open menu" })[0]);
     fireEvent.click(await screen.findByRole("menuitem", { name: "Edit Images" }));
-    click("Save");
+    fireEvent.click(await screen.findByRole("button", { name: "Save" }));
 
     expect(await alertText()).toContain("Read only");
     expect(screen.getByRole("dialog")).toBeInTheDocument();

@@ -200,11 +200,7 @@ export function ExpansionSelector({
   // Collapsible version
   return (
     <Collapsible open={isOpen} onOpenChange={setIsOpen}>
-      <CollapsibleTrigger asChild>
-        <button
-          type="button"
-          className="w-full flex items-center justify-between py-2 hover:opacity-80 transition-opacity"
-        >
+      <CollapsibleTrigger render={<button type="button" className="w-full flex items-center justify-between py-2 hover:opacity-80 transition-opacity" />}>
           <span className="flex items-center gap-2">
             <Package className="size-4 text-muted-foreground" />
             <span className="font-medium">{label}</span>
@@ -220,8 +216,7 @@ export function ExpansionSelector({
               isOpen && "rotate-180"
             )}
           />
-        </button>
-      </CollapsibleTrigger>
+        </CollapsibleTrigger>
       <CollapsibleContent className="pt-3">{content}</CollapsibleContent>
     </Collapsible>
   );

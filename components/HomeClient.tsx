@@ -213,12 +213,10 @@ export function HomeClient({
     : "/pick";
 
   const pickGameButton = (
-    <Button asChild className="gap-2 shadow-lg shadow-primary/20">
-      <Link href={pickGameHref}>
+    <Button className="gap-2 shadow-lg shadow-primary/20" render={<Link href={pickGameHref} />}>
         <Play className="size-4" />
         <span className="sr-only sm:not-sr-only">Pick a Game</span>
-      </Link>
-    </Button>
+      </Button>
   );
 
   // Set of existing game IDs in this list (for AddGamesToListDialog)
@@ -503,12 +501,10 @@ export function HomeClient({
     // Shared view: only picking and signing in
     <div className="flex items-center gap-2">
       {pickGameButton}
-      <Button asChild variant="outline" size="sm" className="gap-2">
-        <Link href="/login">
+      <Button variant="outline" size="sm" className="gap-2" render={<Link href="/login" />}>
           <LogIn className="size-4" />
           <span className="sr-only sm:not-sr-only">Sign In</span>
-        </Link>
-      </Button>
+        </Button>
     </div>
   ) : (
     <div className="flex items-center gap-2">
@@ -545,11 +541,9 @@ export function HomeClient({
       {/* List Actions Menu - Admin only when viewing a list */}
       {isAdmin && canManageList && (
         <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" className="size-9" aria-label="List actions">
+          <DropdownMenuTrigger render={<Button variant="ghost" size="icon" className="size-9" aria-label="List actions" />}>
               <MoreVertical className="size-5" />
-            </Button>
-          </DropdownMenuTrigger>
+            </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuItem onClick={() => setListDialog("edit")}>
               <Pencil className="size-4" />
@@ -672,7 +666,8 @@ export function HomeClient({
               {isAdmin && (
                 <div className="flex items-center gap-2">
                   <Checkbox
-                    checked={allSelected ? true : actionIds.length > 0 ? "indeterminate" : false}
+                    checked={allSelected}
+                    indeterminate={!allSelected && actionIds.length > 0}
                     onCheckedChange={toggleAllGames}
                     aria-label="Select all games"
                     disabled={bulkRunning}

@@ -24,12 +24,4 @@ function Toaster(props: ToasterProps) {
   );
 }
 
-/** For modal content: using a toast is not "clicking outside" */
-function ignoreToasts<E extends Event>(handler?: (event: E) => void) {
-  return (event: E) => {
-    if ((event.target as Element).closest?.("[data-sonner-toaster]")) event.preventDefault();
-    handler?.(event);
-  };
-}
-
-export { Toaster, ignoreToasts };
+export { Toaster };

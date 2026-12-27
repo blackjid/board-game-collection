@@ -10,9 +10,7 @@ export default function NotFound() {
         <p className="text-muted-foreground mb-8">
           The page you&apos;re looking for doesn&apos;t exist.
         </p>
-        <Button asChild>
-          <Link href="/">Back to Collection</Link>
-        </Button>
+        <Button render={<Link href="/" />}>Back to Collection</Button>
       </div>
     </div>
   );

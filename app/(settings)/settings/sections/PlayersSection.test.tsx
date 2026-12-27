@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { PlayersSection } from "./PlayersSection";
 import { response, stubBrowser, stubFetch } from "@/test/http";
+import { pickOption } from "@/test/pick-option";
 
 const players = [
   { id: "a", displayName: "Ann", firstName: "An", lastName: "Lee", playCount: 3 },
@@ -16,7 +17,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 const openMenu = async (item: string) => {
   const menus = await screen.findAllByRole("button", { name: "Open menu" });
-  fireEvent.keyDown(menus[0], { key: "Enter" });
+  fireEvent.click(menus[0]);
   fireEvent.click(await screen.findByRole("menuitem", { name: item }));
 };
 const calls = (mock: ReturnType<typeof stubFetch>, method: string) =>
@@ -51,8 +52,8 @@ describe("PlayersSection", () => {
     render(<PlayersSection />);
 
     await openMenu("Merge into…");
-    fireEvent.keyDown(screen.getByRole("combobox", { name: "Merge into" }), { key: "Enter" });
-    fireEvent.keyDown(await screen.findByRole("option", { name: /Annie/ }), { key: "Enter" });
+    fireEvent.click(screen.getByRole("combobox", { name: "Merge into" }));
+    pickOption(await screen.findByRole("option", { name: /Annie/ }));
     fireEvent.click(screen.getByRole("button", { name: "Merge" }));
 
     const confirm = await screen.findByRole("alertdialog");

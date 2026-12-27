@@ -14,6 +14,7 @@ import { HomeClient } from "./HomeClient";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { gameData } from "@/test/factories";
 import { failure, response, stubBrowser, stubFetch } from "@/test/http";
+import { pickOption } from "@/test/pick-option";
 const router = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
 vi.mock("next/navigation", async () => ({
   useRouter: () => router,
@@ -39,8 +40,8 @@ it("rolls back only the failed setting", async () => {
   render(<CollectionSection />);
   fireEvent.click(await screen.findByRole("switch"));
   const box = screen.getByRole("combobox");
-  fireEvent.keyDown(box, { key: "Enter" });
-  fireEvent.keyDown(await screen.findByRole("option", { name: /daily/i }), { key: "Enter" });
+  fireEvent.click(box);
+  pickOption(await screen.findByRole("option", { name: /daily/i }));
   await waitFor(() => expect(box).toHaveTextContent(/daily/i));
   await act(async () => failFirst(failure("x")));
   await waitFor(() => expect(toast.error).toHaveBeenCalled());
@@ -58,7 +59,7 @@ it("cannot run a bulk delete twice", async () => {
   render(<PlayersSection />);
   fireEvent.click(await screen.findByRole("checkbox", { name: "Select all" }));
   const run = async () => {
-    fireEvent.keyDown(screen.getByRole("button", { name: /actions/i }), { key: "Enter" });
+    fireEvent.click(screen.getByRole("button", { name: /actions/i }));
     fireEvent.click(await screen.findByRole("menuitem", { name: "Delete Selected" }));
     click("Delete");
     await act(async () => {});
@@ -82,7 +83,7 @@ it("keeps only the failed rows selected after a bulk delete", async () => {
   });
   render(<PlayersSection />);
   fireEvent.click(await screen.findByRole("checkbox", { name: "Select all" }));
-  fireEvent.keyDown(screen.getByRole("button", { name: /actions/i }), { key: "Enter" });
+  fireEvent.click(screen.getByRole("button", { name: /actions/i }));
   fireEvent.click(await screen.findByRole("menuitem", { name: "Delete Selected" }));
   click("Delete");
   await waitFor(() => expect(screen.queryByText("Ana")).toBeNull());
@@ -107,7 +108,7 @@ it("drops added games from the selection, also on a retry", async () => {
   render(home(["Azul", "Brass"]));
   await act(async () => {});
   fireEvent.click(screen.getByRole("checkbox", { name: "Select all games" }));
-  fireEvent.keyDown(screen.getByRole("button", { name: /Actions \(2\)/ }), { key: "Enter" });
+  fireEvent.click(screen.getByRole("button", { name: /Actions \(2\)/ }));
   fireEvent.click(await screen.findByRole("menuitem", { name: /Add to List/ }));
   click(/Other/);
   await screen.findByText("Locked");
@@ -165,7 +166,7 @@ function ConfirmFromMenu() {
 it("useConfirm gives focus back to the menu trigger", async () => {
   render(<ConfirmFromMenu />);
   const trigger = screen.getByRole("button", { name: "Menu" });
-  fireEvent.keyDown(trigger, { key: "Enter" });
+  fireEvent.click(trigger);
   const item = await screen.findByRole("menuitem", { name: "Delete" });
   act(() => item.focus());
   fireEvent.click(item);
@@ -192,12 +193,15 @@ it.each([
       </ol>
     </>
   );
-  // Radix starts listening for outside clicks on the next tick
+  // Outside clicks are listened for from the next tick
   await act(async () => new Promise((r) => setTimeout(r, 0)));
 
   const press = (element: Element) =>
     act(async () => {
       fireEvent.pointerDown(element);
+      fireEvent.mouseDown(element);
+      fireEvent.pointerUp(element);
+      fireEvent.mouseUp(element);
       fireEvent.click(element);
       await new Promise((r) => setTimeout(r, 0));
     });
@@ -205,5 +209,5 @@ it.each([
   expect(onOpenChange).not.toHaveBeenCalled();
 
   await press(document.querySelector("[data-slot$=overlay]")!);
-  await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+  await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything()));
 });

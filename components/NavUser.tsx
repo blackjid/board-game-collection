@@ -10,6 +10,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuLinkItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -40,18 +41,12 @@ export function NavUser({ user }: NavUserProps) {
     return (
       <SidebarMenu>
         <SidebarMenuItem>
-          <SidebarMenuButton
-            asChild
-            size="lg"
-            className="bg-primary/10 hover:bg-primary/20 border border-primary/20"
-          >
-            <Link href="/login" onClick={() => isMobile && setOpenMobile(false)}>
+          <SidebarMenuButton size="lg" className="bg-primary/10 hover:bg-primary/20 border border-primary/20" render={<Link href="/login" onClick={() => isMobile && setOpenMobile(false)} />}>
               <div className="flex size-8 items-center justify-center rounded-lg bg-primary/20">
                 <LogIn className="size-4 text-primary" />
               </div>
               <span className="font-medium">Sign In</span>
-            </Link>
-          </SidebarMenuButton>
+            </SidebarMenuButton>
         </SidebarMenuItem>
       </SidebarMenu>
     );
@@ -77,11 +72,7 @@ export function NavUser({ user }: NavUserProps) {
     <SidebarMenu>
       <SidebarMenuItem>
         <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <SidebarMenuButton
-              size="lg"
-              className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
-            >
+          <DropdownMenuTrigger render={<SidebarMenuButton size="lg" className="data-popup-open:bg-sidebar-accent data-popup-open:text-sidebar-accent-foreground" />}>
               <Avatar className="size-8 rounded-lg bg-gradient-to-br from-amber-500 to-orange-600">
                 <AvatarFallback className="rounded-lg bg-transparent text-stone-950 font-bold">
                   {initials}
@@ -94,10 +85,9 @@ export function NavUser({ user }: NavUserProps) {
                 </span>
               </div>
               <ChevronsUpDown className="ml-auto size-4" />
-            </SidebarMenuButton>
-          </DropdownMenuTrigger>
+            </DropdownMenuTrigger>
           <DropdownMenuContent
-            className="w-(--radix-dropdown-menu-trigger-width) min-w-56 rounded-lg"
+            className="w-(--anchor-width) min-w-56 rounded-lg"
             side={isMobile ? "bottom" : "right"}
             align="end"
             sideOffset={4}
@@ -121,12 +111,10 @@ export function NavUser({ user }: NavUserProps) {
               </div>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
-            <DropdownMenuItem asChild>
-              <Link href="/profile" onClick={() => isMobile && setOpenMobile(false)}>
+            <DropdownMenuLinkItem render={<Link href="/profile" onClick={() => isMobile && setOpenMobile(false)} />}>
                 <UserRound className="size-4" />
                 Profile
-              </Link>
-            </DropdownMenuItem>
+              </DropdownMenuLinkItem>
             <DropdownMenuItem onClick={handleLogout}>
               <LogOut className="size-4" />
               Log out
