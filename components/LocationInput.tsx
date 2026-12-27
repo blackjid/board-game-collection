@@ -340,7 +340,11 @@ export function LocationInput({
     : null;
 
   const search = normalizeForSearch(query.trim());
-  const matches = locations.filter((l) => normalizeForSearch(l.name).includes(search));
+  const isExact = (l: SavedLocationData) => normalizeForSearch(l.name) === search;
+  // Enter takes the first one: the exact name goes before "My <name>"
+  const matches = locations
+    .filter((l) => normalizeForSearch(l.name).includes(search))
+    .sort((a, b) => Number(isExact(b)) - Number(isExact(a)));
 
   return (
     <>

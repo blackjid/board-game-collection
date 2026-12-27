@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { useState } from "react";
 import { render, screen, fireEvent, act } from "@testing-library/react";
 import { LocationInput } from "./LocationInput";
 import { EditPlayDialog } from "./EditPlayDialog";
@@ -128,5 +129,37 @@ describe("LocationInput search", () => {
     fireEvent.change(input, { target: { value: "cafe" } });
     expect(screen.getByRole("option", { name: "Café Meeple" })).toBeInTheDocument();
     expect(screen.queryByRole("option", { name: "Home" })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["home", ["Home", "loc"]], // the exact name, not "Ana's Home" listed before it
+    ["Home 2", ["Home 2", null]], // a new name stays as typed
+  ])("takes the right location on Enter after typing %j", async (typed, expected) => {
+    const other = { ...home, id: "ana", name: "Ana's Home" };
+    global.fetch = vi.fn(async () => ({
+      ok: true,
+      json: async () => ({ locations: [other, home] }),
+    })) as unknown as typeof fetch;
+    const onChange = vi.fn();
+    function Form() {
+      const [value, setValue] = useState("");
+      return (
+        <LocationInput
+          value={value}
+          onChange={(name, id) => {
+            setValue(name);
+            onChange(name, id);
+          }}
+        />
+      );
+    }
+    render(<Form />);
+    await settle();
+
+    fireEvent.click(screen.getByRole("combobox"));
+    const input = screen.getByPlaceholderText("Enter location name...");
+    fireEvent.change(input, { target: { value: typed } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(onChange).toHaveBeenLastCalledWith(...expected);
   });
 });

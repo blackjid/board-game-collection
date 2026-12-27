@@ -51,6 +51,9 @@ export default async function GameDetailPage({ params, searchParams }: PageProps
 
   const { currentUser, game } = await loadGame(id, token);
 
+  // Missing and hidden games answer the same 404
+  if (!game) notFound();
+
   // Play history is for logged-in users and list management for admins:
   // never serialize either to anyone else.
   const [lists, plays, stats, ownership, sharedList] = await Promise.all([
@@ -61,12 +64,10 @@ export default async function GameDetailPage({ params, searchParams }: PageProps
     currentUser ? getGameStats(id) : null,
     // Notes and ownership history are private too
     currentUser ? getOwnership(id) : null,
-    // A share-link visitor goes back to that list, not to the home page
-    !currentUser && token ? getSharedList(token) : null,
+    // A share-link visitor goes back to that list, not to the home page.
+    // A repeated ?token= is an array, which opens nothing
+    !currentUser && typeof token === "string" ? getSharedList(token) : null,
   ]);
-
-  // Missing and hidden games answer the same 404
-  if (!game) notFound();
 
   return (
     <ShareTokenProvider token={currentUser ? null : (token ?? null)}>

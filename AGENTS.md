@@ -553,6 +553,9 @@ Never serve collections or games without checking the viewer:
 - Server pages must not pass anonymous users data they may not read (props are
   serialized to the browser).
 - In-app game links use `useGameHref()` so share-token visitors keep access.
+- Page metadata follows page visibility: load through the same check as the page,
+  use `pageMetadata()` (`lib/page-metadata.ts`), and give no `path` when a share
+  token is used.
 
 ### Login hardening
 
