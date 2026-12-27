@@ -492,14 +492,14 @@ describe("listings", () => {
     expect(ids(pick.games)).toEqual(["1", "3"]);
     expect(pick.games.find((g: { id: string }) => g.id === "3").owned).toBe(false);
 
-    // Lists: the manual one keeps 3; top played drops only 2
+    // Lists: the manual one keeps 3; top played lists only what is still owned
     const listPick = async (slug: string) =>
       ids(
         (await (await app.listPick.GET(req(`/api/lists/${slug}/pick`), params({ slug }))).json()).games
       );
     expect(await listPick("mine")).toEqual(["1"]);
     expect(await listPick("party")).toEqual(["3"]);
-    expect(await listPick("top")).toEqual(["1", "3"]);
+    expect(await listPick("top")).toEqual(["1"]);
     expect((await app.collectionQueries.getCollectionBySlug("mine", visibility))?.gameCount).toBe(1);
     expect((await app.collectionQueries.getCollectionWithGames("primary", visibility))?.games).toHaveLength(1);
 
@@ -508,7 +508,7 @@ describe("listings", () => {
     expect(Object.fromEntries(summaries.map((c) => [c.id, c.gameCount]))).toEqual({
       primary: 1,
       party: 1,
-      top: 2,
+      top: 1,
     });
     const list = await (await app.collections.GET()).json();
     expect(list.collections.find((c: { id: string }) => c.id === "primary").gameCount).toBe(1);

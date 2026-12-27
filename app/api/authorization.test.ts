@@ -60,6 +60,7 @@ const adminOnly: Entry[] = [
   ["collections/[id]/games", "PATCH"],
   ["collections/[id]/games", "DELETE"],
   ["collections/[id]/games/bulk", "POST"],
+  ["collections/preview", "POST"],
   ["collections/[id]/duplicate", "POST"],
   ["collections/[id]/share", "POST"],
   ["collections/[id]/share", "DELETE"],

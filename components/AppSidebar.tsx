@@ -136,6 +136,83 @@ export function AppSidebar({ collections, allGamesCount, user }: AppSidebarProps
     router.refresh();
   };
 
+  // What the dialogs need of the list the menu was opened on
+  const dialogData = dialogList && {
+    id: dialogList.id,
+    name: dialogList.name,
+    slug: dialogList.slug,
+    description: dialogList.description,
+    type: dialogList.type,
+    isPublic: dialogList.isPublic,
+    shareToken: dialogList.shareToken,
+    autoRuleType: dialogList.autoRuleType,
+    autoRuleConfig: dialogList.autoRuleConfig,
+  };
+
+  /** A list's sidebar entry, with its menu for admins */
+  const listItem = (collection: SidebarCollection, Icon: typeof FolderHeart) => {
+    const link = (
+      <SidebarMenuButton
+        asChild
+        isActive={currentListSlug === collection.slug}
+        tooltip={collection.name}
+      >
+        <Link href={`/lists/${collection.slug}`} onClick={handleItemClick}>
+          <Icon className="size-4" />
+          <span>{collection.name}</span>
+          {collection.isPublic ? (
+            <span title="Public list">
+              <Globe className="size-3 text-success" />
+            </span>
+          ) : collection.shareToken ? (
+            <span title="Share link enabled">
+              <LinkIcon className="size-3 text-muted-foreground" />
+            </span>
+          ) : null}
+          <SidebarMenuBadge>{collection.gameCount}</SidebarMenuBadge>
+        </Link>
+      </SidebarMenuButton>
+    );
+    return (
+      <SidebarMenuItem key={collection.id}>
+        {isAdmin ? (
+          <ContextMenu>
+            <ContextMenuTrigger asChild>{link}</ContextMenuTrigger>
+            <ContextMenuContent>
+              <ContextMenuItem onClick={() => handleEdit(collection)}>
+                <Pencil className="size-4" />
+                Edit List
+              </ContextMenuItem>
+              <ContextMenuItem onClick={() => handleShare(collection)}>
+                <Share2 className="size-4" />
+                Share List
+                {collection.shareToken && (
+                  <LinkIcon className="size-3 ml-auto text-muted-foreground" />
+                )}
+              </ContextMenuItem>
+              {collection.type === "manual" && (
+                <ContextMenuItem onClick={() => handleDuplicate(collection)}>
+                  <FolderHeart className="size-4" />
+                  Duplicate List
+                </ContextMenuItem>
+              )}
+              <ContextMenuSeparator />
+              <ContextMenuItem
+                onClick={() => handleDelete(collection)}
+                className="text-destructive focus:text-destructive"
+              >
+                <Trash2 className="size-4" />
+                Delete List
+              </ContextMenuItem>
+            </ContextMenuContent>
+          </ContextMenu>
+        ) : (
+          link
+        )}
+      </SidebarMenuItem>
+    );
+  };
+
   return (
     <>
       <Sidebar>
@@ -212,29 +289,14 @@ export function AppSidebar({ collections, allGamesCount, user }: AppSidebarProps
               </SidebarGroupLabel>
               <SidebarGroupContent>
                 <SidebarMenu>
-                  {automaticLists.filter((collection) => collection.slug).map((collection) => {
-                    const listHref = `/lists/${collection.slug}`;
-                    const isActive = currentListSlug === collection.slug;
-
-                    // Choose icon based on rule type
-                    const IconComponent = collection.autoRuleType === "top_played" ? TrendingUp : Sparkles;
-
-                    return (
-                      <SidebarMenuItem key={collection.id}>
-                        <SidebarMenuButton
-                          asChild
-                          isActive={isActive}
-                          tooltip={collection.name}
-                        >
-                          <Link href={listHref} onClick={handleItemClick}>
-                            <IconComponent className="size-4" />
-                            <span>{collection.name}</span>
-                            <SidebarMenuBadge>{collection.gameCount}</SidebarMenuBadge>
-                          </Link>
-                        </SidebarMenuButton>
-                      </SidebarMenuItem>
-                    );
-                  })}
+                  {automaticLists
+                    .filter((collection) => collection.slug)
+                    .map((collection) =>
+                      listItem(
+                        collection,
+                        collection.autoRuleType === "top_played" ? TrendingUp : Sparkles
+                      )
+                    )}
                 </SidebarMenu>
               </SidebarGroupContent>
             </SidebarGroup>
@@ -259,92 +321,9 @@ export function AppSidebar({ collections, allGamesCount, user }: AppSidebarProps
                     No lists yet
                   </div>
                 ) : (
-                  manualLists.filter((collection) => collection.slug).map((collection) => {
-                    const listHref = `/lists/${collection.slug}`;
-                    const isActive = currentListSlug === collection.slug;
-
-                    return (
-                    <SidebarMenuItem key={collection.id}>
-                      {isAdmin ? (
-                        <ContextMenu>
-                          <ContextMenuTrigger asChild>
-                            <SidebarMenuButton
-                              asChild
-                              isActive={isActive}
-                              tooltip={collection.name}
-                            >
-                              <Link
-                                href={listHref}
-                                onClick={handleItemClick}
-                              >
-                                <FolderHeart className="size-4" />
-                                <span>{collection.name}</span>
-                                {collection.isPublic ? (
-                                  <span title="Public list">
-                                    <Globe className="size-3 text-success" />
-                                  </span>
-                                ) : collection.shareToken ? (
-                                  <span title="Share link enabled">
-                                    <LinkIcon className="size-3 text-muted-foreground" />
-                                  </span>
-                                ) : null}
-                                <SidebarMenuBadge>{collection.gameCount}</SidebarMenuBadge>
-                              </Link>
-                            </SidebarMenuButton>
-                          </ContextMenuTrigger>
-                          <ContextMenuContent>
-                            <ContextMenuItem onClick={() => handleEdit(collection)}>
-                              <Pencil className="size-4" />
-                              Edit List
-                            </ContextMenuItem>
-                            <ContextMenuItem onClick={() => handleShare(collection)}>
-                              <Share2 className="size-4" />
-                              Share List
-                              {collection.shareToken && (
-                                <LinkIcon className="size-3 ml-auto text-muted-foreground" />
-                              )}
-                            </ContextMenuItem>
-                            <ContextMenuItem onClick={() => handleDuplicate(collection)}>
-                              <FolderHeart className="size-4" />
-                              Duplicate List
-                            </ContextMenuItem>
-                            <ContextMenuSeparator />
-                            <ContextMenuItem
-                              onClick={() => handleDelete(collection)}
-                              className="text-destructive focus:text-destructive"
-                            >
-                              <Trash2 className="size-4" />
-                              Delete List
-                            </ContextMenuItem>
-                          </ContextMenuContent>
-                        </ContextMenu>
-                      ) : (
-                        <SidebarMenuButton
-                          asChild
-                          isActive={isActive}
-                          tooltip={collection.name}
-                        >
-                          <Link
-                            href={listHref}
-                            onClick={handleItemClick}
-                          >
-                            <FolderHeart className="size-4" />
-                            <span>{collection.name}</span>
-                            {collection.isPublic ? (
-                              <span title="Public list">
-                                <Globe className="size-3 text-success" />
-                              </span>
-                            ) : collection.shareToken ? (
-                              <span title="Share link enabled">
-                                <LinkIcon className="size-3 text-muted-foreground" />
-                              </span>
-                            ) : null}
-                            <SidebarMenuBadge>{collection.gameCount}</SidebarMenuBadge>
-                          </Link>
-                        </SidebarMenuButton>
-                      )}
-                    </SidebarMenuItem>
-                  );})
+                  manualLists
+                    .filter((collection) => collection.slug)
+                    .map((collection) => listItem(collection, FolderHeart))
                 )}
               </SidebarMenu>
             </SidebarGroupContent>
@@ -384,51 +363,29 @@ export function AppSidebar({ collections, allGamesCount, user }: AppSidebarProps
         open={showCreateDialog}
         onOpenChange={setShowCreateDialog}
       />
-      {dialogList && (
+      {dialogData && (
         <>
           <EditListDialog
             open={showEditDialog}
             onOpenChange={setShowEditDialog}
-            list={{
-              id: dialogList.id,
-              name: dialogList.name,
-              slug: dialogList.slug,
-              description: dialogList.description,
-            }}
+            list={dialogData}
             onUpdated={handleListUpdated}
           />
           <DuplicateListDialog
             open={showDuplicateDialog}
             onOpenChange={setShowDuplicateDialog}
-            list={{
-              id: dialogList.id,
-              name: dialogList.name,
-              slug: dialogList.slug,
-              description: dialogList.description,
-            }}
+            list={dialogData}
           />
           <DeleteListDialog
             open={showDeleteDialog}
             onOpenChange={setShowDeleteDialog}
-            list={{
-              id: dialogList.id,
-              name: dialogList.name,
-              slug: dialogList.slug,
-              description: dialogList.description,
-            }}
+            list={dialogData}
             onDeleted={handleListDeleted}
           />
           <ShareListDialog
             open={showShareDialog}
             onOpenChange={setShowShareDialog}
-            list={{
-              id: dialogList.id,
-              name: dialogList.name,
-              slug: dialogList.slug,
-              description: dialogList.description,
-              isPublic: dialogList.isPublic,
-              shareToken: dialogList.shareToken,
-            }}
+            list={dialogData}
             onUpdated={handleListUpdated}
           />
         </>

@@ -1,6 +1,5 @@
 import { createHash, timingSafeEqual } from "crypto";
 import prisma from "@/lib/prisma";
-import { getAutomaticCollectionGames } from "@/lib/collections";
 
 /**
  * Who may see which collections and games.
@@ -94,9 +93,6 @@ export async function getVisibility(
       isPublic: true,
       isPrimary: true,
       shareToken: true,
-      type: true,
-      autoRuleType: true,
-      autoRuleConfig: true,
     },
   });
   const viewable = all.filter((c) => canViewCollection(c, user, token));
@@ -109,19 +105,7 @@ export async function getVisibility(
   const gameIds = new Set(memberships.map((m) => m.gameId));
   const ownedIds = new Set(memberships.filter((m) => !m.removedAt).map((m) => m.gameId));
 
-  // Automatic collections have no stored games: compute them
-  for (const collection of viewable) {
-    if (collection.type === "automatic" && collection.autoRuleType) {
-      const games = await getAutomaticCollectionGames(
-        collection.autoRuleType,
-        collection.autoRuleConfig
-      );
-      games.forEach((game) => {
-        gameIds.add(game.id);
-        ownedIds.add(game.id);
-      });
-    }
-  }
-
+  // Smart lists store no games, and need none added here: their rules select
+  // from the home page's games, which everyone may see (lib/smart-lists.ts)
   return { collectionIds, gameIds, ownedIds };
 }

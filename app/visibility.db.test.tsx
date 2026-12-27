@@ -415,7 +415,7 @@ describe("list page", () => {
 });
 
 describe("automatic collections", () => {
-  it("makes games of a public smart list visible", async () => {
+  it("shows nothing beyond the home page through a public smart list", async () => {
     await app.prisma.collection.create({
       data: {
         id: "smart",
@@ -427,12 +427,21 @@ describe("automatic collections", () => {
       },
     });
     await app.prisma.user.create({ data: { id: "u1", email: "a@x", passwordHash: "h" } });
-    await app.prisma.gamePlay.create({ data: { gameId: "hidden", loggedById: "u1" } });
+    // "hidden" is only on a private list, however often it is played
+    for (const gameId of ["hidden", "hidden", "base"]) {
+      await app.prisma.gamePlay.create({ data: { gameId, loggedById: "u1" } });
+    }
 
     const visible = await app.visibility.getVisibility(null);
 
-    expect(visible!.gameIds.has("hidden")).toBe(true);
+    expect(visible!.gameIds.has("hidden")).toBe(false);
+    const response = await app.listPick.GET(new NextRequest("http://localhost/api/lists/smart/pick"), {
+      params: Promise.resolve({ slug: "smart" }),
+    });
+    expect((await response.json()).games.map((g: { id: string }) => g.id)).toEqual(["base"]);
     await app.prisma.collection.delete({ where: { id: "smart" } });
+    await app.prisma.gamePlay.deleteMany();
+    await app.prisma.user.delete({ where: { id: "u1" } });
   });
 });
 

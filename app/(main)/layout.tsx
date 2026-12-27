@@ -32,6 +32,7 @@ export default async function MainLayout({
       isPrimary: c.isPrimary,
       isPublic: c.isPublic,
       autoRuleType: c.autoRuleType,
+      autoRuleConfig: currentUser?.role === "admin" ? c.autoRuleConfig : null,
       gameCount: c.gameCount,
       shareToken: currentUser?.role === "admin" ? c.shareToken : null,
     }));

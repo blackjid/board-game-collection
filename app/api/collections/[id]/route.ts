@@ -1,9 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
+import type { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { getPrimaryCollection } from "@/lib/collections";
 import { parseGameArrays } from "@/lib/game-data";
 import { OWNED } from "@/lib/ownership";
 import { generateUniqueSlug } from "@/lib/slug";
+import { getSmartListGames, smartListResolver, storedRule } from "@/lib/smart-lists";
+import { parseRule, ruleColumns } from "@/lib/smart-list-rules";
 import { denyUnlessAdmin } from "@/lib/api-auth";
 import { getCurrentUser } from "@/lib/auth";
 import {
@@ -75,8 +78,16 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
       );
     }
 
+    // A smart list stores no games: compute them
+    const links =
+      collection.type === "automatic"
+        ? (await getSmartListGames(collection)).map((game) => ({
+            game, gameId: game.id, contributor: null, contributorId: null, addedAt: undefined,
+          }))
+        : collection.games;
+
     // Transform games to include parsed JSON fields
-    const games = collection.games.map((cg) => ({
+    const games = links.map((cg) => ({
       id: cg.game.id,
       name: cg.game.name,
       yearPublished: cg.game.yearPublished,
@@ -145,10 +156,10 @@ export const PATCH = apiRoute(
     if (denied) return denied;
 
     const body = await readJson(request);
-    const { name, description, isPublic } = body;
+    const { name, description, isPublic, rule } = body;
 
     // Validate that at least one field is being updated
-    if (name === undefined && description === undefined && isPublic === undefined) {
+    if ([name, description, isPublic, rule].every((field) => field === undefined)) {
       return NextResponse.json(
         { error: "No fields to update" },
         { status: 400 }
@@ -165,7 +176,11 @@ export const PATCH = apiRoute(
     }
 
     // Build update data
-    const updateData: { name?: string; slug?: string; description?: string | null; isPublic?: boolean } = {};
+    const updateData: Prisma.CollectionUpdateInput = {};
+    if (rule !== undefined) {
+      check(existing.type === "automatic", "Only a smart list has a rule");
+      Object.assign(updateData, ruleColumns(parseRule(rule)));
+    }
     if (name !== undefined) {
       checkLength(name, "Name", 100);
       if (typeof name !== "string" || name.trim().length === 0) {
@@ -201,7 +216,9 @@ export const PATCH = apiRoute(
         slug: collection.slug,
         description: collection.description,
         isPublic: collection.isPublic,
-        gameCount: collection._count.games,
+        gameCount: collection.type === "automatic"
+          ? (await smartListResolver()(storedRule(collection))).length
+          : collection._count.games,
         createdAt: collection.createdAt,
         updatedAt: collection.updatedAt,
       },

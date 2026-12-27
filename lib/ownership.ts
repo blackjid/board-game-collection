@@ -10,8 +10,8 @@ import prisma from "@/lib/prisma";
 export const OWNED = { removedAt: null } satisfies Prisma.CollectionGameWhereInput;
 
 /**
- * For game lists not built from collection links (automatic lists, the rolling
- * refresh): all games but those only previously owned.
+ * For game queries not built from collection links (the rolling refresh): all
+ * games but those only previously owned.
  */
 export const NOT_PREVIOUSLY_OWNED = {
   OR: [{ collections: { none: {} } }, { collections: { some: OWNED } }],
