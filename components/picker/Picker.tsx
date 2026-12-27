@@ -140,14 +140,14 @@ export function Picker({ list }: { list?: { slug: string; token: string | null }
     return list ? (
       <Notice
         title="No Games Ready"
-        text="Add games to this list and make sure they're scraped first!"
+        text="Add games to this list first. New games appear here once they have details."
         href={exitHref}
         action="Go Back"
       />
     ) : (
       <Notice
         title="No Games Yet"
-        text="Import and scrape some games first!"
+        text="Add some games first. New games appear here once they have details."
         href="/settings?section=collection"
         action="Go to Settings"
       />

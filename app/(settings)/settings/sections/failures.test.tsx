@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { toast } from "sonner";
 import { GeneralSection } from "./GeneralSection";
-import { CollectionSection } from "./CollectionSection";
+import { BoardGameGeekSection } from "./BoardGameGeekSection";
 import { UsersSection } from "./UsersSection";
 import { PlayersSection } from "./PlayersSection";
 import { LocationsSection } from "./LocationsSection";
@@ -31,7 +31,7 @@ afterEach(() => vi.unstubAllGlobals());
 describe("failed loads show an error with Retry", () => {
   it.each([
     ["GeneralSection", <GeneralSection key="g" />, "/api/settings", null],
-    ["CollectionSection", <CollectionSection key="c" />, "/api/settings", null],
+    ["BoardGameGeekSection", <BoardGameGeekSection key="c" />, "/api/collection/import", null],
     ["UsersSection", <UsersSection key="u" />, "/api/auth/users", "0 Users"],
     ["PlayersSection", <PlayersSection key="p" />, "/api/players", "0 Players"],
     ["LocationsSection", <LocationsSection key="l" />, "/api/locations", "0 Locations"],
@@ -66,43 +66,6 @@ describe("failed changes", () => {
 
     expect(await alertText()).toContain("Read only");
     expect(screen.getByText("Mine")).toBeInTheDocument();
-  });
-
-  const collectionRoutes = {
-    "GET /api/settings": response({
-      bggUsername: "me",
-      syncSchedule: "manual",
-      autoScrapeNewGames: false,
-    }),
-    "GET /api/collection/import": response({
-      lastSync: null,
-      stats: { total: 0, active: 0, scraped: 0, unscrapedActive: 0 },
-    }),
-    "GET /api/scrape-status": response({ isProcessing: false, pendingCount: 0, recentJobs: [] }),
-  };
-
-  it("CollectionSection rolls a switch back", async () => {
-    stubFetch({ ...collectionRoutes, "PATCH /api/settings": failure("Read only") });
-    render(<CollectionSection />);
-    const toggle = await screen.findByRole("switch");
-
-    fireEvent.click(toggle);
-
-    await waitFor(() => expect(toast.error).toHaveBeenCalled());
-    expect(toggle).not.toBeChecked();
-  });
-
-  it("CollectionSection explains a failed sync", async () => {
-    stubFetch({
-      ...collectionRoutes,
-      "POST /api/collection/import": response({ error: "raw", code: "BGG_AUTH" }, 502),
-    });
-    render(<CollectionSection />);
-
-    fireEvent.click(await screen.findByRole("button", { name: "Sync Now" }));
-    click(/^(Sync|Start Sync)/);
-
-    expect(await alertText()).toContain("BGG_TOKEN");
   });
 
   const player = (id: string) => ({ id, displayName: id, firstName: null, lastName: null });

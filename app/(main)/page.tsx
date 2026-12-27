@@ -3,7 +3,7 @@ import {
   getGameCount,
   getPreviouslyOwnedGames,
 } from "@/lib/games";
-import { getCollectionSettings, getLastSyncInfo } from "@/lib/collections";
+import { getCollectionSettings } from "@/lib/collections";
 import { canManageCollection } from "@/lib/roles";
 import { getCurrentUser } from "@/lib/auth";
 import { getServerUIPreferences } from "@/lib/cookies.server";
@@ -24,11 +24,10 @@ export default async function Home({
   const visibility = await getVisibility(currentUser);
 
   // Fetch data in parallel
-  const [games, counts, settings, lastSync, uiPrefs, plays, previous] = await Promise.all([
+  const [games, counts, settings, uiPrefs, plays, previous] = await Promise.all([
     getActiveGames(visibility),
     getGameCount(visibility),
     getCollectionSettings(),
-    getLastSyncInfo(),
     getServerUIPreferences(),
     // Play history is private
     currentUser ? getPlaySummaries() : null,
@@ -44,8 +43,6 @@ export default async function Home({
       notice={error === "unauthorized" ? "You need an admin account to open that page." : undefined}
       collectionName={settings.collectionName}
       primaryId={canManageCollection(currentUser) ? settings.id : null}
-      bggUsername={currentUser ? settings.bggUsername : null}
-      lastSyncedAt={(currentUser && lastSync.syncedAt?.toISOString()) || null}
       currentUser={currentUser ? {
         id: currentUser.id,
         name: currentUser.name,

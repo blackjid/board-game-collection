@@ -7,7 +7,7 @@ import { denyUnlessCollectionManager } from "@/lib/api-auth";
 import { apiRoute, readJson } from "@/lib/api-route";
 import { getCurrentUser } from "@/lib/auth";
 import { getVisibility } from "@/lib/visibility";
-import { OWNED, removeLinks, REVIVED } from "@/lib/ownership";
+import { OWNED, removeLinks } from "@/lib/ownership";
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -152,13 +152,12 @@ async function updateGame(request: NextRequest, { params }: RouteParams) {
           create: {
             collectionId: primaryCollection.id,
             gameId: id,
-            addedBy: "manual",
           },
           update: {},
         });
         await prisma.collectionGame.updateMany({
           where: { collectionId: primaryCollection.id, gameId: id, removedAt: { not: null } },
-          data: REVIVED,
+          data: { removedAt: null },
         });
         if (!game.lastScraped) {
           // Added either way

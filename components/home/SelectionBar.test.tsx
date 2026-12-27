@@ -26,6 +26,6 @@ describe("SelectionBar", () => {
     expect(await screen.findByRole("menuitem", { name: "Add to List" })).toHaveAttribute("aria-disabled", "true");
     expect(screen.getByRole("menuitem", { name: "Remove from List" })).toHaveAttribute("aria-disabled", "true");
     expect(screen.getByRole("menuitem", { name: "Change Contributor" })).toHaveAttribute("aria-disabled", "true");
-    expect(screen.getByRole("menuitem", { name: "Scrape Selected" })).not.toHaveAttribute("aria-disabled");
+    expect(screen.getByRole("menuitem", { name: "Refresh Details" })).not.toHaveAttribute("aria-disabled");
   });
 });

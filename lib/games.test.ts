@@ -10,7 +10,6 @@ import {
 import {
   getCollectionBySlug,
   getCollectionSettings,
-  getLastSyncInfo,
   getPrimaryCollection,
   getCollections,
   getManualLists,
@@ -125,7 +124,6 @@ describe("lib/games", () => {
         where: {
           collectionId: "col-1",
           removedAt: null,
-          OR: [{ addedBy: "manual" }, { game: { lastScraped: { not: null } } }],
         },
       });
       expect(result).toHaveLength(1);
@@ -272,7 +270,7 @@ describe("lib/games", () => {
           collections: {
             include: {
               collection: {
-                select: { id: true, name: true, type: true },
+                select: { id: true, name: true, type: true, isPrimary: true },
               },
             },
           },
@@ -341,7 +339,7 @@ describe("lib/games", () => {
       expect(prisma.collectionGame.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: { collectionId: "col-1",
-          removedAt: null, OR: [{ addedBy: "manual" }, { game: { lastScraped: { not: null } } }] },
+          removedAt: null },
         })
       );
     });
@@ -413,7 +411,6 @@ describe("lib/games", () => {
       expect(result).toEqual({
         id: "col-1",
         collectionName: "Primary Collection",
-        bggUsername: "testuser",
       });
     });
 
@@ -423,43 +420,6 @@ describe("lib/games", () => {
       const result = await getCollectionSettings();
 
       expect(result.collectionName).toBeNull();
-      expect(result.bggUsername).toBeNull();
-    });
-  });
-
-  // ============================================================================
-  // getLastSyncInfo
-  // ============================================================================
-
-  describe("getLastSyncInfo", () => {
-    it("should return last sync info", async () => {
-      const syncDate = new Date("2024-01-15T12:00:00Z");
-      vi.mocked(prisma.syncLog.findFirst).mockResolvedValue({
-        id: "sync-1",
-        username: "testuser",
-        error: null,
-        syncedAt: syncDate,
-        gamesFound: 42,
-        status: "success",
-      });
-
-      const result = await getLastSyncInfo();
-
-      expect(prisma.syncLog.findFirst).toHaveBeenCalledWith({
-        where: { status: "success" },
-        orderBy: { syncedAt: "desc" },
-      });
-      expect(result.syncedAt).toEqual(syncDate);
-      expect(result.gamesFound).toBe(42);
-    });
-
-    it("should return null values when no sync log exists", async () => {
-      vi.mocked(prisma.syncLog.findFirst).mockResolvedValue(null);
-
-      const result = await getLastSyncInfo();
-
-      expect(result.syncedAt).toBeNull();
-      expect(result.gamesFound).toBe(0);
     });
   });
 

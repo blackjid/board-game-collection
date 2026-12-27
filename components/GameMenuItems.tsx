@@ -74,7 +74,7 @@ export function GameMenuItems({
       {onScrape && (
         <Item onClick={() => onScrape(game.id)} disabled={isScraping || isInQueue} className="gap-2">
           <RefreshCw className={cn("size-4", isScraping && "animate-spin")} />
-          {isScraping ? "Scraping..." : isPending ? "Queued" : "Scrape Details"}
+          {isScraping ? "Refreshing..." : isPending ? "Queued" : "Refresh Details"}
         </Item>
       )}
 

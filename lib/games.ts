@@ -15,19 +15,13 @@ export { getDisplayImage, getExpansionCount, groupGamesByBaseGame } from "./game
 // ============================================================================
 
 /**
- * The set the home page lists: the primary collection's games, but synced ones
- * only once scraped. A game added by hand shows at once. The home header and
- * sidebar count the same set. Null without a primary collection.
+ * The set the home page lists: all the primary collection's games, with details
+ * or not. The home header and sidebar count the same set. Null without a primary
+ * collection.
  */
 export async function homeGamesWhere(): Promise<Prisma.CollectionGameWhereInput | null> {
   const primary = await getPrimaryCollection({ select: { id: true } });
-  return (
-    primary && {
-      collectionId: primary.id,
-      ...OWNED,
-      OR: [{ addedBy: "manual" }, { game: { lastScraped: { not: null } } }],
-    }
-  );
+  return primary && { collectionId: primary.id, ...OWNED };
 }
 
 /**
@@ -93,7 +87,6 @@ export async function getPreviouslyOwnedGames(): Promise<GameData[]> {
     where: {
       collection: { isPrimary: true },
       removedAt: { not: null },
-      OR: [{ addedBy: "manual" }, { game: { lastScraped: { not: null } } }],
     },
     include: { game: true, collection: { select: { id: true, name: true, type: true } } },
     orderBy: { game: { name: "asc" } },
@@ -121,7 +114,7 @@ export async function getGameById(
       collections: {
         include: {
           collection: {
-            select: { id: true, name: true, type: true },
+            select: { id: true, name: true, type: true, isPrimary: true },
           },
         },
       },

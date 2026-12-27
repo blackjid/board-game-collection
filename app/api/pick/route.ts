@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
-import { getSettings } from "@/lib/sync";
+import { getCollectionSettings } from "@/lib/collections";
 import { getCurrentUser } from "@/lib/auth";
 import { getVisibility } from "@/lib/visibility";
 import { homeGamesWhere } from "@/lib/games";
@@ -48,7 +48,7 @@ function detectPersona(categoryCount: Record<string, number>): string {
  * The games the viewer may pick from; `owned` marks the ones the home page lists
  */
 export async function GET() {
-  const settings = await getSettings();
+  const settings = await getCollectionSettings();
 
   // Fetch all games that are in at least one collection and have been scraped
   const collectionGames = await prisma.collectionGame.findMany({
@@ -159,8 +159,7 @@ export async function GET() {
   const picks = user ? await withLastPlayed(games) : games;
 
   return NextResponse.json({
-    // The BGG username is not for anonymous visitors
-    collectionName: settings.collectionName || (user && settings.bggUsername) || "My",
+    collectionName: settings.collectionName || "My",
     games: picks.map((game) => ({ ...game, owned: ownedIds.has(game.id) })),
     stats,
     topGames: games.slice(0, 12), // Top 12 for showcases

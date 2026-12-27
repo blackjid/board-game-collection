@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import prisma from "@/lib/prisma";
 import { BggError } from "@/lib/bgg/errors";
 import { cancelQueue, enqueueScrape, resumeInterruptedJobs } from "./scrape-queue";
-import { scrapeGames } from "./sync";
+import { scrapeGames } from "./scrape";
 
 vi.mock("@/lib/prisma", () => ({
   default: {
@@ -21,7 +21,7 @@ vi.mock("@/lib/prisma", () => ({
   },
 }));
 
-vi.mock("./sync", () => ({
+vi.mock("./scrape", () => ({
   scrapeGames: vi.fn().mockRejectedValue(new BggError("BGG_AUTH", "bad token")),
 }));
 

@@ -100,7 +100,7 @@ export function GeneralSection() {
         <CardHeader className="border-b border-border">
           <CardTitle className="text-lg">Collection Name</CardTitle>
           <CardDescription>
-            Override the default collection name displayed on the site. Leave empty to use the default (your BGG username).
+            Shown on the home page. Leave empty for &quot;My Collection&quot;.
           </CardDescription>
         </CardHeader>
         <CardContent className="pt-6">

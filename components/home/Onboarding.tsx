@@ -1,87 +1,51 @@
 import Link from "next/link";
-import { LogIn, Settings as SettingsIcon } from "lucide-react";
+import { Download, LogIn, Plus } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { cn } from "@/lib/utils";
 
-/** Empty main collection: the steps to fill it */
-export function Onboarding({ loggedIn, bggUsername }: { loggedIn: boolean; bggUsername: string | null }) {
+/** Empty main collection: how to fill it */
+export function Onboarding({
+  loggedIn,
+  isAdmin,
+  onAddGames,
+}: {
+  loggedIn: boolean;
+  isAdmin: boolean;
+  /** For those who may edit the collection */
+  onAddGames?: () => void;
+}) {
   return (
     <div className="text-center py-16 sm:py-24">
-      <div className="relative inline-block mb-6">
-        <div className="text-7xl sm:text-8xl animate-bounce">🎲</div>
-        <div className="absolute -top-2 -right-2 w-6 h-6 bg-primary rounded-full animate-ping opacity-75" />
-      </div>
-      <h2 className="text-2xl sm:text-3xl font-bold text-foreground mb-3">
-        Welcome to Your Collection!
-      </h2>
+      <div className="text-7xl sm:text-8xl mb-6">🎲</div>
+      <h2 className="text-2xl sm:text-3xl font-bold text-foreground mb-3">No games yet</h2>
       <p className="text-muted-foreground mb-8 max-w-md mx-auto">
-        Get started by setting up your BoardGameGeek collection. It only takes a minute!
+        {!loggedIn
+          ? "Sign in to add games to this collection."
+          : onAddGames
+            ? "Search for the games you own and add them."
+            : "An admin or collection manager can add games."}
+        {isAdmin && " Already keep a list on BoardGameGeek? Import it."}
       </p>
-
-      {/* Onboarding Steps */}
-      <div className="max-w-sm mx-auto mb-8">
-        <div className="space-y-4 text-left">
-          <Card className={cn("py-0", loggedIn && "border-emerald-500/50")}>
-            <CardContent className="flex items-center gap-4 py-4">
-              <div className={cn(
-                "size-8 rounded-full flex items-center justify-center text-sm font-bold",
-                loggedIn ? "bg-success text-background" : "bg-muted text-muted-foreground"
-              )}>
-                {loggedIn ? "✓" : "1"}
-              </div>
-              <div className="flex-1">
-                <p className={cn("font-medium", loggedIn ? "text-success" : "text-foreground")}>
-                  Login as admin
-                </p>
-                <p className="text-muted-foreground text-sm">Access the settings panel</p>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className={cn("py-0", bggUsername && "border-emerald-500/50")}>
-            <CardContent className="flex items-center gap-4 py-4">
-              <div className={cn(
-                "size-8 rounded-full flex items-center justify-center text-sm font-bold",
-                bggUsername ? "bg-success text-background" : "bg-muted text-muted-foreground"
-              )}>
-                {bggUsername ? "✓" : "2"}
-              </div>
-              <div className="flex-1">
-                <p className={cn("font-medium", bggUsername ? "text-success" : "text-foreground")}>
-                  Set your BGG username
-                </p>
-                <p className="text-muted-foreground text-sm">Connect to BoardGameGeek</p>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="py-0">
-            <CardContent className="flex items-center gap-4 py-4">
-              <div className="size-8 rounded-full bg-muted text-muted-foreground flex items-center justify-center text-sm font-bold">
-                3
-              </div>
-              <div className="flex-1">
-                <p className="font-medium text-foreground">Sync your collection</p>
-                <p className="text-muted-foreground text-sm">Import games from BGG</p>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-      </div>
-
-      {loggedIn ? (
-        <Button size="lg" className="gap-2 shadow-lg shadow-primary/20" render={<Link href="/settings?section=collection" />}>
-            <SettingsIcon className="size-5" />
-            Go to Settings
-          </Button>
-      ) : (
-        <Button size="lg" className="gap-2 shadow-lg shadow-primary/20" render={<Link href="/login" />}>
+      <div className="flex flex-wrap justify-center gap-3">
+        {!loggedIn && (
+          <Button size="lg" render={<Link href="/login" />}>
             <LogIn className="size-5" />
-            Login to Get Started
+            Sign In
           </Button>
-      )}
+        )}
+        {onAddGames && (
+          <Button size="lg" onClick={onAddGames}>
+            <Plus className="size-5" />
+            Add Games
+          </Button>
+        )}
+        {isAdmin && (
+          <Button size="lg" variant="outline" render={<Link href="/settings?section=boardgamegeek" />}>
+            <Download className="size-5" />
+            Import from BoardGameGeek
+          </Button>
+        )}
+      </div>
     </div>
   );
 }

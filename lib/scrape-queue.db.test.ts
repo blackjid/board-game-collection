@@ -21,7 +21,7 @@ const { scrapeGame, scrapeGames } = vi.hoisted(() => {
   });
   return { scrapeGame, scrapeGames };
 });
-vi.mock("./sync", () => ({ scrapeGames }));
+vi.mock("./scrape", () => ({ scrapeGames }));
 
 const MIGRATIONS = path.resolve(process.cwd(), "prisma/migrations");
 type Queue = typeof import("./scrape-queue");

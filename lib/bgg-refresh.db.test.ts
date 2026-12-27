@@ -190,24 +190,6 @@ describe("rolling refresh against a real database", () => {
     expect(asked().map((ids) => ids.length)).toEqual([3, 3, 3]);
   });
 
-  it("does nothing while a sync is running", async () => {
-    await addGame("1", 40);
-    await prisma.collection.update({ where: { id: "c" }, data: { bggUsername: "u" } });
-    let answer!: (collection: { games: never[]; complete: boolean }) => void;
-    getCollection.mockReturnValue(new Promise((resolve) => (answer = resolve)));
-    vi.spyOn(console, "log").mockImplementation(() => {});
-    const { syncCollection } = await import("./sync");
-
-    const sync = syncCollection("c");
-    await vi.waitFor(() => expect(getCollection).toHaveBeenCalled());
-    expect(await refresh.refreshStaleGames()).toBe(0);
-    expect(getGamesDetails).not.toHaveBeenCalled();
-
-    answer({ games: [], complete: true });
-    await sync;
-    expect(await refresh.refreshStaleGames()).toBe(1);
-  });
-
   it.each([
     ["no token", () => vi.stubEnv("BGG_TOKEN", "")],
     ["turned off", () => vi.stubEnv("BGG_REFRESH_DAYS", "0")],

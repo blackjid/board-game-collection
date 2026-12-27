@@ -43,7 +43,7 @@ export interface GameData {
   weight: number | null; // Complexity (1-5 scale)
   designers: string[];
   // Collections this game belongs to
-  collections?: { id: string; name: string; type: string }[];
+  collections?: { id: string; name: string; type: string; isPrimary?: boolean }[];
   // Game relationships (many-to-many)
   expandsGames: GameRelationshipRef[];    // Base games this expansion works with
   requiredGames: GameRelationshipRef[];   // Games required to play this

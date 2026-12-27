@@ -151,7 +151,7 @@ prisma/
 | Lib modules | camelCase | `auth.ts`, `games.ts` |
 | API routes | kebab-case folders | `scrape-active/route.ts` |
 | Tests | `.test.ts(x)` suffix | `auth.test.ts`, `GameCard.test.tsx` |
-| Types | PascalCase interfaces | `GameData`, `SyncResult` |
+| Types | PascalCase interfaces | `GameData`, `BggComparison` |
 
 ---
 
@@ -275,7 +275,7 @@ export const POST = apiRoute("Failed to create thing", async (request: NextReque
 - Read the primary with `getPrimaryCollection()`. Only initialization paths should call `getOrCreatePrimaryCollection()`. SQLite enforces at most one primary with the partial unique index `Collection_one_primary`. Preserve this SQL index when rebuilding the Collection table.
 - Import `GameData`, `transformGame` and other pure display helpers from `lib/game-data.ts`. Keep this module safe for client bundles.
 - Use `parseJsonArray` from `lib/json-array.ts` for stored string arrays. It returns an empty array for missing, malformed or non-string data. Validate required values before writes. Never recompute a persisted pick winner if saved results are unreadable.
-- Scheduled maintenance in `lib/maintenance.ts` preserves completed picks, the last sync attempt and the last successful sync.
+- Scheduled maintenance in `lib/maintenance.ts` preserves completed picks.
 
 ---
 
@@ -355,11 +355,11 @@ const categories = parseJsonArray(game.categories);
 
 ### Unified Collection Model
 
-All game lists (BGG-synced collections, manual curated lists) use a single `Collection` model. This provides a unified abstraction for managing games across different sources.
+All game lists use a single `Collection` model. **The app owns what the collection holds**: no sync, no schedule. BoardGameGeek supplies game details, and games to import when an admin asks.
 
 **Key concepts:**
 
-- **Collection types**: `bgg_sync` (synced from BGG), `manual` (user-curated) or `automatic` (a "smart list", below)
+- **Collection types**: `manual` or `automatic` (a "smart list", below). An older primary may still say `bgg_sync`: find it with `isPrimary`, never by type
 - **Primary collection**: At most one collection has `isPrimary: true`. It is displayed by default
 - **Game membership**: Games belong to collections via `CollectionGame` junction table
 - **Active games**: A game is "active" (visible) if a collection holds it now
@@ -367,13 +367,16 @@ All game lists (BGG-synced collections, manual curated lists) use a single `Coll
 **Previously owned games:** a link with `removedAt` set is history, not membership.
 
 - Every query of what a collection holds now must use `OWNED` (or `NOT_PREVIOUSLY_OWNED` for lists not built from links) from `lib/ownership.ts`
-- A sync marks only `addedBy: "sync"` links without a contributor, and never deletes. It marks nothing from an incomplete BGG list, and holds removals for an admin to confirm when they are large (`lib/held-removals.ts`) or the first ever (`Collection.tracksRemovals`)
-- Whatever is claimed or changed by hand (adding again, "I still own this", "Keep these", clearing the BGG username) makes the link `manual`, out of the sync's reach
 - Removing by hand from the primary collection keeps a link that has a date or notes, as previously owned
-- The UI asks why (`RemoveFromCollectionDialog`): "No longer own it" always keeps the link, "Added by mistake" deletes it (`DELETE /api/games/[id]/ownership`; refused for synced links, which the next sync would add back)
-- A game added by hand is on the home page at once, a synced one only once scraped (`homeGamesWhere`)
+- The UI asks why (`RemoveFromCollectionDialog`): "No longer own it" always keeps the link, "Added by mistake" deletes it (`DELETE /api/games/[id]/ownership`)
+- The home page shows every game of the primary collection, with details or not (`homeGamesWhere`)
+- On the game page, `OwnershipPanel` only shows the record; its actions are in the header's "..." (`OwnershipMenu`)
 - Notes, acquisition date and the "Previously owned" filter are for signed-in viewers only
 - Anonymous relation lists use `visibility.ownedIds`; `gameIds` only decides whether a game page opens
+
+**Importing from BoardGameGeek** (Settings → BoardGameGeek, admins): `compareWithBgg` (`lib/bgg-import.ts`) only lists what is missing here. The ticked games are added through the same bulk route as everywhere else. Never add, rename or remove a game because of what a BGG account lists.
+
+These columns are unused, kept so an older version still runs on the database: `Collection.syncSchedule`, `autoScrapeNewGames`, `lastSyncedAt`, `lastAttemptAt`, `nextAttemptAt`, `syncFailureCount`, `heldRemovals`, `tracksRemovals`, `CollectionGame.addedBy` and the `SyncLog` table.
 
 **Smart lists** (`type: "automatic"`) store no games: one rule per list, in
 `autoRuleType` / `autoRuleConfig`, selects from the home page's games
@@ -986,7 +989,7 @@ interface BggClient {
 ### Request Rules
 
 - Every BGG request goes through the client's queue (`lib/bgg/request-queue.ts`): starts 500ms apart, one background request at a time, plus at most one user-facing (`urgent`) one. Never `fetch` BGG directly.
-- A scrape never renames a game: the collection sync and the user's list own the name.
+- A scrape never renames a game: whoever added it chose the name.
 - One `thing` request carries up to 20 games: batch with `scrapeGames()`, never loop over single games.
 - A scrape never replaces stored data with empty values, or touches `selectedThumbnail` / `componentImages`.
 
@@ -1178,7 +1181,7 @@ Before committing any code changes:
 | `DATA_PATH` | (unset; `/data` in Docker) | Data directory |
 | `PORT` | `3000` | Server port |
 | `BASE_URL` | (auto) | Public URL for QR codes/join links, read at runtime via `getBaseUrl()` (server only; `NEXT_PUBLIC_BASE_URL` is the old name) |
-| `DISABLE_SCHEDULER` | (off) | `1`/`true`/`yes`/`on`: no scheduled syncs, game refresh or resumed scrape jobs (use for local servers with a token; a scrape started by hand still drains pending jobs) |
+| `DISABLE_SCHEDULER` | (off) | `1`/`true`/`yes`/`on`: no game refresh or resumed scrape jobs (use for local servers with a token; a scrape started by hand still drains pending jobs) |
 | `PRISMA_QUERY_LOG` | (off) | `1`: log database queries |
 | `BGG_TOKEN` | **required** | BGG XML API v2 bearer token |
 | `BGG_REFRESH_DAYS` | `30` | Age after which games are refreshed (`lib/bgg-refresh.ts`); `0` = off |

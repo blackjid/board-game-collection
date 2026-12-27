@@ -91,7 +91,7 @@ export function ImageEditorDialog({ game, onClose, onSave }: ImageEditorProps) {
           )}
           {coverImages.length === 0 && availableImages !== null ? (
             <div className="text-center py-12 text-muted-foreground">
-              <p>No images available. Scrape this game first to fetch images.</p>
+              <p>No images available. Refresh this game&apos;s details first.</p>
             </div>
           ) : (
             <div>

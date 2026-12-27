@@ -273,11 +273,9 @@ describe("HomeClient", () => {
           games={games}
           totalGames={2}
           collectionName="Owner"
-          bggUsername={null}
-          lastSyncedAt={null}
           currentUser={{ id: "u", name: "A", email: "a@b.c", role: "admin" }}
           initialViewMode="list"
-          selectedCollection={{ ...list, type: "manual", isPrimary: false, bggUsername: null, gameCount: 2 }}
+          selectedCollection={{ ...list, type: "manual", isPrimary: false, gameCount: 2 }}
         />
       </SidebarProvider>
     );
@@ -319,35 +317,5 @@ describe("HomeClient", () => {
 
     expect(await alertText()).toContain("Read only");
     expect(screen.getByRole("dialog")).toBeInTheDocument();
-  });
-
-  it("shows sync progress, then the typed BGG error in plain words", async () => {
-    stubFetch({
-      "GET /api/scrape-status": response({ recentJobs: [] }),
-      "POST /api/collection/import": response({ error: "raw", code: "BGG_QUEUED" }, 503),
-    });
-    render(
-      <SidebarProvider defaultOpen={false}>
-        <HomeClient
-          games={games}
-          totalGames={2}
-          collectionName="Owner"
-          bggUsername="me"
-          lastSyncedAt={null}
-          currentUser={{ id: "u", name: "A", email: "a@b.c", role: "admin" }}
-          selectedCollection={null}
-        />
-      </SidebarProvider>
-    );
-
-    click(/sync/i);
-
-    expect(toast.loading).toHaveBeenCalled();
-    await waitFor(() =>
-      expect(toast.error).toHaveBeenCalledWith("Sync failed", {
-        description: expect.stringContaining("still preparing"),
-      })
-    );
-    expect(toast.success).not.toHaveBeenCalled();
   });
 });

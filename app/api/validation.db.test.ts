@@ -92,11 +92,10 @@ describe("API input limits against a real database", () => {
     const responses = [
       await collections.POST(request("/api/collections", "POST", { name: "A", description: 5 })),
       await settings.PATCH(request("/api/settings", "PATCH", { collectionName: 5 })),
-      await settings.PATCH(request("/api/settings", "PATCH", { syncSchedule: "hourly" })),
       await players.POST(request("/api/players", "POST", { displayName: "x".repeat(101) })),
     ];
 
-    expect(responses.map((r) => r.status)).toEqual([400, 400, 400, 400]);
+    expect(responses.map((r) => r.status)).toEqual([400, 400, 400]);
   });
 
   it("should answer 404 for records that don't exist", async () => {

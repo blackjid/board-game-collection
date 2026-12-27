@@ -212,7 +212,6 @@ describe("Game [id] API Route", () => {
         create: {
           collectionId: "primary-collection",
           gameId: "123",
-          addedBy: "manual",
         },
         update: {},
       });

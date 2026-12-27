@@ -8,7 +8,7 @@
 
 import type { Prisma } from "@prisma/client";
 import prisma from "./prisma";
-import { scrapeGames } from "./sync";
+import { scrapeGames } from "./scrape";
 import { BggError } from "./bgg/errors";
 
 // Job status types

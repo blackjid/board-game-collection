@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
-import { removeLinks, REVIVED } from "@/lib/ownership";
+import { removeLinks } from "@/lib/ownership";
 import { enqueueScrape } from "@/lib/scrape-queue";
 import { denyUnlessCollectionManager } from "@/lib/api-auth";
 import { apiRoute, check, isOptionalText, isText, readJson } from "@/lib/api-route";
@@ -115,7 +115,7 @@ export const POST = apiRoute(
       where: { collectionId_gameId: { collectionId, gameId } },
       create: { collectionId, gameId, contributorId: contributorId ?? null },
       update: {
-        ...REVIVED,
+        removedAt: null,
         ...(contributorId !== undefined && { contributorId }),
       },
       include: {

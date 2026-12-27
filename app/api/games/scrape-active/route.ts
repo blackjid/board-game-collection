@@ -6,13 +6,12 @@ import { enqueueScrapeMany, getQueueStatus } from "@/lib/scrape-queue";
 
 /**
  * POST /api/games/scrape-active
- * Queue all games in any collection for scraping (fire-and-forget)
+ * Queue the games in any collection that have no details yet (fire-and-forget)
  */
 export async function POST() {
   const denied = await denyUnlessAdmin();
   if (denied) return denied;
 
-  // Get all games that are in at least one collection
   const collectionGames = await prisma.collectionGame.findMany({
     include: {
       game: {
@@ -20,7 +19,7 @@ export async function POST() {
       },
     },
     distinct: ["gameId"],
-    where: OWNED,
+    where: { ...OWNED, game: { lastScraped: null } },
   });
 
   const activeGames = collectionGames.map((cg) => cg.game);

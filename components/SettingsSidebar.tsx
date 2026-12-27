@@ -5,7 +5,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
   Settings,
-  RefreshCw,
+  Download,
   Users,
   Gamepad2,
   Info,
@@ -33,7 +33,7 @@ import {
 
 const SETTINGS_SECTIONS = [
   { id: "general", label: "General", Icon: Settings, href: "/settings" },
-  { id: "collection", label: "Collection Sync", Icon: RefreshCw, href: "/settings?section=collection" },
+  { id: "boardgamegeek", label: "BoardGameGeek", Icon: Download, href: "/settings?section=boardgamegeek" },
   { id: "sessions", label: "Sessions", Icon: Gamepad2, href: "/settings?section=sessions" },
   { id: "users", label: "Users", Icon: Users, href: "/settings?section=users" },
   { id: "players", label: "Players", Icon: UsersRound, href: "/settings?section=players" },

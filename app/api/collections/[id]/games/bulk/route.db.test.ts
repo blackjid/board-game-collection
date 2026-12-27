@@ -45,7 +45,7 @@ beforeEach(async () => {
   await prisma.player.deleteMany();
   await prisma.collection.createMany({
     data: [
-      { id: "main", name: "Mine", slug: "mine", type: "bgg_sync", isPrimary: true },
+      { id: "main", name: "Mine", slug: "mine", isPrimary: true },
       { id: "list", name: "List", slug: "list" },
     ],
   });
@@ -143,14 +143,14 @@ describe("add", () => {
     ]);
   });
 
-  it("brings a previously owned game back as added by hand", async () => {
+  it("brings a previously owned game back", async () => {
     await prisma.collectionGame.create({
-      data: { collectionId: "main", gameId: "1", addedBy: "sync", removedAt: new Date(), notes: "n" },
+      data: { collectionId: "main", gameId: "1", removedAt: new Date(), notes: "n" },
     });
 
     expect(await bulk("main", { action: "add", games: games("1") })).toMatchObject({ count: 1 });
 
-    expect((await links("main"))[0]).toMatchObject({ removedAt: null, addedBy: "manual", notes: "n" });
+    expect((await links("main"))[0]).toMatchObject({ removedAt: null, notes: "n" });
   });
 
   it.each([

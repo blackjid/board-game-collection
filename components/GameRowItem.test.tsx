@@ -192,12 +192,12 @@ describe("GameRowItem", () => {
     it("should show scraped icon for scraped games", () => {
       render(<GameRowItem game={createMockGame({ lastScraped: "2024-01-01" })} />);
       // CheckCircle icon should be present (we check for its title)
-      expect(screen.getByTitle("Scraped")).toBeInTheDocument();
+      expect(screen.getByTitle("Has details")).toBeInTheDocument();
     });
 
     it("should not show scraped icon for unscraped games", () => {
       render(<GameRowItem game={createMockGame({ lastScraped: null })} />);
-      expect(screen.queryByTitle("Scraped")).not.toBeInTheDocument();
+      expect(screen.queryByTitle("Has details")).not.toBeInTheDocument();
     });
   });
 

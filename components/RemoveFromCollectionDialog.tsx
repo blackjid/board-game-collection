@@ -19,14 +19,11 @@ export function RemoveFromCollectionDialog({
   open,
   onOpenChange,
   game,
-  synced = false,
   onRemoved,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   game: { id: string; name: string };
-  /** Known to come from BoardGameGeek, which would add it back: no mistake then */
-  synced?: boolean;
   onRemoved: () => void;
 }) {
   const [saving, setSaving] = useState(false);
@@ -75,10 +72,7 @@ export function RemoveFromCollectionDialog({
             method: "PATCH",
             body: { owned: false },
           })}
-          {!synced &&
-            option("Added by mistake", "Never owned. Its date and notes are erased. If your BoardGameGeek collection lists it, the next sync adds it back.", {
-              method: "DELETE",
-            })}
+          {option("Added by mistake", "Never owned. Its date and notes are erased.", { method: "DELETE" })}
         </div>
       </DialogContent>
     </Dialog>

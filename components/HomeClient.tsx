@@ -4,7 +4,6 @@ import { useState, useMemo, useCallback, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  RefreshCw,
   Play,
   Search,
   X,
@@ -42,9 +41,8 @@ import { groupGamesByBaseGame, type GameGroup, type GameListData } from "@/lib/g
 import { saveUIPreference } from "@/lib/cookies";
 import { useShareToken } from "@/components/ShareTokenProvider";
 import { withShareToken } from "@/lib/share";
-import { toast } from "sonner";
 import { useConfirm } from "@/components/useConfirm";
-import { apiFetch, explainBggError, settleEach } from "@/lib/api-client";
+import { apiFetch, settleEach } from "@/lib/api-client";
 import { toastError } from "@/lib/toast-error";
 import { updateListGames } from "@/lib/collection-requests";
 import { AddGamesToListDialog } from "@/components/AddGamesToListDialog";
@@ -84,7 +82,6 @@ interface SelectedCollection {
   shareToken?: string | null;
   autoRuleType?: string | null;
   autoRuleConfig?: string | null;
-  bggUsername: string | null;
   gameCount: number;
 }
 
@@ -104,8 +101,6 @@ interface HomeClientProps {
   collectionName: string | null;
   /** Home page, for those who may edit it: the main collection */
   primaryId?: string | null;
-  bggUsername: string | null;
-  lastSyncedAt: string | null;
   currentUser: CurrentUser | null;
   selectedCollection: SelectedCollection | null;
   initialViewMode?: "card" | "list" | "table";
@@ -113,23 +108,6 @@ interface HomeClientProps {
   isSharedView?: boolean;
   /** Why the visitor was sent here */
   notice?: string;
-}
-
-function formatRelativeTime(dateString: string | null): string {
-  if (!dateString) return "Never";
-
-  const date = new Date(dateString);
-  const now = new Date();
-  const diffMs = now.getTime() - date.getTime();
-  const diffMins = Math.floor(diffMs / (1000 * 60));
-  const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
-  const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
-
-  if (diffMins < 1) return "Just now";
-  if (diffMins < 60) return `${diffMins}m ago`;
-  if (diffHours < 24) return `${diffHours}h ago`;
-  if (diffDays < 7) return `${diffDays}d ago`;
-  return date.toLocaleDateString();
 }
 
 // ============================================================================
@@ -142,8 +120,6 @@ export function HomeClient({
   totalGames,
   collectionName,
   primaryId = null,
-  bggUsername,
-  lastSyncedAt,
   currentUser,
   selectedCollection,
   initialViewMode = "card",
@@ -163,7 +139,6 @@ export function HomeClient({
   const canFilterPrevious = previousGames.length > 0;
   const viewOptions = { canSeePlays, isAutomatic: isAutomaticList, canFilterPrevious };
   const { view, update, setQuery } = useListView(viewOptions);
-  const [syncing, setSyncing] = useState(false);
   // Everything below lists, counts and selects within this
   const games = view.previous ? previousGames : ownedGames;
   const displayGameCount = selectedCollection || view.previous ? games.length : totalGames;
@@ -195,8 +170,6 @@ export function HomeClient({
   const [addToListError, setAddToListError] = useState<unknown>(null);
   const [confirm, confirmDialog] = useConfirm();
 
-  // Syncing with BoardGameGeek is for admins; the rest for managers too
-  const isAdmin = currentUser?.role === "admin";
   const canManage = canManageCollection(currentUser);
   const queue = useScrapeQueue(canManage);
   const fetchQueueStatus = queue.refresh;
@@ -214,7 +187,7 @@ export function HomeClient({
   // Determine the display title based on whether a collection is selected
   const displayTitle = selectedCollection
     ? selectedCollection.name
-    : collectionName || (bggUsername ? `${bggUsername}'s` : "Board Game");
+    : collectionName || "Board Game";
 
   // Get the link for "Pick a Game" - use slug-based URL for lists
   const shareToken = useShareToken();
@@ -291,26 +264,6 @@ export function HomeClient({
   // ============================================================================
   // Handlers
   // ============================================================================
-
-  const handleQuickSync = async () => {
-    setSyncing(true);
-    const progress = toast.loading("Syncing with BoardGameGeek…");
-    try {
-      const result = await apiFetch<{ message: string; held?: number }>("/api/collection/import", {
-        method: "POST",
-        body: { skipAutoScrape: false },
-      });
-      (result.held ? toast.warning : toast.success)(result.message, { id: progress });
-      router.refresh();
-      // The sync may have queued scrapes: start following them
-      await fetchQueueStatus();
-    } catch (error) {
-      toast.dismiss(progress);
-      toastError(explainBggError(error), "Sync failed");
-    } finally {
-      setSyncing(false);
-    }
-  };
 
   const handleTableSort = (field: SortField) => {
     const dir = view.sort === field && view.dir === "asc" ? "desc" : "asc";
@@ -435,7 +388,7 @@ export function HomeClient({
       await scrape(gameId);
       await fetchQueueStatus();
     } catch (error) {
-      toastError(error, "Failed to start scraping");
+      toastError(error, "Failed to refresh details");
     } finally {
       setScrapingIds((prev) => {
         const next = new Set(prev);
@@ -460,7 +413,7 @@ export function HomeClient({
       await apiFetch("/api/scrape-status", { method: "POST" });
       await fetchQueueStatus();
     } catch (error) {
-      toastError(error, "Failed to stop scraping");
+      toastError(error, "Failed to stop");
     }
   };
 
@@ -539,21 +492,6 @@ export function HomeClient({
         </Button>
       )}
 
-      {/* Quick Sync - Admin only, not shown when viewing a collection */}
-      {isAdmin && !selectedCollection && (
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={handleQuickSync}
-          disabled={syncing}
-          className="gap-2"
-          title="Sync collection"
-        >
-          <RefreshCw className={cn("size-4", syncing && "animate-spin")} />
-          <span className="sr-only sm:not-sr-only">{syncing ? "Syncing..." : "Sync"}</span>
-        </Button>
-      )}
-
       {pickGameButton}
 
       {/* List Actions Menu - when viewing a list */}
@@ -618,13 +556,6 @@ export function HomeClient({
               <span>
                 {displayGameCount} game{displayGameCount !== 1 ? "s" : ""}
               </span>
-              {!selectedCollection && lastSyncedAt && isAdmin && (
-                <>
-                  <span aria-hidden="true" className="text-muted-foreground/50">•</span>
-                  {/* Time and locale differ between server and browser */}
-                  <span suppressHydrationWarning>Synced {formatRelativeTime(lastSyncedAt)}</span>
-                </>
-              )}
               {selectedCollection?.description && (
                 <>
                   <span aria-hidden="true" className="text-muted-foreground/50 hidden sm:inline">•</span>
@@ -824,7 +755,11 @@ export function HomeClient({
             <Button onClick={() => update({ previous: true })}>Show previously owned</Button>
           </div>
         ) : games.length === 0 && !selectedCollection ? (
-          <Onboarding loggedIn={!!currentUser} bggUsername={bggUsername} />
+          <Onboarding
+            loggedIn={!!currentUser}
+            isAdmin={currentUser?.role === "admin"}
+            onAddGames={canAddGames ? () => setListDialog("addGames") : undefined}
+          />
         ) : games.length === 0 && selectedCollection ? (
           // Empty collection state
           <div className="text-center py-16">
@@ -907,7 +842,6 @@ export function HomeClient({
       </main>
 
       <HomeFooter
-        bggUsername={selectedCollection ? null : bggUsername}
         printLabel={games.length > 0 ? (selectedCollection ? "Print List" : "Print Collection") : null}
       />
 
