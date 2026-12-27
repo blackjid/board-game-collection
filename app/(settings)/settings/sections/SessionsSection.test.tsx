@@ -70,4 +70,23 @@ describe("SessionsSection", () => {
     expect(screen.queryByText("OLDER")).not.toBeInTheDocument();
     expect(screen.getByRole("alert")).toHaveTextContent("Down");
   });
+
+  it("shows it is loading after a filter change, not when the same one is picked", async () => {
+    stubFetch().mockImplementation(async (url) =>
+      String(url).includes("type=solo") ? new Promise<Response>(() => {}) : page(["OLD"])
+    );
+    render(<SessionsSection />);
+    await screen.findByText("OLD");
+    const pick = async (name: string) => {
+      fireEvent.keyDown(screen.getAllByRole("combobox")[0], { key: "Enter" });
+      fireEvent.keyDown(await screen.findByRole("option", { name }), { key: "Enter" });
+    };
+
+    await pick("All Types");
+    expect(screen.getByText("OLD")).toBeInTheDocument();
+
+    await pick("Solo");
+    expect(screen.getByText("Loading sessions...")).toBeInTheDocument();
+    expect(screen.queryByText("OLD")).not.toBeInTheDocument();
+  });
 });
