@@ -7,6 +7,7 @@ import { createHash, randomBytes } from "node:crypto";
 import type { Server } from "socket.io";
 import type { Prisma } from "@prisma/client";
 import prisma from "./prisma";
+import { parseJsonArray } from "@/lib/json-array";
 import { HttpError } from "./http-error";
 import { MUST_PLAY_LIMIT, deckRank, type Filters, type PickGame } from "./picker";
 import { SlidingWindow, WINDOW_MS } from "./rate-limit";
@@ -150,7 +151,7 @@ export async function getSnapshot(code: string): Promise<SessionInfo> {
     hostName: session.hostName,
     status: session.status as SessionInfo["status"],
     startedAt: session.startedAt?.toISOString() ?? null,
-    totalGames: (JSON.parse(session.gameIdsJson) as string[]).length,
+    totalGames: parseJsonArray(session.gameIdsJson).length,
     players: session.players.map(toPlayerInfo),
   };
 }
@@ -352,7 +353,7 @@ export async function castVote(
     const { session, player } = await authenticate(tx, code, secrets, vote.playerId);
     assertPicking(session);
     if (player.status === "done") throw new PickError("You have already finished picking", 409);
-    const gameIds: string[] = JSON.parse(session.gameIdsJson);
+    const gameIds = parseJsonArray(session.gameIdsJson);
     if (!gameIds.includes(gameId)) throw new PickError("Game is not part of this session", 400);
     if (decision === "pick") {
       const used = await tx.pickSessionVote.count({
@@ -459,6 +460,46 @@ export interface FinalResults {
   tieBreak?: TieBreak;
 }
 
+/** Old sessions can have filter keys and values that new sessions no longer accept. */
+export function readSessionFilters(json: string): Partial<Filters> {
+  try {
+    const value = JSON.parse(json);
+    return value && typeof value === "object" && !Array.isArray(value) ? value : {};
+  } catch {
+    return {};
+  }
+}
+
+/** Never redraw a stored winner or overwrite a tie-break if the saved results are damaged. */
+export function readFinalResults(json: string | null): FinalResults {
+  const invalid = new PickError("Saved results are unavailable", 409);
+  if (!json) throw invalid;
+  let results: FinalResults;
+  try {
+    results = JSON.parse(json);
+  } catch {
+    throw invalid;
+  }
+  const isText = (value: unknown) => typeof value === "string";
+  const isTextList = (value: unknown) => Array.isArray(value) && value.every(isText);
+  const validList = (list: GameVoteResult[]) =>
+    Array.isArray(list) && list.every((game) => game && isText(game.id) &&
+      [game.likes, game.picks, game.skips].every(Number.isInteger) &&
+      isTextList(game.likedBy) && isTextList(game.pickedBy) &&
+      typeof game.isUnanimous === "boolean");
+  if (!validList(results?.unanimousMatches) || !validList(results?.rankedResults)) throw invalid;
+  const tie = results.tieBreak;
+  if (tie !== undefined) {
+    const inTie = (id: unknown) => isText(id) && tie.gameIds.includes(id as string);
+    // A missing winner is damage, not an open vote: only null means open
+    if (!tie || !isTextList(tie.gameIds) || !tie.gameIds.length ||
+      !tie.votes || typeof tie.votes !== "object" || Array.isArray(tie.votes) ||
+      !Object.values(tie.votes).every(inTie) ||
+      !(tie.winnerId === null || inTie(tie.winnerId))) throw invalid;
+  }
+  return results;
+}
+
 /** A "Must play" counts as this many likes */
 const MUST_PLAY_WEIGHT = 2;
 const score = (r: GameVoteResult) => r.likes + MUST_PLAY_WEIGHT * r.picks;
@@ -484,7 +525,7 @@ function hasOpenTie(session: {
 }): boolean {
   if (session.type !== "collaborative" || !session.finalResultsJson) return false;
   if (!inTieWindow(session.completedAt)) return false;
-  const { tieBreak }: FinalResults = JSON.parse(session.finalResultsJson);
+  const { tieBreak }: FinalResults = readFinalResults(session.finalResultsJson);
   return !!tieBreak && !tieBreak.winnerId;
 }
 
@@ -545,10 +586,12 @@ async function finishSession(tx: Db, sessionId: string): Promise<FinalResults> {
   });
   if (claim.count === 0) {
     if (!session.finalResultsJson) throw new PickError("Session is no longer active", 409);
-    return JSON.parse(session.finalResultsJson);
+    return readFinalResults(session.finalResultsJson);
   }
 
-  const results = computeResults(JSON.parse(session.gameIdsJson), session.players, session.votes);
+  const gameIds = parseJsonArray(session.gameIdsJson);
+  if (!gameIds.length) throw new PickError("Cannot finish a session with no games", 409);
+  const results = computeResults(gameIds, session.players, session.votes);
   await tx.pickSession.update({
     where: { id: sessionId },
     data: {
@@ -589,7 +632,7 @@ export function voterIds(votes: { playerId: string }[]): string[] {
 export async function closeExpiredTie(sessionId: string): Promise<FinalResults> {
   return prisma.$transaction(async (tx) => {
     const session = await tx.pickSession.findUniqueOrThrow({ where: { id: sessionId } });
-    const results: FinalResults = JSON.parse(session.finalResultsJson!);
+    const results: FinalResults = readFinalResults(session.finalResultsJson);
     const tie = results.tieBreak;
     if (!tie || tie.winnerId || inTieWindow(session.completedAt)) return results;
     const winnerGameId = decideTie(results, tie);
@@ -623,7 +666,7 @@ export async function tieBreak(
     if (!inTieWindow(session.completedAt)) {
       throw new PickError("The time to break this tie is over", 409);
     }
-    const results: FinalResults = JSON.parse(session.finalResultsJson);
+    const results: FinalResults = readFinalResults(session.finalResultsJson);
     let tie = results.tieBreak;
     let winnerId: string | undefined;
 

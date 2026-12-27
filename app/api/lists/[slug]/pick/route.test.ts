@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import { NextRequest } from "next/server";
 
 vi.mock("@/lib/auth", () => ({ getCurrentUser: vi.fn(async () => null) }));
-vi.mock("@/lib/games", () => ({
+vi.mock("@/lib/collections", () => ({
   getCollectionBySlug: vi.fn(async () => ({
     games: [{ id: "1", name: "Azul", image: null, thumbnail: "t.jpg" }],
   })),

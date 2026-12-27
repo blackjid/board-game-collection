@@ -6,7 +6,7 @@ import {
   getSettings,
   getBggUsername,
   stripHtml,
-  getPrimaryCollection,
+  ensurePrimaryCollection,
   syncCollection,
   scrapeGames,
   performSyncWithAutoScrape,
@@ -135,16 +135,16 @@ describe("lib/sync", () => {
   });
 
   // ============================================================================
-  // getPrimaryCollection tests
+  // ensurePrimaryCollection tests
   // ============================================================================
 
-  describe("getPrimaryCollection", () => {
+  describe("ensurePrimaryCollection", () => {
     it("should return existing primary collection", async () => {
       vi.mocked(prisma.collection.findFirst).mockResolvedValue(
         mockPrimaryCollection
       );
 
-      const collection = await getPrimaryCollection();
+      const collection = await ensurePrimaryCollection();
 
       expect(collection).toEqual(mockPrimaryCollection);
       expect(prisma.collection.create).not.toHaveBeenCalled();
@@ -156,7 +156,7 @@ describe("lib/sync", () => {
         mockPrimaryCollection
       );
 
-      const collection = await getPrimaryCollection();
+      const collection = await ensurePrimaryCollection();
 
       expect(prisma.collection.create).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -167,6 +167,15 @@ describe("lib/sync", () => {
         })
       );
       expect(collection).toEqual(mockPrimaryCollection);
+    });
+
+    it("uses the winner of a concurrent primary creation", async () => {
+      vi.mocked(prisma.collection.findFirst)
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce(mockPrimaryCollection);
+      vi.mocked(prisma.collection.create).mockRejectedValueOnce({ code: "P2002" });
+
+      await expect(ensurePrimaryCollection()).resolves.toEqual(mockPrimaryCollection);
     });
   });
 
@@ -737,7 +746,7 @@ describe("lib/sync", () => {
         autoScrapeNewGames: false, // Disable auto-scrape to simplify test
       };
 
-      // Mock both findFirst (for getPrimaryCollection) and findUnique (for syncCollection with ID)
+      // Mock both findFirst (for ensurePrimaryCollection) and findUnique (for syncCollection with ID)
       vi.mocked(prisma.collection.findFirst).mockResolvedValue(collection);
       vi.mocked(prisma.collection.findUnique).mockResolvedValue(collection);
 

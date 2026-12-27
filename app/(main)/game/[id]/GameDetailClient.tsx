@@ -27,7 +27,8 @@ import {
   Award,
   Star,
 } from "lucide-react";
-import type { GameData, ManualListSummary } from "@/lib/games";
+import type { GameData } from "@/lib/game-data";
+import type { ManualListSummary } from "@/lib/collections";
 import type { GamePlayData, GamePlayPage, PlayPrefill } from "@/types/play";
 
 import { Button } from "@/components/ui/button";

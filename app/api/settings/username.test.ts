@@ -31,7 +31,8 @@ const getCollection = vi.fn();
 vi.mock("@/lib/bgg", () => ({ getBggClient: () => ({ getCollection }) }));
 
 import prisma from "@/lib/prisma";
-import { getActiveGames, getCollectionWithGames } from "@/lib/games";
+import { getActiveGames } from "@/lib/games";
+import { getCollectionWithGames } from "@/lib/collections";
 import { BggError } from "@/lib/bgg/errors";
 import { PATCH } from "./route";
 import { GET as getGames } from "../games/route";
@@ -120,6 +121,20 @@ describe("PATCH /api/settings username changes", () => {
       lastSyncedAt: null,
     });
     expect(await prisma.syncLog.count()).toBe(1);
+  });
+
+  it("applies concurrent first settings updates to one primary collection", async () => {
+    await prisma.collection.deleteMany();
+
+    const responses = await Promise.all([
+      patch({ collectionName: "Games to Play" }),
+      patch({ bggUsername: "NewUser", syncSchedule: "daily" }),
+    ]);
+
+    expect(responses.map((response) => response.status)).toEqual([200, 200]);
+    await expect(prisma.collection.findMany({ where: { isPrimary: true } })).resolves.toEqual([
+      expect.objectContaining({ name: "Games to Play", bggUsername: "NewUser", syncSchedule: "daily" }),
+    ]);
   });
 
   it("changes nothing when the new collection cannot be fetched", async () => {

@@ -2,9 +2,8 @@ import {
   getActiveGames,
   getGameCount,
   getPreviouslyOwnedGames,
-  getCollectionSettings,
-  getLastSyncInfo,
 } from "@/lib/games";
+import { getCollectionSettings, getLastSyncInfo } from "@/lib/collections";
 import { getCurrentUser } from "@/lib/auth";
 import { getServerUIPreferences } from "@/lib/cookies.server";
 import { HomeClient } from "@/components/HomeClient";

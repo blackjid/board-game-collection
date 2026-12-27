@@ -208,16 +208,6 @@ export async function enqueueScrapeMany(games: Array<{ id: string; name: string 
 }
 
 /**
- * Get a specific job by ID
- */
-export async function getJob(jobId: string): Promise<ScrapeJob | null> {
-  const job = await prisma.scrapeJob.findUnique({
-    where: { id: jobId },
-  });
-  return job as ScrapeJob | null;
-}
-
-/**
  * Get current queue status with batch-aware statistics
  */
 export async function getQueueStatus(): Promise<QueueStatus> {
@@ -350,33 +340,6 @@ export async function cancelQueue(): Promise<{ cancelled: number; stopping: bool
   console.log(`[ScrapeQueue] Cancelled ${result.count} pending jobs`);
 
   return { cancelled: result.count, stopping };
-}
-
-/**
- * Cancel a specific job by ID
- * Only works for pending jobs
- */
-export async function cancelJob(jobId: string): Promise<boolean> {
-  const job = await prisma.scrapeJob.findUnique({
-    where: { id: jobId },
-  });
-
-  if (!job || job.status !== "pending") {
-    return false;
-  }
-
-  // The worker may have claimed it since
-  const { count } = await prisma.scrapeJob.updateMany({
-    where: { id: jobId, status: "pending" },
-    data: {
-      status: "cancelled",
-      completedAt: new Date(),
-    },
-  });
-  if (count === 0) return false;
-
-  console.log(`[ScrapeQueue] Cancelled job: ${job.gameName}`);
-  return true;
 }
 
 /**

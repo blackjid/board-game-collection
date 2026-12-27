@@ -2,35 +2,12 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { canViewCollection } from "@/lib/visibility";
-import { getCollectionBySlug } from "@/lib/games";
+import { getCollectionBySlug } from "@/lib/collections";
 import { withLastPlayed } from "@/lib/play-summary";
-import type { PlayerCounts } from "@/lib/player-count";
+import { toPickerGame } from "@/lib/game-data";
 
 interface RouteParams {
   params: Promise<{ slug: string }>;
-}
-
-interface GameData {
-  id: string;
-  name: string;
-  yearPublished: number | null;
-  image: string | null;
-  thumbnail: string | null;
-  selectedThumbnail: string | null;
-  description: string | null;
-  minPlayers: number | null;
-  maxPlayers: number | null;
-  minPlaytime: number | null;
-  maxPlaytime: number | null;
-  rating: number | null;
-  minAge: number | null;
-  isExpansion: boolean;
-  categories: string[];
-  mechanics: string[];
-  componentImages: string[];
-  availableImages: string[];
-  weight: number | null;
-  playerCounts: PlayerCounts | null;
 }
 
 /**
@@ -58,28 +35,7 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
     // Automatic lists compute their games, so don't read stored rows here.
     // Only scraped games (with details) are returned.
     const list = await getCollectionBySlug(slug);
-    const games: GameData[] = (list?.games ?? []).map((game) => ({
-      id: game.id,
-      name: game.name,
-      yearPublished: game.yearPublished,
-      image: game.selectedThumbnail || game.image || game.thumbnail,
-      thumbnail: game.thumbnail,
-      selectedThumbnail: game.selectedThumbnail,
-      description: game.description,
-      minPlayers: game.minPlayers,
-      maxPlayers: game.maxPlayers,
-      minPlaytime: game.minPlaytime,
-      maxPlaytime: game.maxPlaytime,
-      rating: game.rating,
-      minAge: game.minAge,
-      isExpansion: game.isExpansion,
-      categories: game.categories,
-      mechanics: game.mechanics,
-      componentImages: game.componentImages,
-      availableImages: game.availableImages,
-      weight: game.weight,
-      playerCounts: game.playerCounts,
-    }));
+    const games = (list?.games ?? []).map(toPickerGame);
 
     return NextResponse.json({
       collectionId: collection.id,

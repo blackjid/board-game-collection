@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
+import { parseJsonArray } from "@/lib/json-array";
 import { getCurrentUser } from "@/lib/auth";
-import { findMember, getSnapshot, orderForPlayer, playerVotes } from "@/lib/pick-sessions";
-import { pickReasons, type Filters, type PickGame } from "@/lib/picker";
-import { playerCounts } from "@/lib/player-count";
+import { findMember, getSnapshot, orderForPlayer, playerVotes, readSessionFilters } from "@/lib/pick-sessions";
+import { pickReasons, type PickGame } from "@/lib/picker";
+import { toSessionGame, transformGame } from "@/lib/game-data";
 import { withLastPlayed } from "@/lib/play-summary";
 import { readSecrets } from "../http";
 
@@ -33,32 +34,14 @@ export async function GET(request: NextRequest, { params }: Params) {
     }
 
     // Parse the game IDs and fetch game data
-    const gameIds: string[] = JSON.parse(session.gameIdsJson);
+    const gameIds = parseJsonArray(session.gameIdsJson);
     const games = await prisma.game.findMany({
       where: {
         id: { in: gameIds },
       },
     });
 
-    // Parse JSON fields in games
-    const parsedGames = games.map((game) => ({
-      id: game.id,
-      name: game.name,
-      yearPublished: game.yearPublished,
-      image: game.selectedThumbnail || game.image || game.thumbnail,
-      description: game.description,
-      minPlayers: game.minPlayers,
-      maxPlayers: game.maxPlayers,
-      minPlaytime: game.minPlaytime,
-      maxPlaytime: game.maxPlaytime,
-      rating: game.rating,
-      minAge: game.minAge,
-      isExpansion: game.isExpansion,
-      categories: game.categories ? JSON.parse(game.categories) : [],
-      mechanics: game.mechanics ? JSON.parse(game.mechanics) : [],
-      weight: game.weight,
-      playerCounts: playerCounts(game.playerCountPoll),
-    }));
+    const gamesById = new Map(games.map((game) => [game.id, toSessionGame(transformGame(game))]));
 
     const secrets = readSecrets(request, code);
     const hint = request.nextUrl.searchParams.get("playerId") ?? undefined;
@@ -68,10 +51,10 @@ export async function GET(request: NextRequest, { params }: Params) {
 
     // Maintain the order from gameIds
     const stored = gameIds
-      .map((id) => parsedGames.find((g) => g.id === id))
+      .map((id) => gamesById.get(id))
       .filter((g) => g !== undefined);
 
-    const filters: Partial<Filters> = JSON.parse(session.filtersJson);
+    const filters = readSessionFilters(session.filtersJson);
     // Play history is private: only signed-in viewers see what it says
     const known: PickGame[] = (await getCurrentUser()) ? await withLastPlayed(stored) : stored;
     const withReasons = known.map((game) => ({

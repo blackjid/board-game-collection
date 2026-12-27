@@ -5,14 +5,17 @@ import {
   getGameById,
   getGameCount,
   getDisplayImage,
+  groupGamesByBaseGame,
+} from "./games";
+import {
+  getCollectionBySlug,
   getCollectionSettings,
   getLastSyncInfo,
   getPrimaryCollection,
   getCollections,
   getManualLists,
   getCollectionWithGames,
-  groupGamesByBaseGame,
-} from "./games";
+} from "./collections";
 import type { GameData } from "./games";
 import { dbCollection, dbCollectionGame, dbGame, gameData } from "@/test/factories";
 
@@ -466,23 +469,11 @@ describe("lib/games", () => {
   // ============================================================================
 
   describe("getPrimaryCollection", () => {
-    it("should return primary collection with preview images", async () => {
-      const mockPrimaryCollection = {
-        ...mockCollection,
-        games: [
-          { game: { selectedThumbnail: "selected1.jpg", thumbnail: null, image: null } },
-          { game: { selectedThumbnail: null, thumbnail: "thumb2.jpg", image: null } },
-        ],
-        _count: { games: 10 },
-      };
-      vi.mocked(prisma.collection.findFirst).mockResolvedValue(mockPrimaryCollection as never);
+    it("looks up the primary collection without writing", async () => {
+      vi.mocked(prisma.collection.findFirst).mockResolvedValue(mockCollection);
 
-      const result = await getPrimaryCollection();
-
-      expect(result).not.toBeNull();
-      expect(result?.name).toBe("Primary Collection");
-      expect(result?.gameCount).toBe(10);
-      expect(result?.previewImages).toEqual(["selected1.jpg", "thumb2.jpg"]);
+      await expect(getPrimaryCollection()).resolves.toEqual(mockCollection);
+      expect(prisma.collection.findFirst).toHaveBeenCalledWith({ where: { isPrimary: true } });
     });
 
     it("should return null when no primary collection exists", async () => {
@@ -530,6 +521,7 @@ describe("lib/games", () => {
       expect(result).toHaveLength(2);
       expect(result[0].name).toBe("Primary Collection");
       expect(result[0].gameCount).toBe(5);
+      expect(result[0].previewImages).toEqual(["img1.jpg"]);
       expect(result[1].name).toBe("Favorites");
       expect(result[1].gameCount).toBe(0);
     });
@@ -619,6 +611,26 @@ describe("lib/games", () => {
       expect(result?.name).toBe("Primary Collection");
       expect(result?.games).toHaveLength(1);
       expect(result?.games[0].name).toBe("Wingspan");
+    });
+
+    it("keeps list join dates on the slug view", async () => {
+      const addedAt = new Date("2026-01-03T12:00:00Z");
+      vi.mocked(prisma.collection.findUnique).mockResolvedValue({
+        ...mockCollection,
+        games: [{ ...dbCollectionGame({ addedAt }), game: mockDbGame }],
+        _count: { games: 1 },
+      } as never);
+      vi.mocked(prisma.collection.findFirst).mockResolvedValue(null);
+
+      const bySlug = await getCollectionBySlug("primary-collection");
+      const byId = await getCollectionWithGames("col-1");
+
+      expect(prisma.collection.findUnique).toHaveBeenCalledWith({
+        where: { slug: "primary-collection" },
+        include: expect.any(Object),
+      });
+      expect(bySlug?.games[0].addedAt).toBe(addedAt.toISOString());
+      expect(byId?.games[0]).not.toHaveProperty("addedAt");
     });
 
     it("should return null when collection not found", async () => {

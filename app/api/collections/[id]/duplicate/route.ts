@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
+import { getPrimaryCollection } from "@/lib/collections";
 import { OWNED } from "@/lib/ownership";
 import { generateUniqueSlug } from "@/lib/slug";
 import { denyUnlessAdmin } from "@/lib/api-auth";
@@ -54,8 +55,7 @@ export const POST = apiRoute(
     }
 
     // Get primary collection
-    const primaryCollection = await prisma.collection.findFirst({
-      where: { isPrimary: true },
+    const primaryCollection = await getPrimaryCollection({
       include: {
         games: {
           where: OWNED,

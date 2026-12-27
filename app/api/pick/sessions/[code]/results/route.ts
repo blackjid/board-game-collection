@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
-import { computeResults, closeExpiredTie, countVoters, tieBreakInfo, type FinalResults, type GameVoteResult } from "@/lib/pick-sessions";
+import { parseJsonArray } from "@/lib/json-array";
+import { errorResponse } from "@/lib/api-route";
+import { computeResults, closeExpiredTie, countVoters, readFinalResults, tieBreakInfo, type GameVoteResult } from "@/lib/pick-sessions";
 import type { Game, PickSessionPlayer } from "@prisma/client";
 
 interface Params {
@@ -76,10 +78,10 @@ export async function GET(request: NextRequest, { params }: Params) {
       );
     }
 
-    const gameIds: string[] = JSON.parse(session.gameIdsJson);
+    const gameIds = parseJsonArray(session.gameIdsJson);
     // Sessions without persisted results (solo history) are computed here
-    let results: FinalResults = session.finalResultsJson
-      ? JSON.parse(session.finalResultsJson)
+    let results = session.finalResultsJson !== null
+      ? readFinalResults(session.finalResultsJson)
       : computeResults(gameIds, session.players, session.votes);
     if (results.tieBreak && !results.tieBreak.winnerId) {
       results = await closeExpiredTie(session.id);
@@ -120,13 +122,9 @@ export async function GET(request: NextRequest, { params }: Params) {
       rankedResults: hydrateResults(results.rankedResults, gameMap),
       hasUnanimousMatch: unanimousMatches.length > 0,
       // Solo history and sessions never finished have no stored results to vote on
-      tieBreak: session.finalResultsJson ? tieBreakInfo(session, results) : null,
+      tieBreak: session.finalResultsJson !== null ? tieBreakInfo(session, results) : null,
     });
   } catch (error) {
-    console.error("Error fetching results:", error);
-    return NextResponse.json(
-      { error: "Failed to fetch results" },
-      { status: 500 }
-    );
+    return errorResponse(error, "Failed to fetch results");
   }
 }

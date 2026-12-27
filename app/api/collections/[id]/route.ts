@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
+import { getPrimaryCollection } from "@/lib/collections";
+import { parseGameArrays } from "@/lib/game-data";
 import { OWNED } from "@/lib/ownership";
 import { generateUniqueSlug } from "@/lib/slug";
 import { denyUnlessAdmin } from "@/lib/api-auth";
@@ -13,15 +15,6 @@ import { apiRoute, check, checkLength, isOptionalText, readJson } from "@/lib/ap
 
 interface RouteParams {
   params: Promise<{ id: string }>;
-}
-
-function parseJsonArray(json: string | null): string[] {
-  if (!json) return [];
-  try {
-    return JSON.parse(json);
-  } catch {
-    return [];
-  }
 }
 
 /**
@@ -53,8 +46,7 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
     // (only needed for non-primary collections)
     let primaryGameIds: Set<string> = new Set();
     if (collection && !collection.isPrimary) {
-      const primaryCollection = await prisma.collection.findFirst({
-        where: { isPrimary: true },
+      const primaryCollection = await getPrimaryCollection({
         select: {
           games: {
             where: OWNED,
@@ -100,10 +92,7 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
       minAge: cg.game.minAge,
       isExpansion: cg.game.isExpansion,
       lastScraped: cg.game.lastScraped,
-      categories: parseJsonArray(cg.game.categories),
-      mechanics: parseJsonArray(cg.game.mechanics),
-      componentImages: parseJsonArray(cg.game.componentImages),
-      availableImages: parseJsonArray(cg.game.availableImages),
+      ...parseGameArrays(cg.game),
       addedAt: cg.addedAt,
       // Contributor info (who brought this game to the list)
       contributorId: cg.contributorId,

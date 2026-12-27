@@ -7,8 +7,6 @@ import {
   listGamePlays,
   updateGamePlay,
   deleteGamePlay,
-  getPlayCountForGame,
-  getPlayCountForUser,
 } from "./plays";
 
 describe("lib/plays", () => {
@@ -691,36 +689,6 @@ describe("lib/plays", () => {
       await deleteGamePlay("play1", "admin1", true);
 
       expect(prisma.gamePlay.delete).toHaveBeenCalledWith({ where: { id: "play1" } });
-    });
-  });
-
-  // ============================================================================
-  // Play counts
-  // ============================================================================
-
-  describe("getPlayCountForGame", () => {
-    it("should return play count for a game", async () => {
-      vi.mocked(prisma.gamePlay.count).mockResolvedValue(5);
-
-      const result = await getPlayCountForGame("game1");
-
-      expect(result).toBe(5);
-      expect(prisma.gamePlay.count).toHaveBeenCalledWith({
-        where: { gameId: "game1" },
-      });
-    });
-  });
-
-  describe("getPlayCountForUser", () => {
-    it("should return play count for a user", async () => {
-      vi.mocked(prisma.gamePlay.count).mockResolvedValue(10);
-
-      const result = await getPlayCountForUser("user1");
-
-      expect(result).toBe(10);
-      expect(prisma.gamePlay.count).toHaveBeenCalledWith({
-        where: { loggedById: "user1" },
-      });
     });
   });
 });

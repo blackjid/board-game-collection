@@ -73,7 +73,6 @@ model GameRelationship {
   toGame      Game     @relation("GameRelationshipsTo", fields: [toGameId], references: [id], onDelete: Cascade)
 
   @@unique([fromGameId, toGameId, type])
-  @@index([fromGameId])
   @@index([toGameId])
   @@index([type])
 }
@@ -85,11 +84,6 @@ model SyncLog {
   gamesFound Int
   status     String   // 'success', 'failed'
   error      String?  // Why a failed sync failed
-}
-
-model Settings {
-  id             String   @id @default("default")
-  updatedAt      DateTime @updatedAt
 }
 
 model User {
@@ -109,6 +103,8 @@ model Session {
   userId    String
   expiresAt DateTime
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
 
 model ScrapeJob {
@@ -157,7 +153,6 @@ model PickSession {
   votes         PickSessionVote[]
   plays         GamePlay[]
 
-  @@index([code])
   @@index([status])
   @@index([type])
   @@index([createdAt])  // For browsing session history
@@ -192,7 +187,6 @@ model PickSessionVote {
   player      PickSessionPlayer @relation(fields: [playerId], references: [id], onDelete: Cascade)
 
   @@unique([sessionId, playerId, gameId])
-  @@index([sessionId])
 }
 
 // Collections - unified abstraction for both BGG-synced and manual collections
@@ -235,9 +229,9 @@ model Collection {
 
   @@index([name])
   @@index([type])
+  // SQLite also enforces a single primary with a partial unique index in the migration.
   @@index([isPrimary])
   @@index([isPublic])
-  @@index([shareToken])
   @@index([autoRuleType])
 }
 
@@ -261,7 +255,6 @@ model CollectionGame {
   game         Game       @relation(fields: [gameId], references: [id], onDelete: Cascade)
 
   @@unique([collectionId, gameId])
-  @@index([collectionId])
   @@index([gameId])
   @@index([contributorId])
 }
@@ -348,6 +341,5 @@ model GamePlayExpansion {
   game      Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
 
   @@unique([playId, gameId])
-  @@index([playId])
   @@index([gameId])
 }

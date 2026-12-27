@@ -227,29 +227,3 @@ export async function deletePlayer(playerId: string): Promise<void> {
     await tx.player.delete({ where: { id: playerId } });
   });
 }
-
-/**
- * Get play count for a player
- */
-export async function getPlayCountForPlayer(playerId: string): Promise<number> {
-  return prisma.gamePlayPlayer.count({
-    where: { playerId },
-  });
-}
-
-/**
- * Find player by exact displayName (for merging/deduplication)
- */
-export async function findPlayerByDisplayName(displayName: string): Promise<PlayerData | null> {
-  const player = await prisma.player.findFirst({
-    where: { displayName: { equals: displayName } },
-  });
-
-  if (!player) return null;
-
-  const playCount = await prisma.gamePlayPlayer.count({
-    where: { playerId: player.id },
-  });
-
-  return transformPlayer(player, playCount);
-}

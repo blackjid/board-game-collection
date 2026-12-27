@@ -16,7 +16,6 @@ import { LocationInput } from "./LocationInput";
 import { GameSelectorDialog } from "./GameSelectorDialog";
 import { LogPlayDialog } from "./LogPlayDialog";
 import { HomeClient } from "./HomeClient";
-import { UserMenu } from "./UserMenu";
 import { NavUser } from "./NavUser";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { gameData } from "@/test/factories";
@@ -217,19 +216,6 @@ describe("LogPlayDialog", () => {
       { name: "Ana", isWinner: false, track: true },
     ]);
     expect(onOpenChange).not.toHaveBeenCalled();
-  });
-});
-
-describe("UserMenu", () => {
-  it("says when sign out failed", async () => {
-    stubFetch({ "POST /api/auth/logout": failure("No") });
-    render(<UserMenu user={{ id: "u", email: "a@b.c", name: "A", role: "user" }} />);
-
-    click(/a/i);
-    click(/sign out/i);
-
-    await waitFor(() => expect(toast.error).toHaveBeenCalled());
-    expect(router.refresh).not.toHaveBeenCalled();
   });
 });
 

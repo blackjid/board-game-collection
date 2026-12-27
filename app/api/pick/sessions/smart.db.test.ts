@@ -39,7 +39,10 @@ describe("smarter pick sessions", () => {
     lib = await import("@/lib/pick-sessions");
     auth = await import("@/lib/auth");
     routes = await importRoutes();
-    await db.prisma.collection.create({ data: { id: "main", name: "Main", isPrimary: true } });
+    await db.prisma.collection.updateMany({
+      where: { isPrimary: true },
+      data: { id: "main", name: "Main" },
+    });
     for (const id of GAMES) {
       await db.prisma.game.create({
         data: { id, name: `Game ${id}`, collections: { create: { collectionId: "main" } } },
@@ -159,6 +162,15 @@ describe("smarter pick sessions", () => {
       expect(await reasons()).toMatchObject({ g0: [], g1: [] });
       vi.mocked(auth.getCurrentUser).mockResolvedValue({ id: "u" } as never);
       expect(await reasons()).toMatchObject({ g0: ["No plays logged"], g1: ["Not played lately"] });
+    });
+
+    it("keeps a session readable with malformed optional fields", async () => {
+      const { code, host } = await started();
+      await db.prisma.pickSession.update({ where: { code }, data: { filtersJson: "{" } });
+      await db.prisma.game.update({ where: { id: "g0" }, data: { categories: "null", mechanics: "[" } });
+      const response = await view(code, host);
+      expect(response.session.filters).toEqual({});
+      expect(response.games).toContainEqual(expect.objectContaining({ id: "g0", categories: [], mechanics: [] }));
     });
 
     it("still serves and finishes a session made with the old filters", async () => {

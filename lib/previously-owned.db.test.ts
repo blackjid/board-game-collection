@@ -40,6 +40,7 @@ async function load() {
     prisma: (await import("@/lib/prisma")).default,
     sync: await import("@/lib/sync"),
     games: await import("@/lib/games"),
+    collectionQueries: await import("@/lib/collections"),
     stats: await import("@/lib/stats"),
     visibility: await import("@/lib/visibility"),
     ownership: await import("@/lib/ownership"),
@@ -499,17 +500,16 @@ describe("listings", () => {
     expect(await listPick("mine")).toEqual(["1"]);
     expect(await listPick("party")).toEqual(["3"]);
     expect(await listPick("top")).toEqual(["1", "3"]);
-    expect((await app.games.getCollectionBySlug("mine", visibility))?.gameCount).toBe(1);
-    expect((await app.games.getCollectionWithGames("primary", visibility))?.games).toHaveLength(1);
+    expect((await app.collectionQueries.getCollectionBySlug("mine", visibility))?.gameCount).toBe(1);
+    expect((await app.collectionQueries.getCollectionWithGames("primary", visibility))?.games).toHaveLength(1);
 
     // Counts and previews
-    const summaries = await app.games.getCollections();
+    const summaries = await app.collectionQueries.getCollections();
     expect(Object.fromEntries(summaries.map((c) => [c.id, c.gameCount]))).toEqual({
       primary: 1,
       party: 1,
       top: 2,
     });
-    expect((await app.games.getPrimaryCollection())?.gameCount).toBe(1);
     const list = await (await app.collections.GET()).json();
     expect(list.collections.find((c: { id: string }) => c.id === "primary").gameCount).toBe(1);
     const one = await (

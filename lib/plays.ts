@@ -1,3 +1,4 @@
+import { parseJsonArray } from "@/lib/json-array";
 import prisma from "./prisma";
 import { decodeCursor, encodeCursor } from "./cursor";
 import { PlayError } from "./play-error";
@@ -187,7 +188,7 @@ async function unloggedSessionId(tx: Prisma.TransactionClient, code: string, gam
   if (session.status !== "completed") {
     throw new PlayError("That pick session has not finished yet", 400);
   }
-  if (!(JSON.parse(session.gameIdsJson) as string[]).includes(gameId)) {
+  if (!parseJsonArray(session.gameIdsJson).includes(gameId)) {
     throw new PlayError("That game was not part of the pick session", 400);
   }
   if (await tx.gamePlay.findFirst({ where: { pickSessionId: session.id, gameId } })) {
@@ -379,23 +380,5 @@ export async function deleteGamePlay(playId: string, userId: string, isAdmin: bo
 
   await prisma.gamePlay.delete({
     where: { id: playId },
-  });
-}
-
-/**
- * Get play count for a game
- */
-export async function getPlayCountForGame(gameId: string): Promise<number> {
-  return prisma.gamePlay.count({
-    where: { gameId },
-  });
-}
-
-/**
- * Get play count for a user
- */
-export async function getPlayCountForUser(userId: string): Promise<number> {
-  return prisma.gamePlay.count({
-    where: { loggedById: userId },
   });
 }

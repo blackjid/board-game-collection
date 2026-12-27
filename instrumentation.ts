@@ -75,12 +75,14 @@ export async function register() {
     // Also run an initial check after a short delay (let server fully start)
     setTimeout(checkAndSync, 10000);
 
-    // Cleanup old scrape jobs daily (check every hour)
+    const { pruneOldRecords } = await import("@/lib/maintenance");
+    // Hourly cleanup also runs when nobody signs in or creates a pick.
     setInterval(async () => {
       try {
         await cleanupOldJobs();
+        await pruneOldRecords();
       } catch (error) {
-        console.error("[ScrapeQueue] Error cleaning up jobs:", error);
+        console.error("[Scheduler] Error cleaning up old records:", error);
       }
     }, 60 * 60 * 1000);
 

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
+import { getOrCreatePrimaryCollection, getPrimaryCollection } from "@/lib/collections";
 import { hasHistory, OWNED } from "@/lib/ownership";
 import { getBggClient } from "@/lib/bgg";
 import { chunk } from "@/lib/chunk";
@@ -21,9 +22,7 @@ export async function GET() {
   if (denied) return denied;
 
   // Get settings from the primary collection for backward compatibility
-  const primaryCollection = await prisma.collection.findFirst({
-    where: { isPrimary: true },
-  });
+  const primaryCollection = await getPrimaryCollection();
 
   // Return a settings-like object from the primary collection
   return NextResponse.json({
@@ -68,23 +67,15 @@ async function updateSettings(request: NextRequest) {
   // undefined = not sent, "" = back to the default name
   const collectionName = body.collectionName === null ? "" : body.collectionName?.trim();
 
-  // Get or create the primary collection
-  let primaryCollection = await prisma.collection.findFirst({
-    where: { isPrimary: true },
+  const initialized = await getOrCreatePrimaryCollection({
+    name: collectionName || bggUsername || "My Collection",
+    type: bggUsername ? "bgg_sync" : "manual",
+    bggUsername: bggUsername || null,
+    syncSchedule: syncSchedule || "manual",
+    autoScrapeNewGames: autoScrapeNewGames || false,
   });
-
-  if (!primaryCollection) {
-    primaryCollection = await prisma.collection.create({
-      data: {
-        name: collectionName || bggUsername || "My Collection",
-        type: bggUsername ? "bgg_sync" : "manual",
-        isPrimary: true,
-        bggUsername: bggUsername || null,
-        syncSchedule: syncSchedule || "manual",
-        autoScrapeNewGames: autoScrapeNewGames || false,
-      },
-    });
-  } else {
+  let primaryCollection = initialized.collection;
+  if (!initialized.created) {
     const { id, bggUsername: oldUsername } = primaryCollection;
     const usernameChanged =
       bggUsername !== undefined && !sameBggUsername(oldUsername, bggUsername);

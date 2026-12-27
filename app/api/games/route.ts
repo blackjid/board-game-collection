@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
+import { getPrimaryCollection } from "@/lib/collections";
+import { parseGameArrays } from "@/lib/game-data";
 import { chunk } from "@/lib/chunk";
 import { enqueueScrape } from "@/lib/scrape-queue";
 import type { Prisma } from "@prisma/client";
@@ -16,10 +18,7 @@ export async function GET(request: NextRequest) {
   const scrapedOnly = searchParams.get("scraped") === "true";
 
   // Get the primary collection ID to determine "active" status
-  const primaryCollection = await prisma.collection.findFirst({
-    where: { isPrimary: true },
-    select: { id: true },
-  });
+  const primaryCollection = await getPrimaryCollection({ select: { id: true } });
   const primaryCollectionId = primaryCollection?.id;
 
   // Get all games in the primary collection
@@ -110,10 +109,7 @@ export async function GET(request: NextRequest) {
     return {
       ...game,
       isActive: primaryGameIds.has(game.id), // Active if in primary collection
-      categories: game.categories ? JSON.parse(game.categories) : [],
-      mechanics: game.mechanics ? JSON.parse(game.mechanics) : [],
-      availableImages: game.availableImages ? JSON.parse(game.availableImages) : [],
-      componentImages: game.componentImages ? JSON.parse(game.componentImages) : [],
+      ...parseGameArrays(game),
       expandsGames,
       requiredGames: [], // TODO: Populate when "requires" relationships are scraped
       expansions: [],

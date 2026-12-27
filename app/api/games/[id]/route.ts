@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
+import { getPrimaryCollection } from "@/lib/collections";
+import { parseGameArrays } from "@/lib/game-data";
 import { denyUnlessAdmin } from "@/lib/api-auth";
 import { apiRoute, readJson } from "@/lib/api-route";
 import { getCurrentUser } from "@/lib/auth";
@@ -103,10 +105,7 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
   const parsedGame = {
     ...game,
     isActive: memberOf.length > 0, // Active if in any collection
-    categories: game.categories ? JSON.parse(game.categories) : [],
-    mechanics: game.mechanics ? JSON.parse(game.mechanics) : [],
-    availableImages: game.availableImages ? JSON.parse(game.availableImages) : [],
-    componentImages: game.componentImages ? JSON.parse(game.componentImages) : [],
+    ...parseGameArrays(game),
     collections: memberOf.map((cg) => ({
       id: cg.collection.id,
       name: cg.collection.name,
@@ -137,9 +136,7 @@ async function updateGame(request: NextRequest, { params }: RouteParams) {
 
   // Handle isActive by adding/removing from primary collection
   if (typeof body.isActive === "boolean") {
-    const primaryCollection = await prisma.collection.findFirst({
-      where: { isPrimary: true },
-    });
+    const primaryCollection = await getPrimaryCollection();
 
     if (primaryCollection) {
       if (body.isActive) {
