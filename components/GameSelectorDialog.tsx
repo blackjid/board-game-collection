@@ -28,6 +28,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn, normalizeForSearch } from "@/lib/utils";
 import { ErrorNote } from "@/components/ErrorNote";
+import { useResetOnOpen } from "@/lib/hooks";
 import { apiFetch, explainBggError } from "@/lib/api-client";
 import { BULK_GAME_LIMIT_MESSAGE, MAX_BULK_GAMES } from "@/lib/collection-requests";
 
@@ -98,7 +99,8 @@ export function GameSelectorDialog({
   const [activeTab, setActiveTab] = useState<"collection" | "bgg">("collection");
 
   // Collection tab state
-  const [collectionGames, setCollectionGames] = useState<GameOption[]>(providedGames || []);
+  const [fetchedGames, setFetchedGames] = useState<GameOption[]>([]);
+  const collectionGames = providedGames ?? fetchedGames;
   const [collectionLoading, setCollectionLoading] = useState(false);
   const [collectionFilter, setCollectionFilter] = useState("");
   // Keeps the whole game, so picks survive a new search or filter
@@ -113,46 +115,36 @@ export function GameSelectorDialog({
   const [searchError, setSearchError] = useState<unknown>(null);
   const [addError, setAddError] = useState<unknown>(null);
 
-  // Reset state when dialog opens/closes
-  useEffect(() => {
-    if (open) {
-      setActiveTab("collection");
-      setSelected(new Map((initialSelected ?? []).map((g) => [g.id, g])));
-      setCollectionFilter("");
-      setBggQuery("");
-      setBggResults([]);
-      setSearchError(null);
-      setAddError(null);
-
-      // Fetch games if not provided
-      if (!providedGames) {
-        fetchCollectionGames();
-      }
+  // Reset on open only: a parent re-render must not wipe the selection
+  useResetOnOpen(open, null, () => {
+    setActiveTab("collection");
+    setSelected(new Map((initialSelected ?? []).map((g) => [g.id, g])));
+    setCollectionFilter("");
+    setBggQuery("");
+    setBggResults([]);
+    setSearchError(null);
+    setAddError(null);
+    if (!providedGames) {
+      setCollectionLoading(true);
+      setCollectionError(null);
     }
-    // Only on open: a parent re-render must not wipe the selection
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
-
-  // Update collection games when providedGames changes
-  useEffect(() => {
-    if (providedGames) {
-      setCollectionGames(providedGames);
-    }
-  }, [providedGames]);
+  });
 
   // Fetch games from primary collection
-  const fetchCollectionGames = async () => {
-    setCollectionLoading(true);
-    setCollectionError(null);
-    try {
-      const data = await apiFetch<{ games?: GameOption[] }>("/api/games?active=true");
-      setCollectionGames(data.games || []);
-    } catch (error) {
-      setCollectionError(error);
-    } finally {
-      setCollectionLoading(false);
-    }
-  };
+  const fetchCollectionGames = useCallback(
+    () =>
+      apiFetch<{ games?: GameOption[] }>("/api/games?active=true")
+        .then((data) => setFetchedGames(data.games || []))
+        .catch(setCollectionError)
+        .finally(() => setCollectionLoading(false)),
+    []
+  );
+
+  // Fetch games on open if not provided
+  const needsGames = !providedGames;
+  useEffect(() => {
+    if (open && needsGames) fetchCollectionGames();
+  }, [open, needsGames, fetchCollectionGames]);
 
   // Filter collection games (accent-insensitive)
   const filteredCollectionGames = useMemo(() => {
@@ -312,7 +304,11 @@ export function GameSelectorDialog({
                 <ErrorNote
                   error={collectionError}
                   fallback="Failed to load your collection"
-                  onRetry={() => void fetchCollectionGames()}
+                  onRetry={() => {
+                    setCollectionLoading(true);
+                    setCollectionError(null);
+                    void fetchCollectionGames();
+                  }}
                   className="m-3"
                 />
               ) : filteredCollectionGames.length === 0 ? (

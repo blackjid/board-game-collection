@@ -92,34 +92,45 @@ export function SessionsSection() {
     [typeFilter, statusFilter]
   );
 
-  // `count` keeps as many sessions on screen as there were
+  // `count` keeps as many sessions on screen as there were.
+  // Call startLoading() first (the first load starts out loading).
   const fetchSessions = useCallback(
-    async (count: number = PAGE_SIZE) => {
+    (count: number = PAGE_SIZE) => {
       const current = ++generation.current;
-      setLoading(true);
-      setLoadingMore(false);
-      setMoreError(null);
-      try {
-        const first = await fetchPage(null, PAGE_SIZE);
-        let all = first;
-        try {
-          all = (await loadUpTo(first, count, PAGE_SIZE, fetchPage)) as SessionPage;
-        } catch (error) {
-          // Later pages failed: the fresh first page still beats stale rows
-          if (current === generation.current) setMoreError(error);
-        }
-        if (current !== generation.current) return;
-        setPage(all);
-        setSelectedIds(new Set());
-        setLoadError(null);
-      } catch (error) {
-        if (current === generation.current) setLoadError(error);
-      } finally {
-        if (current === generation.current) setLoading(false);
-      }
+      return fetchPage(null, PAGE_SIZE)
+        .then(async (first) => {
+          let all = first;
+          try {
+            all = (await loadUpTo(first, count, PAGE_SIZE, fetchPage)) as SessionPage;
+          } catch (error) {
+            // Later pages failed: the fresh first page still beats stale rows
+            if (current === generation.current) setMoreError(error);
+          }
+          if (current !== generation.current) return;
+          setPage(all);
+          setSelectedIds(new Set());
+          setLoadError(null);
+        })
+        .catch((error) => {
+          if (current === generation.current) setLoadError(error);
+        })
+        .finally(() => {
+          if (current === generation.current) setLoading(false);
+        });
     },
     [fetchPage]
   );
+
+  const startLoading = () => {
+    setLoading(true);
+    setLoadingMore(false);
+    setMoreError(null);
+  };
+
+  const reload = (count?: number) => {
+    startLoading();
+    return fetchSessions(count);
+  };
 
   useEffect(() => {
     fetchSessions();
@@ -176,7 +187,7 @@ export function SessionsSection() {
         body: { sessionIds: Array.from(selectedIds) },
       });
       setShowDeleteDialog(false);
-      await fetchSessions(sessions.length - selectedIds.size);
+      await reload(sessions.length - selectedIds.size);
     } catch (error) {
       setDeleteError(error);
     } finally {
@@ -254,7 +265,13 @@ export function SessionsSection() {
         <CardHeader className="border-b border-border pb-4">
           <div className="flex flex-col sm:flex-row gap-4 sm:items-center sm:justify-between">
             <div className="flex flex-wrap gap-3">
-              <Select value={typeFilter} onValueChange={setTypeFilter}>
+              <Select
+                value={typeFilter}
+                onValueChange={(value) => {
+                  startLoading();
+                  setTypeFilter(value);
+                }}
+              >
                 <SelectTrigger className="w-[140px]" aria-label="Type">
                   <SelectValue placeholder="Type" />
                 </SelectTrigger>
@@ -265,7 +282,13 @@ export function SessionsSection() {
                 </SelectContent>
               </Select>
 
-              <Select value={statusFilter} onValueChange={setStatusFilter}>
+              <Select
+                value={statusFilter}
+                onValueChange={(value) => {
+                  startLoading();
+                  setStatusFilter(value);
+                }}
+              >
                 <SelectTrigger className="w-[140px]" aria-label="Status">
                   <SelectValue placeholder="Status" />
                 </SelectTrigger>
@@ -277,7 +300,7 @@ export function SessionsSection() {
                 </SelectContent>
               </Select>
 
-              <Button variant="outline" size="icon" aria-label="Refresh sessions" onClick={() => fetchSessions(sessions.length)} disabled={loading}>
+              <Button variant="outline" size="icon" aria-label="Refresh sessions" onClick={() => reload(sessions.length)} disabled={loading}>
                 <RefreshCw className={`size-4 ${loading ? "animate-spin" : ""}`} />
               </Button>
             </div>
@@ -305,7 +328,7 @@ export function SessionsSection() {
             <ErrorNote
               error={loadError}
               fallback="Failed to load sessions"
-              onRetry={() => fetchSessions()}
+              onRetry={() => reload()}
               className="mt-4"
             />
           ) : sessions.length === 0 ? (

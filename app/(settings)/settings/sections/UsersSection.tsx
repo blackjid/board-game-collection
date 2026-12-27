@@ -101,17 +101,17 @@ export function UsersSection() {
     getItemId: (user) => user.id,
   });
 
-  const fetchUsers = useCallback(async () => {
-    try {
-      const data = await apiFetch<{ users: UserData[] }>("/api/auth/users");
-      setUsers(data.users);
-      setLoadError(null);
-    } catch (error) {
-      setLoadError(error);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const fetchUsers = useCallback(
+    () =>
+      apiFetch<{ users: UserData[] }>("/api/auth/users")
+        .then((data) => {
+          setUsers(data.users);
+          setLoadError(null);
+        })
+        .catch(setLoadError)
+        .finally(() => setLoading(false)),
+    []
+  );
 
   useEffect(() => {
     fetchUsers();

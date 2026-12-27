@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import dynamic from "next/dynamic";
 import { MapPin, Crosshair, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useStableCallback } from "@/lib/hooks";
 import { toast } from "sonner";
 import type { LeafletMouseEvent, Map as LeafletMap, Icon } from "leaflet";
 
@@ -53,8 +54,7 @@ function MapInner({
   const [MapEventsComponent, setMapEventsComponent] = useState<React.ComponentType | null>(null);
 
   // Store onLocationSelect in a ref to avoid re-creating MapEventsComponent
-  const onLocationSelectRef = useRef(onLocationSelect);
-  onLocationSelectRef.current = onLocationSelect;
+  const selectLocation = useStableCallback(onLocationSelect);
 
   useEffect(() => {
     // Import Leaflet CSS
@@ -71,7 +71,7 @@ function MapInner({
       const EventsHandler = () => {
         mod.useMapEvents({
           click: (e: LeafletMouseEvent) => {
-            onLocationSelectRef.current(e.latlng.lat, e.latlng.lng);
+            selectLocation(e.latlng.lat, e.latlng.lng);
           },
         });
         return null;
@@ -92,7 +92,7 @@ function MapInner({
       });
       setCustomIcon(icon);
     });
-  }, []);
+  }, [selectLocation]);
 
   return (
     <MapContainer
@@ -163,21 +163,13 @@ export function MapPicker({
     return () => cancelAnimationFrame(frame);
   }, []);
 
-  // Sync with external prop changes using effect (with proper deps)
-  // This is a valid pattern for controlled components - props drive state
-  useEffect(() => {
-    const newPosition = getInitialPosition(latitude, longitude);
-    if (newPosition) {
-      // Only update if the position actually changed
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setPosition((prev) => {
-        if (!prev || prev[0] !== newPosition[0] || prev[1] !== newPosition[1]) {
-          return newPosition;
-        }
-        return prev;
-      });
-    }
-  }, [latitude, longitude]);
+  // Follow the props when the coordinates change
+  const [seen, setSeen] = useState({ latitude, longitude });
+  if (seen.latitude !== latitude || seen.longitude !== longitude) {
+    setSeen({ latitude, longitude });
+    const next = getInitialPosition(latitude, longitude);
+    if (next) setPosition(next);
+  }
 
   const handleLocationSelect = useCallback(
     (lat: number, lng: number) => {

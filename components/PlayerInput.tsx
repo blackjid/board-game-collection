@@ -87,6 +87,12 @@ export function PlayerInput({
     }
   };
 
+  // An emptied field drops the old answer at once
+  if (!value.trim() && (players.length > 0 || searchError)) {
+    setPlayers([]);
+    setSearchError(null);
+  }
+
   // Debounced search
   useEffect(() => {
     if (searchTimeoutRef.current) {
@@ -97,9 +103,6 @@ export function PlayerInput({
       searchTimeoutRef.current = setTimeout(() => {
         void searchPlayers(value);
       }, 300);
-    } else {
-      setPlayers([]);
-      setSearchError(null);
     }
 
     return () => {

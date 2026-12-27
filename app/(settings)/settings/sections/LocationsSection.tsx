@@ -76,17 +76,17 @@ export function LocationsSection() {
     getItemId: (location) => location.id,
   });
 
-  const fetchLocations = useCallback(async () => {
-    try {
-      const data = await apiFetch<{ locations: SavedLocationData[] }>("/api/locations");
-      setLocations(data.locations);
-      setLoadError(null);
-    } catch (error) {
-      setLoadError(error);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const fetchLocations = useCallback(
+    () =>
+      apiFetch<{ locations: SavedLocationData[] }>("/api/locations")
+        .then((data) => {
+          setLocations(data.locations);
+          setLoadError(null);
+        })
+        .catch(setLoadError)
+        .finally(() => setLoading(false)),
+    []
+  );
 
   useEffect(() => {
     fetchLocations();

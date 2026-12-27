@@ -84,6 +84,15 @@ export function ContributorSelector({
     }
   };
 
+  // Reset search when popover closes
+  if (!open && searchValue) setSearchValue("");
+  // An emptied search drops the old answer at once
+  if (!searchValue.trim() && (players.length > 0 || searchError || createError)) {
+    setPlayers([]);
+    setSearchError(null);
+    setCreateError(null);
+  }
+
   // Debounced search
   useEffect(() => {
     if (searchTimeoutRef.current) {
@@ -94,10 +103,6 @@ export function ContributorSelector({
       searchTimeoutRef.current = setTimeout(() => {
         void searchPlayers(searchValue);
       }, 300);
-    } else {
-      setPlayers([]);
-      setSearchError(null);
-      setCreateError(null);
     }
 
     return () => {
@@ -106,16 +111,6 @@ export function ContributorSelector({
       }
     };
   }, [searchValue]);
-
-  // Reset search when popover closes
-  useEffect(() => {
-    if (!open) {
-      setSearchValue("");
-      setPlayers([]);
-      setSearchError(null);
-      setCreateError(null);
-    }
-  }, [open]);
 
   // Handle selecting "Not specified" (no contributor)
   const handleSelectNotSpecified = () => {

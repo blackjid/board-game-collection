@@ -19,15 +19,8 @@ const eslintConfig = defineConfig([
     files: ["**/*.test.ts", "**/*.test.tsx"],
     rules: {
       "@typescript-eslint/no-explicit-any": "off",
-    },
-  },
-  // Newer react-hooks rules from eslint-config-next 16.5 flag existing code.
-  // Downgraded to warnings for now; fixing the violations is follow-up work.
-  {
-    rules: {
-      "react-hooks/set-state-in-effect": "warn",
-      "react-hooks/immutability": "warn",
-      "react-hooks/refs": "warn",
+      // Mocks of next/image render a plain <img>
+      "@next/next/no-img-element": "off",
     },
   },
   // Ignore coverage and Playwright output

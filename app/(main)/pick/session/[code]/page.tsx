@@ -122,17 +122,16 @@ export default function SessionPage({ params }: { params: Promise<PageParams> })
     setSessionInfo((prev) => (prev?.status === "completed" && next.status !== "completed" ? prev : next));
   }, []);
 
-  const load = useCallback(async () => {
+  // A promise chain, so it is visible that state is only set once it answers
+  const load = useCallback(() => {
     const seenUpdates = updateCount.current;
-    try {
-      const hint = storedPlayerId(code);
-      const data = await apiFetch<{
+    const hint = storedPlayerId(code);
+    return apiFetch<{
         me: { playerId: string; votedGameIds: string[]; mustPlayIds?: string[] } | null;
         session: Omit<SessionInfo, "totalGames" | "players"> & { filters?: { matched?: number } };
         players: PlayerInfo[];
         games: PickGame[];
-      }>(`/api/pick/sessions/${code}${hint ? `?playerId=${encodeURIComponent(hint)}` : ""}`);
-
+    }>(`/api/pick/sessions/${code}${hint ? `?playerId=${encodeURIComponent(hint)}` : ""}`).then((data) => {
       if (!data.me && data.session.status === "active") {
         router.push(`/pick/join?code=${code}`);
         return;
@@ -157,31 +156,32 @@ export default function SessionPage({ params }: { params: Promise<PageParams> })
           players: data.players,
         });
       }
-    } catch (err) {
+    }).catch((err) => {
       if ((err as ApiError).status === 404) {
         router.push("/pick");
         return;
       }
       console.error("Failed to load session:", err);
       setError("Failed to load the session. Check your connection and try again.");
-    }
+    });
   }, [code, router, applySession]);
 
   useEffect(() => {
     load();
   }, [load]);
 
-  const loadResults = useCallback(async () => {
+  const loadResults = useCallback(() => {
     // Updates can arrive close together: only the newest answer counts
     const request = ++resultsRequest.current;
-    try {
-      const data = await apiFetch<NonNullable<typeof results>>(`/api/pick/sessions/${code}/results`);
-      if (request === resultsRequest.current) setResults(data);
-    } catch (err) {
-      if (request !== resultsRequest.current) return;
-      console.error("Failed to load results:", err);
-      setError("Failed to load the results. Check your connection and try again.");
-    }
+    return apiFetch<NonNullable<typeof results>>(`/api/pick/sessions/${code}/results`)
+      .then((data) => {
+        if (request === resultsRequest.current) setResults(data);
+      })
+      .catch((err) => {
+        if (request !== resultsRequest.current) return;
+        console.error("Failed to load results:", err);
+        setError("Failed to load the results. Check your connection and try again.");
+      });
   }, [code]);
 
   // Join the session's room on every (re)connect and catch up on missed updates

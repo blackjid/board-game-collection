@@ -102,25 +102,26 @@ export function SettingsClient() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<unknown>(null);
 
-  const fetchCurrentUser = useCallback(async () => {
-    try {
-      const data = await apiFetch<{ user: CurrentUser | null }>("/api/auth/me");
+  const fetchCurrentUser = useCallback(
+    () =>
+      apiFetch<{ user: CurrentUser | null }>("/api/auth/me")
+        .then((data) => {
+          // Check if user is admin
+          if (!data.user || data.user.role !== "admin") {
+            // Redirect non-admin users to home page. A full load on purpose:
+            // the session changed, so no server-rendered layout may be reused
+            // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+            window.location.href = "/?error=unauthorized";
+            return;
+          }
 
-      // Check if user is admin
-      if (!data.user || data.user.role !== "admin") {
-        // Redirect non-admin users to home page
-        window.location.href = "/?error=unauthorized";
-        return;
-      }
-
-      setCurrentUser(data.user);
-      setLoadError(null);
-    } catch (error) {
-      setLoadError(error);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+          setCurrentUser(data.user);
+          setLoadError(null);
+        })
+        .catch(setLoadError)
+        .finally(() => setLoading(false)),
+    []
+  );
 
   useEffect(() => {
     fetchCurrentUser();

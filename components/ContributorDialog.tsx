@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 
 import {
   Dialog,
@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { ContributorSelector, type Contributor } from "@/components/ContributorSelector";
 import { ErrorNote } from "@/components/ErrorNote";
+import { useResetOnOpen } from "@/lib/hooks";
 import { onFormSubmit } from "@/lib/utils";
 
 interface ContributorDialogProps {
@@ -37,12 +38,10 @@ export function ContributorDialog({
   const [error, setError] = useState<unknown>(null);
 
   // Reset state when dialog opens
-  useEffect(() => {
-    if (open) {
-      setContributor(currentContributor);
-      setError(null);
-    }
-  }, [open, currentContributor]);
+  useResetOnOpen(open, currentContributor, () => {
+    setContributor(currentContributor);
+    setError(null);
+  });
 
   const handleSave = async () => {
     setIsSaving(true);

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef, type FormEvent, type ReactNode } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { Loader2, Trophy, X, Plus, UserX, Users } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -18,6 +18,7 @@ import { PlayerInput } from "@/components/PlayerInput";
 import { LocationInput } from "@/components/LocationInput";
 import { ExpansionSelector, type ExpansionOption } from "@/components/ExpansionSelector";
 import { ErrorNote } from "@/components/ErrorNote";
+import { useResetOnOpen } from "@/lib/hooks";
 import { playerNameKey } from "@/lib/player-name";
 import type { PlayDefaults, PrefillPlayer } from "@/types/play";
 
@@ -79,6 +80,17 @@ const emptyRow = (id: string): PlayerRow => ({
   isWinner: false,
 });
 
+/** A row id that none of `rows` has */
+const nextId = (rows: PlayerRow[]) => Math.max(0, ...rows.map((row) => Number(row.id))) + 1;
+
+/** New rows for `players`, to go with or after `rows` */
+const toRows = (players: PlayFormStart["players"], rows: PlayerRow[] = []): PlayerRow[] =>
+  players.map((player, i) => ({
+    ...player,
+    id: String(nextId(rows) + i),
+    isWinner: player.isWinner ?? false,
+  }));
+
 const isUntouched = (rows: PlayerRow[]) => rows.length === 1 && !rows[0].name.trim();
 
 const samePlayer = (a: PrefillPlayer, b: PrefillPlayer) =>
@@ -122,61 +134,67 @@ export function PlayFormDialog({
   blocked = false,
   availableExpansions = [],
 }: PlayFormDialogProps) {
-  const [players, setPlayers] = useState<PlayerRow[]>([emptyRow("0")]);
+  const [players, setPlayers] = useState<PlayerRow[]>([emptyRow("1")]);
   const [playedAt, setPlayedAt] = useState("");
-  const [location, setLocation] = useState("");
-  const [savedLocationId, setSavedLocationId] = useState<string | null>(null);
-  const [locationIsDefault, setLocationIsDefault] = useState(false);
+  // `isDefault`: filled in for the user. `settled`: prefilled, chosen or
+  // cleared, so not to be defaulted (again)
+  const [place, setPlace] = useState({
+    location: "",
+    savedLocationId: null as string | null,
+    isDefault: false,
+    settled: false,
+  });
   const [duration, setDuration] = useState("");
   const [notes, setNotes] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [selectedExpansionIds, setSelectedExpansionIds] = useState<string[]>([]);
-  const lastRowId = useRef(0);
-  // A location that was prefilled, chosen or cleared is not defaulted again
-  const locationSettled = useRef(false);
-
-  const toRow = (player: PlayFormStart["players"][number]): PlayerRow => ({
-    ...player,
-    id: String(++lastRowId.current),
-    isWinner: player.isWinner ?? false,
-  });
-  const newRow = () => emptyRow(String(++lastRowId.current));
+  const { location, savedLocationId } = place;
 
   // Reset the form when the dialog opens
-  useEffect(() => {
-    if (!open) return;
+  useResetOnOpen(open, resetKey, () => {
     const initial = start();
-    setPlayers(initial.players.length > 0 ? initial.players.map(toRow) : [newRow()]);
+    setPlayers(initial.players.length > 0 ? toRows(initial.players) : [emptyRow("1")]);
     setPlayedAt(initial.playedAt);
-    setLocation(initial.location);
-    setSavedLocationId(initial.savedLocationId);
-    setLocationIsDefault(false);
-    locationSettled.current = !!initial.location;
+    setPlace({
+      location: initial.location,
+      savedLocationId: initial.savedLocationId,
+      isDefault: false,
+      settled: !!initial.location,
+    });
     setDuration(initial.duration);
     setNotes(initial.notes);
     setSelectedExpansionIds(initial.expansionIds);
     setError(null);
-  }, [open, resetKey]);
+  });
 
-  useEffect(() => {
-    if (!open || !defaults) return;
-    if (defaults.sessionPlayers?.length) {
-      const rows = defaults.sessionPlayers.map(toRow);
+  // Defaults apply when they arrive (after the reset above, if both at once)
+  useResetOnOpen(open && !!defaults, defaults, () => {
+    const { sessionPlayers, lastLocation } = defaults!;
+    if (sessionPlayers?.length) {
       // Somebody typed before the answer came stays
-      setPlayers((prev) => addMissing(prev, rows));
+      setPlayers((prev) => addMissing(prev, toRows(sessionPlayers, prev)));
     }
-    if (defaults.lastLocation && !locationSettled.current) {
-      locationSettled.current = true;
-      setLocation(defaults.lastLocation.location);
-      setSavedLocationId(defaults.lastLocation.savedLocationId);
-      setLocationIsDefault(true);
+    if (lastLocation) {
+      setPlace((prev) =>
+        prev.settled
+          ? prev
+          : {
+              location: lastLocation.location,
+              savedLocationId: lastLocation.savedLocationId,
+              isDefault: true,
+              settled: true,
+            }
+      );
     }
-  }, [open, defaults]);
+  });
 
   const addPlayer = (player?: PrefillPlayer) => {
-    const row = player ? toRow(player) : newRow();
-    setPlayers((prev) => (player && isUntouched(prev) ? [row] : [...prev, row]));
+    setPlayers((prev) => {
+      if (!player) return [...prev, emptyRow(String(nextId(prev)))];
+      const [row] = toRows([player], prev);
+      return isUntouched(prev) ? [row] : [...prev, row];
+    });
   };
 
   const removePlayer = (id: string) => {
@@ -283,9 +301,8 @@ export function PlayFormDialog({
                       className="rounded-full"
                       title={lastGroup.map((p) => p.label ?? p.name).join(", ")}
                       onClick={() => {
-                      const group = lastGroup.map(toRow);
-                      setPlayers((prev) => addMissing(prev, group));
-                    }}
+                        setPlayers((prev) => addMissing(prev, toRows(lastGroup, prev)));
+                      }}
                     >
                       <Users className="size-4" />
                       Same group as last time
@@ -437,15 +454,17 @@ export function PlayFormDialog({
               <Label>Location (optional)</Label>
               <LocationInput
                 autoDetect={autoDetect}
-                replaceable={locationIsDefault}
+                replaceable={place.isDefault}
                 value={location}
                 savedLocationId={savedLocationId}
-                onChange={(name, locId) => {
-                  locationSettled.current = true;
-                  setLocationIsDefault(false);
-                  setLocation(name);
-                  setSavedLocationId(locId ?? null);
-                }}
+                onChange={(name, locId) =>
+                  setPlace({
+                    location: name,
+                    savedLocationId: locId ?? null,
+                    isDefault: false,
+                    settled: true,
+                  })
+                }
               />
             </div>
 
