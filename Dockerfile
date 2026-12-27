@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile:1.4
+# syntax=docker/dockerfile:1.29
 
 # Stage 1: Dependencies (for building)
 FROM node:24-slim AS deps
