@@ -102,6 +102,19 @@ export function useSyncedStateWithRefresh<T>(
 }
 
 /**
+ * Reset a dialog's state during render: `reset` runs each time `open` becomes
+ * true, and when `key` changes (by identity) while open. A re-render that
+ * changes neither keeps what the user entered. `reset` may only set state.
+ */
+export function useResetOnOpen(open: boolean, key: unknown, reset: () => void) {
+  const [seen, setSeen] = useState<{ open: boolean; key: unknown }>({ open: false, key: undefined });
+  if (seen.open !== open || !Object.is(seen.key, key)) {
+    setSeen({ open, key });
+    if (open) reset();
+  }
+}
+
+/**
  * A callback whose identity never changes but which always runs the latest
  * version of `fn`, so memoized children don't re-render for it. For event
  * handlers only, not for use while rendering.

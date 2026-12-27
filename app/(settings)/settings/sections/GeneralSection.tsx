@@ -28,18 +28,18 @@ export function GeneralSection() {
   const [loadError, setLoadError] = useState<unknown>(null);
   const [saveError, setSaveError] = useState<unknown>(null);
 
-  const fetchSettings = useCallback(async () => {
-    try {
-      const data = await apiFetch<Settings>("/api/settings");
-      setSettings(data);
-      setCollectionNameInput(data.collectionName || "");
-      setLoadError(null);
-    } catch (error) {
-      setLoadError(error);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const fetchSettings = useCallback(
+    () =>
+      apiFetch<Settings>("/api/settings")
+        .then((data) => {
+          setSettings(data);
+          setCollectionNameInput(data.collectionName || "");
+          setLoadError(null);
+        })
+        .catch(setLoadError)
+        .finally(() => setLoading(false)),
+    []
+  );
 
   useEffect(() => {
     fetchSettings();

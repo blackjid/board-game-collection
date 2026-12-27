@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Share2, Globe, Lock, LinkIcon, Copy, Check, Trash2 } from "lucide-react";
 
@@ -25,6 +25,7 @@ import {
 } from "@/components/ui/select";
 import { ErrorNote } from "@/components/ErrorNote";
 import { apiFetch } from "@/lib/api-client";
+import { useResetOnOpen } from "@/lib/hooks";
 import { onFormSubmit } from "@/lib/utils";
 
 // ============================================================================
@@ -38,19 +39,6 @@ export interface ListData {
   description: string | null;
   isPublic?: boolean;
   shareToken?: string | null;
-}
-
-/**
- * Run `init` once each time a dialog opens for a list. Parents rebuild the
- * `list` object on every render, so object identity must not reset the form.
- */
-function useInitOnOpen(open: boolean, listKey: string | undefined, init: () => void) {
-  const key = open && listKey ? listKey : null;
-  const [seen, setSeen] = useState<string | null>(null);
-  if (key !== seen) {
-    setSeen(key);
-    if (key) init();
-  }
 }
 
 // ============================================================================
@@ -76,14 +64,12 @@ export function CreateListDialog({
   const [error, setError] = useState<unknown>(null);
 
   // Reset form when dialog opens
-  useEffect(() => {
-    if (open) {
-      setName("");
-      setDescription("");
-      setIsPublic(false);
-      setError(null);
-    }
-  }, [open]);
+  useResetOnOpen(open, null, () => {
+    setName("");
+    setDescription("");
+    setIsPublic(false);
+    setError(null);
+  });
 
   const handleCreate = async () => {
     if (!name.trim()) return;
@@ -198,7 +184,8 @@ export function EditListDialog({
   // What the form showed on open, so only fields the user changed are saved
   const [initial, setInitial] = useState({ name: "", description: "" });
 
-  useInitOnOpen(open, list?.id, () => {
+  // By id: parents rebuild `list` on every render
+  useResetOnOpen(open && !!list, list?.id, () => {
     const values = { name: list!.name, description: list!.description || "" };
     setInitial(values);
     setName(values.name);
@@ -307,7 +294,7 @@ export function DeleteListDialog({
   const router = useRouter();
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<unknown>(null);
-  useInitOnOpen(open, list?.id, () => setError(null));
+  useResetOnOpen(open && !!list, list?.id, () => setError(null));
 
   const handleDelete = async () => {
     if (!list) return;
@@ -376,7 +363,7 @@ export function DuplicateListDialog({
   const [duplicating, setDuplicating] = useState(false);
   const [error, setError] = useState<unknown>(null);
 
-  useInitOnOpen(open, list?.id, () => {
+  useResetOnOpen(open && !!list, list?.id, () => {
     // Room for the suffix within the 100 characters a name may have
     setName(`${list!.name.slice(0, 93)} (Copy)`);
     setError(null);
@@ -477,7 +464,7 @@ export function ShareListDialog({
   // Also keyed on what the server holds: a dialog reopened before the refresh
   // landed must pick the token up, or "Generate" would replace a link already sent
   const shareKey = list && `${list.id}|${list.shareToken}|${list.isPublic}`;
-  useInitOnOpen(open, shareKey ?? undefined, () => {
+  useResetOnOpen(open && !!list, shareKey, () => {
     setShareToken(list!.shareToken || null);
     setIsPublic(list!.isPublic || false);
     setCopied(false);

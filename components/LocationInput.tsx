@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, useLayoutEffect } from "react";
 import { Check, ChevronsUpDown, MapPin, Loader2, X } from "lucide-react";
 
 import { cn, onFormSubmit } from "@/lib/utils";
@@ -31,6 +31,7 @@ import {
 import type { SavedLocationData } from "@/types/play";
 import { toast } from "sonner";
 import { ErrorNote } from "@/components/ErrorNote";
+import { useStableCallback } from "@/lib/hooks";
 import { apiFetch } from "@/lib/api-client";
 
 // ============================================================================
@@ -120,7 +121,7 @@ export function LocationInput({
 }: LocationInputProps) {
   const [open, setOpen] = useState(false);
   const [locations, setLocations] = useState<SavedLocationData[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [autoDetectAttempted, setAutoDetectAttempted] = useState(false);
 
   // Location capture state
@@ -132,9 +133,8 @@ export function LocationInput({
   const [loadError, setLoadError] = useState<unknown>(null);
   const [saveError, setSaveError] = useState<unknown>(null);
 
-  // Use ref to avoid onChange in dependency array (it may change on every render)
-  const onChangeRef = useRef(onChange);
-  onChangeRef.current = onChange;
+  // For auto-detection: onChange may change on every render
+  const latestOnChange = useStableCallback(onChange);
 
   // A detection result arrives late: drop it if the user changed the field or
   // the dialog closed in the meantime
@@ -147,10 +147,13 @@ export function LocationInput({
     };
   }, []);
 
+  // Read by late geolocation answers
   const valueRef = useRef(value);
-  valueRef.current = value;
   const replaceableRef = useRef(replaceable);
-  replaceableRef.current = replaceable;
+  useLayoutEffect(() => {
+    valueRef.current = value;
+    replaceableRef.current = replaceable;
+  });
 
   // Every change made by the user goes through here
   const change = (name: string, locationId: string | null) => {
@@ -161,13 +164,28 @@ export function LocationInput({
   // Stable callback for auto-detection
   const autoSelectLocation = useCallback((location: SavedLocationData) => {
     if (editedRef.current || !mountedRef.current) return;
-    onChangeRef.current(location.name, location.id);
-  }, []);
+    latestOnChange(location.name, location.id);
+  }, [latestOnChange]);
+
+  const fetchLocations = useCallback(
+    () =>
+      apiFetch<{ locations?: SavedLocationData[] }>("/api/locations")
+        .then((data) => setLocations(data.locations || []))
+        .catch(setLoadError)
+        .finally(() => setLoading(false)),
+    []
+  );
+
+  const loadLocations = () => {
+    setLoading(true);
+    setLoadError(null);
+    return fetchLocations();
+  };
 
   // Load saved locations on mount
   useEffect(() => {
-    loadLocations();
-  }, []);
+    fetchLocations();
+  }, [fetchLocations]);
 
   // Auto-detect nearby location when locations are loaded
   useEffect(() => {
@@ -212,19 +230,6 @@ export function LocationInput({
       }
     );
   }, [autoDetect, replaceable, locations, autoDetectAttempted, savedLocationId, value, autoSelectLocation]);
-
-  const loadLocations = async () => {
-    setLoading(true);
-    setLoadError(null);
-    try {
-      const data = await apiFetch<{ locations?: SavedLocationData[] }>("/api/locations");
-      setLocations(data.locations || []);
-    } catch (error) {
-      setLoadError(error);
-    } finally {
-      setLoading(false);
-    }
-  };
 
   // Handle selecting an existing location
   const handleSelectLocation = (location: SavedLocationData) => {

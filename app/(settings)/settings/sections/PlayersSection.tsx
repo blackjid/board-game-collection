@@ -88,17 +88,17 @@ export function PlayersSection() {
     getItemId: (player) => player.id,
   });
 
-  const fetchPlayers = useCallback(async () => {
-    try {
-      const data = await apiFetch<{ players: PlayerData[] }>("/api/players");
-      setPlayers(data.players);
-      setLoadError(null);
-    } catch (error) {
-      setLoadError(error);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const fetchPlayers = useCallback(
+    () =>
+      apiFetch<{ players: PlayerData[] }>("/api/players")
+        .then((data) => {
+          setPlayers(data.players);
+          setLoadError(null);
+        })
+        .catch(setLoadError)
+        .finally(() => setLoading(false)),
+    []
+  );
 
   useEffect(() => {
     fetchPlayers();

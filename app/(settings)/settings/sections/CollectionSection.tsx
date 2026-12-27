@@ -107,41 +107,44 @@ export function CollectionSection() {
   // overwrite what the user is typing
   const loadedUsernameRef = useRef("");
 
-  const fetchData = useCallback(async () => {
-    try {
-      const [syncData, settingsData] = await Promise.all([
+  const fetchData = useCallback(
+    () =>
+      Promise.all([
         apiFetch<SyncStatus>("/api/collection/import"),
         apiFetch<Settings>("/api/settings"),
-      ]);
-      setLoadError(null);
-      setSyncStatus(syncData);
-      setSettings(settingsData);
-      const previous = loadedUsernameRef.current;
-      const next = settingsData.bggUsername || "";
-      loadedUsernameRef.current = next;
-      setUsernameInput((current) => (current === previous ? next : current));
-    } catch (error) {
-      setLoadError(error);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+      ])
+        .then(([syncData, settingsData]) => {
+          setLoadError(null);
+          setSyncStatus(syncData);
+          setSettings(settingsData);
+          const previous = loadedUsernameRef.current;
+          const next = settingsData.bggUsername || "";
+          loadedUsernameRef.current = next;
+          setUsernameInput((current) => (current === previous ? next : current));
+        })
+        .catch(setLoadError)
+        .finally(() => setLoading(false)),
+    []
+  );
 
   // A failed poll keeps the last status: the actions that start or stop the
   // queue report their own errors
-  const fetchQueueStatus = useCallback(async () => {
-    try {
-      const data = await apiFetch<QueueStatus>("/api/scrape-status");
-      setQueueStatus(data);
+  const fetchQueueStatus = useCallback(
+    () =>
+      apiFetch<QueueStatus>("/api/scrape-status")
+        .then((data) => {
+          setQueueStatus(data);
 
-      // If queue is processing, also refresh sync data
-      if (data.isProcessing) {
-        fetchData();
-      }
-    } catch (error) {
-      console.error("Failed to fetch queue status:", error);
-    }
-  }, [fetchData]);
+          // If queue is processing, also refresh sync data
+          if (data.isProcessing) {
+            fetchData();
+          }
+        })
+        .catch((error) => {
+          console.error("Failed to fetch queue status:", error);
+        }),
+    [fetchData]
+  );
 
   // Final numbers once the queue drains
   const queueBusy = !!queueStatus && (queueStatus.isProcessing || queueStatus.pendingCount > 0);
