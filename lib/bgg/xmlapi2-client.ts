@@ -435,15 +435,15 @@ export class XmlApi2Client implements BggClient {
 
       const categories = links
         .filter((l) => l["@_type"] === "boardgamecategory")
-        .map((l) => l["@_value"]);
+        .map((l) => decodeHtmlEntities(l["@_value"]));
 
       const mechanics = links
         .filter((l) => l["@_type"] === "boardgamemechanic")
-        .map((l) => l["@_value"]);
+        .map((l) => decodeHtmlEntities(l["@_value"]));
 
       const designers = links
         .filter((l) => l["@_type"] === "boardgamedesigner")
-        .map((l) => l["@_value"]);
+        .map((l) => decodeHtmlEntities(l["@_value"]));
 
       const baseGameIds = links
         .filter((l) => l["@_type"] === "boardgameexpansion" && l["@_inbound"] === "true")
