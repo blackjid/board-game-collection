@@ -59,7 +59,7 @@ async function answer() {
 }
 
 async function deal() {
-  await click(/Let's Find Out/);
+  await click(/Pick for the table/);
   await answer();
   await click(/Base games only/);
 }
@@ -67,12 +67,24 @@ async function deal() {
 const picked = () => screen.queryByText("Tonight you're playing...");
 
 describe("Picker", () => {
+  it("puts the covers behind the first question only, unannounced", async () => {
+    stubFetch({ "GET /api/pick": response({ games: [game("1", { image: "/a.png" }), game("2")] }) });
+    const { container } = render(<Picker />);
+    await act(async () => {});
+    const covers = () => container.querySelectorAll("[aria-hidden=true] img");
+
+    expect(covers().length).toBeGreaterThan(0);
+    expect(screen.queryByRole("img")).not.toBeInTheDocument();
+    await click(/Pick for the table/);
+    expect(covers()).toHaveLength(0);
+  });
+
   it("lets every wizard screen scroll", async () => {
     await open();
     const scroller = () => screen.getByRole("heading", { level: 1 }).closest("[data-allow-scroll]");
 
     expect(scroller()).toHaveClass("overflow-y-auto");
-    await click(/Let's Find Out/);
+    await click(/Pick for the table/);
     expect(scroller()).toHaveClass("overflow-y-auto");
   });
 
@@ -91,7 +103,7 @@ describe("Picker", () => {
 
   it("goes back to the start from a lucky pick", async () => {
     await open();
-    await click(/Feeling lucky/);
+    await click(/Surprise me/);
     await click("Back");
 
     expect(screen.getByText("What should we play tonight?")).toBeInTheDocument();
@@ -158,9 +170,30 @@ describe("Picker", () => {
     expect(fireEvent.mouseDown(screen.getByRole("button", { name: "Nope" }))).toBe(false);
   });
 
+  it("cancels the name step without going on", async () => {
+    await open();
+    await click(/Everyone picks on their phone/);
+    fireEvent.change(screen.getByPlaceholderText("Your name"), { target: { value: "Ana" } });
+    await click("Cancel");
+
+    expect(screen.getByRole("button", { name: "Pick for the table" })).toBeInTheDocument();
+    expect(screen.queryByText("How many players?")).not.toBeInTheDocument();
+  });
+
+  it("focuses each new question, not the first screen", async () => {
+    await open();
+    const heading = () => screen.getByRole("heading", { level: 1 });
+    expect(heading()).not.toHaveFocus();
+
+    await click(/Pick for the table/);
+    expect(heading()).toHaveFocus();
+    await click("Back");
+    expect(heading()).toHaveFocus();
+  });
+
   it("submits the host's name with Enter", async () => {
     await open();
-    await click(/Pick Together/);
+    await click(/Everyone picks on their phone/);
     const input = screen.getByPlaceholderText("Your name");
     fireEvent.change(input, { target: { value: "Ana" } });
     await act(async () => {
@@ -177,7 +210,7 @@ describe("Picker", () => {
     await act(async () => {
       render(<Picker />);
     });
-    await click(/Pick Together/);
+    await click(/Everyone picks on their phone/);
     fireEvent.change(screen.getByPlaceholderText("Your name"), { target: { value: "Ana" } });
     await click("Continue");
     await answer();
@@ -190,7 +223,7 @@ describe("Picker", () => {
 
   const polled = { playerCounts: { best: ["2"], recommended: ["2", "4"] } };
 
-  it.each([/Let's Find Out/, /Pick Together/])(
+  it.each([/Pick for the table/, /Everyone picks on their phone/])(
     "offers to drop best only when it leaves nothing (%s)",
     async (mode) => {
       const fetchMock = stubFetch({
@@ -201,7 +234,7 @@ describe("Picker", () => {
         render(<Picker />);
       });
       await click(mode);
-      const together = String(mode).includes("Together");
+      const together = String(mode).includes("phone");
       if (together) {
         fireEvent.change(screen.getByPlaceholderText("Your name"), { target: { value: "Ana" } });
         await click("Continue");
@@ -228,7 +261,7 @@ describe("Picker", () => {
 
   it("hides best only without poll data", async () => {
     await open();
-    await click(/Let's Find Out/);
+    await click(/Pick for the table/);
     expect(screen.queryByRole("switch")).not.toBeInTheDocument();
   });
 
@@ -237,7 +270,7 @@ describe("Picker", () => {
     await act(async () => {
       render(<Picker />);
     });
-    await click(/Let's Find Out/);
+    await click(/Pick for the table/);
     await act(async () => {
       fireEvent.click(screen.getByRole("switch"));
     });
@@ -245,7 +278,7 @@ describe("Picker", () => {
     await click("Surprise Me!");
     await click(/Base games only/);
     await click("Start Over");
-    await click(/Let's Find Out/);
+    await click(/Pick for the table/);
 
     expect(screen.getByRole("switch")).not.toBeChecked();
   });
@@ -301,13 +334,13 @@ describe("Picker", () => {
     expect(screen.getByText("Pick from Party")).toBeInTheDocument();
     expect(screen.getByTitle("Exit to list")).toHaveAttribute("href", "/lists/party?token=tok");
 
-    await click(/Feeling lucky/);
+    await click(/Surprise me/);
     expect(posted(fetchMock)[0].shareToken).toBe("tok");
   });
 
   it("creates a group session and remembers the host", async () => {
     const fetchMock = await open({ slug: "party", token: "tok" });
-    await click(/Pick Together/);
+    await click(/Everyone picks on their phone/);
     fireEvent.change(screen.getByPlaceholderText("Your name"), { target: { value: "Ana" } });
     await click("Continue");
     await answer();
@@ -341,7 +374,7 @@ describe("Picker", () => {
     await act(async () => {
       fireEvent.click(screen.getByRole("switch"));
     });
-    await click(/Feeling lucky/);
+    await click(/Surprise me/);
     expect(screen.getByRole("heading", { name: "Game 1" })).toBeInTheDocument();
     expect(posted(fetchMock)[0].gameIds).toEqual(["1"]);
   });
@@ -353,7 +386,7 @@ describe("Picker", () => {
     });
 
     expect(screen.getByRole("switch")).toBeChecked();
-    expect(screen.getByRole("button", { name: /Let's Find Out/ })).toBeEnabled();
+    expect(screen.getByRole("button", { name: /Pick for the table/ })).toBeEnabled();
   });
 
   it("forgets the chosen mood when the set of games changes", async () => {
@@ -369,7 +402,7 @@ describe("Picker", () => {
       render(<Picker />);
     });
     const toMood = async () => {
-      await click(/Let's Find Out/);
+      await click(/Pick for the table/);
       for (const name of ["Any number", "Any age", "Any duration", "Any weight"]) await click(name);
     };
     const toggle = () =>
@@ -409,7 +442,7 @@ describe("Picker", () => {
     await act(async () => {
       render(<Picker />);
     });
-    await click(/Let's Find Out/);
+    await click(/Pick for the table/);
     await act(async () => {
       fireEvent.click(screen.getByRole("switch", { name: "Only games best with that many" }));
     });

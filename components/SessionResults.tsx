@@ -1,8 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Heart, Trophy } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { GameThumbnail, GameThumbnailIcons } from "./GameThumbnail";
 import { LogThisPlay } from "./LogThisPlay";
+import { BIG_BUTTON } from "./picker/ScrollScreen";
+import { Rating } from "./Rating";
 import { TieBreak, type TieBreakAction } from "./TieBreak";
 import type { TieBreakInfo } from "@/lib/pick-sessions";
 import { apiFetch } from "@/lib/api-client";
@@ -41,104 +46,52 @@ interface SessionResultsProps {
   onClose: () => void;
 }
 
-const Icons = {
-  trophy: (
-    <svg className="w-full h-full" viewBox="0 0 24 24" fill="currentColor">
-      <path d="M12 15c-3.87 0-7-3.13-7-7h2c0 2.76 2.24 5 5 5s5-2.24 5-5h2c0 3.87-3.13 7-7 7z"/>
-      <path d="M19 3h-2V2h-2v1H9V2H7v1H5c-1.1 0-2 .9-2 2v3c0 2.55 1.92 4.63 4.39 4.94.63 1.5 1.98 2.63 3.61 2.96V19H8v2h8v-2h-3v-3.1c1.63-.33 2.98-1.46 3.61-2.96C19.08 12.63 21 10.55 21 8V5c0-1.1-.9-2-2-2zM5 8V5h2v3c0 1.1.9 2 2 2h.14c-.45-.59-.87-1.24-1.18-1.94C6.26 7.68 5 6.46 5 5v3zm14 0c0 1.46-1.26 2.68-2.96 3.06-.31.7-.73 1.35-1.18 1.94H15c1.1 0 2-.9 2-2V5h2v3z"/>
-    </svg>
-  ),
-  heart: (
-    <svg className="w-full h-full" viewBox="0 0 24 24" fill="currentColor">
-      <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
-    </svg>
-  ),
-  star: (
-    <svg className="w-full h-full" viewBox="0 0 24 24" fill="currentColor">
-      <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
-    </svg>
-  ),
-  users: (
-    <svg className="w-full h-full" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-      <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
-      <circle cx="9" cy="7" r="4"/>
-      <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
-      <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
-    </svg>
-  ),
-  home: (
-    <svg className="w-full h-full" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-      <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
-      <polyline points="9 22 9 12 15 12 15 22"/>
-    </svg>
-  ),
-  sparkles: (
-    <svg className="w-full h-full" viewBox="0 0 24 24" fill="currentColor">
-      <path d="M12 2L14.5 9.5L22 12L14.5 14.5L12 22L9.5 14.5L2 12L9.5 9.5L12 2Z"/>
-    </svg>
-  ),
-};
-
 function GameResultCard({ game, rank, totalPlayers, action }: { game: GameResult; rank?: number; totalPlayers: number; action?: React.ReactNode }) {
   const positiveVotes = game.likes + game.picks;
   const votePercentage = totalPlayers ? Math.round((positiveVotes / totalPlayers) * 100) : 0;
 
   return (
-    <div className={`flex items-center gap-4 p-4 rounded-xl transition-all ${
-      game.isUnanimous
-        ? "bg-gradient-to-r from-amber-500/20 to-orange-500/20 border border-amber-500/30"
-        : "bg-stone-800/50"
-    }`}>
+    <div className={cn("flex items-center gap-3 p-3", game.isUnanimous && "bg-primary/10")}>
       {/* Rank or Trophy */}
-      <div className="flex-shrink-0 w-10 h-10 flex items-center justify-center">
+      <div className="shrink-0 w-7 flex items-center justify-center">
         {game.isUnanimous ? (
-          <span className="w-8 h-8 text-amber-400">{Icons.trophy}</span>
+          <Trophy className="size-5 text-primary" />
         ) : rank ? (
-          <span className="text-xl font-black text-stone-400">#{rank}</span>
+          <span className="text-sm font-semibold text-muted-foreground">#{rank}</span>
         ) : null}
       </div>
 
-      {/* Game Image */}
       <GameThumbnail
         src={game.image}
         alt={game.name}
         size="md"
-        className="flex-shrink-0"
+        className="shrink-0"
         fallbackIcon={GameThumbnailIcons.star}
       />
 
       {/* Game Info */}
       <div className="flex-1 min-w-0">
-        <h3 className="font-bold text-white truncate">{game.name}</h3>
-        <div className="flex items-center gap-3 mt-1">
-          {game.rating && (
-            <span className="text-amber-400 text-sm flex items-center gap-1">
-              <span className="w-3 h-3">{Icons.star}</span>
-              {game.rating.toFixed(1)}
-            </span>
-          )}
-          <span className="text-stone-400 text-sm flex items-center gap-1">
-            <span className="w-3 h-3">{Icons.heart}</span>
+        <h3 className="font-semibold truncate">{game.name}</h3>
+        <div className="flex items-center gap-3 text-sm">
+          {!!game.rating && <Rating value={game.rating} />}
+          <span className="text-muted-foreground flex items-center gap-1">
+            <Heart className="size-3 fill-current" />
             {positiveVotes}/{totalPlayers}
           </span>
         </div>
         {/* Liked by */}
-        <p className="text-stone-400 text-xs mt-1 truncate">
+        <p className="text-muted-foreground text-xs truncate">
           {[...game.pickedBy.map(n => `⭐ ${n}`), ...game.likedBy].join(", ")}
         </p>
       </div>
 
       {/* Vote Percentage */}
-      <div className="flex-shrink-0 text-right">
-        <span className={`text-lg font-bold ${
-          votePercentage === 100 ? "text-amber-400" :
-          votePercentage >= 75 ? "text-emerald-400" :
-          votePercentage >= 50 ? "text-blue-400" : "text-stone-400"
-        }`}>
+      <div className="shrink-0 text-right">
+        <span className="text-lg font-semibold tabular-nums">
           {votePercentage}%
         </span>
         {game.picks > 0 && (
-          <span className="block text-xs text-stone-400 whitespace-nowrap">{game.picks} must play</span>
+          <span className="block text-xs text-muted-foreground whitespace-nowrap">{game.picks} must play</span>
         )}
       </div>
       {action}
@@ -180,7 +133,7 @@ export default function SessionResults({
         sessionCode={sessionCode}
         logged={loggedIds.includes(game.id)}
         compact={compact}
-        className={compact ? undefined : "w-full mt-4"}
+        className={compact ? undefined : cn(BIG_BUTTON, "w-full mt-4")}
       />
     );
 
@@ -194,29 +147,27 @@ export default function SessionResults({
   // Limit results shown to avoid overwhelming mobile users
   const maxOtherResults = 5;
 
+  const list = "divide-y overflow-hidden rounded-xl border bg-card";
+  const listTitle = "text-muted-foreground text-sm font-medium mb-2";
+
   return (
-    <div className="min-h-full pt-16 pb-8 px-4 animate-scale-in overflow-y-auto" data-allow-scroll>
-      <div className="max-w-lg w-full mx-auto">
+    <div className="min-h-full pt-18 pb-8 px-4 animate-in fade-in zoom-in-95 duration-500 overflow-y-auto" data-allow-scroll>
+      <div className="max-w-md w-full mx-auto">
         {/* Header */}
-        <div className="text-center mb-6 flex-shrink-0">
-          <div className="inline-flex items-center gap-2 bg-amber-500/20 text-amber-400 px-4 py-2 rounded-full text-sm font-medium mb-4">
-            <span className="w-4 h-4">{Icons.users}</span>
+        <div className="text-center mb-6">
+          <p className="text-muted-foreground text-sm mb-2">
             {players.length} {players.length === 1 ? "player" : "players"} · Session {sessionCode}
-          </div>
+          </p>
 
           {hasUnanimous ? (
             <>
-              <h1 className="text-3xl font-black text-white mb-2 flex items-center justify-center gap-3">
-                <span className="w-8 h-8 text-amber-400">{Icons.sparkles}</span>
-                Perfect Match!
-                <span className="w-8 h-8 text-amber-400">{Icons.sparkles}</span>
-              </h1>
-              <p className="text-stone-400">Everyone agreed on {unanimousMatches.length === 1 ? "this game" : "these games"}!</p>
+              <h1 className="text-3xl font-semibold tracking-tight mb-1">Perfect Match!</h1>
+              <p className="text-muted-foreground">Everyone agreed on {unanimousMatches.length === 1 ? "this game" : "these games"}!</p>
             </>
           ) : (
             <>
-              <h1 className="text-3xl font-black text-white mb-2">Results Are In!</h1>
-              <p className="text-stone-400">No perfect match, but here are the top picks</p>
+              <h1 className="text-3xl font-semibold tracking-tight mb-1">Results Are In!</h1>
+              <p className="text-muted-foreground">No perfect match, but here are the top picks</p>
             </>
           )}
         </div>
@@ -233,110 +184,77 @@ export default function SessionResults({
 
         {/* Winner Card */}
         {topPick && (
-          <div className="bg-gradient-to-b from-amber-500/10 to-transparent rounded-2xl p-6 mb-6 flex-shrink-0 border border-amber-500/20">
-            <div className="flex items-center gap-4">
-              <GameThumbnail
-                src={topPick.image}
-                alt={topPick.name}
-                size="lg"
-                className="flex-shrink-0 rounded-xl"
-                fallbackIcon={GameThumbnailIcons.star}
-              />
-              <div>
-                <div className="flex items-center gap-2 mb-1">
-                  <span className="w-6 h-6 text-amber-400">{Icons.trophy}</span>
-                  <span className="text-amber-400 font-bold text-sm">
-                    {topLabel}
-                  </span>
-                </div>
-                <h2 className="text-2xl font-black text-white">{topPick.name}</h2>
-                <div className="flex items-center gap-3 mt-2">
-                  {topPick.rating && (
-                    <span className="text-amber-400 flex items-center gap-1">
-                      <span className="w-4 h-4">{Icons.star}</span>
-                      {topPick.rating.toFixed(1)}
-                    </span>
-                  )}
-                  <span className="text-emerald-400 flex items-center gap-1">
-                    <span className="w-4 h-4">{Icons.heart}</span>
-                    {topPick.likes + topPick.picks}{" "}
-                    {topPick.likes + topPick.picks === 1 ? "like" : "likes"}
-                    {topPick.picks > 0 && ` · ${topPick.picks} must play`}
-                  </span>
-                </div>
-              </div>
+          <div className="rounded-2xl border border-primary/50 bg-card p-5 mb-6 text-center">
+            <GameThumbnail
+              src={topPick.image}
+              alt={topPick.name}
+              size="full"
+              aspectRatio="4/3"
+              className="rounded-xl short:max-w-60 short:mx-auto"
+              fallbackIcon={GameThumbnailIcons.star}
+            />
+            <p className="mt-4 flex items-center justify-center gap-2 text-sm font-semibold">
+              <Trophy className="size-4 text-primary" />
+              {topLabel}
+            </p>
+            <h2 className="text-2xl font-semibold tracking-tight break-words">{topPick.name}</h2>
+            <div className="flex items-center justify-center gap-3 mt-1">
+              {!!topPick.rating && <Rating value={topPick.rating} />}
+              <span className="text-muted-foreground flex items-center gap-1">
+                <Heart className="size-4 fill-current text-success" />
+                {topPick.likes + topPick.picks}{" "}
+                {topPick.likes + topPick.picks === 1 ? "like" : "likes"}
+                {topPick.picks > 0 && ` · ${topPick.picks} must play`}
+              </span>
             </div>
             {logButton(topPick, false)}
           </div>
         )}
 
         {/* Results List - no scrolling, limited items */}
-        <div className="mb-6">
-          {hasUnanimous && unanimousMatches.length > 1 && (
-            <div className="mb-6">
-              <h3 className="text-stone-400 text-sm font-medium uppercase tracking-wider mb-3">
-                All Perfect Matches
-              </h3>
-              <div className="space-y-2">
-                {unanimousMatches.slice(1, maxOtherResults + 1).map((game) => (
-                  <GameResultCard
-                    key={game.id}
-                    game={game}
-                    totalPlayers={voterCount}
-                    action={logButton(game)}
-                  />
-                ))}
-              </div>
+        {hasUnanimous && unanimousMatches.length > 1 && (
+          <div className="mb-6">
+            <h3 className={listTitle}>All Perfect Matches</h3>
+            <div className={list}>
+              {unanimousMatches.slice(1, maxOtherResults + 1).map((game) => (
+                <GameResultCard
+                  key={game.id}
+                  game={game}
+                  totalPlayers={voterCount}
+                  action={logButton(game)}
+                />
+              ))}
             </div>
-          )}
+          </div>
+        )}
 
-          {rankedResults.length > 0 && (
-            <div>
-              <h3 className="text-stone-400 text-sm font-medium uppercase tracking-wider mb-3">
-                {hasUnanimous ? "Other Popular Games" : "Ranked by Votes"}
-              </h3>
-              <div className="space-y-2">
-                {rankedResults.slice(hasUnanimous ? 0 : 1, maxOtherResults).map((game, index) => (
-                  <GameResultCard
-                    key={game.id}
-                    game={game}
-                    rank={hasUnanimous ? index + 1 : index + 2}
-                    totalPlayers={voterCount}
-                    action={logButton(game)}
-                  />
-                ))}
-              </div>
+        {rankedResults.length > (hasUnanimous ? 0 : 1) && (
+          <div className="mb-6">
+            <h3 className={listTitle}>{hasUnanimous ? "Other Popular Games" : "Ranked by Votes"}</h3>
+            <div className={list}>
+              {rankedResults.slice(hasUnanimous ? 0 : 1, maxOtherResults).map((game, index) => (
+                <GameResultCard
+                  key={game.id}
+                  game={game}
+                  rank={hasUnanimous ? index + 1 : index + 2}
+                  totalPlayers={voterCount}
+                  action={logButton(game)}
+                />
+              ))}
             </div>
-          )}
+          </div>
+        )}
 
-          {!topPick && (
-            <div className="text-center py-12">
-              <p className="text-stone-400">No votes recorded yet.</p>
-            </div>
-          )}
-        </div>
+        {!topPick && (
+          <div className="text-center py-12">
+            <p className="text-muted-foreground">No votes recorded yet.</p>
+          </div>
+        )}
 
-        {/* Exit Button */}
-        <div className="pt-6">
-          <button
-            onClick={onClose}
-            className="w-full bg-stone-800 hover:bg-stone-700 text-stone-300 py-4 rounded-full font-bold transition-colors flex items-center justify-center gap-2"
-          >
-            <span className="w-5 h-5">{Icons.home}</span>
-            Back to Collection
-          </button>
-        </div>
+        <Button variant="outline" onClick={onClose} className={cn(BIG_BUTTON, "w-full")}>
+          Back to Collection
+        </Button>
       </div>
-
-      <style jsx>{`
-        @keyframes scale-in {
-          from { opacity: 0; transform: scale(0.95); }
-          to { opacity: 1; transform: scale(1); }
-        }
-        .animate-scale-in {
-          animation: scale-in 0.4s ease-out;
-        }
-      `}</style>
     </div>
   );
 }

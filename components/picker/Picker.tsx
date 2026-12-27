@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect } from "react";
-import Image from "next/image";
 import Link from "next/link";
+import { ArrowLeft, X } from "lucide-react";
 import { ErrorNote } from "@/components/ErrorNote";
+import { Button } from "@/components/ui/button";
 import { withShareToken } from "@/lib/share";
-import { Icons } from "./icons";
+import { CoverWall } from "./CoverWall";
 import { Results } from "./Results";
+import { BIG_BUTTON, SOLID } from "./ScrollScreen";
 import { SwipeDeck } from "./SwipeDeck";
 import { usePicker } from "./usePicker";
 import { Wizard } from "./Wizard";
@@ -43,8 +45,7 @@ function useScrollLock() {
 }
 
 /** The whole viewport, for the picker and for what shows before it can */
-// "dark": these screens are dark in both themes, so their tokens must be too
-const SCREEN = "dark fixed inset-0 bg-black";
+const SCREEN = "fixed inset-0 bg-background text-foreground";
 const CENTERED = `${SCREEN} flex items-center justify-center`;
 
 function Notice({
@@ -60,22 +61,19 @@ function Notice({
 }) {
   return (
     <div className={CENTERED}>
-      <div className="text-center px-6">
-        <h1 className="text-4xl font-black text-white mb-4">{title}</h1>
-        <p className="text-stone-400 mb-8">{text}</p>
-        <Link
-          href={href}
-          className="bg-amber-500 hover:bg-amber-400 text-black px-6 py-3 rounded-full font-bold transition-colors"
-        >
+      <div className="max-w-sm px-6 text-center">
+        <h1 className="mb-4 text-3xl font-semibold tracking-tight">{title}</h1>
+        <p className="mb-8 text-muted-foreground">{text}</p>
+        <Button render={<Link href={href} />} className={BIG_BUTTON}>
           {action}
-        </Link>
+        </Button>
       </div>
     </div>
   );
 }
 
-const CHROME =
-  "absolute top-4 z-50 bg-white/10 backdrop-blur-md rounded-full hover:bg-white/20 transition-all flex items-center";
+// Solid: these sit on the covers
+const CHROME = `absolute z-50 h-11 ${SOLID}`;
 const CHROME_TOP = { top: "calc(1rem + env(safe-area-inset-top))" };
 
 /**
@@ -99,8 +97,8 @@ export function Picker({ list }: { list?: { slug: string; token: string | null }
     return (
       <div className={CENTERED}>
         <div className="text-center">
-          <div className="w-16 h-16 border-4 border-amber-500 border-t-transparent rounded-full animate-spin mx-auto mb-6" />
-          <p className="text-stone-400 text-lg">
+          <div className="w-16 h-16 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-6" />
+          <p className="text-muted-foreground text-lg">
             {picker.creatingSession
               ? "Creating session..."
               : list
@@ -154,52 +152,52 @@ export function Picker({ list }: { list?: { slug: string; token: string | null }
     );
   }
 
+  const exitLabel = list ? "Exit to list" : "Exit to collection";
+
   return (
     <div
-      className={`${SCREEN} text-white overflow-hidden touch-pan-x touch-pan-y touch-pinch-zoom`}
+      className={`${SCREEN} overflow-hidden touch-pan-x touch-pan-y touch-pinch-zoom`}
       style={{
         paddingTop: "env(safe-area-inset-top)",
         paddingBottom: "env(safe-area-inset-bottom)",
       }}
     >
-      {/* Floating background */}
-      <div className="absolute inset-0 opacity-10">
-        <div className="grid grid-cols-6 md:grid-cols-8 gap-2 p-4">
-          {games.slice(0, 24).map((game) => (
-            <div key={game.id} className="aspect-square rounded-lg overflow-hidden relative">
-              {game.image && (
-                <Image src={game.image} alt="" fill sizes="100px" className="object-cover" />
-              )}
-            </div>
-          ))}
-        </div>
-      </div>
-      <div className="absolute inset-0 bg-gradient-to-b from-black via-black/90 to-black" />
-
       {step === "welcome" ? (
-        <Link href={exitHref} className={`${CHROME} left-4 px-4 py-2 gap-2 text-sm font-medium`} style={CHROME_TOP}>
-          <span className="w-4 h-4">{Icons.arrowLeft}</span> Back
-        </Link>
+        <>
+          <CoverWall games={games} />
+          <Button
+            variant="outline"
+            render={<Link href={exitHref} />}
+            className={`${CHROME} left-4 max-w-[60vw]`}
+            style={CHROME_TOP}
+            title={exitLabel}
+          >
+            <ArrowLeft /> <span className="truncate">{list ? name : "Games"}</span>
+          </Button>
+        </>
       ) : (
-        <button
-          onClick={picker.goBack}
-          className={`${CHROME} left-4 px-4 py-2 gap-2 text-sm font-medium`}
-          style={CHROME_TOP}
-        >
-          <span className="w-4 h-4">{Icons.arrowLeft}</span> Back
-        </button>
+        <>
+          <Button
+            variant="outline"
+            onClick={picker.goBack}
+            className={`${CHROME} left-4`}
+            style={CHROME_TOP}
+          >
+            <ArrowLeft /> Back
+          </Button>
+          <Button
+            variant="outline"
+            size="icon"
+            render={<Link href={exitHref} />}
+            className={`${CHROME} right-4 w-11`}
+            style={CHROME_TOP}
+            title={exitLabel}
+            aria-label={exitLabel}
+          >
+            <X />
+          </Button>
+        </>
       )}
-
-      {/* Exit button */}
-      <Link
-        href={exitHref}
-        className={`${CHROME} right-4 w-10 h-10 justify-center`}
-        style={CHROME_TOP}
-        title={list ? "Exit to list" : "Exit to collection"}
-        aria-label={list ? "Exit to list" : "Exit to collection"}
-      >
-        <span className="w-5 h-5 text-stone-400 hover:text-white">{Icons.x}</span>
-      </Link>
 
       <div className="relative z-10 h-full">
         <Wizard

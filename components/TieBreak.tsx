@@ -1,13 +1,12 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { BIG_BUTTON } from "./picker/ScrollScreen";
 import { useConfirm } from "./useConfirm";
 import type { TieBreakInfo } from "@/lib/pick-sessions";
 
 export type TieBreakAction = "start" | "vote" | "end";
-
-const PRIMARY =
-  "bg-amber-500 hover:bg-amber-400 text-black px-6 py-3 rounded-full font-bold disabled:opacity-50";
 
 /** The one-round vote among the games tied for first, on the results screen */
 export function TieBreak({
@@ -59,16 +58,16 @@ export function TieBreak({
   return (
     <section
       aria-label="Tie-break"
-      className="mb-6 rounded-2xl border border-stone-700 bg-stone-900 p-4 text-center"
+      className="mb-6 rounded-2xl border bg-card p-4 text-center"
     >
       <div ref={statusText} tabIndex={-1} aria-live="polite">
         {status === "available" && (
-          <p className="text-stone-300">
+          <p>
             {gameIds.length} games are tied for first: {gameIds.map(name).join(", ")}.
           </p>
         )}
         {status === "open" && (
-          <p className="text-stone-300">
+          <p>
             {voted ? "Vote sent. Waiting for the others." : "Tie-break: one vote each."}{" "}
             {votedPlayerIds.length} of {voterIds.length} voted.
             {!mayVote && " Only players who swiped vote."}
@@ -76,8 +75,8 @@ export function TieBreak({
         )}
         {status === "done" && counts && (
           <>
-            <p className="font-bold text-white">{name(winnerId!)} wins the tie-break.</p>
-            <p className="text-stone-400 text-sm mt-1">
+            <p className="font-semibold">{name(winnerId!)} wins the tie-break.</p>
+            <p className="text-muted-foreground text-sm mt-1">
               {gameIds.map((id) => `${name(id)}: ${counts[id]}`).join(" · ")}
               {level && ". Still level, so the draw decided."}
             </p>
@@ -87,38 +86,33 @@ export function TieBreak({
 
       {status === "available" &&
         (isHost ? (
-          <button type="button" disabled={busy} onClick={() => run("start")} className={`${PRIMARY} mt-3`}>
+          <Button disabled={busy} onClick={() => run("start")} className={`${BIG_BUTTON} mt-3 w-full`}>
             Vote to break the tie
-          </button>
+          </Button>
         ) : (
-          <p className="text-stone-400 text-sm mt-2">The host can start a tie-break vote.</p>
+          <p className="text-muted-foreground text-sm mt-2">The host can start a tie-break vote.</p>
         ))}
 
       {status === "open" && mayVote && !voted && (
         <div className="mt-3 flex flex-col gap-2">
           {gameIds.map((id) => (
-            <button
+            <Button
               key={id}
-              type="button"
+              variant="outline"
               disabled={busy}
               onClick={() => run("vote", id)}
-              className="rounded-xl bg-white/10 hover:bg-amber-500 hover:text-black px-4 py-3 font-bold text-white break-words disabled:opacity-50"
+              className="h-auto min-h-12 whitespace-normal break-words rounded-xl py-2 text-base font-semibold hover:border-primary"
             >
               Vote for {name(id)}
-            </button>
+            </Button>
           ))}
         </div>
       )}
 
       {status === "open" && isHost && (
-        <button
-          type="button"
-          disabled={busy}
-          onClick={end}
-          className="mt-3 text-stone-400 hover:text-white text-sm underline"
-        >
+        <Button variant="ghost" disabled={busy} onClick={end} className="mt-2 h-11 text-muted-foreground">
           End the tie-break now
-        </button>
+        </Button>
       )}
 
       {status === "open" && confirmDialog}

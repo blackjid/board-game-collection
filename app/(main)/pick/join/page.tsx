@@ -3,34 +3,11 @@
 import { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
+import { BIG_BUTTON, SOLID, ScrollScreen } from "@/components/picker/ScrollScreen";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { apiFetch, errorMessage, type ApiError } from "@/lib/api-client";
-
-const Icons = {
-  arrowLeft: (
-    <svg className="w-full h-full" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-      <line x1="19" y1="12" x2="5" y2="12" />
-      <polyline points="12 19 5 12 12 5" />
-    </svg>
-  ),
-  users: (
-    <svg className="w-full h-full" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-      <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
-      <circle cx="9" cy="7" r="4" />
-      <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
-      <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-    </svg>
-  ),
-  dice: (
-    <svg className="w-full h-full" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-      <rect x="3" y="3" width="18" height="18" rx="2" />
-      <circle cx="8" cy="8" r="1.5" fill="currentColor" />
-      <circle cx="16" cy="8" r="1.5" fill="currentColor" />
-      <circle cx="8" cy="16" r="1.5" fill="currentColor" />
-      <circle cx="16" cy="16" r="1.5" fill="currentColor" />
-      <circle cx="12" cy="12" r="1.5" fill="currentColor" />
-    </svg>
-  ),
-};
 
 function JoinPageContent() {
   const router = useRouter();
@@ -129,111 +106,96 @@ function JoinPageContent() {
     setError("");
   };
 
-  return (
-    <div className="dark fixed inset-0 bg-black text-white overflow-hidden" style={{ paddingTop: "env(safe-area-inset-top)", paddingBottom: "env(safe-area-inset-bottom)" }}>
-      {/* Background */}
-      <div className="absolute inset-0 bg-gradient-to-b from-blue-900/20 via-black to-black" />
+  const field = "h-14 rounded-xl";
 
-      {/* Back Button */}
-      <Link
-        href="/pick"
-        className="absolute top-4 left-4 z-50 bg-white/10 backdrop-blur-md px-4 py-2 rounded-full text-sm font-medium hover:bg-white/20 transition-all flex items-center gap-2"
+  return (
+    <div className="fixed inset-0 bg-background text-foreground" style={{ paddingTop: "env(safe-area-inset-top)", paddingBottom: "env(safe-area-inset-bottom)" }}>
+      <Button
+        variant="outline"
+        render={<Link href="/pick" />}
+        className={`absolute left-4 z-50 h-11 ${SOLID}`}
         style={{ top: "calc(1rem + env(safe-area-inset-top))" }}
       >
-        <span className="w-4 h-4">{Icons.arrowLeft}</span> Back
-      </Link>
+        <ArrowLeft /> Back
+      </Button>
 
-      {/* Content */}
-      <div className="relative z-10 h-full flex flex-col items-center justify-center px-6">
-        <div className="max-w-md w-full">
-          {/* Header */}
-          <div className="text-center mb-8">
-            <div className="w-16 h-16 mx-auto mb-4 text-blue-400">
-              {Icons.users}
-            </div>
-            <h1 className="text-3xl font-black mb-2">Join Game Session</h1>
-            <p className="text-stone-400">
+      <ScrollScreen>
+        <div className="max-w-sm w-full">
+          <div className="text-center mb-8 short:mb-5">
+            <h1 className="text-3xl font-semibold tracking-tight mb-2">Join Game Session</h1>
+            <p className="text-muted-foreground">
               Enter the session code to start picking games together
             </p>
           </div>
 
-          {/* Form */}
-          <form onSubmit={handleJoin} className="space-y-6">
-            {/* Session Code Input */}
+          <form onSubmit={handleJoin} className="space-y-5">
             <div>
-              <label htmlFor="session-code" className="block text-sm font-medium text-stone-400 mb-2">
+              <label htmlFor="session-code" className="block text-sm font-medium mb-2">
                 Session Code
               </label>
-              <input
+              <Input
                 id="session-code"
                 type="text"
                 autoComplete="off"
                 value={code}
                 onChange={handleCodeChange}
                 placeholder="ABC123"
-                className="w-full bg-stone-900 border border-stone-500 rounded-xl px-4 py-4 text-center text-3xl font-black tracking-[0.3em] text-amber-400 placeholder:text-stone-500 placeholder:tracking-[0.3em] focus:outline-none focus:border-amber-500 transition-colors"
+                className={`${field} text-center text-3xl md:text-3xl font-semibold tracking-[0.3em]`}
                 maxLength={6}
                 autoFocus={!initialCode}
               />
             </div>
 
-            {/* Session Info */}
             {sessionInfo && (
-              <div className="bg-emerald-500/10 border border-emerald-500/30 rounded-xl p-4 text-center">
-                <p className="text-emerald-400 font-medium mb-1">
+              <div className="bg-card border rounded-xl p-4 text-center">
+                <p className="text-success font-medium mb-1">
                   {sessionInfo.hostName}&apos;s Session
                 </p>
-                <p className="text-stone-400 text-sm">
+                <p className="text-muted-foreground text-sm">
                   {sessionInfo.totalGames} games · {sessionInfo.playerCount} player{sessionInfo.playerCount !== 1 ? "s" : ""} joined
                 </p>
               </div>
             )}
 
-            {/* Name Input */}
             <div>
-              <label htmlFor="player-name" className="block text-sm font-medium text-stone-400 mb-2">
+              <label htmlFor="player-name" className="block text-sm font-medium mb-2">
                 Your Name
               </label>
-              <input
+              <Input
                 id="player-name"
                 type="text"
                 autoComplete="nickname"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Enter your name"
-                className="w-full bg-stone-900 border border-stone-500 rounded-xl px-4 py-4 text-lg text-white placeholder:text-stone-400 focus:outline-none focus:border-amber-500 transition-colors"
+                className={`${field} px-4 text-lg md:text-lg`}
                 maxLength={30}
               />
             </div>
 
-            {/* Error Message */}
             {error && (
-              <div role="alert" className="bg-red-500/10 border border-red-500/30 rounded-xl p-4 text-center">
-                <p className="text-red-400">{error}</p>
+              <div role="alert" className="border border-destructive rounded-xl p-4 text-center">
+                <p className="text-destructive">{error}</p>
               </div>
             )}
 
-            {/* Join Button */}
-            <button
+            <Button
               type="submit"
               disabled={loading || !sessionInfo || !name.trim()}
-              className="w-full bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 disabled:from-stone-700 disabled:to-stone-700 disabled:cursor-not-allowed text-black disabled:text-stone-500 py-4 rounded-full font-bold text-lg transition-all flex items-center justify-center gap-3"
+              className={`${BIG_BUTTON} w-full`}
             >
               {loading ? (
                 <>
-                  <div className="w-5 h-5 border-2 border-black/30 border-t-black rounded-full animate-spin" />
+                  <span className="size-5 border-2 border-current border-t-transparent rounded-full animate-spin" />
                   Joining...
                 </>
               ) : (
-                <>
-                  Join Session
-                  <span className="w-6 h-6">{Icons.dice}</span>
-                </>
+                "Join Session"
               )}
-            </button>
+            </Button>
           </form>
         </div>
-      </div>
+      </ScrollScreen>
     </div>
   );
 }
@@ -241,8 +203,8 @@ function JoinPageContent() {
 export default function JoinPage() {
   return (
     <Suspense fallback={
-      <div className="dark fixed inset-0 bg-black flex items-center justify-center">
-        <div className="w-8 h-8 border-2 border-amber-500 border-t-transparent rounded-full animate-spin" />
+      <div className="fixed inset-0 bg-background flex items-center justify-center">
+        <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
       </div>
     }>
       <JoinPageContent />
