@@ -37,7 +37,6 @@ import {
   ContextMenuTrigger,
   ContextMenuSeparator,
 } from "@/components/ui/context-menu";
-import { useRowSelection } from "@/components/ui/multi-select";
 import {
   Select,
   SelectContent,
@@ -51,6 +50,7 @@ import { ErrorNote } from "@/components/ErrorNote";
 import { useConfirm } from "@/components/useConfirm";
 import { apiFetch, settleEach } from "@/lib/api-client";
 import { toastError } from "@/lib/toast-error";
+import { useRowSelection } from "@/lib/hooks";
 
 export function PlayersSection() {
   const [players, setPlayers] = useState<PlayerData[]>([]);

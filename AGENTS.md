@@ -661,39 +661,27 @@ npx shadcn@latest add dialog dropdown-menu tabs
 ### Available Components
 
 The installed components are the files in `components/ui/`: alert-dialog, avatar,
-badge, breadcrumb, button, card, checkbox, collapsible, command, context-menu,
-dialog, dropdown-menu, input, label, popover, scroll-area, select, separator,
-sheet, sidebar, skeleton, sonner (toasts, mounted once in `app/layout.tsx`),
-switch, table, tabs, tooltip. `multi-select` is custom (Command + Popover).
+badge, breadcrumb, button, card, checkbox, collapsible, context-menu, dialog,
+dropdown-menu, input, label, popover, scroll-area, select, separator, sheet,
+sidebar, skeleton, sonner (toasts, mounted once in `app/layout.tsx`), switch,
+table, tabs, tooltip. `autocomplete` is custom (Base UI Autocomplete).
 
 ### Custom Components
 
-#### MultiSelect
+#### Autocomplete
 
-A multi-select dropdown built on Command + Popover:
-
-```tsx
-import { MultiSelect } from "@/components/ui/multi-select";
-
-const options = [
-  { value: "option1", label: "Option 1" },
-  { value: "option2", label: "Option 2" },
-];
-
-<MultiSelect
-  options={options}
-  selected={selectedValues}
-  onChange={setSelectedValues}
-  placeholder="Select items..."
-/>
-```
+A search box over a list of actions, used inside a `PopoverContent` by the
+player, contributor and location pickers. It never filters: pass the rows to
+show. A row is a group of actions (`{ heading?, actions }`) or any node
+(loading, error, separator). Give results that do not answer the current text
+`stale: true`, so Enter cannot take them.
 
 #### useRowSelection Hook
 
 For bulk selection in tables/lists:
 
 ```tsx
-import { useRowSelection } from "@/components/ui/multi-select";
+import { useRowSelection } from "@/lib/hooks";
 
 const {
   selectedIds,

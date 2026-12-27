@@ -35,7 +35,6 @@ import {
   ContextMenuTrigger,
   ContextMenuSeparator,
 } from "@/components/ui/context-menu";
-import { useRowSelection } from "@/components/ui/multi-select";
 import { cn, onFormSubmit } from "@/lib/utils";
 import { MapPicker } from "@/components/MapPicker";
 import type { SavedLocationData } from "@/types/play";
@@ -43,6 +42,7 @@ import { ErrorNote } from "@/components/ErrorNote";
 import { useConfirm } from "@/components/useConfirm";
 import { apiFetch, settleEach } from "@/lib/api-client";
 import { toastError } from "@/lib/toast-error";
+import { useRowSelection } from "@/lib/hooks";
 
 export function LocationsSection() {
   const [locations, setLocations] = useState<SavedLocationData[]>([]);

@@ -153,7 +153,8 @@ describe("the default location", () => {
       target: { value: "Park" },
     });
     await arrive();
-    expect(screen.getByDisplayValue("Park")).toBeInTheDocument();
+    // Base UI also mirrors the value into a hidden input
+    expect(screen.getByPlaceholderText("Enter location name...")).toHaveValue("Park");
   });
 
   it("is the past play's when playing again, whatever is detected", async () => {
