@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { GameThumbnail, GameThumbnailIcons } from "./GameThumbnail";
 import { LogThisPlay } from "./LogThisPlay";
+import { TieBreak, type TieBreakAction } from "./TieBreak";
+import type { TieBreakInfo } from "@/lib/pick-sessions";
 import { apiFetch } from "@/lib/api-client";
 import { useSignedIn } from "@/lib/signed-in";
 
@@ -32,6 +34,10 @@ interface SessionResultsProps {
   voterCount: number;
   unanimousMatches: GameResult[];
   rankedResults: GameResult[];
+  tieBreak?: TieBreakInfo | null;
+  playerId?: string;
+  isHost?: boolean;
+  onTieBreak?: (action: TieBreakAction, gameId?: string) => Promise<void>;
   onClose: () => void;
 }
 
@@ -131,6 +137,9 @@ function GameResultCard({ game, rank, totalPlayers, action }: { game: GameResult
         }`}>
           {votePercentage}%
         </span>
+        {game.picks > 0 && (
+          <span className="block text-xs text-stone-400 whitespace-nowrap">{game.picks} must play</span>
+        )}
       </div>
       {action}
     </div>
@@ -143,6 +152,10 @@ export default function SessionResults({
   voterCount,
   unanimousMatches,
   rankedResults,
+  tieBreak,
+  playerId = "",
+  isHost = false,
+  onTieBreak,
   onClose,
 }: SessionResultsProps) {
   const hasUnanimous = unanimousMatches.length > 0;
@@ -170,6 +183,13 @@ export default function SessionResults({
         className={compact ? undefined : "w-full mt-4"}
       />
     );
+
+  const topLabel =
+    tieBreak?.status === "done"
+      ? "Tie-break winner"
+      : tieBreak
+        ? "Tied for first"
+        : hasUnanimous ? "Everyone's Choice" : "Top Pick";
 
   // Limit results shown to avoid overwhelming mobile users
   const maxOtherResults = 5;
@@ -201,6 +221,16 @@ export default function SessionResults({
           )}
         </div>
 
+        {tieBreak && onTieBreak && (
+          <TieBreak
+            tieBreak={tieBreak}
+            games={[...unanimousMatches, ...rankedResults]}
+            playerId={playerId}
+            isHost={isHost}
+            onAction={onTieBreak}
+          />
+        )}
+
         {/* Winner Card */}
         {topPick && (
           <div className="bg-gradient-to-b from-amber-500/10 to-transparent rounded-2xl p-6 mb-6 flex-shrink-0 border border-amber-500/20">
@@ -216,7 +246,7 @@ export default function SessionResults({
                 <div className="flex items-center gap-2 mb-1">
                   <span className="w-6 h-6 text-amber-400">{Icons.trophy}</span>
                   <span className="text-amber-400 font-bold text-sm">
-                    {hasUnanimous ? "Everyone's Choice" : "Top Pick"}
+                    {topLabel}
                   </span>
                 </div>
                 <h2 className="text-2xl font-black text-white">{topPick.name}</h2>
@@ -231,6 +261,7 @@ export default function SessionResults({
                     <span className="w-4 h-4">{Icons.heart}</span>
                     {topPick.likes + topPick.picks}{" "}
                     {topPick.likes + topPick.picks === 1 ? "like" : "likes"}
+                    {topPick.picks > 0 && ` · ${topPick.picks} must play`}
                   </span>
                 </div>
               </div>

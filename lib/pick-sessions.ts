@@ -8,6 +8,7 @@ import type { Server } from "socket.io";
 import type { Prisma } from "@prisma/client";
 import prisma from "./prisma";
 import { HttpError } from "./http-error";
+import { MUST_PLAY_LIMIT, deckRank, type Filters, type PickGame } from "./picker";
 import { SlidingWindow, WINDOW_MS } from "./rate-limit";
 import type { ServerToClientEvents, SessionInfo, PlayerInfo } from "./socket-events";
 
@@ -167,12 +168,34 @@ export async function broadcastSession(code: string): Promise<SessionInfo | null
   }
 }
 
-export async function votedGameIds(playerId: string): Promise<string[]> {
+export async function playerVotes(playerId: string) {
   const votes = await prisma.pickSessionVote.findMany({
     where: { playerId },
-    select: { gameId: true },
+    select: { gameId: true, decision: true },
   });
-  return votes.map((v) => v.gameId);
+  return {
+    votedGameIds: votes.map((v) => v.gameId),
+    mustPlayIds: votes.filter((v) => v.decision === "pick").map((v) => v.gameId),
+  };
+}
+
+/**
+ * The same games for everyone, shuffled per player. The order comes from a hash,
+ * so it survives a reload without being stored.
+ */
+export function orderForPlayer<G extends PickGame>(
+  games: G[],
+  playerId: string,
+  filters: Partial<Filters>
+): G[] {
+  return games
+    .map((game) => ({
+      game,
+      rank: deckRank(game, filters),
+      key: createHash("sha256").update(`${playerId}:${game.id}`).digest("hex"),
+    }))
+    .sort((a, b) => a.rank - b.rank || a.key.localeCompare(b.key))
+    .map(({ game }) => game);
 }
 
 // ============================================================================
@@ -331,6 +354,14 @@ export async function castVote(
     if (player.status === "done") throw new PickError("You have already finished picking", 409);
     const gameIds: string[] = JSON.parse(session.gameIdsJson);
     if (!gameIds.includes(gameId)) throw new PickError("Game is not part of this session", 400);
+    if (decision === "pick") {
+      const used = await tx.pickSessionVote.count({
+        where: { playerId: player.id, decision: "pick", gameId: { not: gameId } },
+      });
+      if (used >= MUST_PLAY_LIMIT) {
+        throw new PickError(`You have used both of your "Must play" votes`, 409);
+      }
+    }
 
     await tx.pickSessionVote.upsert({
       where: {
@@ -382,7 +413,8 @@ export async function transferHost(
 ): Promise<boolean> {
   return prisma.$transaction(async (tx) => {
     const session = await findSession(tx, code);
-    if (session.status !== "active") return false;
+    // An open tie-break still needs someone who can end it
+    if (session.status !== "active" && !hasOpenTie(session)) return false;
     const host = session.players.find((p) => p.isHost);
     if (host && isConnected(host.id)) return false;
     const next = session.players.find((p) => !p.isHost && isConnected(p.id));
@@ -412,9 +444,48 @@ export interface GameVoteResult {
   isUnanimous: boolean;
 }
 
+/** A second, single vote among the games tied for first */
+export interface TieBreak {
+  gameIds: string[];
+  /** Game by player id */
+  votes: Record<string, string>;
+  /** Null while the vote is open */
+  winnerId: string | null;
+}
+
 export interface FinalResults {
   unanimousMatches: GameVoteResult[];
   rankedResults: GameVoteResult[];
+  tieBreak?: TieBreak;
+}
+
+/** A "Must play" counts as this many likes */
+const MUST_PLAY_WEIGHT = 2;
+const score = (r: GameVoteResult) => r.likes + MUST_PLAY_WEIGHT * r.picks;
+
+/** The games sharing first place; empty if one game leads alone */
+export function tiedForFirst({ unanimousMatches, rankedResults }: FinalResults): string[] {
+  const list = unanimousMatches.length > 0 ? unanimousMatches : rankedResults;
+  const tied = list.filter((r) => score(r) === score(list[0])).map((r) => r.id);
+  return tied.length > 1 ? tied : [];
+}
+
+/** How long after the end of a session a tie can be voted on */
+export const TIE_WINDOW_MS = 60 * 60 * 1000;
+
+const inTieWindow = (completedAt: Date | null) =>
+  !!completedAt && Date.now() - completedAt.getTime() < TIE_WINDOW_MS;
+
+/** A tie-break that has been started and can still be voted in */
+function hasOpenTie(session: {
+  type: string;
+  completedAt: Date | null;
+  finalResultsJson: string | null;
+}): boolean {
+  if (session.type !== "collaborative" || !session.finalResultsJson) return false;
+  if (!inTieWindow(session.completedAt)) return false;
+  const { tieBreak }: FinalResults = JSON.parse(session.finalResultsJson);
+  return !!tieBreak && !tieBreak.winnerId;
 }
 
 export function countVoters(votes: { playerId: string }[]): number {
@@ -453,7 +524,7 @@ export function computeResults(
     [results[i], results[j]] = [results[j], results[i]];
   }
   results.sort((a, b) =>
-    a.isUnanimous !== b.isUnanimous ? (a.isUnanimous ? -1 : 1) : b.likes - a.likes
+    a.isUnanimous !== b.isUnanimous ? (a.isUnanimous ? -1 : 1) : score(b) - score(a)
   );
 
   return {
@@ -487,4 +558,160 @@ async function finishSession(tx: Db, sessionId: string): Promise<FinalResults> {
     },
   });
   return results;
+}
+
+// ============================================================================
+// Tie-break
+// ============================================================================
+
+export const TIE_ACTIONS = ["start", "vote", "end"] as const;
+export type TieAction = (typeof TIE_ACTIONS)[number];
+
+/** Close the vote; games still level keep the order drawn when the session ended */
+function decideTie(results: FinalResults, tie: TieBreak): string {
+  const votes = Object.values(tie.votes);
+  const count = (id: string) => votes.filter((v) => v === id).length;
+  const winnerId = tie.gameIds.reduce((best, id) => (count(id) > count(best) ? id : best));
+  tie.winnerId = winnerId;
+  for (const list of [results.unanimousMatches, results.rankedResults]) {
+    const index = list.findIndex((r) => r.id === winnerId);
+    if (index > 0) list.unshift(...list.splice(index, 1));
+  }
+  return winnerId;
+}
+
+/** The players who swiped: they are the ones who vote in a tie-break */
+export function voterIds(votes: { playerId: string }[]): string[] {
+  return [...new Set(votes.map((v) => v.playerId))];
+}
+
+/** Close a tie-break whose time is up, counting the votes it got */
+export async function closeExpiredTie(sessionId: string): Promise<FinalResults> {
+  return prisma.$transaction(async (tx) => {
+    const session = await tx.pickSession.findUniqueOrThrow({ where: { id: sessionId } });
+    const results: FinalResults = JSON.parse(session.finalResultsJson!);
+    const tie = results.tieBreak;
+    if (!tie || tie.winnerId || inTieWindow(session.completedAt)) return results;
+    const winnerGameId = decideTie(results, tie);
+    await tx.pickSession.update({
+      where: { id: sessionId },
+      data: { finalResultsJson: JSON.stringify(results), winnerGameId },
+    });
+    return results;
+  });
+}
+
+/**
+ * Start (host), vote in (once each, for those who swiped) or end (host) the
+ * tie-break of a finished group session, within TIE_WINDOW_MS of its end. It
+ * closes by itself once everyone who swiped has voted. Transactions run one at
+ * a time, so no vote is lost or counted twice.
+ */
+export async function tieBreak(
+  code: string,
+  secrets: string[],
+  input: { playerId?: string; action: TieAction; gameId?: string }
+) {
+  await prisma.$transaction(async (tx) => {
+    const { session, player } = await authenticate(tx, code, secrets, input.playerId);
+    if (input.action !== "vote" && !player.isHost) {
+      throw new PickError(`Only the host can ${input.action} the tie-break`, 403);
+    }
+    if (session.type !== "collaborative" || !session.finalResultsJson) {
+      throw new PickError("This session has no results to vote on", 409);
+    }
+    if (!inTieWindow(session.completedAt)) {
+      throw new PickError("The time to break this tie is over", 409);
+    }
+    const results: FinalResults = JSON.parse(session.finalResultsJson);
+    let tie = results.tieBreak;
+    let winnerId: string | undefined;
+
+    if (input.action === "start") {
+      if (tie) return;
+      const gameIds = tiedForFirst(results);
+      if (gameIds.length === 0) throw new PickError("There is no tie to break", 409);
+      tie = results.tieBreak = { gameIds, votes: {}, winnerId: null };
+    } else if (input.action === "end") {
+      if (!tie) throw new PickError("The tie-break has not started", 409);
+      if (tie.winnerId) return;
+      winnerId = decideTie(results, tie);
+    } else {
+      if (!tie || tie.winnerId) throw new PickError("The tie-break is not open", 409);
+      if (!input.gameId || !tie.gameIds.includes(input.gameId)) {
+        throw new PickError("Game is not part of the tie-break", 400);
+      }
+      const swiped = voterIds(
+        await tx.pickSessionVote.findMany({
+          where: { sessionId: session.id },
+          select: { playerId: true },
+        })
+      );
+      if (!swiped.includes(player.id)) {
+        throw new PickError("Only players who swiped vote in the tie-break", 403);
+      }
+      if (Object.hasOwn(tie.votes, player.id)) throw new PickError("You have already voted", 409);
+      tie.votes[player.id] = input.gameId;
+      if (swiped.every((id) => Object.hasOwn(tie!.votes, id))) {
+        winnerId = decideTie(results, tie);
+      }
+    }
+
+    await tx.pickSession.update({
+      where: { id: session.id },
+      data: {
+        finalResultsJson: JSON.stringify(results),
+        ...(winnerId && { winnerGameId: winnerId }),
+      },
+    });
+  });
+}
+
+/** What players may see of the tie-break: who has voted, and totals once closed */
+export interface TieBreakInfo {
+  status: "available" | "open" | "done";
+  gameIds: string[];
+  /** Who may vote: those who swiped */
+  voterIds: string[];
+  votedPlayerIds: string[];
+  winnerId: string | null;
+  counts: Record<string, number> | null;
+}
+
+export function tieBreakInfo(
+  session: { type: string; completedAt: Date | null; votes: { playerId: string }[] },
+  results: FinalResults
+): TieBreakInfo | null {
+  const tie = results.tieBreak;
+  const voters = voterIds(session.votes);
+  if (!tie) {
+    if (session.type !== "collaborative" || !inTieWindow(session.completedAt)) return null;
+    const gameIds = tiedForFirst(results);
+    if (gameIds.length === 0) return null;
+    return {
+      status: "available",
+      gameIds,
+      voterIds: voters,
+      votedPlayerIds: [],
+      winnerId: null,
+      counts: null,
+    };
+  }
+  const votes = Object.values(tie.votes);
+  return {
+    status: tie.winnerId ? "done" : "open",
+    gameIds: tie.gameIds,
+    voterIds: voters,
+    votedPlayerIds: Object.keys(tie.votes),
+    winnerId: tie.winnerId,
+    counts: tie.winnerId
+      ? Object.fromEntries(tie.gameIds.map((id) => [id, votes.filter((v) => v === id).length]))
+      : null,
+  };
+}
+
+/** Tell the session's room to read the results again. Never fails the caller. */
+export function broadcastResults(code: string) {
+  const { io } = globalThis as unknown as { io?: Server<never, ServerToClientEvents> };
+  io?.to(code.toUpperCase()).emit("results-update");
 }

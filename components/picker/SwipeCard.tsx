@@ -10,6 +10,7 @@ interface SwipeIndicators {
   showLike: boolean;
   showNope: boolean;
   showPick: boolean;
+  pickLabel?: string;
 }
 
 export function GameCardDisplay({
@@ -22,7 +23,7 @@ export function GameCardDisplay({
   return (
     <div className="h-full flex flex-col bg-gradient-to-b from-stone-800 to-stone-900 rounded-2xl overflow-hidden">
       {/* Game Image */}
-      <div className="aspect-[4/3] relative bg-stone-800 overflow-hidden">
+      <div className="aspect-[4/3] min-h-0 relative bg-stone-800 overflow-hidden">
         {game.image ? (
           <>
             {/* Blurred background layer */}
@@ -78,9 +79,22 @@ export function GameCardDisplay({
           <div className="absolute inset-0 bg-amber-500/30 z-20 flex items-center justify-center pointer-events-none">
             <div className="bg-amber-500 text-black px-8 py-4 rounded-2xl flex items-center gap-3 shadow-xl">
               <span className="w-8 h-8">{Icons.star}</span>
-              <span className="text-2xl font-black">This one!</span>
+              <span className="text-2xl font-black">{swipeIndicators.pickLabel ?? "This one!"}</span>
             </div>
           </div>
+        )}
+
+        {!!game.reasons?.length && (
+          <ul
+            aria-label="Why this game"
+            className="absolute bottom-2 left-2 right-2 z-20 flex flex-wrap gap-1.5"
+          >
+            {game.reasons.map((reason) => (
+              <li key={reason} className="bg-amber-500 text-black px-2 py-0.5 rounded-full text-xs font-bold">
+                {reason}
+              </li>
+            ))}
+          </ul>
         )}
 
         {game.isExpansion && (
@@ -91,15 +105,19 @@ export function GameCardDisplay({
       </div>
 
       {/* Game Info */}
-      <div className="p-5 flex flex-col items-center text-center flex-1">
-        <div className="mb-3">
-          <h2 className="text-2xl font-black text-white mb-1">{game.name}</h2>
-          {game.yearPublished && <p className="text-stone-400 text-sm">{game.yearPublished}</p>}
+      <div className="p-5 short:p-2 flex flex-col items-center text-center flex-1 shrink-0">
+        <div className="mb-3 short:mb-1">
+          <h2 className="text-2xl short:text-lg font-black text-white mb-1 short:mb-0 line-clamp-2">
+            {game.name}
+          </h2>
+          {game.yearPublished && (
+            <p className="text-stone-400 text-sm short:hidden">{game.yearPublished}</p>
+          )}
         </div>
 
         <div className="mt-auto">
           {/* Stats badges - rating prominent, others subtle */}
-          <div className="flex flex-wrap gap-1.5 justify-center items-center mb-3">
+          <div className="flex flex-wrap gap-1.5 justify-center items-center mb-3 short:mb-0">
             {game.rating && (
               <span
                 className="px-3 py-1 rounded-full flex items-center gap-1.5 font-black text-base text-stone-950 shadow-md"
@@ -134,7 +152,7 @@ export function GameCardDisplay({
           </div>
 
           {game.categories.length > 0 && (
-            <div className="flex flex-wrap gap-1.5 justify-center">
+            <div className="flex flex-wrap gap-1.5 justify-center short:hidden">
               {game.categories.slice(0, 3).map((cat, i) => (
                 <span key={i} className="bg-blue-500/20 text-blue-300 px-2 py-0.5 rounded text-xs">
                   {cat}
@@ -148,16 +166,21 @@ export function GameCardDisplay({
   );
 }
 
+// A diagonal swipe must not count as up: that can cast a limited vote
+const isUp = ({ x, y }: { x: number; y: number }, distance: number) =>
+  -y > distance && -y > 1.5 * Math.abs(x);
+
 interface SwipeCardProps {
   game: PickGame;
   isTop: boolean;
   onSwipeLeft: () => void | Promise<unknown>;
   onSwipeRight: () => void | Promise<unknown>;
-  /** Group sessions have no "pick this one" */
   onSwipeUp?: () => void | Promise<unknown>;
+  /** What swiping up does, if not "This one!" */
+  upLabel?: string;
 }
 
-function SwipeCard({ game, isTop, onSwipeLeft, onSwipeRight, onSwipeUp }: SwipeCardProps) {
+function SwipeCard({ game, isTop, onSwipeLeft, onSwipeRight, onSwipeUp, upLabel }: SwipeCardProps) {
   const [position, setPosition] = useState({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
   const [startPos, setStartPos] = useState({ x: 0, y: 0 });
@@ -183,12 +206,14 @@ function SwipeCard({ game, isTop, onSwipeLeft, onSwipeRight, onSwipeUp }: SwipeC
     setIsDragging(false);
 
     const threshold = 100;
-    if (onSwipeUp && position.y < -80 && Math.abs(position.x) < threshold) await onSwipeUp();
+    if (onSwipeUp && isUp(position, 80)) await onSwipeUp();
     else if (position.x > threshold) await onSwipeRight();
     else if (position.x < -threshold) await onSwipeLeft();
     // A swipe that counted unmounts this card; otherwise it snaps back
     setPosition({ x: 0, y: 0 });
   };
+
+  const showPick = !!onSwipeUp && isUp(position, 50);
 
   return (
     <div
@@ -211,9 +236,10 @@ function SwipeCard({ game, isTop, onSwipeLeft, onSwipeRight, onSwipeUp }: SwipeC
       <GameCardDisplay
         game={game}
         swipeIndicators={{
-          showLike: position.x > 50,
-          showNope: position.x < -50,
-          showPick: !!onSwipeUp && position.y < -50,
+          showLike: !showPick && position.x > 50,
+          showNope: !showPick && position.x < -50,
+          showPick,
+          pickLabel: upLabel,
         }}
       />
     </div>
@@ -230,9 +256,9 @@ export function CardStack({
   games: PickGame[];
   index: number;
   children: ReactNode;
-} & Pick<SwipeCardProps, "onSwipeLeft" | "onSwipeRight" | "onSwipeUp">) {
+} & Pick<SwipeCardProps, "onSwipeLeft" | "onSwipeRight" | "onSwipeUp" | "upLabel">) {
   return (
-    <div className="flex-1 flex items-center justify-center p-4">
+    <div className="flex-1 min-h-0 flex items-center justify-center p-4 short:py-1">
       <div className="relative w-full max-w-sm h-full max-h-[32rem]">
         {index < games.length
           ? games
@@ -258,6 +284,7 @@ export function VoteButton({
   label,
   size,
   onClick,
+  disabled,
   children,
 }: {
   tone: keyof typeof TONES;
@@ -265,6 +292,7 @@ export function VoteButton({
   /** Size classes of the button and of its icon */
   size: [string, string];
   onClick: () => void;
+  disabled?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -274,8 +302,10 @@ export function VoteButton({
       onMouseDown={keepFocus}
       // Holding Enter on a focused button would click it over and over
       onKeyDown={(e) => e.repeat && e.preventDefault()}
-      onClick={onClick}
-      className={`${size[0]} ${TONES[tone]} rounded-full flex items-center justify-center transition-all hover:scale-110`}
+      onClick={disabled ? undefined : onClick}
+      // Not `disabled`: that would drop keyboard focus from the button just used
+      aria-disabled={disabled || undefined}
+      className={`${size[0]} ${TONES[tone]} rounded-full flex items-center justify-center transition-all hover:scale-110 aria-disabled:opacity-40 aria-disabled:hover:scale-100`}
     >
       <span className={size[1]}>{children}</span>
     </button>
@@ -285,7 +315,7 @@ export function VoteButton({
 export function DeckProgress({ index, total }: { index: number; total: number }) {
   const current = Math.min(index + 1, total);
   return (
-    <div className="px-6 pb-4">
+    <div className="px-6 pb-4 short:pb-1">
       <div className="flex items-center gap-3">
         <div className="flex-1 h-1.5 bg-stone-800 rounded-full overflow-hidden">
           <div

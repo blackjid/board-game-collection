@@ -7,6 +7,8 @@ interface SessionLobbyProps {
   sessionCode: string;
   players: PlayerInfo[];
   totalGames: number;
+  /** Games that matched, when more than were dealt */
+  matchedGames?: number;
   isHost: boolean;
   onShowQR: () => void;
   onStartPicking: () => void;
@@ -59,6 +61,7 @@ export default function SessionLobby({
   sessionCode,
   players,
   totalGames,
+  matchedGames,
   isHost,
   onShowQR,
   onStartPicking,
@@ -74,6 +77,7 @@ export default function SessionLobby({
           </h1>
           <p className="text-stone-400 text-sm">
             {totalGames} games to pick from
+            {matchedGames && matchedGames > totalGames ? ` (of ${matchedGames} that match)` : ""}
           </p>
         </div>
 

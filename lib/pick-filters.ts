@@ -1,6 +1,5 @@
 import { check, isObject, isText } from "./api-route";
-
-const TIMES = ["quick", "medium", "long", "epic"];
+import { TIME_LIMITS, WEIGHTS } from "./picker";
 
 /**
  * The filters to store with a pick session: known keys only, so a guest can't
@@ -9,17 +8,19 @@ const TIMES = ["quick", "medium", "long", "epic"];
 export function cleanFilters(filters: unknown) {
   check(isObject(filters), "filters is required");
   const { players = null, kidsPlaying = null, time = null, categories = [] } = filters;
-  const { includeExpansions = false } = filters;
+  const { includeExpansions = false, bestOnly = false, weight = null } = filters;
 
   check(
     (players === null ||
       (Number.isInteger(players) && (players as number) >= 0 && (players as number) <= 1000)) &&
     (kidsPlaying === null || typeof kidsPlaying === "boolean") &&
-    (time === null || TIMES.includes(time as string)) &&
+    typeof bestOnly === "boolean" &&
+    (time === null || TIME_LIMITS.includes(time as number)) &&
+    (weight === null || Object.keys(WEIGHTS).includes(weight as string)) &&
     Array.isArray(categories) && categories.length <= 100 &&
     categories.every((c) => isText(c, 100)) &&
     typeof includeExpansions === "boolean",
-    "Invalid filters"
+    "Invalid filters. Reload the page and try again."
   );
-  return { players, kidsPlaying, time, categories, includeExpansions };
+  return { players, bestOnly, kidsPlaying, time, weight, categories, includeExpansions };
 }

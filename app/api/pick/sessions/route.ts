@@ -13,6 +13,7 @@ import {
 import { apiRoute, check, isText, readJson } from "@/lib/api-route";
 import { getClientIp } from "@/lib/client-ip";
 import { cleanFilters } from "@/lib/pick-filters";
+import { DECK_SIZE, type Filters } from "@/lib/picker";
 import { setSecretCookie } from "./http";
 
 // Generate a 6-character alphanumeric code
@@ -41,14 +42,10 @@ async function getUniqueSessionCode(): Promise<string> {
 interface CreateSessionBody {
   hostName: string;
   type?: "solo" | "collaborative";  // Defaults to "collaborative"
-  filters: {
-    players: number | null;
-    kidsPlaying: boolean | null;
-    time: "quick" | "medium" | "long" | "epic" | null;
-    categories: string[];
-    includeExpansions: boolean;
-  };
+  filters: Filters;
   gameIds: string[];
+  /** How many games matched the filters before the deck was capped */
+  matched?: number;
   // For solo sessions that are already complete
   winnerGameId?: string;
   // Share token of the list the games come from
@@ -79,6 +76,16 @@ export const POST = apiRoute(
     );
     const storedFilters = cleanFilters(filters);
     check(type === "solo" || type === "collaborative", "Invalid session type");
+    check(
+      type === "solo" || body.gameIds.length <= DECK_SIZE,
+      `A group session can have at most ${DECK_SIZE} games. Reload the page and try again.`
+    );
+    const { matched } = body;
+    check(
+      matched === undefined ||
+        (Number.isInteger(matched) && matched >= body.gameIds.length && matched <= MAX_SESSION_GAMES),
+      "Invalid number of matching games"
+    );
 
     // Reading a session returns its games, so only take ones the caller can see
     const user = await getCurrentUser();
@@ -109,7 +116,7 @@ export const POST = apiRoute(
         type,
         hostName,
         status: isSoloComplete ? "completed" : "active",
-        filtersJson: JSON.stringify(storedFilters),
+        filtersJson: JSON.stringify({ ...storedFilters, matched }),
         gameIdsJson: JSON.stringify(gameIds),
         winnerGameId: winnerGameId || null,
         completedAt: isSoloComplete ? new Date() : null,

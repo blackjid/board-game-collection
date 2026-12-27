@@ -1,6 +1,5 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { act, render, screen, fireEvent } from "@testing-library/react";
-import { toast } from "sonner";
 import { failure, response, stubBrowser, stubFetch } from "@/test/http";
 import { Picker } from "./Picker";
 
@@ -55,6 +54,7 @@ async function answer() {
   await click("Any number");
   await click("Any age");
   await click("Any duration");
+  await click("Any weight");
   await click("Surprise Me!");
 }
 
@@ -174,7 +174,6 @@ describe("Picker", () => {
     const fetchMock = stubFetch({
       "GET /api/pick": response({ games: [game("1", { isExpansion: true })] }),
     });
-    const error = vi.spyOn(toast, "error");
     await act(async () => {
       render(<Picker />);
     });
@@ -184,8 +183,95 @@ describe("Picker", () => {
     await answer();
     await click(/Base games only/);
 
-    expect(error).toHaveBeenCalledWith("No games match these filters");
+    expect(screen.getByText("No matches found")).toBeInTheDocument();
+    expect(screen.getByText("Filters: Base games only")).toBeInTheDocument();
     expect(posted(fetchMock)).toEqual([]);
+  });
+
+  const polled = { playerCounts: { best: ["2"], recommended: ["2", "4"] } };
+
+  it.each([/Let's Find Out/, /Pick Together/])(
+    "offers to drop best only when it leaves nothing (%s)",
+    async (mode) => {
+      const fetchMock = stubFetch({
+        "GET /api/pick": response({ games: [game("1", polled), game("2")] }),
+        "POST /api/pick/sessions": response({ session: { code: "ABC123" }, playerId: "p1" }),
+      });
+      await act(async () => {
+        render(<Picker />);
+      });
+      await click(mode);
+      const together = String(mode).includes("Together");
+      if (together) {
+        fireEvent.change(screen.getByPlaceholderText("Your name"), { target: { value: "Ana" } });
+        await click("Continue");
+      }
+      await act(async () => {
+        fireEvent.click(screen.getByRole("switch", { name: "Only games best with that many" }));
+      });
+      for (const name of ["4", "Any age", "Any duration", "Any weight"]) await click(name);
+      await click("Surprise Me!");
+      await click(/Base games only/);
+
+      expect(screen.getByText("Filters: 4 players, Best with 4, Base games only")).toBeInTheDocument();
+      expect(screen.getByText("Best with 4")).toBeInTheDocument();
+      await click("Turn off best only");
+
+      if (together) {
+        expect(posted(fetchMock)[0].filters.bestOnly).toBe(false);
+        expect(posted(fetchMock)[0].gameIds.sort()).toEqual(["1", "2"]);
+      } else {
+        expect(screen.getByText("1 / 2")).toBeInTheDocument();
+      }
+    }
+  );
+
+  it("hides best only without poll data", async () => {
+    await open();
+    await click(/Let's Find Out/);
+    expect(screen.queryByRole("switch")).not.toBeInTheDocument();
+  });
+
+  it("forgets best only on Start Over", async () => {
+    stubFetch({ "GET /api/pick": response({ games: [game("1", polled)] }) });
+    await act(async () => {
+      render(<Picker />);
+    });
+    await click(/Let's Find Out/);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("switch"));
+    });
+    for (const name of ["4", "Any age", "Any duration", "Any weight"]) await click(name);
+    await click("Surprise Me!");
+    await click(/Base games only/);
+    await click("Start Over");
+    await click(/Let's Find Out/);
+
+    expect(screen.getByRole("switch")).not.toBeChecked();
+  });
+
+  it("deals more games, none seen before", async () => {
+    stubFetch({
+      "GET /api/pick": response({ games: Array.from({ length: 23 }, (_, i) => game(String(i))) }),
+    });
+    await act(async () => {
+      render(<Picker />);
+    });
+    await deal();
+    const seen = new Set<string>();
+    const passAll = async (count: number) => {
+      for (let i = 0; i < count; i++) {
+        seen.add(screen.getAllByRole("heading", { level: 2 })[0].textContent!);
+        await press("ArrowLeft");
+      }
+    };
+    await passAll(20);
+    await click("Deal more");
+    expect(screen.getByText("21 / 23")).toBeInTheDocument();
+    await passAll(3);
+
+    expect(seen.size).toBe(23);
+    expect(screen.queryByRole("button", { name: "Deal more" })).not.toBeInTheDocument();
   });
 
   it("saves a solo pick with the deck it came from", async () => {
@@ -284,7 +370,7 @@ describe("Picker", () => {
     });
     const toMood = async () => {
       await click(/Let's Find Out/);
-      for (const name of ["Any number", "Any age", "Any duration"]) await click(name);
+      for (const name of ["Any number", "Any age", "Any duration", "Any weight"]) await click(name);
     };
     const toggle = () =>
       act(async () => {
@@ -294,7 +380,7 @@ describe("Picker", () => {
     await toggle();
     await toMood();
     await click("Party");
-    for (let i = 0; i < 4; i++) await click("Back");
+    for (let i = 0; i < 5; i++) await click("Back");
     await toggle();
     await toMood();
 
@@ -308,5 +394,44 @@ describe("Picker", () => {
     });
 
     expect(screen.getByText("List Not Found")).toBeInTheDocument();
+  });
+
+  it("asks for a weight, skippable, and can narrow to best-at-N", async () => {
+    stubFetch({
+      "GET /api/pick": response({
+        games: [
+          game("1", { weight: 1.5, playerCounts: { best: ["4"], recommended: ["4"] } }),
+          game("2", { weight: 3.5, playerCounts: { best: ["4"], recommended: ["4"] } }),
+          game("3", { weight: 1.5 }),
+        ],
+      }),
+    });
+    await act(async () => {
+      render(<Picker />);
+    });
+    await click(/Let's Find Out/);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("switch", { name: "Only games best with that many" }));
+    });
+    for (const name of ["4", "Any age", "Up to 60 min", /^Light/]) await click(name);
+    await click("Surprise Me!");
+    await click(/Base games only/);
+
+    expect(screen.getByRole("heading", { name: "Game 1" })).toBeInTheDocument();
+    expect(screen.getByText("1 matches")).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "Why this game" })).toHaveTextContent("Best with 4");
+  });
+
+  it("deals at most 20 cards and says how many matched", async () => {
+    stubFetch({
+      "GET /api/pick": response({ games: Array.from({ length: 26 }, (_, i) => game(String(i))) }),
+    });
+    await act(async () => {
+      render(<Picker />);
+    });
+    await deal();
+
+    expect(screen.getByText("20 of 26 matches")).toBeInTheDocument();
+    expect(screen.getByText("1 / 20")).toBeInTheDocument();
   });
 });

@@ -315,7 +315,7 @@ describe("pick session routes", () => {
 
       const data = await (await routes.session.GET(request("/", guest.cookie), params(code))).json();
       expect(data.session.startedAt).toBeTruthy();
-      expect(data.me).toEqual({ playerId: guest.id, votedGameIds: ["g2"] });
+      expect(data.me).toEqual({ playerId: guest.id, votedGameIds: ["g2"], mustPlayIds: [] });
 
       const visitor = await (await routes.session.GET(request("/"), params(code))).json();
       expect(visitor.me).toBeNull();

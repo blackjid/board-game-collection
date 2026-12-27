@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
-import { findMember, getSnapshot, votedGameIds } from "@/lib/pick-sessions";
+import { getCurrentUser } from "@/lib/auth";
+import { findMember, getSnapshot, orderForPlayer, playerVotes } from "@/lib/pick-sessions";
+import { pickReasons, type Filters, type PickGame } from "@/lib/picker";
+import { playerCounts } from "@/lib/player-count";
+import { withLastPlayed } from "@/lib/play-summary";
 import { readSecrets } from "../http";
 
 interface Params {
@@ -11,6 +15,7 @@ interface Params {
  * GET /api/pick/sessions/[code]
  * Get session info, players, and games for the session. `me` is the caller's
  * own player (or null); `?playerId=` picks one when a browser holds several.
+ * A player gets the games in an order of their own, the same on every load.
  */
 export async function GET(request: NextRequest, { params }: Params) {
   try {
@@ -51,6 +56,8 @@ export async function GET(request: NextRequest, { params }: Params) {
       isExpansion: game.isExpansion,
       categories: game.categories ? JSON.parse(game.categories) : [],
       mechanics: game.mechanics ? JSON.parse(game.mechanics) : [],
+      weight: game.weight,
+      playerCounts: playerCounts(game.playerCountPoll),
     }));
 
     const secrets = readSecrets(request, code);
@@ -60,9 +67,20 @@ export async function GET(request: NextRequest, { params }: Params) {
       (await findMember(code, secrets));
 
     // Maintain the order from gameIds
-    const orderedGames = gameIds
+    const stored = gameIds
       .map((id) => parsedGames.find((g) => g.id === id))
-      .filter(Boolean);
+      .filter((g) => g !== undefined);
+
+    const filters: Partial<Filters> = JSON.parse(session.filtersJson);
+    // Play history is private: only signed-in viewers see what it says
+    const known: PickGame[] = (await getCurrentUser()) ? await withLastPlayed(stored) : stored;
+    const withReasons = known.map((game) => ({
+      ...game,
+      reasons: pickReasons(game, filters.players ?? null),
+    }));
+    const orderedGames = member
+      ? orderForPlayer(withReasons, member.playerId, filters)
+      : withReasons;
 
     return NextResponse.json({
       session: {
@@ -70,7 +88,7 @@ export async function GET(request: NextRequest, { params }: Params) {
         code: session.code,
         hostName: session.hostName,
         status: session.status,
-        filters: JSON.parse(session.filtersJson),
+        filters,
         createdAt: session.createdAt,
         startedAt: session.startedAt,
         completedAt: session.completedAt,
@@ -78,7 +96,7 @@ export async function GET(request: NextRequest, { params }: Params) {
       players: (await getSnapshot(code)).players,
       me: member && {
         playerId: member.playerId,
-        votedGameIds: await votedGameIds(member.playerId),
+        ...(await playerVotes(member.playerId)),
       },
       games: orderedGames,
     });
