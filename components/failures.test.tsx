@@ -288,9 +288,9 @@ describe("HomeClient", () => {
     renderList();
     const removals = () => fetchMock.mock.calls.filter(([, init]) => init?.method === "POST");
 
-    fireEvent.click(screen.getByRole("checkbox", { name: "Select all games" }));
-    fireEvent.click(screen.getByRole("button", { name: /Actions \(2\)/ }));
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Remove from List" }));
+    click("More actions");
+    fireEvent.click(await screen.findByRole("menuitem", { name: /^Select all \d+ games?$/ }));
+    click("Remove from list");
     const dialog = screen.getByRole("alertdialog");
     expect(dialog).toHaveTextContent('2 games will be removed from "Party"');
     expect(removals()).toHaveLength(0);
@@ -300,7 +300,7 @@ describe("HomeClient", () => {
       expect(toast.error).toHaveBeenCalledWith("Failed to remove games", { description: "Locked" })
     );
     expect(removals()).toHaveLength(1);
-    expect(screen.getByRole("button", { name: /Actions \(2\)/ })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /^2 selected/ })).toBeInTheDocument();
   });
 
   it("keeps the thumbnail editor open when saving fails", async () => {
@@ -312,7 +312,7 @@ describe("HomeClient", () => {
     renderList();
 
     fireEvent.click(screen.getAllByRole("button", { name: "Open menu" })[0]);
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Edit Images" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Change cover" }));
     fireEvent.click(await screen.findByRole("button", { name: "Save" }));
 
     expect(await alertText()).toContain("Read only");

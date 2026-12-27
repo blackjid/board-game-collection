@@ -17,6 +17,7 @@ const game = {
   name: "Catan",
   isExpansion: false,
   expandsGames: [],
+  designers: [],
   collections: [],
 } as unknown as GameListData;
 

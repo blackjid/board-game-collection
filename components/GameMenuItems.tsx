@@ -1,6 +1,18 @@
 "use client";
 
-import { Archive, ExternalLink, FolderPlus, ImageIcon, Library, MoreVertical, RefreshCw, Trash2, User } from "lucide-react";
+import {
+  Archive,
+  CheckSquare,
+  ExternalLink,
+  History,
+  ImageIcon,
+  Library,
+  ListPlus,
+  MoreVertical,
+  RefreshCw,
+  Trash2,
+  User,
+} from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -22,6 +34,9 @@ import type { GameListData } from "@/lib/game-data";
 
 export interface GameMenuProps {
   game: GameListData;
+  onSelect?: (gameId: string) => void;
+  isSelected?: boolean;
+  onLogPlay?: (game: GameListData) => void;
   onToggleVisibility?: (game: GameListData) => void;
   onScrape?: (gameId: string) => void;
   onEditImages?: (game: GameListData) => void;
@@ -45,6 +60,9 @@ export interface GameMenuProps {
 export function GameMenuItems({
   asContext = false,
   game,
+  onSelect,
+  isSelected = false,
+  onLogPlay,
   onToggleVisibility,
   onScrape,
   onEditImages,
@@ -67,40 +85,62 @@ export function GameMenuItems({
 
   return (
     <>
-      {onToggleVisibility && !isVisible && (
-        <Item onClick={() => onToggleVisibility(game)} className="gap-2">
-          <Library className="size-4" />
-          Add to Collection
+      {onLogPlay && (
+        <Item onClick={() => onLogPlay(game)} className="gap-2">
+          <History className="size-4" />
+          Log a play
         </Item>
       )}
 
-      {onScrape && (
-        <Item onClick={() => onScrape(game.id)} disabled={isScraping || isInQueue} className="gap-2">
-          <RefreshCw className={cn("size-4", isScraping && "animate-spin")} />
-          {isScraping ? "Refreshing..." : isPending ? "Queued" : "Refresh Details"}
+      {onSelect && (
+        <Item onClick={() => onSelect(game.id)} className="gap-2">
+          <CheckSquare className="size-4" />
+          {isSelected ? "Deselect" : "Select"}
+        </Item>
+      )}
+
+      {onToggleVisibility && !isVisible && (
+        <Item onClick={() => onToggleVisibility(game)} className="gap-2">
+          <Library className="size-4" />
+          Add to collection
+        </Item>
+      )}
+
+      {hasManualLists && onAddToList && (
+        <Item onClick={() => onAddToList(game.id)} className="gap-2">
+          <ListPlus className="size-4" />
+          Add to list
         </Item>
       )}
 
       {onEditImages && (
         <Item onClick={() => onEditImages(game)} disabled={!game.lastScraped} className="gap-2">
           <ImageIcon className="size-4" />
-          Edit Images
+          Change cover
         </Item>
       )}
 
-      {hasManualLists && onAddToList && (
-        <Item onClick={() => onAddToList(game.id)} className="gap-2">
-          <FolderPlus className="size-4" />
-          Add to List
+      {onScrape && (
+        <Item onClick={() => onScrape(game.id)} disabled={isScraping || isInQueue} className="gap-2">
+          <RefreshCw className={cn("size-4", isScraping && "animate-spin")} />
+          {isScraping ? "Refreshing..." : isPending ? "Queued" : "Refresh details"}
         </Item>
       )}
 
       {showContributorEdit && onEditContributor && (
         <Item onClick={() => onEditContributor(game)} className="gap-2">
           <User className="size-4" />
-          Change Contributor
+          Change contributor
         </Item>
       )}
+
+      <Item
+        onClick={() => window.open(`https://boardgamegeek.com/boardgame/${game.id}`, "_blank")}
+        className="gap-2"
+      >
+        <ExternalLink className="size-4" />
+        View on BoardGameGeek
+      </Item>
 
       {showRemoveFromList && onRemoveFromList && (
         <>
@@ -110,39 +150,28 @@ export function GameMenuItems({
             className="gap-2 text-destructive focus:text-destructive"
           >
             <Trash2 className="size-4" />
-            Remove from List
+            Remove from list
           </Item>
         </>
       )}
+
+      {((onRemoveFromCollection && !game.previouslyOwned) || onDeleteGame) && <Separator />}
 
       {onRemoveFromCollection && !game.previouslyOwned && (
         <Item onClick={() => onRemoveFromCollection(game)} className="gap-2">
           <Archive className="size-4" />
-          Remove from Collection
+          Remove from collection
         </Item>
       )}
 
-      <Separator />
-
-      <Item
-        onClick={() => window.open(`https://boardgamegeek.com/boardgame/${game.id}`, "_blank")}
-        className="gap-2"
-      >
-        <ExternalLink className="size-4" />
-        View on BGG
-      </Item>
-
       {onDeleteGame && (
-        <>
-          <Separator />
-          <Item
-            onClick={() => onDeleteGame(game)}
-            className="gap-2 text-destructive focus:text-destructive"
-          >
-            <Trash2 className="size-4" />
-            Delete Game
-          </Item>
-        </>
+        <Item
+          onClick={() => onDeleteGame(game)}
+          className="gap-2 text-destructive focus:text-destructive"
+        >
+          <Trash2 className="size-4" />
+          Delete game
+        </Item>
       )}
     </>
   );
@@ -156,11 +185,11 @@ export function GameKebab({
 }: GameMenuProps & { className?: string; variant?: "ghost" | "secondary" }) {
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger render={<Button variant={variant} size="sm" className={cn("h-8 w-8 p-0", className)} onClick={(e) => e.stopPropagation()} />}>
+      <DropdownMenuTrigger render={<Button variant={variant} size="sm" className={cn("size-8 p-0", className)} onClick={(e) => e.stopPropagation()} />}>
           <MoreVertical className="size-4" />
           <span className="sr-only">Open menu</span>
         </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-48">
+      <DropdownMenuContent align="end" className="w-56">
         <GameMenuItems {...menu} />
       </DropdownMenuContent>
     </DropdownMenu>
@@ -172,7 +201,7 @@ export function GameContextMenu({ children, ...menu }: GameMenuProps & { childre
   return (
     <ContextMenu>
       <ContextMenuTrigger render={children} />
-      <ContextMenuContent className="w-48">
+      <ContextMenuContent className="w-56">
         <GameMenuItems {...menu} asContext />
       </ContextMenuContent>
     </ContextMenu>

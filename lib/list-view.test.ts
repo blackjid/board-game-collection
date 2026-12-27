@@ -88,10 +88,10 @@ describe("URL state", () => {
   it("round-trips every setting and keeps the share token", () => {
     const query =
       "token=tok&q=az&players=7%2B&time=long&weight=heavy&age=10&category=Card+Game" +
-      "&mechanic=Drafting&designer=Ann&played=never&sort=plays&dir=asc&group=1";
+      "&mechanic=Drafting&designer=Ann&played=never&sort=plays&dir=asc&group=0";
     const view = parse(query);
 
-    expect(view).toMatchObject({ players: "7+", age: 10, neverPlayed: true, grouped: true });
+    expect(view).toMatchObject({ players: "7+", age: 10, neverPlayed: true, grouped: false });
     expect(listViewQuery(new URLSearchParams(query), view, user)).toBe(`?${query}`);
   });
 

@@ -3,40 +3,29 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  Dice6,
-  MoreVertical,
-  ArrowUpDown,
-  ArrowUp,
-  ArrowDown,
-  AlertTriangle,
-} from "lucide-react";
+import { ArrowDown, ArrowUp, Dice6, MoreVertical } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/components/ui/context-menu";
+import { GameFlags } from "@/components/GameFlags";
 import { GameMenuItems } from "@/components/GameMenuItems";
-import { cn, getRatingColor } from "@/lib/utils";
-import type { GameListData } from "@/lib/game-data";
+import { PlayerTag } from "@/components/PlayerTag";
+import { Rating } from "@/components/Rating";
 import { useGameHref } from "@/components/ShareTokenProvider";
+import { playtimeRange, type GameListData } from "@/lib/game-data";
+import { playedAgo } from "@/lib/played-ago";
+import { cn } from "@/lib/utils";
 
-export type SortField = "name" | "year" | "rating" | "players" | "playtime" | "weight" | "rank" | "contributor" | "inCollection";
+export type SortField = "name" | "year" | "rating" | "players" | "playtime" | "weight" | "rank" | "lastPlayed" | "plays" | "contributor" | "inCollection";
 export type SortDirection = "asc" | "desc";
 
 export interface GameTableProps {
   games: GameListData[];
   canManage?: boolean;
   selectedIds?: Set<string>;
+  onLogPlay?: (game: GameListData) => void;
   onSelectGame?: (gameId: string) => void;
   sortField?: SortField;
   sortDirection?: SortDirection;
@@ -57,41 +46,56 @@ export interface GameTableProps {
   showContributorEdit?: boolean; // Show "Change Contributor" menu item
 }
 
-function SortableHeader({
+// On paper the columns size themselves and the name takes the rest
+const CELL =
+  "h-11 whitespace-nowrap border-b border-border px-3 text-right print:h-auto print:w-auto print:px-1 print:py-1";
+const HEAD = cn(CELL, "bg-background text-[13px] font-medium text-muted-foreground print:text-[8px]");
+// Below the page header. Only where nothing scrolls sideways: a scrolling box
+// would hold the head itself
+const STICKY_HEAD =
+  "min-[85rem]:[&_thead_th]:sticky min-[85rem]:[&_thead_th]:top-16 min-[85rem]:[&_thead_th]:z-20 print:[&_thead_th]:static";
+const ON_HOVER =
+  "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 has-data-popup-open:opacity-100 [@media(hover:none)]:opacity-100";
+
+interface SortProps {
+  sortField?: SortField;
+  sortDirection?: SortDirection;
+  onSort?: (field: SortField) => void;
+}
+
+function SortableHead({
   label,
   field,
-  currentField,
-  direction,
+  sortField,
+  sortDirection,
   onSort,
+  left,
   className,
-}: {
-  label: string;
-  field: SortField;
-  currentField?: SortField;
-  direction?: SortDirection;
-  onSort?: (field: SortField) => void;
-  className?: string;
-}) {
-  const isActive = currentField === field;
+}: SortProps & { label: string; field: SortField; left?: boolean; className?: string }) {
+  const isActive = sortField === field;
+  const Arrow = isActive && sortDirection === "desc" ? ArrowDown : ArrowUp;
+  // Always there, so that sorting moves nothing
+  const arrow = <Arrow className={cn("size-3", !isActive && "invisible")} aria-hidden />;
 
   return (
-    <Button
-      variant="ghost"
-      size="sm"
-      className={cn("h-6 -ml-2 px-2 text-xs font-medium", className)}
-      onClick={() => onSort?.(field)}
+    <th
+      scope="col"
+      aria-sort={isActive ? (sortDirection === "asc" ? "ascending" : "descending") : undefined}
+      className={cn(HEAD, left && "text-left", className)}
     >
-      {label}
-      {isActive ? (
-        direction === "asc" ? (
-          <ArrowUp className="size-3" />
-        ) : (
-          <ArrowDown className="size-3" />
-        )
-      ) : (
-        <ArrowUpDown className="size-3 opacity-50" />
-      )}
-    </Button>
+      <button
+        type="button"
+        onClick={() => onSort?.(field)}
+        className={cn(
+          "inline-flex h-10 cursor-pointer items-center gap-1 rounded-sm print:inline print:h-auto outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
+          isActive && "text-foreground"
+        )}
+      >
+        {!left && arrow}
+        {label}
+        {left && arrow}
+      </button>
+    </th>
   );
 }
 
@@ -100,6 +104,7 @@ export function GameTable({
   canManage = false,
   selectedIds = new Set(),
   onSelectGame,
+  onLogPlay,
   sortField,
   sortDirection,
   onSort,
@@ -121,311 +126,208 @@ export function GameTable({
   const router = useRouter();
   const gameHref = useGameHref();
 
-  const ariaSort = (field: SortField) =>
-    sortField === field ? (sortDirection === "asc" ? "ascending" : "descending") : undefined;
+  const sort = { sortField, sortDirection, onSort };
+  const selectable = canManage && !!onSelectGame;
+  const selecting = games.some((game) => selectedIds.has(game.id));
+  // Play data is only sent to signed-in viewers
+  const showPlays = games.some((game) => game.playCount !== undefined);
+
+  // List views have more columns: the table always scrolls sideways there
+  const extra = showContributorEdit || (canManage && showInCollectionColumn);
 
   return (
-    <div className="overflow-x-auto">
-      <Table className="min-w-[600px]">
-        <TableHeader>
-          <TableRow className="hover:bg-transparent h-8">
-            {canManage && onSelectGame && (
-              <TableHead className="w-10 pl-4 pr-3"></TableHead>
+    <div
+      className={cn(
+        "relative overflow-x-auto print:overflow-visible",
+        !extra && "min-[85rem]:overflow-x-clip"
+      )}
+    >
+      <table
+        className={cn(
+          "w-full table-fixed border-separate border-spacing-0 text-sm tabular-nums print:min-w-0 print:table-auto print:text-[8px] print:[&_thead]:table-row-group",
+          // The fixed columns, and room left for the name
+          extra ? "min-w-[76.5rem]" : cn("min-w-[63.5rem]", STICKY_HEAD)
+        )}
+      >
+        <thead>
+          <tr>
+            {selectable && (
+              <th scope="col" className={cn(HEAD, "w-12 print:hidden")}>
+                <span className="sr-only">Select</span>
+              </th>
             )}
-            <TableHead className={cn("w-10", canManage ? "px-2" : "pl-4 pr-2")}></TableHead>
-            <TableHead className="px-2" aria-sort={ariaSort("name")}>
-              <SortableHeader
-                label="Name"
-                field="name"
-                currentField={sortField}
-                direction={sortDirection}
-                onSort={onSort}
-              />
-            </TableHead>
-            <TableHead className="w-16 px-2" aria-sort={ariaSort("year")}>
-              <SortableHeader
-                label="Year"
-                field="year"
-                currentField={sortField}
-                direction={sortDirection}
-                onSort={onSort}
-              />
-            </TableHead>
-            <TableHead className="w-20 px-2" aria-sort={ariaSort("rating")}>
-              <SortableHeader
-                label="BGG Rating"
-                field="rating"
-                currentField={sortField}
-                direction={sortDirection}
-                onSort={onSort}
-              />
-            </TableHead>
-            <TableHead className="w-20 px-2" aria-sort={ariaSort("players")}>
-              <SortableHeader
-                label="Players"
-                field="players"
-                currentField={sortField}
-                direction={sortDirection}
-                onSort={onSort}
-              />
-            </TableHead>
-            <TableHead className="w-16 px-2" aria-sort={ariaSort("playtime")}>
-              <SortableHeader
-                label="Time"
-                field="playtime"
-                currentField={sortField}
-                direction={sortDirection}
-                onSort={onSort}
-              />
-            </TableHead>
-            <TableHead className="w-16 px-2" aria-sort={ariaSort("weight")}>
-              <SortableHeader
-                label="Weight"
-                field="weight"
-                currentField={sortField}
-                direction={sortDirection}
-                onSort={onSort}
-              />
-            </TableHead>
-            <TableHead className="w-20 px-2" aria-sort={ariaSort("rank")}>
-              <SortableHeader
-                label="BGG Rank"
-                field="rank"
-                currentField={sortField}
-                direction={sortDirection}
-                onSort={onSort}
-              />
-            </TableHead>
+            <SortableHead {...sort} label="Name" field="name" left className="print:w-full" />
+            <th scope="col" className={cn(HEAD, "hidden w-[18%] text-left min-[112rem]:table-cell")}>
+              Designer
+            </th>
+            <SortableHead {...sort} label="Year" field="year" className="w-16" />
+            <SortableHead {...sort} label="Players" field="players" className="w-28" />
+            <SortableHead {...sort} label="Minutes" field="playtime" className="w-24" />
+            <SortableHead {...sort} label="Weight" field="weight" className="w-20" />
+            <SortableHead {...sort} label="Rating" field="rating" className="w-20" />
+            <SortableHead {...sort} label="BGG rank" field="rank" className="w-24" />
+            {showPlays && (
+              <>
+                <SortableHead {...sort} label="Last played" field="lastPlayed" className="w-32" />
+                <SortableHead {...sort} label="Plays" field="plays" className="hidden w-20 min-[112rem]:table-cell" />
+              </>
+            )}
             {showContributorEdit && (
-              <TableHead className="w-24 px-2" aria-sort={ariaSort("contributor")}>
-                <SortableHeader
-                  label="Contributor"
-                  field="contributor"
-                  currentField={sortField}
-                  direction={sortDirection}
-                  onSort={onSort}
-                />
-              </TableHead>
+              <SortableHead {...sort} label="Contributor" field="contributor" className="w-28" />
             )}
             {canManage && showInCollectionColumn && (
-              <TableHead className="w-24 px-2" aria-sort={ariaSort("inCollection")}>
-                <SortableHeader
-                  label="In Collection"
-                  field="inCollection"
-                  currentField={sortField}
-                  direction={sortDirection}
-                  onSort={onSort}
-                />
-              </TableHead>
+              <SortableHead {...sort} label="In Collection" field="inCollection" className="w-28" />
             )}
-            {canManage && <TableHead className="w-8 px-1"></TableHead>}
-          </TableRow>
-        </TableHeader>
-      <TableBody>
-        {games.map((game) => {
-          const imageUrl = game.selectedThumbnail || game.thumbnail || game.image || null;
-          // Check if game is in primary collection (for "In Collection" column)
-          const isInPrimaryCollection = game.isInPrimaryCollection ?? false;
-          const isSelected = selectedIds.has(game.id);
-          const ratingColor = game.rating ? getRatingColor(game.rating) : undefined;
+            {canManage && (
+              <th scope="col" className={cn(HEAD, "w-14 print:hidden")}>
+                <span className="sr-only">Actions</span>
+              </th>
+            )}
+          </tr>
+        </thead>
+        <tbody>
+          {games.map((game) => {
+            const imageUrl = game.selectedThumbnail || game.thumbnail || game.image || null;
+            const isSelected = selectedIds.has(game.id);
+            const menu = {
+              game,
+              isSelected,
+              onSelect: onSelectGame,
+              onLogPlay,
+              onToggleVisibility,
+              onScrape,
+              onEditImages,
+              onAddToList,
+              onRemoveFromList,
+              onEditContributor,
+              onRemoveFromCollection,
+              onDeleteGame,
+              isScraping: scrapingIds.has(game.id),
+              isInQueue: queuedIds.has(game.id),
+              isPending: queuedIds.has(game.id),
+              showRemoveFromList,
+              hasManualLists,
+              showContributorEdit,
+            };
 
-          const playerCount =
-            game.minPlayers && game.maxPlayers
-              ? game.minPlayers === game.maxPlayers
-                ? `${game.minPlayers}`
-                : `${game.minPlayers}-${game.maxPlayers}`
-              : null;
-
-          const playtime =
-            game.minPlaytime && game.maxPlaytime
-              ? game.minPlaytime === game.maxPlaytime
-                ? `${game.minPlaytime}`
-                : `${game.minPlaytime}-${game.maxPlaytime}`
-              : null;
-
-          const menu = {
-            game,
-            onToggleVisibility,
-            onScrape,
-            onEditImages,
-            onAddToList,
-            onRemoveFromList,
-            onEditContributor,
-            onRemoveFromCollection,
-            onDeleteGame,
-            isScraping: scrapingIds.has(game.id),
-            isInQueue: queuedIds.has(game.id),
-            isPending: queuedIds.has(game.id),
-            showRemoveFromList,
-            hasManualLists,
-            showContributorEdit,
-          };
-
-          const rowContent = (
-            <TableRow
-              key={game.id}
-              data-state={isSelected ? "selected" : undefined}
-              className={cn(
-                "cursor-pointer h-10",
-                isSelected && "bg-primary/5"
-              )}
-              onClick={(e) => {
-                // If user clicked a button or link inside the row, don't navigate
-                if ((e.target as HTMLElement).closest('button, a')) return;
-                router.push(gameHref(game.id));
-              }}
-            >
-              {canManage && onSelectGame && (
-                <TableCell className="pl-4 pr-3 py-1" onClick={(e) => e.stopPropagation()}>
-                  <Checkbox
-                    checked={isSelected}
-                    onCheckedChange={() => onSelectGame(game.id)}
-                    aria-label={`Select ${game.name}`}
-                  />
-                </TableCell>
-              )}
-              <TableCell className={cn("py-1", canManage ? "px-2" : "pl-4 pr-2")}>
-                <div className="w-8 h-8 rounded overflow-hidden bg-muted relative flex-shrink-0">
-                  {imageUrl ? (
-                    <Image
-                      src={imageUrl}
-                      alt=""
-                      fill
-                      sizes="32px"
-                      className="object-cover"
-                    />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center">
-                      <Dice6 className="size-3 text-muted-foreground" />
+            const row = (
+              <tr
+                key={game.id}
+                data-state={isSelected ? "selected" : undefined}
+                className={cn("group cursor-pointer hover:bg-card", isSelected && "bg-card")}
+                onClick={(e) => {
+                  // If user clicked a control inside the row, don't navigate
+                  if ((e.target as HTMLElement).closest("button, a, label")) return;
+                  router.push(gameHref(game.id));
+                }}
+              >
+                {selectable && (
+                  <td className={cn(CELL, "px-1 print:hidden")} onClick={(e) => e.stopPropagation()}>
+                    <label className="flex size-10 items-center justify-center">
+                      <Checkbox
+                        checked={isSelected}
+                        onCheckedChange={() => onSelectGame!(game.id)}
+                        aria-label={`Select ${game.name}`}
+                        className={cn("size-[18px]", !selecting && ON_HOVER)}
+                      />
+                    </label>
+                  </td>
+                )}
+                <th scope="row" className={cn(CELL, "text-left font-medium print:whitespace-normal")}>
+                  <div className="flex min-w-0 items-center gap-3">
+                    <div className="relative size-7 shrink-0 print:hidden">
+                      {imageUrl ? (
+                        <Image src={imageUrl} alt="" fill sizes="28px" className="rounded-[3px] object-contain" />
+                      ) : (
+                        <div className="flex size-full items-center justify-center rounded-[3px] bg-muted">
+                          <Dice6 className="size-3 text-muted-foreground" aria-hidden />
+                        </div>
+                      )}
                     </div>
-                  )}
-                </div>
-              </TableCell>
-              <TableCell className="px-2 py-1">
-                <div className="flex items-center gap-1.5 min-w-0 max-w-[14rem] sm:max-w-[20rem] 2xl:max-w-[28rem]">
-                  <Link
-                    href={gameHref(game.id)}
-                    // A viewport of prefetches for every row is not worth it
-                    prefetch={false}
-                    title={game.name}
-                    className="text-sm font-medium text-foreground truncate hover:underline"
-                  >
-                    {game.name}
-                  </Link>
-                  {game.isExpansion && (
-                    <Badge variant="secondary" className="text-[9px] px-1 py-0 h-4 flex-shrink-0 bg-purple-600/10 dark:bg-purple-600/20 text-purple-700 dark:text-purple-300 border-purple-500/30">
-                      Exp
-                    </Badge>
-                  )}
-                  {game.previouslyOwned && (
-                    <Badge variant="outline" className="text-[9px] px-1 py-0 h-4 flex-shrink-0 text-muted-foreground">
-                      Previously owned
-                    </Badge>
-                  )}
-                  {!game.lastScraped && (
-                    <Badge variant="outline" className="text-[9px] px-1 py-0 h-4 flex-shrink-0 text-muted-foreground">
-                      No details yet
-                    </Badge>
-                  )}
-                  {/* Warning for expansions without any base game in collection */}
-                  {game.isExpansion && game.expandsGames.length > 0 && !game.expandsGames.some(g => g.inCollection) && (
-                    <div
-                      className="flex-shrink-0"
-                      title={`Works with: ${game.expandsGames.map(g => g.name).join(", ")}`}
+                    {/* Flags go under the name, so they never squeeze it out */}
+                    <div className="min-w-0">
+                    <Link
+                      href={gameHref(game.id)}
+                      // A viewport of prefetches for every row is not worth it
+                      prefetch={false}
+                      title={game.name}
+                      className="block truncate hover:underline print:whitespace-normal"
                     >
-                      <AlertTriangle className="size-3 text-warning" />
+                      {game.name}
+                    </Link>
+                    <GameFlags
+                      // The column says it
+                      game={{ ...game, contributor: null }}
+                      className="font-normal print:text-[7px]"
+                    />
                     </div>
-                  )}
-                </div>
-              </TableCell>
-              <TableCell className="px-2 py-1 text-xs text-muted-foreground">
-                {game.yearPublished || "-"}
-              </TableCell>
-              <TableCell className="px-2 py-1">
-                {game.rating ? (
-                  <span
-                    className="text-xs font-semibold text-stone-950 px-1.5 py-0.5 rounded"
-                    style={{ backgroundColor: ratingColor }}
-                  >
-                    {game.rating.toFixed(1)}
-                  </span>
-                ) : (
-                  <span className="text-xs text-muted-foreground">-</span>
+                  </div>
+                </th>
+                <td className={cn(CELL, "hidden truncate text-left text-muted-foreground min-[112rem]:table-cell")}>
+                  {game.designers.join(", ")}
+                </td>
+                <td className={cn(CELL, "text-muted-foreground")}>{game.yearPublished || "–"}</td>
+                <td className={CELL}>
+                  <PlayerTag game={game} className="print:h-auto print:text-[8px]" />
+                </td>
+                <td className={CELL}>{playtimeRange(game) ?? "–"}</td>
+                <td className={CELL} title={game.weight ? `Complexity: ${game.weight.toFixed(1)}/5` : undefined}>
+                  {game.weight ? game.weight.toFixed(1) : "–"}
+                </td>
+                <td className={CELL}>
+                  <Rating value={game.rating} />
+                </td>
+                <td className={cn(CELL, "text-muted-foreground")}>
+                  {game.bggRank ? game.bggRank.toLocaleString("en") : "–"}
+                </td>
+                {showPlays && (
+                  <>
+                    <td className={cn(CELL, "text-muted-foreground")} suppressHydrationWarning>
+                      {playedAgo(game.lastPlayed ?? null)}
+                    </td>
+                    <td className={cn(CELL, "hidden min-[112rem]:table-cell")}>{game.playCount}</td>
+                  </>
                 )}
-              </TableCell>
-              <TableCell className="px-2 py-1 text-xs text-muted-foreground">
-                {playerCount || "-"}
-              </TableCell>
-              <TableCell className="px-2 py-1 text-xs text-muted-foreground">
-                {playtime ? `${playtime}m` : "-"}
-              </TableCell>
-              <TableCell className="px-2 py-1 text-xs text-muted-foreground">
-                {game.weight ? (
-                  <span
-                    className="text-xs font-medium px-1.5 py-0.5 rounded bg-muted"
-                    title={`Complexity: ${game.weight.toFixed(1)}/5`}
-                  >
-                    {game.weight.toFixed(1)}
-                  </span>
-                ) : (
-                  <span>-</span>
+                {showContributorEdit && (
+                  <td className={cn(CELL, "truncate text-muted-foreground")}>
+                    {game.contributor ? game.contributor.displayName : "–"}
+                  </td>
                 )}
-              </TableCell>
-              <TableCell className="px-2 py-1 text-xs text-muted-foreground">
-                {game.bggRank ? `#${game.bggRank.toLocaleString()}` : "-"}
-              </TableCell>
-              {showContributorEdit && (
-                <TableCell className="px-2 py-1 text-xs text-muted-foreground">
-                  {game.contributor ? game.contributor.displayName : "-"}
-                </TableCell>
-              )}
-              {canManage && showInCollectionColumn && (
-                <TableCell className="px-2 py-1">
-                  <span
-                    className={cn(
-                      "text-[10px] font-medium px-1.5 py-0.5 rounded",
-                      isInPrimaryCollection
-                        ? "bg-primary/20 text-warning"
-                        : "bg-muted text-muted-foreground"
-                    )}
-                  >
-                    {isInPrimaryCollection ? "Yes" : "No"}
-                  </span>
-                </TableCell>
-              )}
-              {canManage && (
-                <TableCell className="px-1 py-1" onClick={(e) => e.stopPropagation()}>
-                  <DropdownMenu>
-                    <DropdownMenuTrigger render={<Button variant="ghost" size="sm" className="h-6 w-6 p-0" />}>
-                        <MoreVertical className="size-3.5" />
-                        <span className="sr-only">Open menu</span>
-                      </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="w-48">
-                      <GameMenuItems {...menu} />
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </TableCell>
-              )}
-            </TableRow>
-          );
+                {canManage && showInCollectionColumn && (
+                  <td className={cn(CELL, !game.isInPrimaryCollection && "text-muted-foreground")}>
+                    {game.isInPrimaryCollection ? "Yes" : "No"}
+                  </td>
+                )}
+                {canManage && (
+                  <td className={cn(CELL, "px-2 print:hidden")} onClick={(e) => e.stopPropagation()}>
+                    <div className={ON_HOVER}>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" className="size-10 md:size-8" />}>
+                          <MoreVertical className="size-4" />
+                          <span className="sr-only">Open menu</span>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="w-56">
+                          <GameMenuItems {...menu} />
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </div>
+                  </td>
+                )}
+              </tr>
+            );
 
-          // Wrap with context menu for admin
-          if (canManage) {
+            if (!canManage) return row;
             return (
               <ContextMenu key={game.id}>
-                <ContextMenuTrigger render={rowContent} />
-                <ContextMenuContent className="w-48">
+                <ContextMenuTrigger render={row} />
+                <ContextMenuContent className="w-56">
                   <GameMenuItems {...menu} asContext />
                 </ContextMenuContent>
               </ContextMenu>
             );
-          }
-
-          // Wrap with link for non-admin
-          return rowContent;
-        })}
-      </TableBody>
-    </Table>
+          })}
+        </tbody>
+      </table>
     </div>
   );
 }

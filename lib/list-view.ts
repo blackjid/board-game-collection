@@ -25,6 +25,13 @@ export const WEIGHT_OPTIONS = {
   heavy: { label: "Heavy (over 4)", min: 4, max: Infinity },
 } as const;
 
+/** The band a weight falls in, as one word */
+export function weightWord(weight: number | null): string | null {
+  if (!weight) return null;
+  const band = Object.values(WEIGHT_OPTIONS).find(({ max }) => weight <= max)!;
+  return band.label.split(" (")[0];
+}
+
 export const SORT_LABELS = {
   default: "List order",
   name: "Name",
@@ -123,7 +130,7 @@ export function parseListView(params: URLSearchParams, options: ViewOptions): Li
     previous: !!options.canFilterPrevious && params.get("owned") === "previous",
     sort,
     dir: oneOf("dir", ["asc", "desc"] as const) ?? naturalDirection(sort),
-    grouped: params.get("group") === "1",
+    grouped: params.get("group") !== "0",
   };
 }
 
@@ -147,7 +154,7 @@ export function listViewQuery(
     owned: view.previous ? "previous" : null,
     sort: view.sort === defaultSort(options) ? null : view.sort,
     dir: view.dir === naturalDirection(view.sort) ? null : view.dir,
-    group: view.grouped ? "1" : null,
+    group: view.grouped ? null : "0",
   };
   for (const [key, value] of Object.entries(values)) {
     if (value === null) params.delete(key);

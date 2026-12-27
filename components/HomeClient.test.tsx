@@ -7,7 +7,6 @@ import { SidebarProvider } from "@/components/ui/sidebar";
 import { gameData } from "@/test/factories";
 import { toListGame } from "@/lib/game-data";
 import { visit } from "@/test/search-params";
-import { pickOption } from "@/test/pick-option";
 
 // Mock next/link
 vi.mock("next/link", () => ({
@@ -111,9 +110,8 @@ describe("HomeClient", () => {
         <HomeClient {...defaultProps} collectionName="My Board Games" />
       );
 
-      // Multiple h1 elements exist (one for screen, one for print)
-      const headings = screen.getAllByText("My Board Games");
-      expect(headings.length).toBeGreaterThan(0);
+      // The page is headed "Games"; the collection is named in print
+      expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("My Board Games Collection");
     });
 
     it("should render fallback collection name", () => {
@@ -121,9 +119,7 @@ describe("HomeClient", () => {
         <HomeClient {...defaultProps} collectionName={null} />
       );
 
-      // Title is now split into "Board Game" + "Collection" (multiple elements in screen and print headers)
-      expect(screen.getAllByText("Board Game").length).toBeGreaterThan(0);
-      expect(screen.getAllByText("Collection").length).toBeGreaterThan(0);
+      expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Board Game Collection");
     });
 
     it("should render total games count", () => {
@@ -131,9 +127,7 @@ describe("HomeClient", () => {
         <HomeClient {...defaultProps} totalGames={42} />
       );
 
-      // Multiple count elements exist (one for screen, one for print)
-      const counts = screen.getAllByText("42 games");
-      expect(counts.length).toBeGreaterThan(0);
+      expect(screen.getByText("42")).toBeInTheDocument();
     });
 
     it("should render all game cards in grid view", () => {
@@ -233,37 +227,27 @@ describe("HomeClient", () => {
     it("should sort by name by default (A-Z)", () => {
       renderWithSidebar(<HomeClient {...defaultProps} />);
 
-      const gameNames = screen.getAllByRole("heading", { level: 3 }).map(h => h.textContent);
+      const gameNames = screen.getAllByRole("heading", { level: 2 }).map(h => h.textContent);
       expect(gameNames).toEqual(["Azul", "Catan", "Wingspan"]);
     });
 
     it("should sort by year when selected (newest first)", async () => {
       renderWithSidebar(<HomeClient {...defaultProps} />);
 
-      // Click to open, then click option
-      const sortTrigger = screen.getByRole("combobox", { name: "Sort by" });
-      fireEvent.click(sortTrigger);
+      fireEvent.click(screen.getByRole("button", { name: /^Sort by/ }));
+      fireEvent.click(await screen.findByRole("menuitemradio", { name: "Year" }));
 
-      // Wait for dropdown to open and find the option
-      const yearOption = await screen.findByRole("option", { name: "Year" });
-      pickOption(yearOption);
-
-      const gameNames = screen.getAllByRole("heading", { level: 3 }).map(h => h.textContent);
+      const gameNames = screen.getAllByRole("heading", { level: 2 }).map(h => h.textContent);
       expect(gameNames).toEqual(["Wingspan", "Azul", "Catan"]); // 2019, 2017, 1995
     });
 
     it("should sort by rating when selected (highest first)", async () => {
       renderWithSidebar(<HomeClient {...defaultProps} />);
 
-      // Click to open, then click option
-      const sortTrigger = screen.getByRole("combobox", { name: "Sort by" });
-      fireEvent.click(sortTrigger);
+      fireEvent.click(screen.getByRole("button", { name: /^Sort by/ }));
+      fireEvent.click(await screen.findByRole("menuitemradio", { name: "Rating" }));
 
-      // Wait for dropdown to open and find the option
-      const ratingOption = await screen.findByRole("option", { name: "Rating" });
-      pickOption(ratingOption);
-
-      const gameNames = screen.getAllByRole("heading", { level: 3 }).map(h => h.textContent);
+      const gameNames = screen.getAllByRole("heading", { level: 2 }).map(h => h.textContent);
       expect(gameNames).toEqual(["Wingspan", "Azul", "Catan"]); // 8.1, 7.8, 7.2
     });
   });
@@ -294,11 +278,11 @@ describe("HomeClient", () => {
   });
 
   describe("print functionality", () => {
-    it("should call window.print when print button clicked", () => {
+    it("should call window.print when print button clicked", async () => {
       renderWithSidebar(<HomeClient {...defaultProps} />);
 
-      const printButton = screen.getByText("Print Collection");
-      fireEvent.click(printButton);
+      fireEvent.click(screen.getByRole("button", { name: "More actions" }));
+      fireEvent.click(await screen.findByRole("menuitem", { name: "Print collection" }));
 
       expect(mockPrint).toHaveBeenCalled();
     });
@@ -338,7 +322,7 @@ describe("HomeClient", () => {
       expect(kebab.closest("a")).toBeNull();
 
       fireEvent.contextMenu(screen.getByRole("link", { name: /Catan/ }));
-      expect(await screen.findByRole("menuitem", { name: "Refresh Details" })).toBeInTheDocument();
+      expect(await screen.findByRole("menuitem", { name: "Refresh details" })).toBeInTheDocument();
     });
 
     it.each([null, "user"])("gives %s none", (role) => {
@@ -349,13 +333,17 @@ describe("HomeClient", () => {
     });
   });
 
-  describe("card size slider", () => {
-    it("should render card size slider when in card view", () => {
-      renderWithSidebar(<HomeClient {...defaultProps} />);
+  describe("larger covers", () => {
+    const openSort = () => fireEvent.click(screen.getByRole("button", { name: /^Sort by/ }));
 
-      // Find the slider by its role
-      const slider = screen.getByRole("slider");
-      expect(slider).toBeInTheDocument();
+    it("is offered in the sort menu of the shelf view", async () => {
+      renderWithSidebar(<HomeClient {...defaultProps} />);
+      openSort();
+
+      const larger = await screen.findByRole("menuitemcheckbox", { name: "Larger covers" });
+      expect(larger).not.toBeChecked();
+      fireEvent.click(larger);
+      expect(document.cookie).toContain("bgc_cardSize=4");
     });
   });
 
@@ -370,14 +358,13 @@ describe("HomeClient", () => {
       expect(container.querySelector("table")).toBeTruthy();
     });
 
-    it("should use provided initial card size", () => {
+    it("keeps large covers for whoever had few cards to a row", async () => {
       renderWithSidebar(
         <HomeClient {...defaultProps} initialCardSize={4} />
       );
 
-      // Card size affects grid columns
-      const slider = screen.getByRole("slider");
-      expect(slider).toHaveValue("4");
+      fireEvent.click(screen.getByRole("button", { name: /^Sort by/ }));
+      expect(await screen.findByRole("menuitemcheckbox", { name: "Larger covers" })).toBeChecked();
     });
   });
 });
@@ -421,6 +408,7 @@ describe("HomeClient remove from list", () => {
     collections: [{ id: "main", name: "Main", type: "bgg_sync" }],
     categories: [],
     mechanics: [],
+    designers: [],
     expandsGames: [],
     availableImages: [],
   } as unknown as GameData;
@@ -463,7 +451,7 @@ describe("HomeClient remove from list", () => {
     renderWithSidebar(view(true));
     openRowMenu();
     expect(screen.queryByText("Hide from Collection")).not.toBeInTheDocument();
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Remove from List" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Remove from list" }));
     expect(removals()).toHaveLength(0);
 
     fireEvent.click(screen.getByRole("button", { name: "Remove" }));
@@ -478,8 +466,8 @@ describe("HomeClient remove from list", () => {
   it("removes at once on the home page", async () => {
     renderWithSidebar(view(false));
     openRowMenu();
-    expect(screen.queryByRole("menuitem", { name: "Remove from List" })).not.toBeInTheDocument();
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Remove from Collection" }));
+    expect(screen.queryByRole("menuitem", { name: "Remove from list" })).not.toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Remove from collection" }));
 
     await waitFor(() =>
       expect(mockFetch).toHaveBeenCalledWith(
@@ -593,7 +581,7 @@ describe("HomeClient image editor", () => {
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Open menu" }));
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Edit Images" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Change cover" }));
 
     const dialog = await screen.findByRole("dialog");
     await waitFor(() => expect(dialog.querySelectorAll("img")).toHaveLength(1));
@@ -615,7 +603,7 @@ describe("HomeClient filters", () => {
       selectedCollection={null}
     />
   );
-  const shown = () => screen.queryAllByRole("heading", { level: 3 }).map((h) => h.textContent);
+  const shown = () => screen.queryAllByRole("heading", { level: 2 }).map((h) => h.textContent);
   const openFilters = () => fireEvent.click(screen.getByRole("button", { name: /^Filters/ }));
   const choose = (label: string, value: string) =>
     fireEvent.change(screen.getByLabelText(label), { target: { value } });
@@ -681,16 +669,16 @@ describe("HomeClient filters", () => {
 
   it("leaves selected games hidden by a filter alone, and says so", async () => {
     renderWithSidebar(view("admin"));
-    fireEvent.click(screen.getByRole("checkbox", { name: "Select all games" }));
-    expect(screen.getByRole("button", { name: /Actions \(3\)/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "More actions" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: /^Select all \d+ games?$/ }));
+    expect(screen.getByRole("heading", { name: /^3 selected/ })).toBeInTheDocument();
 
     fireEvent.change(screen.getByPlaceholderText("Search games..."), { target: { value: "azul" } });
 
-    expect(screen.getByRole("button", { name: /Actions \(1\)/ })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /^1 selected/ })).toBeInTheDocument();
     expect(screen.getByText(/2 more selected but hidden by filters/)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: /Actions/ }));
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Refresh Details" }));
+    fireEvent.click(screen.getByRole("button", { name: "Refresh details" }));
     await waitFor(() =>
       expect(screen.getByText("2 selected, hidden by filters")).toBeInTheDocument()
     );
@@ -756,14 +744,21 @@ describe("HomeClient bulk actions under a filter", () => {
   );
 
   /** Select all three, then filter down to Azul and Brass (not for 5 players) */
-  const selectAllThenFilter = () => {
-    fireEvent.click(screen.getByRole("checkbox", { name: "Select all games" }));
+  const selectAllThenFilter = async () => {
+    await selectAll();
     fireEvent.change(screen.getByPlaceholderText("Search games..."), { target: { value: "a" } });
     fireEvent.change(screen.getByPlaceholderText("Search games..."), { target: { value: "az" } });
   };
+  /** A button of the selection header, or an entry of its "..." */
   const action = async (name: string) => {
-    fireEvent.click(screen.getByRole("button", { name: /Actions \(1\)/ }));
+    const button = screen.queryByRole("button", { name });
+    if (button) return fireEvent.click(button);
+    fireEvent.click(screen.getByRole("button", { name: "More selection actions" }));
     fireEvent.click(await screen.findByRole("menuitem", { name }));
+  };
+  const selectAll = async () => {
+    fireEvent.click(screen.getByRole("button", { name: "More actions" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: /^Select all \d+ games?$/ }));
   };
   const sent = () =>
     mockFetch.mock.calls
@@ -783,9 +778,9 @@ describe("HomeClient bulk actions under a filter", () => {
 
   it("removes only what is on screen, and says how many", async () => {
     render(view());
-    selectAllThenFilter();
+    await selectAllThenFilter();
 
-    await action("Remove from List");
+    await action("Remove from list");
     const dialog = screen.getByRole("alertdialog");
     expect(dialog).toHaveTextContent('1 game will be removed from "Party"');
     expect(dialog).toHaveTextContent("Selected games hidden by filters (2) stay.");
@@ -801,9 +796,9 @@ describe("HomeClient bulk actions under a filter", () => {
 
   it("changes the contributor of what is on screen only", async () => {
     render(view());
-    selectAllThenFilter();
+    await selectAllThenFilter();
 
-    await action("Change Contributor");
+    await action("Change contributor");
     const dialog = await screen.findByRole("dialog");
     expect(dialog).toHaveTextContent("for 1 selected game.");
     fireEvent.click(within(dialog).getByRole("button", { name: /save|update|apply/i }));
@@ -817,9 +812,9 @@ describe("HomeClient bulk actions under a filter", () => {
 
   it("adds to another list what is on screen only", async () => {
     render(view());
-    selectAllThenFilter();
+    await selectAllThenFilter();
 
-    await action("Add to List");
+    await action("Add to list");
     const dialog = screen.getByRole("dialog");
     expect(dialog).toHaveTextContent("Add 1 game to a list");
     fireEvent.click(within(dialog).getByRole("button", { name: /Other/ }));
@@ -831,13 +826,13 @@ describe("HomeClient bulk actions under a filter", () => {
     ]);
   });
 
-  it("does not count games that have left the list as hidden", () => {
+  it("does not count games that have left the list as hidden", async () => {
     const { rerender } = render(view());
-    fireEvent.click(screen.getByRole("checkbox", { name: "Select all games" }));
+    await selectAll();
 
     rerender(view(games.slice(0, 2)));
 
-    expect(screen.getByRole("button", { name: /Actions \(2\)/ })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /^2 selected/ })).toBeInTheDocument();
     expect(screen.queryByText(/hidden by filters/)).not.toBeInTheDocument();
   });
 
@@ -901,5 +896,65 @@ describe("HomeClient bulk actions under a filter", () => {
       // The chip above the list, and the badge on the game
       expect(screen.getAllByText("Previously owned")).toHaveLength(2);
     });
+  });
+});
+
+describe("HomeClient grouped shelf", () => {
+  const admin = { id: "u", name: "A", email: "a@b.c", role: "admin" };
+  const games = [
+    toListGame(gameData({ id: "base", name: "Catan" })),
+    toListGame(
+      gameData({
+        id: "exp",
+        name: "Seafarers",
+        isExpansion: true,
+        expandsGames: [{ id: "base", name: "Catan", thumbnail: null, inCollection: true }],
+      })
+    ),
+  ];
+
+  const folded = () =>
+    screen.getByRole("heading", { name: "Seafarers" }).closest(".group\\/card")!.parentElement!;
+  const badge = (name = "1 expansion of Catan") => screen.getByRole("button", { name });
+  const show = (url: string, currentUser: typeof admin | null = null) => {
+    visit(url);
+    renderWithSidebar(
+      <HomeClient games={games} totalGames={2} collectionName="O" currentUser={currentUser} selectedCollection={null} />
+    );
+  };
+
+  it("folds expansions under their base game until the +n is pressed", () => {
+    show("/");
+    expect(folded()).toHaveClass("hidden", "print:block");
+
+    fireEvent.click(badge());
+    expect(folded()).not.toHaveClass("hidden");
+  });
+
+  it("shows every game on its own with group=0", () => {
+    show("/?group=0");
+    expect(folded()).not.toHaveClass("hidden");
+  });
+
+  it("stands an expansion alone when only it matches, and unfolds when both do", () => {
+    show("/?q=seafarers");
+    expect(folded()).not.toHaveClass("hidden");
+    expect(screen.queryByRole("heading", { name: "Catan" })).not.toBeInTheDocument();
+  });
+
+  it("unfolds a base game that matches along with its expansion", () => {
+    show("/?q=a");
+    expect(folded()).not.toHaveClass("hidden");
+    fireEvent.click(badge());
+    expect(folded()).toHaveClass("hidden");
+  });
+
+  it("says on the folded +n that an expansion under it is selected", () => {
+    show("/", admin);
+    fireEvent.click(badge());
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select Seafarers" }));
+    fireEvent.click(badge("1 expansion of Catan, 1 selected"));
+    expect(folded()).toHaveClass("hidden");
+    expect(badge("1 expansion of Catan, 1 selected")).toHaveTextContent("+1 · 1 selected");
   });
 });

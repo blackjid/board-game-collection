@@ -1,21 +1,14 @@
 "use client";
 
 import { useId, useMemo, useState } from "react";
-import { SlidersHorizontal, X } from "lucide-react";
+import { ListFilter as ListFilterIcon, X } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from "@/components/ui/sheet";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { pageWidth } from "@/lib/page-width";
 import type { GameListData } from "@/lib/game-data";
 import {
   AGE_OPTIONS,
@@ -25,10 +18,11 @@ import {
   WEIGHT_OPTIONS,
   type ListFilters,
 } from "@/lib/list-view";
+import { cn } from "@/lib/utils";
 
 type Option = [value: string, label: string];
 
-/** A native select: the best picker a phone has */
+/** A label and a native select, the best picker a phone has */
 function FilterSelect({
   label,
   value,
@@ -42,13 +36,15 @@ function FilterSelect({
 }) {
   const id = useId();
   return (
-    <div className="space-y-1.5">
-      <Label htmlFor={id}>{label}</Label>
+    <div className="flex items-center justify-between gap-3">
+      <label htmlFor={id} className="shrink-0 text-sm font-medium">
+        {label}
+      </label>
       <select
         id={id}
         value={value ?? ""}
         onChange={(e) => onChange(e.target.value || null)}
-        className="h-9 w-full rounded-md border border-input bg-background px-3 text-base sm:text-sm"
+        className="h-10 min-w-0 max-w-[60%] cursor-pointer truncate rounded-md bg-transparent text-right text-base text-muted-foreground hover:text-foreground sm:h-9 sm:text-sm [&>option]:bg-popover [&>option]:text-popover-foreground"
       >
         <option value="">Any</option>
         {options.map(([optionValue, optionLabel]) => (
@@ -60,6 +56,49 @@ function FilterSelect({
     </div>
   );
 }
+
+/** One of a few values, all in sight; pressing the chosen one clears it */
+function FilterChips({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: string | null;
+  options: Option[];
+  onChange: (value: string | null) => void;
+}) {
+  const id = useId();
+  return (
+    <div role="group" aria-labelledby={id}>
+      <p id={id} className="mb-2 text-sm font-medium">
+        {label}
+      </p>
+      <div className="flex flex-wrap gap-1">
+        {options.map(([optionValue, optionLabel]) => (
+          <Button
+            key={optionValue}
+            size="sm"
+            variant={value === optionValue ? "default" : "secondary"}
+            aria-pressed={value === optionValue}
+            className="h-10 min-w-10 px-2.5 sm:h-[34px] sm:min-w-[34px]"
+            onClick={() => onChange(value === optionValue ? null : optionValue)}
+          >
+            {optionLabel}
+          </Button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+const TIME_CHIPS: Record<keyof typeof TIME_OPTIONS, string> = {
+  quick: "Up to 30 min",
+  medium: "31–60",
+  long: "61–120",
+  epic: "Over 2 h",
+};
 
 /** The values games have, plus the chosen one (a link may name one none has) */
 function namesIn(games: GameListData[], key: "categories" | "mechanics" | "designers", chosen: string | null): Option[] {
@@ -107,93 +146,110 @@ function FilterFields({
     }),
     [games, filters.category, filters.mechanic, filters.designer]
   );
-  const ranges = (options: Record<string, { label: string }>): Option[] =>
-    Object.entries(options).map(([value, { label }]) => [value, label]);
 
   return (
-    <div className="space-y-4 px-4">
-      <FilterSelect
+    <div className="space-y-4">
+      <FilterChips
         label="Players"
         value={filters.players}
-        options={PLAYER_OPTIONS.map((n) => [n, n === "7+" ? "7 or more" : n])}
+        options={PLAYER_OPTIONS.map((n) => [n, n])}
         onChange={(players) => onChange({ players: players as ListFilters["players"] })}
       />
-      <FilterSelect
-        label="Play time"
+      <FilterChips
+        label="Time"
         value={filters.time}
-        options={ranges(TIME_OPTIONS)}
+        options={Object.entries(TIME_CHIPS)}
         onChange={(time) => onChange({ time: time as ListFilters["time"] })}
       />
-      <FilterSelect
+      <FilterChips
         label="Weight"
         value={filters.weight}
-        options={ranges(WEIGHT_OPTIONS)}
+        options={Object.entries(WEIGHT_OPTIONS).map(([value, { label }]) => [value, label.split(" (")[0]])}
         onChange={(weight) => onChange({ weight: weight as ListFilters["weight"] })}
       />
-      <FilterSelect
-        label="Youngest player's age"
-        value={filters.age === null ? null : String(filters.age)}
-        options={AGE_OPTIONS.map((age) => [String(age), String(age)])}
-        onChange={(age) => onChange({ age: age === null ? null : Number(age) })}
-      />
-      {(["category", "mechanic", "designer"] as const).map((key) => (
+      <div>
+        {(["category", "mechanic", "designer"] as const).map((key) => (
+          <FilterSelect
+            key={key}
+            label={key[0].toUpperCase() + key.slice(1)}
+            value={filters[key]}
+            options={names[key]}
+            onChange={(value) => onChange({ [key]: value })}
+          />
+        ))}
         <FilterSelect
-          key={key}
-          label={key[0].toUpperCase() + key.slice(1)}
-          value={filters[key]}
-          options={names[key]}
-          onChange={(value) => onChange({ [key]: value })}
+          label="Youngest player"
+          value={filters.age === null ? null : String(filters.age)}
+          options={AGE_OPTIONS.map((age) => [String(age), String(age)])}
+          onChange={(age) => onChange({ age: age === null ? null : Number(age) })}
         />
-      ))}
-      {canSeePlays && (
-        <Label className="flex items-center gap-2 py-1">
-          <Checkbox
-            checked={filters.neverPlayed}
-            onCheckedChange={(checked) => onChange({ neverPlayed: checked === true })}
-          />
-          Never played
-        </Label>
-      )}
-      {canFilterPrevious && (
-        <Label className="flex items-center gap-2 py-1">
-          <Checkbox
-            checked={filters.previous}
-            onCheckedChange={(checked) => onChange({ previous: checked === true })}
-          />
-          Previously owned
-        </Label>
-      )}
+        {canSeePlays && (
+          <Label className="flex h-10 items-center justify-between sm:h-9">
+            Never played
+            <Checkbox
+              checked={filters.neverPlayed}
+              onCheckedChange={(checked) => onChange({ neverPlayed: checked === true })}
+              className="size-[18px]"
+            />
+          </Label>
+        )}
+        {canFilterPrevious && (
+          <Label className="flex h-10 items-center justify-between sm:h-9">
+            Previously owned
+            <Checkbox
+              checked={filters.previous}
+              onCheckedChange={(checked) => onChange({ previous: checked === true })}
+              className="size-[18px]"
+            />
+          </Label>
+        )}
+      </div>
     </div>
   );
 }
 
 /** The filter button and its panel */
-export function FilterSheet(props: FiltersProps) {
+export function FilterPopover(props: FiltersProps) {
   const [open, setOpen] = useState(false);
   const count = activeFilters(props.filters).length;
 
   return (
-    <Sheet open={open} onOpenChange={setOpen}>
-      <SheetTrigger render={<Button variant={count ? "default" : "outline"} size="sm" className="gap-1.5" />}>
-          <SlidersHorizontal className="size-4" />
-          <span className="text-xs">Filters{count > 0 && ` (${count})`}</span>
-        </SheetTrigger>
-      <SheetContent className="overflow-y-auto">
-        <SheetHeader>
-          <SheetTitle>Filters</SheetTitle>
-          <SheetDescription>Games with no data for a filter are left out.</SheetDescription>
-        </SheetHeader>
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger
+        render={
+          <Button
+            variant="ghost"
+            className="h-10 min-w-10 px-2 md:h-9 xl:px-3"
+            aria-label={count ? `Filters (${count})` : "Filters"}
+            title="Filter"
+          />
+        }
+      >
+        <ListFilterIcon className="size-4" />
+        <span className="hidden xl:inline">Filter</span>
+        {count > 0 && (
+          <span className="rounded-full bg-primary px-1.5 text-xs font-semibold text-primary-foreground">
+            {count}
+          </span>
+        )}
+      </PopoverTrigger>
+      <PopoverContent
+        align="end"
+        aria-label="Filters"
+        className="max-h-(--available-height) w-[min(21.25rem,calc(100vw-1rem))] overflow-y-auto rounded-xl p-3"
+      >
         <FilterFields {...props} />
-        <SheetFooter>
+        <p className="mt-3 text-xs text-muted-foreground">Games with no data for a filter are left out.</p>
+        <div className="mt-3 flex justify-between gap-2 border-t border-border pt-3">
+          <Button variant="ghost" disabled={!count} onClick={() => props.onChange(NO_FILTERS)}>
+            Clear
+          </Button>
           <Button onClick={() => setOpen(false)}>
             Show {props.matches} game{props.matches !== 1 ? "s" : ""}
           </Button>
-          <Button variant="ghost" disabled={!count} onClick={() => props.onChange(NO_FILTERS)}>
-            Clear filters
-          </Button>
-        </SheetFooter>
-      </SheetContent>
-    </Sheet>
+        </div>
+      </PopoverContent>
+    </Popover>
   );
 }
 
@@ -218,7 +274,7 @@ export function FilterSummary({
   onClearAll: () => void;
 }) {
   return (
-    <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 sm:px-6 py-2 text-xs text-muted-foreground print:hidden">
+    <div className={cn(pageWidth(), "flex flex-wrap items-center gap-2 pb-2 text-xs text-muted-foreground print:hidden")}>
       <span role="status">
         {matches} of {total} game{total !== 1 ? "s" : ""}
       </span>

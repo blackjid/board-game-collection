@@ -1,71 +1,123 @@
 "use client";
 
-import { ArrowDown, ArrowUp } from "lucide-react";
+import { ArrowDown, ArrowDownUp, ArrowUp } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
   SORT_LABELS,
   naturalDirection,
   sortAllowed,
   type ListView,
+  type SortDirection,
   type SortKey,
   type ViewOptions,
 } from "@/lib/list-view";
 
 const CHOICES: SortKey[] = ["default", "name", "rating", "year", "lastPlayed", "plays", "added"];
 
-export function SortControl({
-  view,
-  options,
-  onChange,
-}: {
+export interface SortProps {
   view: ListView;
   options: ViewOptions;
   onChange: (patch: Partial<ListView>) => void;
-}) {
+  /** Null where the view has no grouping */
+  canGroup: boolean;
+  /** Null outside the shelf view */
+  largeCovers: boolean | null;
+  onLargeCovers: (large: boolean) => void;
+}
+
+/** Order, direction and how the games are laid out, for any dropdown menu */
+export function SortItems({ view, options, onChange, canGroup, largeCovers, onLargeCovers }: SortProps) {
   // A table header may have chosen something the menu doesn't offer
   const choices = CHOICES.includes(view.sort) ? CHOICES : [...CHOICES, view.sort];
 
   return (
-    <div className="flex items-center gap-1">
-      <span className="text-muted-foreground text-xs hidden sm:inline">Sort:</span>
-      <Select
-        items={SORT_LABELS}
+    <>
+      <DropdownMenuRadioGroup
+        aria-label="Sort by"
         value={view.sort}
         onValueChange={(value) => {
           const sort = value as SortKey;
           onChange({ sort, dir: naturalDirection(sort) });
         }}
       >
-        <SelectTrigger size="sm" className="w-32" aria-label="Sort by">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {choices
-            .filter((sort) => sortAllowed(sort, options))
-            .map((sort) => (
-              <SelectItem key={sort} value={sort}>
-                {SORT_LABELS[sort]}
-              </SelectItem>
-            ))}
-        </SelectContent>
-      </Select>
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        onClick={() => onChange({ dir: view.dir === "asc" ? "desc" : "asc" })}
-        title={view.dir === "asc" ? "Ascending" : "Descending"}
+        <DropdownMenuLabel className="text-[13px] font-normal text-muted-foreground">
+          Sort by
+        </DropdownMenuLabel>
+        {choices
+          .filter((sort) => sortAllowed(sort, options))
+          .map((sort) => (
+            <DropdownMenuRadioItem key={sort} value={sort}>
+              {SORT_LABELS[sort]}
+            </DropdownMenuRadioItem>
+          ))}
+      </DropdownMenuRadioGroup>
+      <DropdownMenuSeparator />
+      <DropdownMenuRadioGroup
+        aria-label="Order"
+        value={view.dir}
+        onValueChange={(dir) => onChange({ dir: dir as SortDirection })}
       >
-        {view.dir === "asc" ? <ArrowUp className="size-4" /> : <ArrowDown className="size-4" />}
-        <span className="sr-only">Reverse sort order</span>
-      </Button>
-    </div>
+        <DropdownMenuRadioItem value="asc">Ascending</DropdownMenuRadioItem>
+        <DropdownMenuRadioItem value="desc">Descending</DropdownMenuRadioItem>
+      </DropdownMenuRadioGroup>
+      {(canGroup || largeCovers !== null) && <DropdownMenuSeparator />}
+      {canGroup && (
+        <DropdownMenuCheckboxItem
+          checked={view.grouped}
+          onCheckedChange={(grouped) => onChange({ grouped })}
+        >
+          Group by base game
+        </DropdownMenuCheckboxItem>
+      )}
+      {largeCovers !== null && (
+        // Phones always show two covers to a row
+        <DropdownMenuCheckboxItem
+          className="max-sm:hidden"
+          checked={largeCovers}
+          onCheckedChange={onLargeCovers}
+        >
+          Larger covers
+        </DropdownMenuCheckboxItem>
+      )}
+    </>
+  );
+}
+
+export function SortMenu(props: SortProps) {
+  const { sort, dir } = props.view;
+  const Direction = dir === "asc" ? ArrowUp : ArrowDown;
+  const label = `Sort by ${SORT_LABELS[sort]}, ${dir === "asc" ? "ascending" : "descending"}`;
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <Button
+            variant="ghost"
+            className="h-9 min-w-10 gap-1.5 px-2 max-sm:hidden xl:px-3"
+            aria-label={label}
+            title={label}
+          />
+        }
+      >
+        <ArrowDownUp className="size-4" />
+        <span className="hidden xl:inline">{SORT_LABELS[sort]}</span>
+        <Direction className="hidden size-3.5 text-muted-foreground xl:inline" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-56">
+        <SortItems {...props} />
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

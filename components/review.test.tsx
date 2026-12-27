@@ -82,16 +82,16 @@ it("drops added games from the selection, also on a retry", async () => {
   });
   render(home(["Azul", "Brass"]));
   await act(async () => {});
-  fireEvent.click(screen.getByRole("checkbox", { name: "Select all games" }));
-  fireEvent.click(screen.getByRole("button", { name: /Actions \(2\)/ }));
-  fireEvent.click(await screen.findByRole("menuitem", { name: /Add to List/ }));
+  click("More actions");
+  fireEvent.click(await screen.findByRole("menuitem", { name: /^Select all \d+ games?$/ }));
+  click("Add to list");
   click(/Other/);
   await screen.findByText("Locked");
   bad = false;
   await waitFor(() => expect(screen.getByRole("button", { name: /Other/ })).toBeEnabled());
   click(/Other/);
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-  expect(screen.queryByRole("button", { name: /Actions \(/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Clear selection" })).toBeNull();
 });
 
 it("clears a search error with the search", async () => {

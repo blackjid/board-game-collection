@@ -51,19 +51,19 @@ describe("GameRowItem", () => {
       expect(screen.getByText("2019")).toBeInTheDocument();
     });
 
-    it("should render rating badge", () => {
+    it("should render the rating", () => {
       render(<GameRowItem game={createMockGame({ rating: 8.5 })} />);
-      expect(screen.getByText("★ 8.5")).toBeInTheDocument();
+      expect(screen.getByText("8.5")).toBeInTheDocument();
     });
 
     it("should not render rating when null", () => {
       render(<GameRowItem game={createMockGame({ rating: null })} />);
-      expect(screen.queryByText(/★/)).not.toBeInTheDocument();
+      expect(screen.getByText("Rating").parentElement).toHaveTextContent(/^Rating –$/);
     });
 
-    it("should render Exp badge for expansions", () => {
+    it("should mark expansions", () => {
       render(<GameRowItem game={createMockGame({ isExpansion: true })} />);
-      expect(screen.getByText("Exp")).toBeInTheDocument();
+      expect(screen.getByText("Expansion")).toBeInTheDocument();
     });
 
     it("should render game image", () => {
@@ -86,25 +86,6 @@ describe("GameRowItem", () => {
   });
 
   describe("admin features", () => {
-    it("should show Visible badge for games in collection", () => {
-      render(
-        <GameRowItem
-          game={createMockGame({
-            collections: [{ id: "1", name: "Primary", type: "bgg_sync" }],
-          })}
-          canManage={true}
-        />
-      );
-      expect(screen.getByText("Visible")).toBeInTheDocument();
-    });
-
-    it("should show Hidden badge for games not in collection", () => {
-      render(
-        <GameRowItem game={createMockGame({ collections: [] })} canManage={true} />
-      );
-      expect(screen.getByText("Hidden")).toBeInTheDocument();
-    });
-
     it("should show checkbox when onSelect provided", () => {
       const onSelect = vi.fn();
       render(
@@ -176,38 +157,24 @@ describe("GameRowItem", () => {
       expect(link).toHaveAttribute("href", "/game/123");
     });
 
-    it("should not show status badge when not admin", () => {
-      render(<GameRowItem game={createMockGame()} canManage={false} />);
-      expect(screen.queryByText("Visible")).not.toBeInTheDocument();
-      expect(screen.queryByText("Hidden")).not.toBeInTheDocument();
-    });
-
     it("should not show dropdown menu when not admin", () => {
       render(<GameRowItem game={createMockGame()} canManage={false} />);
       expect(screen.queryByRole("button", { name: /open menu/i })).not.toBeInTheDocument();
     });
   });
 
-  describe("scraping state", () => {
-    it("should show scraped icon for scraped games", () => {
-      render(<GameRowItem game={createMockGame({ lastScraped: "2024-01-01" })} />);
-      // CheckCircle icon should be present (we check for its title)
-      expect(screen.getByTitle("Has details")).toBeInTheDocument();
-    });
-
-    it("should not show scraped icon for unscraped games", () => {
+  describe("details", () => {
+    it("says when a game has no details yet", () => {
       render(<GameRowItem game={createMockGame({ lastScraped: null })} />);
-      expect(screen.queryByTitle("Has details")).not.toBeInTheDocument();
+      expect(screen.getByText("No details yet")).toBeInTheDocument();
     });
-  });
 
-  describe("rating colors", () => {
-    it("should render rating with color styling", () => {
-      render(<GameRowItem game={createMockGame({ rating: 8.0 })} />);
+    it("shows play history only when it was sent", () => {
+      const { rerender } = render(<GameRowItem game={createMockGame()} />);
+      expect(screen.queryByText("Never played")).not.toBeInTheDocument();
 
-      // Rating should be styled with background color
-      const ratingBadge = screen.getByText("★ 8.0").closest("span");
-      expect(ratingBadge).toHaveStyle({ backgroundColor: expect.any(String) });
+      rerender(<GameRowItem game={{ ...createMockGame(), playCount: 0, lastPlayed: null }} />);
+      expect(screen.getByText("Never played")).toBeInTheDocument();
     });
   });
 
