@@ -177,6 +177,7 @@ export default async function Home() {
 - Client components never import a value from `lib/games.ts` (it reaches Prisma). Pure helpers and types live in `lib/game-data.ts`; `lib/client-bundle.test.ts` enforces this.
 - Home and list pages send `GameListData` (`toListGames()`): no descriptions or image arrays. Play data is added for signed-in viewers only.
 - Their search, filters, sort and grouping live in the URL (`lib/list-view.ts`, `useListView`), written with `history.replaceState`: no server round trip. Anything pending must be written before a navigation starts.
+- Shelf and list fold expansions under their base game ("+n") by default; `group=0` turns it off. A search or filter unfolds them, print shows them all, the table lists every game.
 - On these pages a play with a game as an expansion counts as a play of that expansion (`lib/play-summary.ts`).
 
 ### Syncing Local State with Server Data (useSyncedState)
@@ -686,7 +687,7 @@ The installed components are the files in `components/ui/`: alert-dialog, avatar
 badge, breadcrumb, button, card, checkbox, collapsible, context-menu, dialog,
 dropdown-menu, input, label, popover, scroll-area, select, separator, sheet,
 sidebar, skeleton, sonner (toasts, mounted once in `app/layout.tsx`), switch,
-table, tabs, tooltip. `autocomplete` is custom (Base UI Autocomplete).
+tabs, tooltip. `autocomplete` is custom (Base UI Autocomplete).
 
 ### Custom Components
 

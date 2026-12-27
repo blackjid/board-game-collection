@@ -1,39 +1,15 @@
 "use client";
 
 import { useState, useMemo, useCallback, useEffect, useRef } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  Play,
-  Search,
-  X,
-  LayoutGrid,
-  List,
-  Table2,
-  LogIn,
-  Plus,
-  MoreVertical,
-  Pencil,
-  Trash2,
-  FolderPlus,
-  Share2,
-  Layers,
-} from "lucide-react";
+import { Plus } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Checkbox } from "@/components/ui/checkbox";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
+import { pageWidth } from "@/lib/page-width";
 import { NO_FILTERS, filterGames, sortGames } from "@/lib/list-view";
 
-import { SiteHeader } from "@/components/SiteHeader";
+import { LogPlayDialog } from "@/components/LogPlayDialog";
 import { GameTable, type SortField } from "@/components/GameTable";
 import { ContributorDialog } from "@/components/ContributorDialog";
 import type { Contributor } from "@/components/ContributorSelector";
@@ -52,18 +28,16 @@ import { canManageCollection } from "@/lib/roles";
 import { AddToListDialog } from "@/components/home/AddToListDialog";
 import { HomeFooter } from "@/components/home/HomeFooter";
 import { ListManagementDialogs, type ListDialog } from "@/components/home/ListManagementDialogs";
-import { SelectionBar } from "@/components/home/SelectionBar";
-import { CardGrid, RowList, type SharedRowProps } from "@/components/home/GameViews";
+import { Shelf, RowList, type SharedRowProps } from "@/components/home/GameViews";
 import { ImageEditorDialog } from "@/components/home/ImageEditorDialog";
 import { Onboarding } from "@/components/home/Onboarding";
 import { QueueBanner } from "@/components/home/QueueBanner";
+import { useExpansions } from "@/lib/use-expansions";
 import { useScrapeQueue } from "@/components/home/scrape-queue";
 import { useStableCallback } from "@/lib/hooks";
-import { FilterSheet, FilterSummary, activeFilters, unknownNote } from "@/components/home/Filters";
-import { SortControl } from "@/components/home/SortControl";
+import { FilterPopover, FilterSummary, activeFilters, unknownNote } from "@/components/home/Filters";
+import { CollectionHeader, type ViewMode } from "@/components/home/CollectionHeader";
 import { useListView } from "@/components/home/useListView";
-
-type ViewMode = "card" | "list" | "table";
 
 interface CurrentUser {
   id: string;
@@ -131,7 +105,9 @@ export function HomeClient({
   const router = useRouter();
 
   // UI preferences - initialize from server-provided values (no flash!)
-  const [columns, setColumns] = useState(initialCardSize);
+  // Covers per row, from when it was a slider: 4 or fewer means large ones
+  const [cardSize, setCardSize] = useState(initialCardSize);
+  const largeCovers = cardSize <= 4;
   const [viewMode, setViewMode] = useState<ViewMode>(initialViewMode);
 
   // Search, filters, sort and grouping live in the URL
@@ -170,6 +146,10 @@ export function HomeClient({
   const [collectionsError, setCollectionsError] = useState<unknown>(null);
   const [addToListError, setAddToListError] = useState<unknown>(null);
   const [confirm, confirmDialog] = useConfirm();
+  const [loggingGame, setLoggingGame] = useState<GameListData | null>(null);
+
+  // All the game's expansions, not only those on this page
+  const loggingExpansions = useExpansions(loggingGame?.id);
 
   const canManage = canManageCollection(currentUser);
   const queue = useScrapeQueue(canManage);
@@ -185,10 +165,10 @@ export function HomeClient({
   // A failed load keeps the menu entry: its dialog explains and retries
   const hasManualLists = manualCollections.length > 0 || !!collectionsError;
 
-  // Determine the display title based on whether a collection is selected
-  const displayTitle = selectedCollection
+  // The home page is headed "Games"; print names the collection
+  const printName = selectedCollection
     ? selectedCollection.name
-    : collectionName || "Board Game";
+    : `${collectionName || "Board Game"} Collection`;
 
   // Get the link for "Pick a Game" - use slug-based URL for lists
   const shareToken = useShareToken();
@@ -196,23 +176,11 @@ export function HomeClient({
     ? withShareToken(`/pick/lists/${selectedCollection.slug}`, shareToken)
     : "/pick";
 
-  const pickGameButton = (
-    <Button className="gap-2 shadow-lg shadow-primary/20" render={<Link href={pickGameHref} />}>
-        <Play className="size-4" />
-        <span className="sr-only sm:not-sr-only">Pick a Game</span>
-      </Button>
-  );
-
   // Set of existing game IDs in this list (for AddGamesToListDialog)
   const existingGameIds = useMemo(
     () => new Set(ownedGames.map((g) => g.id)),
     [ownedGames]
   );
-
-  // Build breadcrumbs
-  const breadcrumbs = selectedCollection
-    ? [{ label: selectedCollection.name }]
-    : [{ label: `${displayTitle} Collection` }];
 
   // Fetch collections for "Add to List" feature
   const fetchCollections = useCallback(async () => {
@@ -235,8 +203,8 @@ export function HomeClient({
   }, [viewMode]);
 
   useEffect(() => {
-    saveUIPreference("cardSize", columns);
-  }, [columns]);
+    saveUIPreference("cardSize", cardSize);
+  }, [cardSize]);
 
   const { matches, unknown } = useMemo(() => filterGames(games, view), [games, view]);
   const filteredAndSortedGames = useMemo(
@@ -245,6 +213,8 @@ export function HomeClient({
   );
   const filterCount = activeFilters(view).length;
   const isNarrowed = filterCount > 0 || view.q.trim() !== "";
+  // Viewing what was once owned is another shelf, not a search within one
+  const narrowedToMatches = view.q.trim() !== "" || filterCount > (view.previous ? 1 : 0);
   const clearAll = () => update({ ...NO_FILTERS, q: "" });
 
   // Group games by base game for grouped view, in the order of the sort
@@ -285,13 +255,9 @@ export function HomeClient({
     });
   }, []);
 
-  const toggleAllGames = () => {
-    const all = actionIds.length === filteredAndSortedGames.length;
-    setSelectedGameIds((prev) => {
-      const next = new Set(prev);
-      filteredAndSortedGames.forEach((g) => (all ? next.delete(g.id) : next.add(g.id)));
-      return next;
-    });
+  const selectAll = () => {
+    if (bulkRunningRef.current) return;
+    setSelectedGameIds((prev) => new Set([...prev, ...filteredAndSortedGames.map((g) => g.id)]));
   };
 
   const clearSelection = useCallback(() => {
@@ -446,10 +412,14 @@ export function HomeClient({
     void removeFromCollection(game, () => router.refresh())
   );
 
+  const selecting = canManage && actionIds.length + hiddenSelected > 0;
+
   // Rows are memoized: their callbacks must keep their identity
   const rowProps: SharedRowProps = {
     canManage,
+    selecting,
     onSelect: toggleGameSelection,
+    onLogPlay: setLoggingGame,
     onToggleVisibility: useStableCallback(handleShowInCollection),
     onScrape: useStableCallback(handleScrape),
     onEditImages: setSelectedGameForImages,
@@ -463,9 +433,6 @@ export function HomeClient({
     onDeleteGame: selectedCollection ? undefined : setDeletingGame,
   };
 
-  // Selection state derived values
-  const allSelected = actionIds.length === filteredAndSortedGames.length && actionIds.length > 0;
-
   // To the list on screen or, on the home page, to the collection
   const canAddGames = canManage && (!!isViewingList || (!selectedCollection && !!primaryId));
   const handleGamesAdded = () => {
@@ -474,266 +441,105 @@ export function HomeClient({
     void fetchQueueStatus();
   };
 
-  // Header actions
-  const headerActions = isSharedView ? (
-    // Shared view: only picking and signing in
-    <div className="flex items-center gap-2">
-      {pickGameButton}
-      <Button variant="outline" size="sm" className="gap-2" render={<Link href="/login" />}>
-          <LogIn className="size-4" />
-          <span className="sr-only sm:not-sr-only">Sign In</span>
-        </Button>
-    </div>
-  ) : (
-    <div className="flex items-center gap-2">
-      {canAddGames && (
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => setListDialog("addGames")}
-          className="gap-2"
-        >
-          <Plus className="size-4" />
-          <span className="sr-only sm:not-sr-only">Add Games</span>
-        </Button>
-      )}
-
-      {pickGameButton}
-
-      {/* List Actions Menu - when viewing a list */}
-      {canManage && canManageList && (
-        <DropdownMenu>
-          <DropdownMenuTrigger render={<Button variant="ghost" size="icon" className="size-9" aria-label="List actions" />}>
-              <MoreVertical className="size-5" />
-            </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem onClick={() => setListDialog("edit")}>
-              <Pencil className="size-4" />
-              Edit List
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => setListDialog("share")}>
-              <Share2 className="size-4" />
-              Share List
-            </DropdownMenuItem>
-            {isViewingList && (
-              <DropdownMenuItem onClick={() => setListDialog("duplicate")}>
-                <FolderPlus className="size-4" />
-                Duplicate List
-              </DropdownMenuItem>
-            )}
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              onClick={() => setListDialog("delete")}
-              className="text-destructive focus:text-destructive"
-            >
-              <Trash2 className="size-4" />
-              Delete List
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      )}
-    </div>
+  const printTitle = (
+    <>
+      {printName}
+      {isNarrowed && ` (${filteredAndSortedGames.length} of ${games.length})`}
+    </>
   );
 
   return (
     <div className="flex-1 min-w-0 min-h-screen bg-background print:bg-white">
-      {/* Site Header with breadcrumbs */}
-      <SiteHeader
-        breadcrumbs={breadcrumbs}
-        actions={headerActions}
-        showSidebarTrigger={!isSharedView}
-      />
+        <CollectionHeader
+          title={
+            <>
+              <span className="print:hidden">
+                {selecting ? (
+                  <span role="status">
+                    {actionIds.length}{" "}
+                    <span data-word>selected</span>
+                  </span>
+                ) : selectedCollection ? (
+                  selectedCollection.name
+                ) : (
+                  "Games"
+                )}
+              </span>
+              <span className="hidden print:inline">{printTitle}</span>
+            </>
+          }
+          count={displayGameCount}
+          showSidebarTrigger={!isSharedView}
+          controls={
+            hasGames
+              ? {
+                  query: view.q,
+                  onQuery: setQuery,
+                  onClearQuery: () => update({ q: "" }),
+                  filter: (
+                    <FilterPopover
+                      games={games}
+                      filters={view}
+                      matches={filteredAndSortedGames.length}
+                      canSeePlays={canSeePlays}
+                      canFilterPrevious={canFilterPrevious}
+                      onChange={update}
+                    />
+                  ),
+                  sort: {
+                    view,
+                    options: viewOptions,
+                    onChange: update,
+                    canGroup: viewMode !== "table",
+                    largeCovers: viewMode === "card" ? largeCovers : null,
+                    onLargeCovers: (large) => setCardSize(large ? 4 : 6),
+                  },
+                  viewMode,
+                  onViewMode: setViewMode,
+                }
+              : null
+          }
+          onAddGames={canAddGames ? () => setListDialog("addGames") : undefined}
+          pickHref={pickGameHref}
+          showSignIn={isSharedView}
+          onSelectAll={canManage && filteredAndSortedGames.length > 0 ? selectAll : undefined}
+          matches={filteredAndSortedGames.length}
+          narrowed={isNarrowed}
+          printLabel={games.length > 0 ? (selectedCollection ? "Print list" : "Print collection") : null}
+          onListAction={!isSharedView && canManage && canManageList ? setListDialog : undefined}
+          canDuplicate={!!isViewingList}
+          selection={
+            selecting
+              ? {
+                  count: actionIds.length,
+                  hidden: hiddenSelected,
+                  running: bulkRunning,
+                  isViewingList: !!isViewingList,
+                  hasManualLists,
+                  onSelectAll: selectAll,
+                  matches: filteredAndSortedGames.length,
+                  onScrape: handleBulkScrape,
+                  onAddToList: () => openAddToListDialog(actionIds),
+                  onChangeContributor: () => setContributorFor("selection"),
+                  onRemove: handleRemoveSelected,
+                  onClear: clearSelection,
+                }
+              : null
+          }
+        />
 
       {notice && (
-        <p role="alert" className="border-b border-destructive/30 bg-destructive/10 px-4 sm:px-6 py-2 text-sm text-destructive print:hidden">
+        <p role="alert" className="border-b border-destructive/30 bg-destructive/10 px-4 md:px-7 py-2 text-sm text-destructive print:hidden">
           {notice}
         </p>
       )}
 
       {canManage && <QueueBanner queue={queue.store} onStop={handleStopQueue} />}
 
-      {/* Content Header - Meta info and search */}
-      <div className="bg-gradient-to-b from-card to-card/95 border-b border-border print:hidden px-4 sm:px-6 py-3 sm:py-4">
-        <div className="max-w-7xl mx-auto lg:mx-0 lg:max-w-none">
-          {/* Meta info and search on same row */}
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-            {/* Meta info */}
-            <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              <span>
-                {displayGameCount} game{displayGameCount !== 1 ? "s" : ""}
-              </span>
-              {selectedCollection?.description && (
-                <>
-                  <span aria-hidden="true" className="text-muted-foreground/50 hidden sm:inline">•</span>
-                  <span className="hidden sm:inline truncate max-w-[200px]">
-                    {selectedCollection.description}
-                  </span>
-                </>
-              )}
-            </div>
-
-            {/* Search bar */}
-            {hasGames && (
-              <div className="relative w-full sm:w-auto sm:min-w-[280px] sm:max-w-md">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
-                <Input
-                  type="text"
-                  placeholder="Search games..."
-                  aria-label="Search games"
-                  value={view.q}
-                  onChange={(e) => setQuery(e.target.value)}
-                  className="pl-10 pr-10"
-                />
-                {view.q && (
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => update({ q: "" })}
-                    className="absolute right-1 top-1/2 -translate-y-1/2 size-7"
-                  >
-                    <X className="size-4" />
-                    <span className="sr-only">Clear search</span>
-                  </Button>
-                )}
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* Print Header */}
-      <div className="hidden print:flex print:mb-3 print:border-b print:border-stone-300 print:pb-2 print:items-baseline print:justify-between">
-        <h1 className="text-base font-bold text-stone-800">
-          {displayTitle} {!selectedCollection && <span className="font-normal italic">Collection</span>}
-        </h1>
-        <p className="text-stone-500 text-[10px]">
-          {isNarrowed ? `${filteredAndSortedGames.length} of ${games.length}` : displayGameCount} games
+      {selectedCollection?.description && (
+        <p className={cn(pageWidth(), "pb-2 text-sm text-muted-foreground print:hidden")}>
+          {selectedCollection.description}
         </p>
-      </div>
-
-      {/* View Controls Bar - Compact strip */}
-      {hasGames && (
-        <div className="bg-muted/30 border-b border-border py-2.5 px-4 sm:px-6 print:hidden">
-          <div className="max-w-7xl mx-auto lg:mx-0 lg:max-w-none flex items-center justify-between">
-            {/* Left: Selection controls and View toggle */}
-            <div className="flex flex-wrap items-center gap-3 sm:gap-4">
-              {/* Select All checkbox for those who may edit */}
-              {canManage && (
-                <div className="flex items-center gap-2">
-                  <Checkbox
-                    checked={allSelected}
-                    indeterminate={!allSelected && actionIds.length > 0}
-                    onCheckedChange={toggleAllGames}
-                    aria-label="Select all games"
-                    disabled={bulkRunning}
-                  />
-                  <span className="text-xs text-muted-foreground hidden sm:inline">
-                    Select all
-                  </span>
-                </div>
-              )}
-
-              {canManage && actionIds.length + hiddenSelected > 0 && (
-                <SelectionBar
-                  count={actionIds.length}
-                  hidden={hiddenSelected}
-                  running={bulkRunning}
-                  isViewingList={!!isViewingList}
-                  hasManualLists={hasManualLists}
-                  onScrape={handleBulkScrape}
-                  onAddToList={() => openAddToListDialog(actionIds)}
-                  onChangeContributor={() => setContributorFor("selection")}
-                  onRemove={handleRemoveSelected}
-                  onClear={clearSelection}
-                />
-              )}
-
-              {/* Separator between selection and view controls */}
-              {canManage && <div className="h-4 w-px bg-border hidden sm:block" />}
-
-              {/* View Toggle */}
-              <div className="flex items-center gap-0.5 bg-muted rounded-lg p-0.5">
-                <Button
-                  variant={viewMode === "card" ? "default" : "ghost"}
-                  size="icon-sm"
-                  onClick={() => setViewMode("card")}
-                  title="Card view"
-                  aria-pressed={viewMode === "card"}
-                >
-                  <LayoutGrid className="size-4" />
-                  <span className="sr-only">Card view</span>
-                </Button>
-                <Button
-                  variant={viewMode === "list" ? "default" : "ghost"}
-                  size="icon-sm"
-                  onClick={() => setViewMode("list")}
-                  title="List view"
-                  aria-pressed={viewMode === "list"}
-                >
-                  <List className="size-4" />
-                  <span className="sr-only">List view</span>
-                </Button>
-                <Button
-                  variant={viewMode === "table" ? "default" : "ghost"}
-                  size="icon-sm"
-                  onClick={() => setViewMode("table")}
-                  title="Table view"
-                  aria-pressed={viewMode === "table"}
-                >
-                  <Table2 className="size-4" />
-                  <span className="sr-only">Table view</span>
-                </Button>
-              </div>
-
-              {/* Grouped view toggle - only for card/list views */}
-              {viewMode !== "table" && (
-                <Button
-                  variant={view.grouped ? "default" : "ghost"}
-                  size="sm"
-                  onClick={() => update({ grouped: !view.grouped })}
-                  title={view.grouped ? "Show flat list" : "Group by base game"}
-                  aria-label="Group by base game"
-                  aria-pressed={view.grouped}
-                  className="gap-1.5"
-                >
-                  <Layers className="size-4" />
-                  <span className="hidden sm:inline text-xs" aria-hidden="true">
-                    {view.grouped ? "Grouped" : "Group"}
-                  </span>
-                </Button>
-              )}
-
-              <SortControl view={view} options={viewOptions} onChange={update} />
-
-              <FilterSheet
-                games={games}
-                filters={view}
-                matches={filteredAndSortedGames.length}
-                canSeePlays={canSeePlays}
-                canFilterPrevious={canFilterPrevious}
-                onChange={update}
-              />
-            </div>
-
-            {/* Right: Size slider (card view only, desktop only) */}
-            {viewMode === "card" && (
-              <div className="hidden sm:flex items-center gap-2">
-                <span className="text-muted-foreground text-xs">Size:</span>
-                <input
-                  id="card-size"
-                  aria-label="Cards per row"
-                  type="range"
-                  min="3"
-                  max="10"
-                  value={columns}
-                  onChange={(e) => setColumns(Number(e.target.value))}
-                  className="w-24 accent-primary"
-                />
-                <span className="text-muted-foreground text-xs w-6 text-right">{columns}</span>
-              </div>
-            )}
-          </div>
-        </div>
       )}
 
       {hasGames && isNarrowed && (
@@ -748,10 +554,7 @@ export function HomeClient({
       )}
 
       {/* Games Grid/List/Table */}
-      <main className={cn(
-        "max-w-7xl mx-auto lg:mx-0 lg:max-w-none print:px-0 print:py-0 print:max-w-none print:mx-0",
-        viewMode === "table" ? "px-0 py-4" : "px-6 py-8"
-      )}>
+      <main className={cn(pageWidth(), "pb-12 pt-2 print:p-0", viewMode === "table" && "md:px-4")}>
         {games.length === 0 && canFilterPrevious ? (
           <div className="text-center py-16">
             <h2 className="text-xl font-bold text-foreground mb-2">No games owned now</h2>
@@ -799,10 +602,11 @@ export function HomeClient({
             </Button>
           </div>
         ) : viewMode === "card" ? (
-          <CardGrid
+          <Shelf
             games={filteredAndSortedGames}
             groups={view.grouped ? groupedGames : null}
-            columns={columns}
+            narrowed={narrowedToMatches}
+            largeCovers={largeCovers}
             rowProps={rowProps}
             selectedIds={selectedGameIds}
             scrapingIds={scrapingIds}
@@ -813,6 +617,7 @@ export function HomeClient({
           <RowList
             games={filteredAndSortedGames}
             groups={view.grouped ? groupedGames : null}
+            narrowed={narrowedToMatches}
             rowProps={rowProps}
             selectedIds={selectedGameIds}
             scrapingIds={scrapingIds}
@@ -826,6 +631,7 @@ export function HomeClient({
               canManage={canManage}
               selectedIds={selectedGameIds}
               onSelectGame={toggleGameSelection}
+              onLogPlay={setLoggingGame}
               sortField={view.sort as SortField}
               sortDirection={view.dir}
               onSort={handleTableSort}
@@ -848,9 +654,7 @@ export function HomeClient({
         )}
       </main>
 
-      <HomeFooter
-        printLabel={games.length > 0 ? (selectedCollection ? "Print List" : "Print Collection") : null}
-      />
+      <HomeFooter />
 
       {/* Dialogs */}
       {selectedCollection && (
@@ -886,6 +690,17 @@ export function HomeClient({
       )}
 
       {confirmDialog}
+
+      {loggingGame && (
+        <LogPlayDialog
+          open
+          onOpenChange={(open) => !open && setLoggingGame(null)}
+          gameId={loggingGame.id}
+          gameName={loggingGame.name}
+          availableExpansions={loggingExpansions}
+          onPlayLogged={() => router.refresh()}
+        />
+      )}
 
       {/* Image Editor Dialog */}
       {selectedGameForImages && (

@@ -14,7 +14,7 @@ test("a visitor searches, filters and opens a game", async ({ page }) => {
   await page.getByRole("button", { name: "Clear search" }).click();
 
   await page.getByRole("button", { name: /^Filters/ }).click();
-  await page.getByLabel("Players").selectOption("5");
+  await page.getByRole("group", { name: "Players" }).getByRole("button", { name: "5", exact: true }).click();
   await page.getByRole("button", { name: "Show 2 games" }).click();
   await expect(page.getByRole("link", { name: "Lantern Harbor" })).toHaveCount(0);
   await expect(page).toHaveURL(/players=5/);

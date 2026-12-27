@@ -36,44 +36,28 @@ describe("GameCard", () => {
     expect(screen.getByText("Wingspan")).toBeInTheDocument();
   });
 
-  it("should render year published", () => {
+  it("shows the player tag", () => {
     render(<GameCard game={mockGame} />);
 
-    expect(screen.getByText("2019")).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "1 to 5 players" })).toBeInTheDocument();
   });
 
-  it("should render player count range", () => {
-    render(<GameCard game={mockGame} />);
+  it("shows one number when min equals max players", () => {
+    render(<GameCard game={{ ...mockGame, minPlayers: 2, maxPlayers: 2 }} />);
 
-    expect(screen.getByText("1-5P")).toBeInTheDocument();
-  });
-
-  it("should render single player count when min equals max", () => {
-    const soloGame: GameData = {
-      ...mockGame,
-      minPlayers: 2,
-      maxPlayers: 2,
-    };
-    render(<GameCard game={soloGame} />);
-
-    expect(screen.getByText("2P")).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "2 players" })).toHaveTextContent(/^2$/);
   });
 
   it("should render playtime range", () => {
     render(<GameCard game={mockGame} />);
 
-    expect(screen.getByText("40-70m")).toBeInTheDocument();
+    expect(screen.getByText("40–70 min")).toBeInTheDocument();
   });
 
   it("should render single playtime when min equals max", () => {
-    const fixedTimeGame: GameData = {
-      ...mockGame,
-      minPlaytime: 60,
-      maxPlaytime: 60,
-    };
-    render(<GameCard game={fixedTimeGame} />);
+    render(<GameCard game={{ ...mockGame, minPlaytime: 60, maxPlaytime: 60 }} />);
 
-    expect(screen.getByText("60m")).toBeInTheDocument();
+    expect(screen.getByText("60 min")).toBeInTheDocument();
   });
 
   it("should render rating", () => {
@@ -124,16 +108,6 @@ describe("GameCard", () => {
     expect(screen.getAllByText("Wingspan").length).toBeGreaterThanOrEqual(1);
   });
 
-  it("should not render year when null", () => {
-    const gameWithoutYear: GameData = {
-      ...mockGame,
-      yearPublished: null,
-    };
-    render(<GameCard game={gameWithoutYear} />);
-
-    expect(screen.queryByText("2019")).not.toBeInTheDocument();
-  });
-
   it("should not render rating when null", () => {
     const gameWithoutRating: GameData = {
       ...mockGame,
@@ -145,37 +119,20 @@ describe("GameCard", () => {
   });
 });
 
-// Test getRatingColor function behavior through component rendering
-describe("GameCard rating colors", () => {
-  const createGameWithRating = (rating: number): GameData =>
-    gameData({
-      name: "Test",
-      yearPublished: 2020,
-      image: "https://example.com/test.jpg",
-      rating,
-      lastScraped: "2024-01-01T00:00:00Z",
-    });
+describe("GameCard expansions", () => {
+  const game = gameData({ id: "1", name: "Catan" });
 
-  it("should render low rating (below 6) with reddish color", () => {
-    const game = createGameWithRating(5.0);
-    render(<GameCard game={game} />);
+  it("counts the expansions stacked behind the box", () => {
+    render(<GameCard game={game} expansions={7} />);
 
-    const ratingElement = screen.getByText("5.0");
-    const style = ratingElement.getAttribute("style");
-
-    // Rating 5 should have more red (higher R value)
-    expect(style).toContain("rgb(");
+    expect(screen.getByText("+7")).toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 
-  it("should render high rating (above 7) with greenish color", () => {
-    const game = createGameWithRating(8.5);
-    render(<GameCard game={game} />);
+  it("says what an orphaned expansion requires", () => {
+    render(<GameCard game={game} requires={["Azul", "Brass"]} />);
 
-    const ratingElement = screen.getByText("8.5");
-    const style = ratingElement.getAttribute("style");
-
-    // Rating 8.5 should have more green
-    expect(style).toContain("rgb(");
+    expect(screen.getByText("Requires: Azul, Brass")).toBeInTheDocument();
   });
 });
 

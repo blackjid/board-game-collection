@@ -233,6 +233,22 @@ export function getDisplayImage(
   return game.selectedThumbnail || game.image || game.thumbnail;
 }
 
+/** "30–45" (minutes), "30" when both ends are alike; null when unknown */
+export function playtimeRange({
+  minPlaytime: min,
+  maxPlaytime: max,
+}: Pick<GameData, "minPlaytime" | "maxPlaytime">): string | null {
+  if (min && max && min !== max) return `${min}–${max}`;
+  return `${min || max || ""}` || null;
+}
+
+/** An expansion none of whose base games are in any collection */
+export function missingBase(game: GameListData): boolean {
+  return (
+    game.isExpansion && game.expandsGames.length > 0 && !game.expandsGames.some((g) => g.inCollection)
+  );
+}
+
 // ============================================================================
 // Game Grouping (for grouped expansion view)
 // ============================================================================

@@ -1,0 +1,382 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import Link from "next/link";
+import {
+  CheckSquare,
+  Copy,
+  LayoutList,
+  LogIn,
+  MoreVertical,
+  Pencil,
+  Play,
+  Plus,
+  Printer,
+  Search,
+  Share2,
+  SquareLibrary,
+  Table2,
+  Trash2,
+  X,
+} from "lucide-react";
+
+import { PageHeader } from "@/components/PageHeader";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLinkItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { SelectionActions, SelectionNotes, selectAllLabel, type SelectionProps } from "@/components/home/SelectionBar";
+import { SortItems, SortMenu, type SortProps } from "@/components/home/SortControl";
+import type { ListDialog } from "@/components/home/ListManagementDialogs";
+import { cn } from "@/lib/utils";
+
+export type ViewMode = "card" | "list" | "table";
+
+const VIEWS = [
+  { mode: "card", label: "Shelf view", Icon: SquareLibrary },
+  { mode: "list", label: "List view", Icon: LayoutList },
+  { mode: "table", label: "Table view", Icon: Table2 },
+] as const;
+
+/** Whether the header has room for the view switch and "add games"; read when a menu opens */
+const isWide = () => window.matchMedia?.("(min-width: 1024px)").matches ?? false;
+const isPhone = () => window.matchMedia?.("(max-width: 639px)").matches ?? false;
+
+interface CollectionHeaderProps {
+  title: React.ReactNode;
+  count: number;
+  showSidebarTrigger: boolean;
+  /** Null when there is nothing to search, sort or lay out */
+  controls: {
+    query: string;
+    onQuery: (q: string) => void;
+    onClearQuery: () => void;
+    filter: React.ReactNode;
+    sort: SortProps;
+    viewMode: ViewMode;
+    onViewMode: (mode: ViewMode) => void;
+  } | null;
+  onAddGames?: () => void;
+  pickHref: string;
+  showSignIn: boolean;
+  onSelectAll?: () => void;
+  /** How many "Select all" selects */
+  matches: number;
+  /** The title says how many are shown, so print leaves the total out */
+  narrowed: boolean;
+  printLabel: string | null;
+  /** A list's own actions, for those who may edit it */
+  onListAction?: (action: ListDialog) => void;
+  canDuplicate: boolean;
+  /** Games are selected: the same header, tinted, with their actions */
+  selection: SelectionProps | null;
+}
+
+/** The menu's content reads the window's width, so it is rendered when open */
+function MoreItems({
+  controls,
+  onAddGames,
+  onSelectAll,
+  printLabel,
+  onListAction,
+  canDuplicate,
+  matches,
+  pickHref,
+  showSignIn,
+  searching,
+}: CollectionHeaderProps & { searching: boolean }) {
+  const narrow = !isWide();
+  const phone = isPhone();
+  const groups = [
+    controls && narrow && (
+      <DropdownMenuRadioGroup
+        key="view"
+        aria-label="View"
+        value={controls.viewMode}
+        onValueChange={(mode) => controls.onViewMode(mode as ViewMode)}
+      >
+        {VIEWS.map(({ mode, label }) => (
+          <DropdownMenuRadioItem key={mode} value={mode}>
+            {label}
+          </DropdownMenuRadioItem>
+        ))}
+      </DropdownMenuRadioGroup>
+    ),
+    // What the search box has pushed out of the header
+    controls && (phone || (searching && narrow)) && <SortItems key="sort" {...controls.sort} />,
+    searching && narrow && [
+      <DropdownMenuLinkItem key="pick" render={<Link href={pickHref} />}>
+        <Play className="size-4" />
+        Pick a game
+      </DropdownMenuLinkItem>,
+      showSignIn && (
+        <DropdownMenuLinkItem key="login" render={<Link href="/login" />}>
+          <LogIn className="size-4" />
+          Sign In
+        </DropdownMenuLinkItem>
+      ),
+    ],
+    ((onAddGames && narrow) || onSelectAll || printLabel) && [
+      onAddGames && narrow && (
+        <DropdownMenuItem key="add" onClick={onAddGames}>
+          <Plus className="size-4" />
+          Add games
+        </DropdownMenuItem>
+      ),
+      onSelectAll && (
+        <DropdownMenuItem key="select" onClick={onSelectAll}>
+          <CheckSquare className="size-4" />
+          {selectAllLabel(matches)}
+        </DropdownMenuItem>
+      ),
+      printLabel && (
+        <DropdownMenuItem key="print" onClick={() => window.print()}>
+          <Printer className="size-4" />
+          {printLabel}
+        </DropdownMenuItem>
+      ),
+    ],
+    onListAction && [
+      <DropdownMenuItem key="edit" onClick={() => onListAction("edit")}>
+        <Pencil className="size-4" />
+        Edit list
+      </DropdownMenuItem>,
+      <DropdownMenuItem key="share" onClick={() => onListAction("share")}>
+        <Share2 className="size-4" />
+        Share list
+      </DropdownMenuItem>,
+      canDuplicate && (
+        <DropdownMenuItem key="duplicate" onClick={() => onListAction("duplicate")}>
+          <Copy className="size-4" />
+          Duplicate list
+        </DropdownMenuItem>
+      ),
+      <DropdownMenuSeparator key="separator" />,
+      <DropdownMenuItem
+        key="delete"
+        onClick={() => onListAction("delete")}
+        className="text-destructive focus:text-destructive"
+      >
+        <Trash2 className="size-4" />
+        Delete list
+      </DropdownMenuItem>,
+    ],
+  ].filter(Boolean);
+
+  return groups.flatMap((group, i) => (i ? [<DropdownMenuSeparator key={i} />, group] : [group]));
+}
+
+/**
+ * The collection's one header: search, filter, sort, view, add, pick and "...".
+ * Search and filter stay while games are selected.
+ */
+export function CollectionHeader(props: CollectionHeaderProps) {
+  const { title, count, showSidebarTrigger, controls, onAddGames, pickHref, showSignIn, selection } =
+    props;
+  const [searchOpen, setSearchOpen] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const openButton = useRef<HTMLButtonElement>(null);
+  const header = useRef<HTMLDivElement>(null);
+  // Below lg the box takes the title's place, once asked for
+  const searching = !!controls && (searchOpen || !!controls.query);
+  const hidden = searching && "max-lg:hidden";
+  const hasMenu = !!(controls || props.onListAction || props.printLabel);
+
+  const closeSearch = () => {
+    controls?.onClearQuery();
+    setSearchOpen(false);
+  };
+
+  // What was pressed may be gone with the header it was in: take focus back
+  const selecting = !!selection;
+  const query = controls?.query ?? "";
+  const before = useRef({ selecting, query });
+  useEffect(() => {
+    const was = before.current;
+    before.current = { selecting, query };
+    const find = (label: string) => () =>
+      header.current?.querySelector<HTMLElement>(`[aria-label="${label}"]`);
+    const target =
+      was.selecting !== selecting
+        ? find(selecting ? "Clear selection" : "More actions")
+        : was.query && !query
+          ? () => (isWide() ? input : openButton).current
+          : null;
+    if (!target) return;
+    // After a closing menu has tried to restore it
+    const timer = setTimeout(() => {
+      if (document.activeElement === document.body) target()?.focus();
+    });
+    return () => clearTimeout(timer);
+  }, [selecting, query]);
+
+  const bar = (
+    <PageHeader
+      title={title}
+      count={selection ? undefined : count}
+      showSidebarTrigger={showSidebarTrigger && !selection}
+      leading={
+        selection && (
+          <Button
+            variant="ghost"
+            className="size-10 md:size-9"
+            aria-label="Clear selection"
+            onClick={selection.onClear}
+          >
+            <X className="size-[18px]" />
+          </Button>
+        )
+      }
+      className={cn(
+        selection && "bg-muted",
+        props.narrowed && "print:[&_h1+span]:hidden",
+        searching && "max-lg:[&_:has(>h1)]:min-w-0 max-lg:[&_:has(>h1)+div]:flex-1",
+        // The box takes the title's place; how many are selected stays
+        searching &&
+          (selection
+            ? "max-lg:[&_:has(>h1)]:flex-none max-lg:[&_:has(>h1)]:basis-auto max-lg:[&_[data-word]]:sr-only"
+            : "[@media_screen]:max-lg:[&_:has(>h1)]:sr-only")
+      )}
+    >
+      {controls && (
+        <>
+          <div className={cn("relative min-w-0 lg:block lg:w-40 xl:mr-2 xl:w-64", searching ? "max-lg:flex-1" : "max-lg:hidden")}>
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              ref={input}
+              type="text"
+              placeholder="Search games..."
+              aria-label="Search games"
+              value={controls.query}
+              onChange={(e) => {
+                // Stays open when emptied, also when the query came with the URL
+                setSearchOpen(true);
+                controls.onQuery(e.target.value);
+              }}
+              onKeyDown={(e) => e.key === "Escape" && closeSearch()}
+              className={cn("h-10 pl-9 md:h-9", controls.query || searchOpen ? "pr-10" : "pr-3")}
+            />
+            {(controls.query || searchOpen) && (
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={closeSearch}
+                className={cn("absolute right-0.5 top-1/2 size-9 -translate-y-1/2 md:size-8", !controls.query && "lg:hidden")}
+                aria-label={controls.query ? "Clear search" : "Close search"}
+              >
+                <X className="size-4" />
+              </Button>
+            )}
+          </div>
+          {!searching && (
+            <Button
+              ref={openButton}
+              variant="ghost"
+              className="size-10 md:size-9 lg:hidden"
+              aria-label="Open search"
+              onClick={() => {
+                // Focused within the tap, or a phone opens no keyboard
+                flushSync(() => setSearchOpen(true));
+                input.current?.focus();
+              }}
+            >
+              <Search className="size-4" />
+            </Button>
+          )}
+          {controls.filter}
+        </>
+      )}
+      {selection ? (
+        <SelectionActions {...selection} />
+      ) : (
+        <>
+      {controls && (
+        <>
+          <div className={cn("contents", searching && "max-lg:hidden")}>
+            <SortMenu {...controls.sort} />
+          </div>
+          <div role="group" aria-label="View" className="mx-1 flex rounded-lg bg-muted p-0.5 max-lg:hidden">
+            {VIEWS.map(({ mode, label, Icon }) => (
+              <Button
+                key={mode}
+                variant="ghost"
+                className={cn(
+                  "h-8 w-9 rounded-md p-0",
+                  controls.viewMode === mode
+                    ? "bg-background shadow-sm hover:bg-background dark:hover:bg-background"
+                    : "text-muted-foreground"
+                )}
+                aria-pressed={controls.viewMode === mode}
+                aria-label={label}
+                title={label}
+                onClick={() => controls.onViewMode(mode)}
+              >
+                <Icon className="size-4" />
+              </Button>
+            ))}
+          </div>
+        </>
+      )}
+      {onAddGames && (
+        <Button
+          variant="ghost"
+          className="size-9 max-lg:hidden"
+          onClick={onAddGames}
+          aria-label="Add Games"
+          title="Add games"
+        >
+          <Plus className="size-[18px]" />
+        </Button>
+      )}
+      <Button
+        className={cn("h-10 min-w-10 px-2 md:h-9 md:px-4", hidden)}
+        render={<Link href={pickHref} />}
+      >
+        <Play className="size-4 md:hidden" />
+        <span className="max-md:sr-only">Pick a game</span>
+      </Button>
+      {showSignIn && (
+        <Button
+          variant="outline"
+          className={cn("h-10 min-w-10 px-2 md:h-9 md:px-3", hidden)}
+          render={<Link href="/login" />}
+        >
+          <LogIn className="size-4" />
+          <span className="max-md:sr-only">Sign In</span>
+        </Button>
+      )}
+      {hasMenu && (
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={<Button variant="ghost" className="size-10 md:size-9" aria-label="More actions" />}
+          >
+            <MoreVertical className="size-[18px]" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-56">
+            <MoreItems {...props} searching={searching} />
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
+        </>
+      )}
+    </PageHeader>
+  );
+
+  return (
+    <>
+      <div ref={header} className="contents">
+        {bar}
+      </div>
+      {selection && <SelectionNotes {...selection} />}
+    </>
+  );
+}

@@ -3,193 +3,153 @@
 import { memo } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Dice6, CheckCircle, AlertTriangle, User, Library } from "lucide-react";
+import { Dice6 } from "lucide-react";
 
-import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
+import { ExpansionToggle, GameFlags, InCollectionMark } from "@/components/GameFlags";
 import { GameContextMenu, GameKebab, type GameMenuProps } from "@/components/GameMenuItems";
-import { cn, getRatingColor } from "@/lib/utils";
+import { PlayerTag } from "@/components/PlayerTag";
+import { Rating } from "@/components/Rating";
 import { useGameHref } from "@/components/ShareTokenProvider";
+import { playtimeRange } from "@/lib/game-data";
+import { weightWord } from "@/lib/list-view";
+import { playedAgo } from "@/lib/played-ago";
+import { cn } from "@/lib/utils";
 
 export interface GameRowItemProps extends GameMenuProps {
   canManage?: boolean;
-  isSelected?: boolean;
-  onSelect?: (gameId: string) => void;
+  /** Some game is selected: every checkbox stays on screen */
+  selecting?: boolean;
+  /** Grouped view: what an expansion without its base game still needs */
+  requires?: string[];
+  /** Grouped view: how many expansions are folded under it */
+  expansions?: number;
+  selectedExpansions?: number;
+  expanded?: boolean;
+  onToggleExpansions?: (gameId: string) => void;
 }
 
 export const GameRowItem = memo(function GameRowItem({
   canManage = false,
-  isSelected = false,
-  onSelect,
+  selecting = false,
+  requires,
+  expansions = 0,
+  selectedExpansions,
+  expanded = false,
+  onToggleExpansions,
   ...menu
 }: GameRowItemProps) {
-  const { game } = menu;
+  const { game, isSelected = false, onSelect } = menu;
   const gameHref = useGameHref();
   const imageUrl = game.selectedThumbnail || game.thumbnail || game.image || null;
-  const ratingColor = game.rating ? getRatingColor(game.rating) : undefined;
+  const time = playtimeRange(game);
+  const designers = game.designers.filter((name) => !/uncredited/i.test(name)).join(", ");
 
-  // Check if game is visible (in a collection)
-  const isVisible = game.collections && game.collections.length > 0;
-
-  const rowContent = (
+  // The columns appear as the list gets wider, not the window
+  const row = (
     <div
       className={cn(
-        "p-3 sm:p-4 flex items-center gap-3 sm:gap-4 hover:bg-muted/50 transition-colors",
-        isSelected && "bg-primary/5",
-        !canManage && "cursor-pointer"
+        "group relative flex items-center gap-4 py-2.5 md:gap-5 md:rounded-[10px] md:px-3 md:hover:bg-card print:break-inside-avoid",
+        isSelected && "bg-card"
       )}
     >
-      {/* Selection checkbox - admin only */}
-      {canManage && onSelect && (
-        <Checkbox
-          checked={isSelected}
-          onCheckedChange={() => onSelect(game.id)}
-          aria-label={`Select ${game.name}`}
-          onClick={(e) => e.stopPropagation()}
-        />
-      )}
-
-      {/* Thumbnail */}
-      <div className="w-12 h-12 sm:w-16 sm:h-16 rounded-lg overflow-hidden bg-muted flex-shrink-0 relative">
+      <div className="relative flex size-14 shrink-0 items-center justify-center md:size-15">
         {imageUrl ? (
-          <Image
-            src={imageUrl}
-            alt=""
-            fill
-            sizes="64px"
-            className="object-cover"
-          />
+          <Image src={imageUrl} alt="" fill sizes="60px" className="rounded-[3px] object-contain" />
         ) : (
-          <div className="w-full h-full flex items-center justify-center">
-            <Dice6 className="size-6 text-muted-foreground" />
+          <div className="flex size-full items-center justify-center rounded-md bg-muted">
+            <Dice6 className="size-6 text-muted-foreground" aria-hidden />
           </div>
         )}
-      </div>
-
-      {/* Game info */}
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-2">
-          <h4 className="font-medium text-foreground truncate text-sm sm:text-base">
-            {/* Non-admins get the whole row as a link instead */}
-            {canManage ? (
-              <Link
-                href={`/game/${game.id}`}
-                className="hover:underline focus-visible:underline"
-                onClick={(e) => e.stopPropagation()}
-              >
-                {game.name}
-              </Link>
-            ) : (
-              game.name
+        {canManage && onSelect && (
+          <label
+            className={cn(
+              "absolute -bottom-2 -left-2 z-10 flex size-10 items-center justify-center print:hidden",
+              !selecting &&
+                "pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100"
             )}
-          </h4>
-          {game.isExpansion && (
-            <Badge variant="secondary" className="text-[10px] sm:text-xs bg-purple-600/10 dark:bg-purple-600/20 text-purple-700 dark:text-purple-300 border-purple-500/30">
-              Exp
-            </Badge>
-          )}
-          {/* Warning for expansions without any base game in collection */}
-          {game.isExpansion && game.expandsGames.length > 0 && !game.expandsGames.some(g => g.inCollection) && (
-            <div 
-              className="flex items-center gap-1 text-warning"
-              title={`Works with: ${game.expandsGames.map(g => g.name).join(", ")}`}
-            >
-              <AlertTriangle className="size-3" />
-              <span className="sr-only sm:not-sr-only text-[10px]">Missing base</span>
-            </div>
-          )}
-        </div>
-        <div className="flex items-center gap-2 sm:gap-3 text-xs sm:text-sm text-muted-foreground mt-0.5 sm:mt-1 flex-wrap">
-          {game.yearPublished && <span>{game.yearPublished}</span>}
-          {game.previouslyOwned && (
-            <Badge variant="outline" className="text-[10px] sm:text-xs text-muted-foreground">
-              Previously owned
-            </Badge>
-          )}
-          {!game.lastScraped && (
-            <Badge variant="outline" className="text-[10px] sm:text-xs text-muted-foreground">
-              No details yet
-            </Badge>
-          )}
-          {game.lastScraped && (
-            <span title="Has details">
-              <CheckCircle className="size-3 text-success" />
+          >
+            <span className="flex rounded-md bg-background p-1">
+              <Checkbox
+                checked={isSelected}
+                onCheckedChange={() => onSelect(game.id)}
+                aria-label={`Select ${game.name}`}
+                className="size-[18px]"
+              />
             </span>
-          )}
-          {game.rating && (
-            <Badge
-              className="text-stone-950 font-bold px-1.5 py-0 text-[10px] border-0"
-              style={{ backgroundColor: ratingColor }}
-            >
-              ★ {game.rating.toFixed(1)}
-            </Badge>
-          )}
-          {/* Contributor badge - only show when someone else contributed */}
-          {game.contributor && (
-            <Badge
-              variant="outline"
-              className="text-[10px] sm:text-xs gap-1 border-info/30 text-info"
-            >
-              <User className="size-3" />
-              {game.contributor.displayName}
-            </Badge>
-          )}
-          {/* Ownership indicator - show when game is in primary collection */}
-          {game.isInPrimaryCollection && (
-            <span
-              title="In your collection"
-              className="text-success"
-            >
-              <Library className="size-3" />
-            </span>
-          )}
-        </div>
-      </div>
-
-      {/* Status and actions */}
-      <div className="flex items-center gap-2">
-        {/* Status badge - admin only */}
-        {canManage && !game.previouslyOwned && (
-          <>
-            <Badge
-              variant={isVisible ? "default" : "secondary"}
-              className={cn(
-                "text-xs hidden sm:flex",
-                isVisible && "bg-primary/20 text-warning hover:bg-primary/30"
-              )}
-            >
-              {isVisible ? "Visible" : "Hidden"}
-            </Badge>
-
-            {/* Mobile status dot */}
-            <div
-              className={cn(
-                "size-2 rounded-full sm:hidden",
-                isVisible ? "bg-primary" : "bg-muted-foreground"
-              )}
-              title={isVisible ? "Visible" : "Hidden"}
-            />
-          </>
+          </label>
         )}
-
-        {/* Actions dropdown - admin only */}
-        {canManage && <GameKebab {...menu} />}
       </div>
+
+      <div className="min-w-0 flex-[2.2_1_0%]">
+        <div className="flex items-center gap-1.5">
+          <h2 className="truncate text-[15px] font-semibold print:whitespace-normal" title={game.name}>
+            {/* Covers the row; the checkbox and the menu sit above it */}
+            <Link
+              href={gameHref(game.id)}
+              // A viewport of prefetches for every row is not worth it
+              prefetch={false}
+              className="outline-none after:absolute after:inset-0 after:rounded-[10px] focus-visible:after:ring-2 focus-visible:after:ring-ring"
+            >
+              {game.name}
+            </Link>
+          </h2>
+          <InCollectionMark game={game} />
+          {expansions > 0 && onToggleExpansions && (
+            <ExpansionToggle
+              name={game.name}
+              count={expansions}
+              selected={selectedExpansions}
+              expanded={expanded}
+              onToggle={() => onToggleExpansions(game.id)}
+              className="relative -my-2.5 shrink-0 items-center sm:-my-1.5"
+            />
+          )}
+        </div>
+        <p className="mt-0.5 hidden truncate text-[13px] text-muted-foreground @2xl:block">
+          {game.yearPublished}
+          {designers && <span className={cn("@7xl:hidden", game.yearPublished && "ml-2")}>{designers}</span>}
+        </p>
+        <PlayerTag game={game} className="relative z-10 mt-1 @2xl:hidden" />
+        <GameFlags game={game} requires={requires} className="mt-1" />
+      </div>
+
+      <p className="hidden min-w-0 flex-[1.8_1_0%] truncate text-muted-foreground @7xl:block">{designers}</p>
+      <div className="hidden flex-[1_1_0%] @2xl:block">
+        <PlayerTag game={game} className="relative z-10" />
+      </div>
+      <div className="hidden flex-[1_1_0%] @2xl:block">
+        <p className="text-sm">{time && `${time} min`}</p>
+        <p className="text-[13px] text-muted-foreground">{weightWord(game.weight)}</p>
+      </div>
+      <div className="hidden flex-[0.8_1_0%] @7xl:block">
+        <p className="text-sm">{game.bggRank ? game.bggRank.toLocaleString("en") : "–"}</p>
+        <p className="text-[13px] text-muted-foreground">BGG rank</p>
+      </div>
+      {/* Play data is only sent to signed-in viewers */}
+      {game.lastPlayed !== undefined && (
+        <div className="hidden flex-[1_1_0%] @4xl:block">
+          <p className="text-sm" suppressHydrationWarning>{playedAgo(game.lastPlayed)}</p>
+          {!!game.playCount && (
+            <p className="text-[13px] text-muted-foreground">
+              {game.playCount} play{game.playCount === 1 ? "" : "s"}
+            </p>
+          )}
+        </div>
+      )}
+
+      <div className="shrink-0 text-right @2xl:w-9">
+        <Rating value={game.rating} className="text-base" />
+        {time && <p className="text-[13px] text-muted-foreground @2xl:hidden">{time} min</p>}
+      </div>
+
+      {canManage && (
+        <div className="relative z-10 shrink-0 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 has-data-popup-open:opacity-100 [@media(hover:none)]:opacity-100 print:hidden">
+          <GameKebab {...menu} className="size-10 md:size-9" />
+        </div>
+      )}
     </div>
   );
 
-  // Wrap with context menu for admin, link for non-admin
-  if (canManage) {
-    return (
-      <GameContextMenu {...menu}>
-        <div className="cursor-default">{rowContent}</div>
-      </GameContextMenu>
-    );
-  }
-
-  return (
-    <Link href={gameHref(game.id)} className="block">
-      {rowContent}
-    </Link>
-  );
+  return canManage ? <GameContextMenu {...menu}>{row}</GameContextMenu> : row;
 });

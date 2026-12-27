@@ -67,7 +67,7 @@ describe("GameTable", () => {
       const games = [createMockGame({ minPlayers: 2, maxPlayers: 4 })];
       render(<GameTable games={games} />);
 
-      expect(screen.getByText("2-4")).toBeInTheDocument();
+      expect(screen.getByRole("img", { name: "2 to 4 players" })).toBeInTheDocument();
     });
 
     it("should render same player count without range", () => {
@@ -81,21 +81,21 @@ describe("GameTable", () => {
       const games = [createMockGame({ minPlaytime: 30, maxPlaytime: 60 })];
       render(<GameTable games={games} />);
 
-      expect(screen.getByText("30-60m")).toBeInTheDocument();
+      expect(screen.getByText("30–60")).toBeInTheDocument();
     });
 
     it("should render same playtime without range", () => {
       const games = [createMockGame({ minPlaytime: 45, maxPlaytime: 45 })];
       render(<GameTable games={games} />);
 
-      expect(screen.getByText("45m")).toBeInTheDocument();
+      expect(screen.getByText("45")).toBeInTheDocument();
     });
 
-    it("should render Exp badge for expansions", () => {
+    it("should mark expansions", () => {
       const games = [createMockGame({ isExpansion: true })];
       render(<GameTable games={games} />);
 
-      expect(screen.getByText("Exp")).toBeInTheDocument();
+      expect(screen.getByText("Expansion")).toBeInTheDocument();
     });
 
     it("should render dash for missing year", () => {
@@ -103,7 +103,7 @@ describe("GameTable", () => {
       render(<GameTable games={games} />);
 
       // Should show dashes for missing data
-      expect(screen.getAllByText("-").length).toBeGreaterThan(0);
+      expect(screen.getAllByText("–").length).toBeGreaterThan(0);
     });
 
     it("should render multiple games", () => {
@@ -127,9 +127,9 @@ describe("GameTable", () => {
 
       expect(screen.getByRole("button", { name: /name/i })).toBeInTheDocument();
       expect(screen.getByRole("button", { name: /year/i })).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: /bgg rating/i })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /^rating/i })).toBeInTheDocument();
       expect(screen.getByRole("button", { name: /players/i })).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: /time/i })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /minutes/i })).toBeInTheDocument();
     });
 
     it("should call onSort when clicking sort button", () => {

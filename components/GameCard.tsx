@@ -2,201 +2,123 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { Dice6, AlertTriangle, Brain, User, Library } from "lucide-react";
-import type { GameListData } from "@/lib/game-data";
+import { Dice6 } from "lucide-react";
 
-import { Card } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { cn, getRatingColor } from "@/lib/utils";
+import { ExpansionToggle, GameFlags, InCollectionMark } from "@/components/GameFlags";
+import { PlayerTag } from "@/components/PlayerTag";
+import { Rating } from "@/components/Rating";
 import { useGameHref } from "@/components/ShareTokenProvider";
+import { playtimeRange, type GameListData } from "@/lib/game-data";
+import { cn } from "@/lib/utils";
 
 interface GameCardProps {
   game: GameListData;
   /** Rendered width of the card, for next/image */
   sizes?: string;
+  /** Expansions of it on screen: drawn as boxes stacked behind */
+  expansions?: number;
+  /** Grouped view: the "+n" folds and unfolds them */
+  expanded?: boolean;
+  onToggleExpansions?: (gameId: string) => void;
+  selectedExpansions?: number;
+  /** Over the cover's top corner: the card's menu */
+  action?: React.ReactNode;
+  /** Grouped view: what an expansion without its base game still needs */
+  requires?: string[];
+  isSelected?: boolean;
 }
 
-export function GameCard({ game, sizes = "(max-width: 640px) 50vw, 16vw" }: GameCardProps) {
+/** A box standing on the shelf, with its name and the few facts that pick it */
+export function GameCard({
+  game,
+  sizes = "(max-width: 640px) 50vw, 240px",
+  expansions = 0,
+  expanded = false,
+  onToggleExpansions,
+  selectedExpansions,
+  action,
+  requires,
+  isSelected = false,
+}: GameCardProps) {
   const gameHref = useGameHref();
-  // Use selectedThumbnail if available, otherwise fall back to image/thumbnail
   const imageUrl = game.selectedThumbnail || game.image || game.thumbnail || null;
-
-  // Format player count
-  const playerCount = game.minPlayers && game.maxPlayers
-    ? game.minPlayers === game.maxPlayers
-      ? `${game.minPlayers}P`
-      : `${game.minPlayers}-${game.maxPlayers}P`
-    : null;
-
-  // Format playtime
-  const playtime = game.minPlaytime && game.maxPlaytime
-    ? game.minPlaytime === game.maxPlaytime
-      ? `${game.minPlaytime}m`
-      : `${game.minPlaytime}-${game.maxPlaytime}m`
-    : null;
-
-  // Get rating color
-  const ratingColor = game.rating ? getRatingColor(game.rating) : undefined;
-
-  // Format weight/complexity (1-5 scale)
-  const weightDisplay = game.weight ? game.weight.toFixed(1) : null;
-
-  // Weight color (light to dark based on complexity)
-  const getWeightColor = (weight: number): string => {
-    if (weight <= 2) return "bg-emerald-700"; // Light games
-    if (weight <= 3) return "bg-blue-600";     // Medium games
-    if (weight <= 4) return "bg-amber-700";    // Medium-heavy games
-    return "bg-red-600";                        // Heavy games
-  };
+  const time = playtimeRange(game);
 
   return (
-    <Link href={gameHref(game.id)} className="block">
-      <Card className={cn(
-        "overflow-hidden flex flex-col py-0 gap-0 border-0",
-        "print:shadow-none print:border-stone-300 print:break-inside-avoid",
-        "hover:bg-accent hover:ring-1 hover:ring-primary/50 transition-all duration-200 cursor-pointer group"
-      )}>
-        {/* Game Cover Image with Blurred Background */}
-        <div className="aspect-square relative overflow-hidden bg-muted">
+    // The name's link covers the card; what else can be clicked sits above it
+    <article className="group/card relative min-w-0 print:break-inside-avoid">
+      <div className="flex h-[100cqw] items-end justify-center border-b-2 border-border">
+        <div
+          className={cn(
+            "relative flex rounded-t-[3px]",
+            isSelected && "outline-3 outline-offset-2 outline-primary"
+          )}
+        >
           {imageUrl ? (
-            <>
-              {/* Blurred background layer - scaled up to ensure full coverage */}
-              <div className="absolute inset-0 flex items-center justify-center overflow-hidden">
-                {/* Blurred beyond recognition: a 32px rendition does, no srcset needed */}
-                <Image
-                  src={imageUrl}
-                  alt=""
-                  aria-hidden="true"
-                  width={32}
-                  height={32}
-                  className="absolute inset-0 size-full object-cover blur-3xl saturate-150 opacity-80 scale-[3]"
-                />
-              </div>
-
-              {/* Subtle vignette overlay */}
-              <div className="absolute inset-0 bg-gradient-to-t from-black/30 via-transparent to-black/20" />
-
-              {/* Main image - shown at natural aspect ratio, centered */}
-              <Image
-                src={imageUrl}
-                alt={game.name}
-                fill
-                sizes={sizes}
-                className="object-contain z-10 drop-shadow-lg group-hover:scale-105 transition-transform duration-300"
-              />
-            </>
+            <Image
+              src={imageUrl}
+              alt={game.name}
+              width={400}
+              height={400}
+              sizes={sizes}
+              className={cn(
+                "block h-auto max-h-[calc(100cqw-8px)] w-auto max-w-[100cqw] rounded-t-[3px] print:shadow-none",
+                expansions > 0
+                  ? "shadow-[4px_-4px_0_-1px_color-mix(in_oklab,var(--foreground)_26%,var(--background)),8px_-8px_0_-2px_color-mix(in_oklab,var(--foreground)_15%,var(--background)),0_14px_20px_-12px_rgb(0_0_0/0.6)]"
+                  : "shadow-[0_14px_20px_-12px_rgb(0_0_0/0.6)]"
+              )}
+            />
           ) : (
-            <div className="w-full h-full flex items-center justify-center p-4 bg-gradient-to-br from-muted to-muted/80">
-              <div className="text-center">
-                <Dice6 className="size-10 text-muted-foreground mx-auto mb-2" />
-                <span className="text-muted-foreground text-xs font-medium line-clamp-2">
-                  {game.name}
-                </span>
-              </div>
-            </div>
-          )}
-
-          {/* Warning for expansions without any base game in collection */}
-          {game.isExpansion && game.expandsGames.length > 0 && !game.expandsGames.some(g => g.inCollection) && (
-            <div
-              className="absolute bottom-2 left-2 z-20 print:hidden"
-              title={`Works with: ${game.expandsGames.map(g => g.name).join(", ")}`}
-            >
-              <div className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-500 text-stone-950 text-[10px] font-medium shadow-md">
-                <AlertTriangle className="size-3" />
-                <span className="sr-only sm:not-sr-only">Missing base</span>
-              </div>
-            </div>
-          )}
-
-          {/* Expansion badge - positioned top-right to avoid checkbox */}
-          {game.isExpansion && (
-            <Badge className="absolute top-2 right-2 z-20 bg-purple-600 hover:bg-purple-600 text-white text-[10px] font-bold px-1.5 py-0.5 border-0 print:hidden">
-              EXP
-            </Badge>
-          )}
-        </div>
-
-        {/* Game Info - Unified layout for both screen and print */}
-        <div className="p-3 print:p-1 flex flex-col flex-grow">
-          <h3 className="font-semibold text-foreground text-sm print:text-[8px] leading-tight print:leading-snug line-clamp-2 print:line-clamp-none group-hover:text-primary transition-colors">
-            {game.name}
-          </h3>
-
-          {game.yearPublished && (
-            <p className="text-xs print:text-[7px] text-muted-foreground mt-0.5">
-              {game.yearPublished}
-            </p>
-          )}
-
-          <div className="flex items-center justify-start gap-1.5 print:gap-1 text-xs print:text-[7px] text-muted-foreground mt-auto pt-1.5 print:pt-0.5 flex-wrap">
-            {game.rating && (
-              <Badge
-                className="text-stone-950 font-bold px-1.5 py-0.5 text-[10px] print:text-[6px] print:px-1 print:py-0 border-0"
-                style={{ backgroundColor: ratingColor }}
-              >
-                {game.rating.toFixed(1)}
-              </Badge>
-            )}
-            {weightDisplay && (
-              <Badge
-                className={cn(
-                  "text-white font-bold px-1.5 py-0.5 text-[10px] print:text-[6px] print:px-1 print:py-0 border-0 gap-0.5",
-                  getWeightColor(game.weight!)
-                )}
-                title={`Complexity: ${weightDisplay}/5`}
-              >
-                <Brain className="size-2.5" />
-                {weightDisplay}
-              </Badge>
-            )}
-            {playerCount && (
-              <span>{playerCount}</span>
-            )}
-            {playtime && (
-              <>
-                <span aria-hidden="true" className="text-muted-foreground/50">•</span>
-                <span>{playtime}</span>
-              </>
-            )}
-            {/* Ownership indicator - show when game is in primary collection */}
-            {game.isInPrimaryCollection && (
-              <span
-                title="In your collection"
-                className="text-success"
-              >
-                <Library className="size-3" />
+            // No picture: a plain box lid with the name on it
+            <div className="flex h-[calc(100cqw-8px)] w-[75cqw] flex-col items-center justify-center gap-3 rounded-t-[3px] border border-b-0 border-border bg-muted p-3 text-center">
+              <Dice6 className="size-8 text-muted-foreground" aria-hidden />
+              <span aria-hidden className="line-clamp-3 text-sm font-medium text-muted-foreground">
+                {game.name}
               </span>
-            )}
-          </div>
-          {game.previouslyOwned && (
-            <div className="mt-1">
-              <Badge variant="outline" className="text-[10px] text-muted-foreground">
-                Previously owned
-              </Badge>
             </div>
           )}
-          {!game.lastScraped && (
-            <div className="mt-1 print:hidden">
-              <Badge variant="outline" className="text-[10px] text-muted-foreground">
-                No details yet
-              </Badge>
-            </div>
-          )}
-          {/* Contributor badge - only show when someone else contributed */}
-          {game.contributor && (
-            <div className="mt-1">
-              <Badge
-                variant="outline"
-                className="text-[10px] gap-1 border-info/30 text-info"
+          {expansions > 0 &&
+            (onToggleExpansions ? (
+              <ExpansionToggle
+                name={game.name}
+                count={expansions}
+                selected={selectedExpansions}
+                expanded={expanded}
+                onToggle={() => onToggleExpansions(game.id)}
+                className="absolute bottom-0 right-0 items-end pb-1.5 pr-1.5"
+              />
+            ) : (
+              <span
+                className="absolute bottom-1.5 right-1.5 z-10 rounded-[5px] bg-stone-950/85 px-[7px] py-0.5 text-xs font-semibold text-stone-50 print:hidden"
+                title={`${expansions} expansion${expansions === 1 ? "" : "s"}`}
               >
-                <User className="size-2.5" />
-                {game.contributor.displayName}
-              </Badge>
-            </div>
-          )}
+                +{expansions}
+              </span>
+            ))}
+          {action && <div className="absolute right-0 top-0 z-10 print:hidden">{action}</div>}
         </div>
-      </Card>
-    </Link>
+      </div>
+
+      <div className="flex items-baseline gap-2.5 pt-2.5">
+        <h2
+          className="min-w-0 flex-1 text-sm font-semibold leading-snug print:text-[8px]"
+          title={game.name}
+        >
+          <Link
+            href={gameHref(game.id)}
+            className="block truncate outline-none after:absolute after:inset-0 after:rounded-md focus-visible:after:ring-2 focus-visible:after:ring-ring print:whitespace-normal"
+          >
+            {game.name}
+          </Link>
+        </h2>
+        <Rating value={game.rating} className="text-sm print:text-[7px]" />
+      </div>
+      <div className="mt-1.5 flex h-[22px] items-center gap-2.5 overflow-hidden whitespace-nowrap text-[13px] text-muted-foreground print:gap-1 print:text-[7px]">
+        <PlayerTag game={game} className="relative z-10 shrink-0 print:h-auto print:text-[7px]" />
+        {time && <span className="truncate">{time} min</span>}
+        <InCollectionMark game={game} />
+      </div>
+      <GameFlags game={game} requires={requires} className="mt-1 print:text-[7px]" />
+    </article>
   );
 }

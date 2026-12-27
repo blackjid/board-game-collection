@@ -1,14 +1,8 @@
 import Image from "next/image";
-import { Printer } from "lucide-react";
 
-export function HomeFooter({
-  printLabel,
-}: {
-  /** Null hides the print button */
-  printLabel: string | null;
-}) {
+export function HomeFooter() {
   return (
-    <footer className="border-t border-border py-6 px-6 print:hidden">
+    <footer className="py-6 px-6 print:hidden">
       <div className="max-w-7xl mx-auto lg:mx-0 lg:max-w-none flex flex-col items-center gap-4">
         <a
           href="https://boardgamegeek.com"
@@ -33,17 +27,6 @@ export function HomeFooter({
             className="h-10 w-auto opacity-80 group-hover:opacity-100 transition-opacity hidden dark:block"
           />
         </a>
-        <div className="flex items-center gap-3 text-muted-foreground text-xs">
-          {printLabel && (
-            <button
-              onClick={() => window.print()}
-              className="hover:text-primary transition-colors inline-flex items-center gap-1"
-            >
-              <Printer className="size-3" />
-              {printLabel}
-            </button>
-          )}
-        </div>
       </div>
     </footer>
   );
