@@ -214,7 +214,7 @@ model Collection {
   syncFailureCount   Int       @default(0)   // Consecutive failures, drives scheduler backoff
 
   // Automatic list configuration (only used when type = "automatic")
-  autoRuleType    String?   // "top_played" | "recently_played" | "highest_rated" etc.
+  autoRuleType    String?   // See lib/smart-list-rules.ts
   autoRuleConfig  String?   // JSON: { limit: 10, ... } - rule-specific settings
 
   // JSON game ids the last sync would not mark as previously owned unconfirmed

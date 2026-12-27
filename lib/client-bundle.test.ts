@@ -8,6 +8,8 @@ import path from "node:path";
 import ts from "typescript";
 
 const root = process.cwd();
+/** For Next's bundles only: server.ts loads lib/ outside them */
+const NEXT_RUNTIME = /^next\//;
 const SERVER_ONLY = /^(@prisma\/|@libsql\/|prisma$)|[\\/]lib[\\/]prisma$/;
 
 function sourceFiles(dir: string): string[] {
@@ -79,15 +81,15 @@ function importsOf(file: string): string[] {
   return known;
 }
 
-/** The import chain from a file to server code, or null */
-function leak(file: string, seen: Set<string>): string[] | null {
+/** The import chain from a file to a forbidden module (server code), or null */
+function leak(file: string, seen: Set<string>, forbidden = SERVER_ONLY): string[] | null {
   if (seen.has(file)) return null;
   seen.add(file);
   for (const specifier of importsOf(file)) {
     const target = resolve(file, specifier);
     const name = target ? target.replace(/\.tsx?$/, "") : specifier;
-    if (specifier === VARIABLE || SERVER_ONLY.test(name)) return [path.relative(root, file), specifier];
-    const chain = target && leak(target, seen);
+    if (specifier === VARIABLE || forbidden.test(name)) return [path.relative(root, file), specifier];
+    const chain = target && leak(target, seen, forbidden);
     if (chain) return [path.relative(root, file), ...chain];
   }
   return null;
@@ -123,5 +125,15 @@ describe("client bundle", () => {
 
   it("would notice if it did", () => {
     expect(leak(path.join(root, "lib/games.ts"), new Set())).toEqual(["lib/games.ts", "./prisma"]);
+  });
+});
+
+describe("custom server", () => {
+  it("never reaches Next's runtime modules", () => {
+    expect(leak(path.join(root, "server.ts"), new Set(), NEXT_RUNTIME)).toBeNull();
+    expect(leak(path.join(root, "lib/api-route.ts"), new Set(), NEXT_RUNTIME)).toEqual([
+      "lib/api-route.ts",
+      "next/server",
+    ]);
   });
 });
