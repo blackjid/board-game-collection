@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.3.0](https://github.com/blackjid/board-game-collection/compare/v0.2.0...v0.3.0) (2026-12-27)
+
+
+### Features
+
+* add a profile page to change your name and password ([#53](https://github.com/blackjid/board-game-collection/issues/53)) ([ed4e37a](https://github.com/blackjid/board-game-collection/commit/ed4e37aec30644f1a5e365fb60822da92a747a87))
+* all-or-nothing bulk list changes, dialog fixes ([#56](https://github.com/blackjid/board-game-collection/issues/56)) ([d8dfd81](https://github.com/blackjid/board-game-collection/commit/d8dfd81c9301a42dc1ce71d12946d6e1390ee174))
+* export plays and collection, download a database backup ([#54](https://github.com/blackjid/board-game-collection/issues/54)) ([017cf91](https://github.com/blackjid/board-game-collection/commit/017cf91c896c71977f2a579b1c2240268ee20910))
+* mark games no longer owned on BGG as previously owned ([#52](https://github.com/blackjid/board-game-collection/issues/52)) ([cb9cfb1](https://github.com/blackjid/board-game-collection/commit/cb9cfb1c504b75119b3a6e8eebc07b953b84106c))
+* smarter picker with a capped deck, must play and tie-break ([#51](https://github.com/blackjid/board-game-collection/issues/51)) ([ac5c0d0](https://github.com/blackjid/board-game-collection/commit/ac5c0d01347d44530ea47da083e246c007d4d009))
+
+
+### Fixes
+
+* decode category, mechanic and designer names from BGG ([#50](https://github.com/blackjid/board-game-collection/issues/50)) ([34e2d2c](https://github.com/blackjid/board-game-collection/commit/34e2d2c62c63fb31530213be496e516dfe0f0fa6))
+* **deps:** update dependency lucide-react to ^0.577.0 ([#59](https://github.com/blackjid/board-game-collection/issues/59)) ([c4451bd](https://github.com/blackjid/board-game-collection/commit/c4451bd525d92c709f65d4fe0cfe981a881902ca))
+
+
+### Changes
+
+* one primary collection, scheduled cleanup, less dead code ([#57](https://github.com/blackjid/board-game-collection/issues/57)) ([94a8a79](https://github.com/blackjid/board-game-collection/commit/94a8a79eb00ecc7c11c1b29aa3a1f69a28d70e89))
+
 ## [0.2.0](https://github.com/blackjid/board-game-collection/compare/v0.1.0...v0.2.0) (2026-12-26)
 
 
