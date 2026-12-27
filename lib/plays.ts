@@ -199,21 +199,30 @@ type PlayerRows = Awaited<ReturnType<typeof resolvePlayers>>;
 function finishPlayers(
   outcome: string | null,
   rows: PlayerRows,
-  old: Pick<GamePlayPlayer, "name" | "playerId" | "score" | "team">[] = []
+  old: PrismaPlayer[] = []
 ) {
   if (outcome !== "team" && rows.some((row) => row.team)) {
     throw new PlayError("Teams need the team result type", 400);
   }
+  // By id first, so that a namesake cannot take a tracked player's old row
   const unclaimed = [...old];
+  const claim = (same: (o: PrismaPlayer) => boolean) => {
+    const at = unclaimed.findIndex(same);
+    return at < 0 ? undefined : unclaimed.splice(at, 1)[0];
+  };
+  const byId = rows.map((row) =>
+    row.playerId ? claim((o) => o.playerId === row.playerId) : undefined
+  );
   return applyOutcome(
     outcome,
-    rows.map((row) => {
-      const at = unclaimed.findIndex((o) =>
-        row.playerId && o.playerId
-          ? o.playerId === row.playerId
-          : playerNameKey(o.name) === playerNameKey(row.name)
-      );
-      const [before] = at < 0 ? [] : unclaimed.splice(at, 1);
+    rows.map((row, i) => {
+      const before =
+        byId[i] ??
+        claim(
+          (o) =>
+            !(row.playerId && o.playerId) &&
+            playerNameKey(o.player?.displayName ?? o.name) === playerNameKey(row.name)
+        );
       return {
         ...row,
         score: row.score === undefined ? (before?.score ?? null) : row.score,
@@ -388,7 +397,10 @@ export async function updateGamePlay(
     const before = input.players
       ? await tx.gamePlay.findUnique({
           where: { id: playId },
-          select: { outcome: true, players: { orderBy: { createdAt: "asc" } } },
+          select: {
+            outcome: true,
+            players: { ...playInclude.players, orderBy: { createdAt: "asc" } },
+          },
         })
       : null;
     const outcome = input.outcome !== undefined ? input.outcome : (before?.outcome ?? null);

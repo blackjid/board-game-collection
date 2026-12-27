@@ -184,7 +184,13 @@ export function PlayFormDialog({
   // Reset the form when the dialog opens
   useResetOnOpen(open, resetKey, () => {
     const initial = start();
-    setPlayers(initial.players.length > 0 ? toRows(initial.players) : [emptyRow("1")]);
+    const outcome = initial.outcome ?? null;
+    // Everybody or nobody won a co-op play: not winners picked by hand, so they
+    // must not stay if the play is changed to another result type
+    const initialPlayers = isCoop(outcome)
+      ? initial.players.map((p) => ({ ...p, isWinner: false }))
+      : initial.players;
+    setPlayers(initialPlayers.length > 0 ? toRows(initialPlayers) : [emptyRow("1")]);
     setPlayedAt(initial.playedAt);
     setPlace({
       location: initial.location,
@@ -195,14 +201,13 @@ export function PlayFormDialog({
     setDuration(initial.duration);
     setNotes(initial.notes);
     setSelectedExpansionIds(initial.expansionIds);
-    const outcome = initial.outcome ?? null;
     const scored = initial.players.some((p) => p.score != null);
     setResult({
       open: !!outcome || scored,
       type: outcome === "team" ? "team" : isCoop(outcome) ? "coop" : "competitive",
       coopWon: isCoop(outcome) ? outcome === "coop_won" : null,
       lowestWins: false,
-      handPicked: scored || initial.players.some((p) => p.isWinner),
+      handPicked: !isCoop(outcome) && (scored || initialPlayers.some((p) => p.isWinner)),
     });
     setError(null);
   });
@@ -282,9 +287,12 @@ export function PlayFormDialog({
   };
 
   const updateResultPlayer = (id: string, updates: { score?: string; team?: string }) => {
-    // Who moves to another team shares that team's result
-    const mate = updates.team && shown.find((p) => p.id !== id && p.team === updates.team);
-    updatePlayer(id, mate ? { ...updates, isWinner: mate.isWinner } : updates);
+    // Who leaves a team that won leaves the win there; a winner picked before the
+    // teams were takes it along. The new team's win is added by applyOutcome.
+    const team = updates.team && players.find((p) => p.id === id)?.team;
+    const staysBehind =
+      team && players.some((p) => p.id !== id && p.isWinner && p.team === team);
+    updatePlayer(id, staysBehind ? { ...updates, isWinner: false } : updates);
   };
 
   const validPlayers = shown.filter((p) => p.name.trim() !== "");
@@ -537,13 +545,13 @@ export function PlayFormDialog({
               onTypeChange={(type) => updateResult({ type })}
               coopWon={result.coopWon}
               onCoopWonChange={(coopWon) => updateResult({ coopWon })}
-              players={shown.filter((p) => p.name.trim())}
+              players={validPlayers.map((p) => ({ ...p, name: p.label ?? p.name }))}
               onPlayerChange={updateResultPlayer}
               lowestWins={result.lowestWins}
               onLowestWinsChange={(lowestWins) => updateResult({ lowestWins })}
               suggested={
                 suggestion &&
-                players.filter((p) => suggestion.has(p.id)).map((p) => p.name.trim())
+                players.filter((p) => suggestion.has(p.id)).map((p) => p.label ?? p.name.trim())
               }
               following={following}
               matches={!!suggestion && shown.every((p) => p.isWinner === suggestion.has(p.id))}

@@ -123,6 +123,32 @@ describe("lib/plays against a real database", () => {
     });
   });
 
+  it("should keep scores with the right person among namesakes and renamed players", async () => {
+    const player = await prisma.player.create({ data: { displayName: "Dee" } });
+    const { id } = await plays.createGamePlay("u1", {
+      gameId: "g1",
+      players: [
+        { name: "Dee", score: 5 },
+        { name: "Dee", playerId: player.id, score: 9 },
+      ],
+    });
+    const update = async (players: Parameters<typeof plays.updateGamePlay>[2]["players"]) =>
+      (await plays.updateGamePlay(id, "u1", { players })).players
+        .map((p) => [p.name, !!p.playerId, p.score])
+        .sort();
+
+    expect(await update([{ name: "Dee", playerId: player.id }, { name: "Dee" }])).toEqual([
+      ["Dee", false, 5],
+      ["Dee", true, 9],
+    ]);
+
+    await prisma.player.update({ where: { id: player.id }, data: { displayName: "Didi" } });
+    await update([{ name: "Didi", playerId: player.id }]);
+    await prisma.player.update({ where: { id: player.id }, data: { displayName: "Dora" } });
+    // A new guest with the player's former name is somebody else
+    expect(await update([{ name: "Didi" }])).toEqual([["Didi", false, null]]);
+  });
+
   it("should keep a play's players and expansions when its logger is deleted", async () => {
     await prisma.user.delete({ where: { id: "u2" } });
 

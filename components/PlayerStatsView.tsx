@@ -1,8 +1,8 @@
-import { outcomeLabel } from "@/lib/play-result";
 import Link from "next/link";
 import { BarList } from "@/components/BarList";
 import { StatSection, StatTile } from "@/components/StatBlocks";
 import { formatDay } from "@/lib/format-day";
+import { outcomeLabel } from "@/lib/play-result";
 import { MIN_DECIDED_FOR_RATE, type PlayerStats } from "@/lib/stats";
 
 export function PlayerStatsView({ stats }: { stats: PlayerStats }) {
@@ -30,8 +30,8 @@ export function PlayerStatsView({ stats }: { stats: PlayerStats }) {
           value={rated ? `${Math.round((stats.wins / stats.decided) * 100)}%` : "—"}
           note={
             rated
-              ? "Only plays with a winner marked"
-              : `Needs ${MIN_DECIDED_FOR_RATE} plays with a winner marked`
+              ? "Only plays with a result"
+              : `Needs ${MIN_DECIDED_FOR_RATE} plays with a result`
           }
         />
       </dl>

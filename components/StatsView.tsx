@@ -115,7 +115,7 @@ export function StatsView({ stats }: { stats: Stats }) {
 
           <StatSection
             title="Players by plays"
-            note="Wins are counted only in plays with a winner marked: “2 wins of 3” means 3 such plays. Guests are not listed."
+            note="Wins are counted only in plays with a result (a winner marked, or a co-op loss): “2 wins of 3” means 3 such plays. Guests are not listed."
           >
             {stats.players.length ? (
               <BarList label="Players by plays" unit="play" items={playerItems(stats.players)} />

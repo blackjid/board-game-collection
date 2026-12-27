@@ -53,7 +53,7 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("scores and result", () => {
-  it("is closed for a new play and open for one that has a result", () => {
+  it("is closed for a new play", () => {
     open();
     expect(toggle()).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByLabelText("Score of Ann")).toBeNull();
@@ -135,6 +135,56 @@ describe("scores and result", () => {
       outcome: "team",
       players: [[true, null, "A"], [true, null, "A"], [false, null, "B"]],
     });
+  });
+
+  it("keeps a winner picked before the teams, and leaves a win with its team", () => {
+    open(
+      start({
+        players: ["Ann", "Bob", "Cat"].map((name) => ({ name, playerId: null, isGuest: true })),
+      })
+    );
+    fireEvent.click(toggle());
+    fireEvent.click(trophy("Ann"));
+    fireEvent.click(screen.getByRole("radio", { name: "Teams" }));
+    const team = (name: string, value: string) =>
+      fireEvent.change(screen.getByLabelText(`Team of ${name}`), { target: { value } });
+    team("Bob", "A");
+    team("Cat", "B");
+    team("Ann", "A");
+    expect([won("Ann"), won("Bob"), won("Cat")]).toEqual([true, true, false]);
+
+    // Now the whole team by hand; Bob then moves to the losers
+    fireEvent.click(trophy("Ann"));
+    fireEvent.click(trophy("Ann"));
+    team("Bob", "B");
+    expect([won("Ann"), won("Bob"), won("Cat")]).toEqual([true, false, false]);
+  });
+
+  it("does not make everybody a winner when a won co-op play becomes competitive", async () => {
+    const onSubmit = open(
+      start({
+        outcome: "coop_won",
+        players: ["Ann", "Bob"].map((name) => ({ name, playerId: null, isGuest: true, isWinner: true })),
+      })
+    );
+    fireEvent.click(screen.getByRole("radio", { name: "Competitive" }));
+
+    expect(await saved(onSubmit)).toEqual({
+      outcome: null,
+      players: [[false, null, null], [false, null, null]],
+    });
+  });
+
+  it("tells namesakes apart", () => {
+    open(
+      start({
+        players: ["1", "2"].map((id) => ({ name: "Ann", playerId: id, isGuest: false, label: `Ann (${id})` })),
+      })
+    );
+    fireEvent.click(toggle());
+    score("Ann (1)", "3");
+    score("Ann (2)", "5");
+    expect(screen.getByRole("status")).toHaveTextContent("Winner from the scores: Ann (2).");
   });
 
   it("refuses a score that is not a number", async () => {
