@@ -5,7 +5,7 @@ import { transformGame, type GameData } from "./game-data";
 import { populateGameRelationships } from "./game-relationships";
 import { prismaCode } from "./http-error";
 import { OWNED } from "./ownership";
-import { getSmartListGames, smartListResolver, storedRule } from "./smart-lists";
+import { getSmartListGames, requestSmartListResolver, storedRule } from "./smart-lists";
 import type { Visibility } from "./visibility";
 
 /** Read the primary collection, optionally selecting fields or including relations. */
@@ -142,7 +142,7 @@ export async function getCollections(): Promise<CollectionSummary[]> {
     orderBy: [{ isPrimary: "desc" }, { type: "asc" }, { updatedAt: "desc" }],
   });
 
-  const resolve = smartListResolver();
+  const resolve = requestSmartListResolver();
   return Promise.all(
     collections.map(async (collection) => {
       if (collection.type === "automatic") {
@@ -186,6 +186,37 @@ export async function getManualLists(): Promise<ManualListSummary[]> {
     name: collection.name,
     gameIds: collection.games.map((cg) => cg.gameId),
   }));
+}
+
+/** The lists a game is in, smart ones included. Signed-in viewers only */
+export async function getListsOfGame(
+  gameId: string
+): Promise<{ name: string; slug: string; contributor?: string }[]> {
+  const lists = await prisma.collection.findMany({
+    where: {
+      isPrimary: false,
+      OR: [{ type: "automatic" }, { games: { some: { gameId, ...OWNED } } }],
+    },
+    include: {
+      games: {
+        where: { gameId, ...OWNED },
+        include: { contributor: { select: { displayName: true } } },
+      },
+    },
+    orderBy: { name: "asc" },
+  });
+  const resolve = requestSmartListResolver();
+  const found = await Promise.all(
+    lists.map(async ({ type, name, slug, games, ...rule }) => {
+      const holds =
+        type === "automatic"
+          ? (await resolve(storedRule(rule))).some((game) => game.id === gameId)
+          : true;
+      const contributor = type === "automatic" ? undefined : games[0]?.contributor?.displayName;
+      return holds && slug ? [{ name, slug, ...(contributor && { contributor }) }] : [];
+    })
+  );
+  return found.flat();
 }
 
 /** The list a share token opens, for a link back to it */

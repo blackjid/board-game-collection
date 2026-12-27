@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { cache } from "react";
 import { notFound } from "next/navigation";
 import { getGameById } from "@/lib/games";
-import { getManualLists, getSharedList } from "@/lib/collections";
+import { getListsOfGame, getManualLists, getSharedList } from "@/lib/collections";
 import { getCurrentUser } from "@/lib/auth";
 import { getGamePlaysPage } from "@/lib/plays";
 import { getGameStats } from "@/lib/stats";
@@ -59,7 +59,7 @@ export default async function GameDetailPage({ params, searchParams }: PageProps
 
   // Play history is for logged-in users and list management for those who may edit:
   // never serialize either to anyone else.
-  const [lists, plays, stats, ownership, sharedList] = await Promise.all([
+  const [lists, plays, stats, ownership, inLists, sharedList] = await Promise.all([
     canManage ? getManualLists() : [],
     currentUser
       ? getGamePlaysPage({ gameId: id, limit: 5 })
@@ -67,6 +67,7 @@ export default async function GameDetailPage({ params, searchParams }: PageProps
     currentUser ? getGameStats(id) : null,
     // Notes and ownership history are private too
     currentUser ? getOwnership(id) : null,
+    currentUser ? getListsOfGame(id) : [],
     // A share-link visitor goes back to that list, not to the home page.
     // A repeated ?token= is an array, which opens nothing
     !currentUser && typeof token === "string" ? getSharedList(token) : null,
@@ -91,10 +92,11 @@ export default async function GameDetailPage({ params, searchParams }: PageProps
         plays={plays}
         stats={stats && <GameStats stats={stats} />}
         ownership={
-          (ownership || canManage) && (
+          currentUser && (
             <OwnershipPanel
               game={{ id: game.id, name: game.name }}
               ownership={ownership}
+              lists={inLists}
               canEdit={canManage}
             />
           )

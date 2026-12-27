@@ -254,3 +254,20 @@ describe("smart list API", () => {
     expect((await app.preview.POST(req({ rule }))).status).toBe(status);
   });
 });
+
+it("names the lists a game is in, smart ones included", async () => {
+  await db.prisma.collection.create({
+    data: { name: "Short", slug: "short", type: "automatic", autoRuleType: "quick", autoRuleConfig: '{"minutes":30}' },
+  });
+
+  expect(await app.collections.getListsOfGame("azul")).toEqual([{ name: "Short", slug: "short" }]);
+  // The primary collection is not a list, and "brass" is too long for "Short"
+  expect(await app.collections.getListsOfGame("brass")).toEqual([]);
+  expect(await app.collections.getListsOfGame("listed")).toEqual([{ name: "Party", slug: "party" }]);
+
+  const sam = await db.prisma.player.create({ data: { displayName: "Sam" } });
+  await db.prisma.collectionGame.updateMany({ where: { gameId: "listed" }, data: { contributorId: sam.id } });
+  expect(await app.collections.getListsOfGame("listed")).toEqual([
+    { name: "Party", slug: "party", contributor: "Sam" },
+  ]);
+});

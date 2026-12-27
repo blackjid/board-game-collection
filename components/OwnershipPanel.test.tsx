@@ -36,21 +36,37 @@ describe("OwnershipPanel", () => {
     render(<OwnershipPanel game={game} ownership={record} canEdit={false} />);
 
     expect(screen.getByText("Previously owned")).toBeInTheDocument();
-    expect(screen.getByText("Acquired Mar 1, 2024")).toBeInTheDocument();
+    expect(screen.getByText("Acquired").nextSibling).toHaveTextContent("Mar 1, 2024");
     expect(screen.getByText("A gift")).toBeInTheDocument();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 
-  it("shows nothing for an owned game without a date or notes", () => {
-    const { container } = render(
+  it("shows the contributor and links to the lists the game is in", () => {
+    render(
+      <OwnershipPanel
+        game={game}
+        ownership={{ ...owned, contributor: "Alex" }}
+        lists={[{ name: "Party", slug: "party", contributor: "Sam" }]}
+        canEdit={false}
+      />
+    );
+    expect(screen.getByText("Contributor").nextSibling).toHaveTextContent("Alex");
+    expect(screen.getByRole("link", { name: "Party" })).toHaveAttribute("href", "/lists/party");
+    expect(screen.getByRole("listitem")).toHaveTextContent("Party, from Sam");
+  });
+
+  it("says when an owned game has nothing recorded, without actions", () => {
+    render(
       <OwnershipPanel game={game} ownership={{ ...owned, acquisitionDate: null, notes: null }} canEdit />
     );
-    expect(container).toBeEmptyDOMElement();
+    expect(screen.getByText(/No acquisition date or notes yet/)).toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 
   it("adds a game that was never in the collection, for those who may edit", async () => {
     const { rerender } = render(<OwnershipPanel game={game} ownership={null} canEdit={false} />);
-    expect(screen.queryByText("Not in your collection")).not.toBeInTheDocument();
+    expect(screen.getByText("Not in your collection")).toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
 
     rerender(<OwnershipPanel game={game} ownership={null} canEdit />);
     click("Add to Collection");

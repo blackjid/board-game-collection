@@ -308,6 +308,19 @@ describe("lib/games", () => {
       expect(result?.collections).toHaveLength(1);
     });
 
+    it("says which collection is the primary one", async () => {
+      vi.mocked(prisma.game.findUnique).mockResolvedValue({
+        ...mockDbGame,
+        collections: [{ collection: { id: "c", name: "Mine", type: "manual", isPrimary: true } }],
+        relationshipsFrom: [],
+        relationshipsTo: [],
+      } as never);
+
+      const result = await getGameById("123");
+
+      expect(result?.collections).toEqual([{ id: "c", name: "Mine", type: "manual", isPrimary: true }]);
+    });
+
     it("should return null when game not found", async () => {
       vi.mocked(prisma.game.findUnique).mockResolvedValue(null);
 

@@ -80,6 +80,24 @@ describe.each(Object.entries(themes))("%s theme", (theme, vars) => {
     }
   });
 
+  // The game page's blurred cover, at its strongest behind the header: the image's
+  // opacity under a 25% wash of the background, over the worst possible cover
+  it("keeps text readable over the game page backdrop", () => {
+    const [cover, opacity] = theme === "dark" ? ["#ffffff", 0.3] : ["#000000", 0.2];
+    const behind = mix(rgb(cover as string), color("background"), (opacity as number) * 0.75);
+    expect(contrast(mix(color("foreground"), behind, 0.8), behind)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  // Further down, where ratings and muted text start (65% of its height), the
+  // cover shows far less
+  it("keeps ratings and muted text readable where they sit on the backdrop", () => {
+    const [cover, opacity] = theme === "dark" ? ["#ffffff", 0.3] : ["#000000", 0.2];
+    const behind = mix(rgb(cover as string), color("background"), (opacity as number) * 0.75 * 0.35);
+    for (const text of ["muted-foreground", ...[1, 2, 3, 4, 5].map((level) => `rating-${level}`)]) {
+      expect(contrast(color(text), behind), text).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
   // What has to be seen to use a control: focus rings, field borders, filled buttons
   it.each(["ring", "sidebar-ring", "input", "primary"])("%s stands out", (part) => {
     for (const surface of [...surfaces, "sidebar"]) {

@@ -3,6 +3,7 @@
  * visibility all go through here, so they cannot disagree.
  */
 import type { Game } from "@prisma/client";
+import { cache } from "react";
 import prisma from "./prisma";
 import { chunk } from "./chunk";
 import { homeGamesWhere } from "./games";
@@ -102,6 +103,9 @@ interface StoredRule {
 }
 
 export const storedRule = (list: StoredRule) => readRule(list.autoRuleType, list.autoRuleConfig);
+
+/** One per page render: the sidebar and the page resolve the same lists */
+export const requestSmartListResolver = cache(smartListResolver);
 
 /** A smart list's games in full, in the rule's order */
 export async function getSmartListGames(list: StoredRule): Promise<Game[]> {

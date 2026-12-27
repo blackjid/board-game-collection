@@ -3,7 +3,7 @@ import { expect, signIn, test } from "./fixtures";
 test("a signed-in user logs a play and finds it again", async ({ page }) => {
   await signIn(page);
   await page.goto("/game/900001");
-  await page.getByRole("button", { name: "Log Play" }).click();
+  await page.getByRole("button", { name: "Log a play" }).click();
 
   const dialog = page.getByRole("dialog", { name: "Log Play - Lantern Harbor" });
   await dialog.getByRole("combobox").filter({ hasText: "Player 1 name" }).click();
