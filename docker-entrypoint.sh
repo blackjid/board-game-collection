@@ -22,5 +22,8 @@ if ! node node_modules/prisma/build/index.js migrate deploy --config prisma.conf
   exit 1
 fi
 
+# Target of the .next/cache link (see Dockerfile)
+mkdir -p /tmp/next-cache || echo "WARNING: /tmp is not writable, resized images are not cached." >&2
+
 echo "Starting custom server with Socket.IO..."
 exec node dist/server.js
