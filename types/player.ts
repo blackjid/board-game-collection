@@ -9,6 +9,7 @@ export interface PlayerData {
   updatedAt: Date | string;
   // Optional stats
   playCount?: number;
+  lastPlayed?: Date | string;
 }
 
 export interface CreatePlayerInput {

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
+import { SidebarProvider } from "@/components/ui/sidebar";
 import { toast } from "sonner";
 import { BoardGameGeekSection } from "./BoardGameGeekSection";
 import { failure, response, stubBrowser, stubFetch } from "@/test/http";
@@ -26,7 +27,7 @@ const show = (routes: Record<string, Response> = {}) => {
     [ADD]: response({ count: 2 }),
     ...routes,
   });
-  render(<BoardGameGeekSection />);
+  render(<BoardGameGeekSection />, { wrapper: SidebarProvider });
   /** Bodies sent to "METHOD /url" */
   return (call: string) =>
     fetchMock.mock.calls
@@ -98,7 +99,7 @@ describe("BoardGameGeekSection", () => {
       if (init?.method === "POST") return response({ ...found, missing: many, previouslyOwned: [] });
       return response(status);
     });
-    render(<BoardGameGeekSection />);
+    render(<BoardGameGeekSection />, { wrapper: SidebarProvider });
     await check();
     fireEvent.click(await screen.findByRole("button", { name: "Add 1001 games" }));
 

@@ -41,7 +41,11 @@ import {
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
 import { NavUser } from "@/components/NavUser";
-import { SidebarHeaderButtons } from "@/components/SidebarHeaderButtons";
+import {
+  GROUP_LABEL,
+  NAV_ITEM,
+  SidebarHeaderButtons,
+} from "@/components/SidebarHeaderButtons";
 import { ThemeSwitcher } from "@/components/ThemeSwitcher";
 import {
   CreateListDialog,
@@ -67,12 +71,6 @@ export interface AppSidebarProps {
   collections: SidebarCollection[];
   user: CurrentUser | null;
 }
-
-// 40px high on phones, for the finger
-const NAV_ITEM =
-  "h-10 gap-2.5 rounded-lg px-2.5 font-medium text-muted-foreground md:h-[34px]";
-const GROUP_LABEL =
-  "h-auto px-2.5 pt-[18px] pb-1.5 text-[13px] font-normal text-muted-foreground";
 
 /** How a list is shared, as an icon after its name */
 function SharedIcon({ list }: { list: SidebarCollection }) {

@@ -5,8 +5,8 @@ import { usePathname, useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
   Settings,
-  Users,
-  Gamepad2,
+  User,
+  Play,
   Info,
   UsersRound,
   MapPin,
@@ -14,12 +14,17 @@ import {
 } from "lucide-react";
 
 import { BggIcon } from "@/components/BggIcon";
-import { SidebarHeaderButtons } from "@/components/SidebarHeaderButtons";
+import {
+  GROUP_LABEL,
+  NAV_ITEM,
+  SidebarHeaderButtons,
+} from "@/components/SidebarHeaderButtons";
 import {
   Sidebar,
   SidebarContent,
   SidebarGroup,
   SidebarGroupContent,
+  SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
   SidebarMenuButton,
@@ -31,16 +36,31 @@ import {
 // Settings Sections Configuration
 // ============================================================================
 
-const SETTINGS_SECTIONS = [
-  { id: "general", label: "General", Icon: Settings, href: "/settings" },
-  { id: "boardgamegeek", label: "BoardGameGeek", Icon: BggIcon, href: "/settings?section=boardgamegeek" },
-  { id: "sessions", label: "Sessions", Icon: Gamepad2, href: "/settings?section=sessions" },
-  { id: "users", label: "Users", Icon: Users, href: "/settings?section=users" },
-  { id: "players", label: "Players", Icon: UsersRound, href: "/settings?section=players" },
-  { id: "locations", label: "Locations", Icon: MapPin, href: "/settings?section=locations" },
-  { id: "data", label: "Data", Icon: Database, href: "/settings?section=data" },
-  { id: "about", label: "About", Icon: Info, href: "/settings?section=about" },
-] as const;
+const SETTINGS_GROUPS = [
+  {
+    label: "Collection",
+    sections: [
+      { id: "general", label: "General", Icon: Settings },
+      { id: "boardgamegeek", label: "BoardGameGeek", Icon: BggIcon },
+      { id: "data", label: "Data", Icon: Database },
+    ],
+  },
+  {
+    label: "People and places",
+    sections: [
+      { id: "players", label: "Players", Icon: UsersRound },
+      { id: "users", label: "Users", Icon: User },
+      { id: "locations", label: "Locations", Icon: MapPin },
+    ],
+  },
+  {
+    label: "App",
+    sections: [
+      { id: "sessions", label: "Pick sessions", Icon: Play },
+      { id: "about", label: "About", Icon: Info },
+    ],
+  },
+];
 
 // ============================================================================
 // Main SettingsSidebar Component
@@ -60,47 +80,48 @@ export function SettingsSidebar() {
 
   return (
     <Sidebar>
-      {/* Header - Back to App + Settings Title */}
-      <SidebarHeader className="group/header flex-row items-center gap-1 border-b border-sidebar-border">
+      {/* The way back to the app */}
+      <SidebarHeader className="group/header flex-row items-center gap-1 px-3 pt-3.5 pb-2">
         <SidebarMenu className="min-w-0 flex-1">
           <SidebarMenuItem>
-            <SidebarMenuButton size="lg" tooltip="Back to Collection" render={<Link href="/" onClick={handleItemClick} />}>
-                <div className="flex-shrink-0">
-                  <ArrowLeft className="size-4" />
-                </div>
-                <span className="font-semibold">Back to Collection</span>
-              </SidebarMenuButton>
+            <SidebarMenuButton className={NAV_ITEM} render={<Link href="/" onClick={handleItemClick} />}>
+              <ArrowLeft />
+              <span>Games</span>
+            </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
         <SidebarHeaderButtons />
       </SidebarHeader>
 
-      <SidebarContent>
-        {/* Settings Navigation */}
-        <SidebarGroup>
-          <SidebarGroupContent>
-            <SidebarMenu>
-              {SETTINGS_SECTIONS.map((section) => {
-                const isActive =
-                  isSettingsActive &&
-                  (section.id === "general"
-                    ? currentSettingsSection === "general"
-                    : currentSettingsSection === section.id);
+      <SidebarContent className="gap-0" role="navigation" aria-label="Settings">
+        {SETTINGS_GROUPS.map((group) => (
+          <SidebarGroup key={group.label} className="px-3 py-0">
+            <SidebarGroupLabel className={GROUP_LABEL}>{group.label}</SidebarGroupLabel>
+            <SidebarGroupContent>
+              <SidebarMenu className="gap-0.5">
+                {group.sections.map((section) => {
+                  const isActive = isSettingsActive && currentSettingsSection === section.id;
+                  const href =
+                    section.id === "general" ? "/settings" : `/settings?section=${section.id}`;
 
-                return (
-                  <SidebarMenuItem key={section.id}>
-                    <SidebarMenuButton isActive={isActive} tooltip={section.label} render={<Link href={section.href} onClick={handleItemClick} aria-current={isActive ? "page" : undefined} />}>
+                  return (
+                    <SidebarMenuItem key={section.id}>
+                      <SidebarMenuButton
+                        className={NAV_ITEM}
+                        isActive={isActive}
+                        render={<Link href={href} onClick={handleItemClick} aria-current={isActive ? "page" : undefined} />}
+                      >
                         <section.Icon className="size-4" />
                         <span>{section.label}</span>
                       </SidebarMenuButton>
-                  </SidebarMenuItem>
-                );
-              })}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
+                    </SidebarMenuItem>
+                  );
+                })}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        ))}
       </SidebarContent>
-
     </Sidebar>
   );
 }

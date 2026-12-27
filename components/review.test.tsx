@@ -31,16 +31,17 @@ it("cannot run a bulk delete twice", async () => {
     if (init?.method === "DELETE") { dels.push(url); return new Promise<Response>((r) => pend.push(r)); }
     return response({ players: left.map(p) });
   });
-  render(<PlayersSection />);
-  fireEvent.click(await screen.findByRole("checkbox", { name: "Select all" }));
+  render(<PlayersSection />, { wrapper: SidebarProvider });
+  fireEvent.click(await screen.findByRole("button", { name: "More actions" }));
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Select all" }));
   const run = async () => {
-    fireEvent.click(screen.getByRole("button", { name: /actions/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Actions" }));
     fireEvent.click(await screen.findByRole("menuitem", { name: "Delete Selected" }));
     click("Delete");
     await act(async () => {});
   };
   await run();
-  const actions = screen.getByRole("button", { name: /actions/i });
+  const actions = screen.getByRole("button", { name: "Actions" });
   expect(actions).toBeDisabled();
   for (const box of screen.getAllByRole("checkbox")) expect(box).toBeDisabled();
   expect(dels).toEqual(["/api/players/Ana"]);
@@ -56,13 +57,14 @@ it("keeps only the failed rows selected after a bulk delete", async () => {
     left = ["Bo"];
     return response({});
   });
-  render(<PlayersSection />);
-  fireEvent.click(await screen.findByRole("checkbox", { name: "Select all" }));
-  fireEvent.click(screen.getByRole("button", { name: /actions/i }));
+  render(<PlayersSection />, { wrapper: SidebarProvider });
+  fireEvent.click(await screen.findByRole("button", { name: "More actions" }));
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Select all" }));
+  fireEvent.click(screen.getByRole("button", { name: "Actions" }));
   fireEvent.click(await screen.findByRole("menuitem", { name: "Delete Selected" }));
   click("Delete");
   await waitFor(() => expect(screen.queryByText("Ana")).toBeNull());
-  expect(screen.getByText(/selected/).textContent).toBe("1 player selected");
+  expect(screen.getByText(/selected/).textContent).toBe("1 selected");
 });
 
 const home = (g: string[]) => (

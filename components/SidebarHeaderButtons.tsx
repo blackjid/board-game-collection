@@ -4,6 +4,12 @@ import { X } from "lucide-react";
 
 import { SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
 
+// The rows and group labels of both sidebars. 40px high on phones, for the finger
+export const NAV_ITEM =
+  "h-10 gap-2.5 rounded-lg px-2.5 font-medium text-muted-foreground md:h-[34px]";
+export const GROUP_LABEL =
+  "h-auto px-2.5 pt-[18px] pb-1.5 text-[13px] font-normal text-muted-foreground";
+
 /** A sidebar header's ways out: collapse on desktop, close on phones */
 export function SidebarHeaderButtons() {
   const { setOpenMobile } = useSidebar();

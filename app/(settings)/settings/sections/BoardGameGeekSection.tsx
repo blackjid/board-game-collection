@@ -6,7 +6,6 @@ import { AlertTriangle, CheckCircle, Loader2, Search } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -18,6 +17,7 @@ import type { BggComparison } from "@/lib/bgg-import";
 import { MAX_BULK_GAMES, updateListGames } from "@/lib/collection-requests";
 import { toastError } from "@/lib/toast-error";
 import { onFormSubmit } from "@/lib/utils";
+import { SettingGroup, SettingsPage } from "../SettingsPage";
 
 interface CollectionStatus {
   collectionId: string | null;
@@ -54,8 +54,8 @@ function GameChecklist({
         {title} ({games.length})
       </legend>
       <p className="text-xs text-muted-foreground">{hint}</p>
-      <div className="rounded-lg border border-border">
-        <label className="flex items-center gap-3 border-b border-border px-3 py-2 text-sm text-muted-foreground cursor-pointer">
+      <div className="border-y">
+        <label className="flex items-center gap-3 border-b border-border px-3 py-2 max-md:min-h-10 text-sm text-muted-foreground cursor-pointer">
           <Checkbox
             checked={ticked === games.length}
             indeterminate={ticked > 0 && ticked < games.length}
@@ -67,7 +67,7 @@ function GameChecklist({
         <ul className="max-h-80 overflow-y-auto py-1">
           {games.map((game) => (
             <li key={game.id}>
-              <label className="flex items-center gap-3 px-3 py-1.5 text-sm cursor-pointer hover:bg-muted/50">
+              <label className="flex items-center gap-3 px-3 py-1.5 max-md:min-h-10 text-sm cursor-pointer hover:bg-muted/50">
                 <Checkbox
                   checked={selected.has(game.id)}
                   disabled={disabled}
@@ -121,13 +121,18 @@ export function BoardGameGeekSection() {
     void loadStatus();
   }, [loadStatus, queue.queued]);
 
+  const description =
+    "Your collection is kept in this app. BoardGameGeek supplies game details, and games to import when you ask.";
+
   if (!status) {
-    return loadError ? (
-      <ErrorNote error={loadError} fallback="Failed to load collection data" onRetry={() => void loadStatus()} />
-    ) : (
-      <div className="flex items-center justify-center py-12 text-muted-foreground">
-        Loading collection data...
-      </div>
+    return (
+      <SettingsPage title="BoardGameGeek" description={description}>
+        {loadError ? (
+          <ErrorNote error={loadError} fallback="Failed to load collection data" onRetry={() => void loadStatus()} />
+        ) : (
+          <p className="py-12 text-center text-muted-foreground">Loading collection data...</p>
+        )}
+      </SettingsPage>
     );
   }
 
@@ -217,113 +222,100 @@ export function BoardGameGeekSection() {
     comparison && comparison.missing.length === 0 && comparison.previouslyOwned.length === 0;
 
   return (
-    <div className="space-y-6 pb-20 lg:pb-0">
-      <div>
-        <h2 className="text-xl sm:text-2xl font-bold text-foreground">BoardGameGeek</h2>
-        <p className="text-muted-foreground text-sm mt-1">
-          Your collection is kept in this app. BoardGameGeek supplies game details, and games to
-          import when you ask.
-        </p>
-      </div>
+    <SettingsPage title="BoardGameGeek" description={description}>
+      <SettingGroup
+        title="Import games"
+        help="Find games on a BoardGameGeek account that are missing here. You choose which to add. Nothing is removed here, and nothing is sent to BoardGameGeek."
+      >
+        <form
+          onSubmit={onFormSubmit(() => void check())}
+          className="flex flex-col sm:flex-row sm:items-end gap-3 max-w-xl"
+        >
+          <div className="flex-1 space-y-2">
+            <Label htmlFor="bgg-username">BoardGameGeek username</Label>
+            <Input
+              id="bgg-username"
+              maxLength={100}
+              autoComplete="off"
+              value={username}
+              className="max-md:h-10"
+              disabled={busy}
+              onChange={(e) => {
+                setTypedName(e.target.value);
+                // The list on screen is another account's
+                setComparison(null);
+              }}
+            />
+          </div>
+          <Button type="submit" className="max-md:h-10" disabled={busy || !username.trim()}>
+            {checking ? <Loader2 className="size-4 animate-spin" /> : <Search className="size-4" />}
+            {checking ? "Checking..." : "Find Missing Games"}
+          </Button>
+        </form>
 
-      <Card className="gap-0">
-        <CardHeader className="border-b border-border">
-          <CardTitle className="text-lg">Import games</CardTitle>
-          <CardDescription>
-            Find games on a BoardGameGeek account that are missing here. You choose which to add.
-            Nothing is removed here, and nothing is sent to BoardGameGeek.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="pt-6 space-y-4">
-          <form
-            onSubmit={onFormSubmit(() => void check())}
-            className="flex flex-col sm:flex-row sm:items-end gap-3 max-w-xl"
-          >
-            <div className="flex-1 space-y-2">
-              <Label htmlFor="bgg-username">BoardGameGeek username</Label>
-              <Input
-                id="bgg-username"
-                maxLength={100}
-                autoComplete="off"
-                value={username}
-                disabled={busy}
-                onChange={(e) => {
-                  setTypedName(e.target.value);
-                  // The list on screen is another account's
-                  setComparison(null);
-                }}
-              />
-            </div>
-            <Button type="submit" disabled={busy || !username.trim()}>
-              {checking ? <Loader2 className="size-4 animate-spin" /> : <Search className="size-4" />}
-              {checking ? "Checking..." : "Find Missing Games"}
-            </Button>
-          </form>
+        {checking && (
+          <p role="status" className="text-sm text-muted-foreground">
+            Asking BoardGameGeek… this can take a minute.
+          </p>
+        )}
+        <ErrorNote error={error} fallback="Import failed" />
 
-          {checking && (
-            <p role="status" className="text-sm text-muted-foreground">
-              Asking BoardGameGeek… this can take a minute.
-            </p>
-          )}
-          <ErrorNote error={error} fallback="Import failed" />
+        {comparison && (
+          <div className="space-y-4">
+            {!comparison.complete && (
+              <p className="flex items-start gap-2 text-sm text-warning">
+                <AlertTriangle className="size-4 shrink-0 mt-0.5" />
+                BoardGameGeek sent only part of the list. Check again later for the rest.
+              </p>
+            )}
+            {nothingNew ? (
+              <p role="status" className="flex items-center gap-2 text-sm text-foreground">
+                <CheckCircle className="size-4 text-success" />
+                {comparison.here === 0
+                  ? "This account lists no owned games."
+                  : `Nothing to add: ${comparison.here === 1 ? "its game is" : `all ${comparison.here} games are`} here already.`}
+              </p>
+            ) : (
+              <>
+                <GameChecklist
+                  title="Missing here"
+                  hint="On BoardGameGeek, but not in your collection."
+                  games={comparison.missing}
+                  selected={selected}
+                  disabled={adding}
+                  onChange={tick}
+                />
+                <GameChecklist
+                  title="Previously owned here"
+                  hint="You marked these as no longer owned. Tick one only if you have it again."
+                  games={comparison.previouslyOwned}
+                  selected={selected}
+                  disabled={adding}
+                  onChange={tick}
+                />
+                <Button
+                  className="max-md:h-10"
+                  onClick={() => void add()}
+                  disabled={adding || selected.size === 0}
+                >
+                  {adding ? "Adding..." : `Add ${count(selected.size)}`}
+                </Button>
+              </>
+            )}
+          </div>
+        )}
+      </SettingGroup>
 
-          {comparison && (
-            <div className="space-y-4">
-              {!comparison.complete && (
-                <p className="flex items-start gap-2 text-sm text-warning">
-                  <AlertTriangle className="size-4 shrink-0 mt-0.5" />
-                  BoardGameGeek sent only part of the list. Check again later for the rest.
-                </p>
-              )}
-              {nothingNew ? (
-                <p role="status" className="flex items-center gap-2 text-sm text-foreground">
-                  <CheckCircle className="size-4 text-success" />
-                  {comparison.here === 0
-                    ? "This account lists no owned games."
-                    : `Nothing to add: ${comparison.here === 1 ? "its game is" : `all ${comparison.here} games are`} here already.`}
-                </p>
-              ) : (
-                <>
-                  <GameChecklist
-                    title="Missing here"
-                    hint="On BoardGameGeek, but not in your collection."
-                    games={comparison.missing}
-                    selected={selected}
-                    disabled={adding}
-                    onChange={tick}
-                  />
-                  <GameChecklist
-                    title="Previously owned here"
-                    hint="You marked these as no longer owned. Tick one only if you have it again."
-                    games={comparison.previouslyOwned}
-                    selected={selected}
-                    disabled={adding}
-                    onChange={tick}
-                  />
-                  <Button onClick={() => void add()} disabled={adding || selected.size === 0}>
-                    {adding ? "Adding..." : `Add ${count(selected.size)}`}
-                  </Button>
-                </>
-              )}
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      <Card className="gap-0 overflow-hidden">
-        <CardHeader className="border-b border-border">
-          <CardTitle className="text-lg">Game details</CardTitle>
-          <CardDescription>
-            Images, ratings and player counts are fetched when a game is added, then refreshed from
-            time to time.
-          </CardDescription>
-        </CardHeader>
+      <SettingGroup
+        title="Game details"
+        help="Images, ratings and player counts are fetched when a game is added, then refreshed from time to time."
+      >
         <QueueBanner
           queue={queue.store}
           onStop={() => void queueRequest("/api/scrape-status", "Failed to stop")}
         />
-        <CardContent className="pt-6 flex flex-wrap items-center justify-between gap-3">
-          <p className="text-sm text-foreground">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm">
             {status.total === 0
               ? "No games yet."
               : status.withoutDetails === 0
@@ -332,16 +324,16 @@ export function BoardGameGeekSection() {
           </p>
           {status.withoutDetails > 0 && !queue.queued && (
             <Button
-              size="sm"
               variant="outline"
+              className="max-md:h-10"
               onClick={() => void queueRequest("/api/games/scrape-active", "Failed to fetch details")}
             >
               Fetch Missing Details
             </Button>
           )}
-          <ErrorNote error={loadError} fallback="Failed to refresh" onRetry={() => void loadStatus()} />
-        </CardContent>
-      </Card>
-    </div>
+        </div>
+        <ErrorNote error={loadError} fallback="Failed to refresh" onRetry={() => void loadStatus()} />
+      </SettingGroup>
+    </SettingsPage>
   );
 }

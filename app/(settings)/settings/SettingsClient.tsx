@@ -2,9 +2,8 @@
 
 import { useState, useEffect, useCallback, createContext, useContext, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
-import { Settings, Download, Users, Gamepad2, Info, UsersRound, MapPin, Database } from "lucide-react";
+import { Settings } from "lucide-react";
 
-import { SiteHeader } from "@/components/SiteHeader";
 import { GeneralSection } from "./sections/GeneralSection";
 import { BoardGameGeekSection } from "./sections/BoardGameGeekSection";
 import { SessionsSection } from "./sections/SessionsSection";
@@ -45,20 +44,7 @@ export function useSettings() {
 // Section Configuration
 // ============================================================================
 
-const SECTIONS = [
-  { id: "general", label: "General", Icon: Settings },
-  { id: "boardgamegeek", label: "BoardGameGeek", Icon: Download },
-  { id: "sessions", label: "Sessions", Icon: Gamepad2 },
-  { id: "users", label: "Users", Icon: Users },
-  { id: "players", label: "Players", Icon: UsersRound },
-  { id: "locations", label: "Locations", Icon: MapPin },
-  { id: "data", label: "Data", Icon: Database },
-  { id: "about", label: "About", Icon: Info },
-] as const;
-
-export type SectionId = (typeof SECTIONS)[number]["id"];
-
-const SECTION_COMPONENTS: Record<SectionId, React.ComponentType> = {
+const SECTION_COMPONENTS = {
   general: GeneralSection,
   boardgamegeek: BoardGameGeekSection,
   sessions: SessionsSection,
@@ -69,6 +55,8 @@ const SECTION_COMPONENTS: Record<SectionId, React.ComponentType> = {
   about: AboutSection,
 };
 
+export type SectionId = keyof typeof SECTION_COMPONENTS;
+
 // ============================================================================
 // Settings Content Component
 // ============================================================================
@@ -78,19 +66,7 @@ function SettingsContent() {
   const currentSection = (searchParams.get("section") as SectionId) || "general";
   const SectionComponent = SECTION_COMPONENTS[currentSection] || GeneralSection;
 
-  // Get the section label for the header
-  const sectionLabel = SECTIONS.find((s) => s.id === currentSection)?.label || "General";
-
-  return (
-    <>
-      <SiteHeader
-        breadcrumbs={[{ label: sectionLabel }]}
-      />
-      <div className="p-4 sm:p-6 lg:p-8 max-w-full">
-        <SectionComponent />
-      </div>
-    </>
-  );
+  return <SectionComponent />;
 }
 
 // ============================================================================

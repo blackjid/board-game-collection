@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { SidebarProvider } from "@/components/ui/sidebar";
 import { PlayersSection } from "./PlayersSection";
 import { response, stubBrowser, stubFetch } from "@/test/http";
 import { pickOption } from "@/test/pick-option";
@@ -16,8 +17,7 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 const openMenu = async (item: string) => {
-  const menus = await screen.findAllByRole("button", { name: "Open menu" });
-  fireEvent.click(menus[0]);
+  fireEvent.click(await screen.findByRole("button", { name: "Actions for Ann" }));
   fireEvent.click(await screen.findByRole("menuitem", { name: item }));
 };
 const calls = (mock: ReturnType<typeof stubFetch>, method: string) =>
@@ -29,7 +29,7 @@ describe("PlayersSection", () => {
       "GET /api/players": response({ players }),
       "PATCH /api/players/a": response({}),
     });
-    render(<PlayersSection />);
+    render(<PlayersSection />, { wrapper: SidebarProvider });
 
     await openMenu("Edit");
     fireEvent.change(screen.getByLabelText("First Name (optional)"), { target: { value: "" } });
@@ -49,7 +49,7 @@ describe("PlayersSection", () => {
       "GET /api/players": response({ players }),
       "POST /api/players/a/merge": response({ plays: 3 }),
     });
-    render(<PlayersSection />);
+    render(<PlayersSection />, { wrapper: SidebarProvider });
 
     await openMenu("Merge into…");
     fireEvent.click(screen.getByRole("combobox", { name: "Merge into" }));
