@@ -880,7 +880,8 @@ export function HomeClient({
               queuedIds={queuedIds}
               showRemoveFromList={!!isViewingList}
               hasManualLists={hasManualLists}
-              showInCollectionColumn={!!selectedCollection && !selectedCollection.isPrimary}
+              // A smart list holds only games of the collection
+              showInCollectionColumn={!!selectedCollection && !selectedCollection.isPrimary && !isAutomaticList}
               showContributorEdit={!!isViewingList}
             />
         )}
