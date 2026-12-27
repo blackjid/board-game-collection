@@ -1,10 +1,9 @@
-import { getGameCount } from "@/lib/games";
 import { getCollections } from "@/lib/collections";
 import { getCurrentUser } from "@/lib/auth";
 import { getSidebarOpen } from "@/lib/cookies.server";
 import { MainLayoutClient } from "@/components/MainLayoutClient";
 import { canManageCollection, canShareCollection } from "@/lib/roles";
-import { canViewCollection, getVisibility } from "@/lib/visibility";
+import { canViewCollection } from "@/lib/visibility";
 
 export const dynamic = "force-dynamic";
 
@@ -13,12 +12,8 @@ export default async function MainLayout({
 }: {
   children: React.ReactNode;
 }) {
-  // Fetch sidebar data in parallel
   const currentUser = await getCurrentUser();
-  const [collections, counts] = await Promise.all([
-    getCollections(),
-    getVisibility(currentUser).then(getGameCount),
-  ]);
+  const collections = await getCollections();
 
   // Props are serialized to the browser: send only what the sidebar renders.
   // Share tokens are secrets, for those who manage sharing.
@@ -35,6 +30,7 @@ export default async function MainLayout({
       autoRuleType: c.autoRuleType,
       autoRuleConfig: canManageCollection(currentUser) ? c.autoRuleConfig : null,
       gameCount: c.gameCount,
+      cover: c.type === "manual" && !c.isPrimary ? (c.previewImages[0] ?? null) : null,
       shareToken: canShareCollection(currentUser, c) ? c.shareToken : null,
     }));
 
@@ -42,7 +38,6 @@ export default async function MainLayout({
     <MainLayoutClient
       sidebarOpen={await getSidebarOpen()}
       collections={visibleCollections}
-      allGamesCount={counts.active}
       user={
         currentUser
           ? {

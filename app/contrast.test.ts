@@ -50,6 +50,7 @@ describe.each(Object.entries(themes))("%s theme", (theme, vars) => {
     ["success", [...surfaces, "muted"]],
     ["warning", [...surfaces, "muted"]],
     ["info", [...surfaces, "muted"]],
+    ...[1, 2, 3, 4, 5].map((level): [string, string[]] => [`rating-${level}`, ["background", "card", "muted"]]),
   ])("%s text is readable", (text, on) => {
     for (const surface of on) {
       expect(contrast(color(text), color(surface)), `${text} on ${surface}`).toBeGreaterThanOrEqual(4.5);
@@ -66,6 +67,9 @@ describe.each(Object.entries(themes))("%s theme", (theme, vars) => {
     ["destructive", "#ef4444", 0.1],
     ["warning", "primary", 0.2],
     ["primary-foreground", "primary-hover", 1],
+    // PlayerTag: its chip in the light theme, and the best box on it
+    ["foreground", "foreground", 0.05],
+    ["foreground", "foreground", 0.2],
   ] as const)("%s is readable on a %s tint (%s)", (text, tint, alpha) => {
     const top =
       tint === "primary-hover"

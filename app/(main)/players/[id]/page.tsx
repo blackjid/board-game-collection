@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import { cache } from "react";
 import { notFound, redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
+import { pageWidth } from "@/lib/page-width";
 import { getPlayerStats } from "@/lib/stats";
-import { SiteHeader } from "@/components/SiteHeader";
+import { cn } from "@/lib/utils";
+import { PageHeader } from "@/components/PageHeader";
 import { PlayerStatsView } from "@/components/PlayerStatsView";
 
 export const dynamic = "force-dynamic";
@@ -31,9 +33,8 @@ export default async function PlayerPage({ params }: PageProps) {
 
   return (
     <div className="flex-1 min-w-0 min-h-screen bg-background">
-      <SiteHeader breadcrumbs={[{ label: "Statistics", href: "/stats" }, { label: stats.name }]} />
-      <main className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <h1 className="mb-6 break-words text-3xl font-bold text-foreground">{stats.name}</h1>
+      <PageHeader title={stats.name} back={{ href: "/stats", label: "Statistics" }} width="capped" />
+      <main className={cn(pageWidth("capped"), "pt-2 pb-8")}>
         <PlayerStatsView stats={stats} />
       </main>
     </div>

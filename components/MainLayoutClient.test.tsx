@@ -21,7 +21,7 @@ describe("MainLayoutClient", () => {
   ])("on %s has a sidebar: %s", (path, expected) => {
     pathname.current = path;
     const html = renderToString(
-      <MainLayoutClient collections={[]} allGamesCount={0} user={null}>
+      <MainLayoutClient collections={[]} user={null}>
         <p>page</p>
       </MainLayoutClient>
     );
@@ -39,7 +39,7 @@ describe("MainLayoutClient", () => {
       removeListener: vi.fn(),
     }));
     const tree = (
-      <MainLayoutClient collections={[]} allGamesCount={0} user={null}>
+      <MainLayoutClient collections={[]} user={null}>
         <p>page</p>
       </MainLayoutClient>
     );

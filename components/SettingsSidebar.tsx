@@ -11,10 +11,10 @@ import {
   UsersRound,
   MapPin,
   Database,
-  X,
 } from "lucide-react";
 
 import { BggIcon } from "@/components/BggIcon";
+import { SidebarHeaderButtons } from "@/components/SidebarHeaderButtons";
 import {
   Sidebar,
   SidebarContent,
@@ -61,16 +61,8 @@ export function SettingsSidebar() {
   return (
     <Sidebar>
       {/* Header - Back to App + Settings Title */}
-      <SidebarHeader className="border-b border-sidebar-border relative">
-        {/* Mobile close button */}
-        <button
-          onClick={() => setOpenMobile(false)}
-          className="absolute top-2 right-2 flex size-7 items-center justify-center rounded-md text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-foreground transition-colors md:hidden"
-          aria-label="Close sidebar"
-        >
-          <X className="size-4" />
-        </button>
-        <SidebarMenu>
+      <SidebarHeader className="group/header flex-row items-center gap-1 border-b border-sidebar-border">
+        <SidebarMenu className="min-w-0 flex-1">
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" tooltip="Back to Collection" render={<Link href="/" onClick={handleItemClick} />}>
                 <div className="flex-shrink-0">
@@ -80,6 +72,7 @@ export function SettingsSidebar() {
               </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
+        <SidebarHeaderButtons />
       </SidebarHeader>
 
       <SidebarContent>

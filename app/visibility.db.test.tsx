@@ -48,6 +48,7 @@ const SEED = `
     ('base','base',0,0,0),('open','open',0,0,0),('gift','gift',0,0,0),
     ('hidden','hidden',0,0,0),('hidden-exp','hidden-exp',1,0,0),
     ('open-exp','open-exp',1,0,0),('shared-exp','shared-exp',1,0,0);
+  UPDATE Game SET thumbnail='https://cf.geekdo-images.com/'||id||'.jpg';
   INSERT INTO Player(id,displayName,updatedAt) VALUES('player-1','Zoe',0);
   INSERT INTO CollectionGame(id,collectionId,gameId,contributorId) VALUES
     ('1','primary','base','player-1'),('2','public','open','player-1'),
@@ -263,18 +264,15 @@ describe("home page and sidebar", () => {
   }
   async function sidebar() {
     const element = (await app.layout({ children: null })) as ReactElement<{
-      allGamesCount: number;
-      collections: { name: string; shareToken: string | null }[];
+      collections: { name: string; shareToken: string | null; cover: string | null }[];
     }>;
     return element.props;
   }
 
   it("counts the games home lists, not those of every collection", async () => {
     expect((await home()).totalGames).toBe(PRIMARY_COUNT);
-    expect((await sidebar()).allGamesCount).toBe(PRIMARY_COUNT);
     as("user");
     expect((await home()).totalGames).toBe(PRIMARY_COUNT);
-    expect((await sidebar()).allGamesCount).toBe(PRIMARY_COUNT);
   });
 
   it("sends anonymous only visible collections and only what is rendered", async () => {
@@ -283,6 +281,16 @@ describe("home page and sidebar", () => {
     expect(names(collections)).toEqual(["name-primary", "name-public"]);
     expect(JSON.stringify(collections)).not.toMatch(/bgg-user|Sync|Scrape|At"|preview/);
     expect(collections.every((c) => c.shareToken === null)).toBe(true);
+  });
+
+  it("sends anonymous no cover from a private list", async () => {
+    const covers = async () => JSON.stringify((await sidebar()).collections.map((c) => c.cover));
+
+    // "gift" and "hidden" are only on lists anonymous may not see
+    expect(await covers()).toMatch(/(open|shared-exp|open-exp)\.jpg/);
+    expect(await covers()).not.toMatch(/(gift|hidden)\.jpg/);
+    as("user");
+    expect(await covers()).toMatch(/(gift|hidden)/);
   });
 
   it("gives share tokens to admins only", async () => {

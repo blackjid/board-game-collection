@@ -61,7 +61,10 @@ export type SidebarCollection = Pick<
   | "autoRuleType"
   | "autoRuleConfig"
   | "gameCount"
->;
+> & {
+  /** A manual list's small picture */
+  cover: string | null;
+};
 
 export interface CollectionWithGames extends CollectionSummary {
   games: GameData[];
