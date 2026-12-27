@@ -37,14 +37,10 @@ export interface CollectionSummary {
   name: string;
   slug: string | null;
   description: string | null;
-  type: string; // "bgg_sync" | "manual" | "automatic"
+  type: string; // "manual" | "automatic"; older primaries still say "bgg_sync"
   isPrimary: boolean;
   isPublic: boolean;
   shareToken: string | null;
-  bggUsername: string | null;
-  lastSyncedAt: Date | null;
-  syncSchedule: string;
-  autoScrapeNewGames: boolean;
   autoRuleType?: string | null; // For automatic collections: see lib/smart-list-rules.ts
   autoRuleConfig?: string | null;
   gameCount: number;
@@ -79,7 +75,6 @@ export interface CollectionSettings {
   /** Null until there is a primary collection */
   id: string | null;
   collectionName: string | null;
-  bggUsername: string | null;
 }
 
 /**
@@ -92,24 +87,6 @@ export async function getCollectionSettings(): Promise<CollectionSettings> {
   return {
     id: primaryCollection?.id ?? null,
     collectionName: primaryCollection?.name || null,
-    bggUsername: primaryCollection?.bggUsername || null,
-  };
-}
-
-export interface LastSyncInfo {
-  syncedAt: Date | null;
-  gamesFound: number;
-}
-
-export async function getLastSyncInfo(): Promise<LastSyncInfo> {
-  const lastSync = await prisma.syncLog.findFirst({
-    where: { status: "success" },
-    orderBy: { syncedAt: "desc" },
-  });
-
-  return {
-    syncedAt: lastSync?.syncedAt || null,
-    gamesFound: lastSync?.gamesFound || 0,
   };
 }
 
@@ -136,10 +113,6 @@ function collectionSummary(
     isPrimary: collection.isPrimary,
     isPublic: collection.isPublic,
     shareToken: collection.shareToken,
-    bggUsername: collection.bggUsername,
-    lastSyncedAt: collection.lastSyncedAt,
-    syncSchedule: collection.syncSchedule,
-    autoScrapeNewGames: collection.autoScrapeNewGames,
     autoRuleType: collection.autoRuleType,
     autoRuleConfig: collection.autoRuleConfig,
     gameCount,

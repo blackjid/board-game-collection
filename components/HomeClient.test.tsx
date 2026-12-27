@@ -101,8 +101,6 @@ describe("HomeClient", () => {
     games: mockGames,
     totalGames: 3,
     collectionName: "Test Collection",
-    bggUsername: "testuser",
-    lastSyncedAt: new Date().toISOString(),
     currentUser: null,
     selectedCollection: null,
   };
@@ -118,19 +116,9 @@ describe("HomeClient", () => {
       expect(headings.length).toBeGreaterThan(0);
     });
 
-    it("should render default collection name from username", () => {
+    it("should render fallback collection name", () => {
       renderWithSidebar(
-        <HomeClient {...defaultProps} collectionName={null} bggUsername="testuser" />
-      );
-
-      // Title is now split into name + "Collection" (multiple elements in screen and print headers)
-      expect(screen.getAllByText("testuser's").length).toBeGreaterThan(0);
-      expect(screen.getAllByText("Collection").length).toBeGreaterThan(0);
-    });
-
-    it("should render fallback collection name when no username", () => {
-      renderWithSidebar(
-        <HomeClient {...defaultProps} collectionName={null} bggUsername={null} />
+        <HomeClient {...defaultProps} collectionName={null} />
       );
 
       // Title is now split into "Board Game" + "Collection" (multiple elements in screen and print headers)
@@ -166,61 +154,40 @@ describe("HomeClient", () => {
     });
   });
 
-  describe("auth-aware features", () => {
-    it("should show sync button for admins", () => {
-      renderWithSidebar(<HomeClient {...defaultProps} currentUser={mockAdminUser} />);
-
-      expect(screen.getByText("Sync")).toBeInTheDocument();
-    });
-
-    it("should not show sync button for guests", () => {
-      renderWithSidebar(<HomeClient {...defaultProps} currentUser={null} />);
-
-      expect(screen.queryByText("Sync")).not.toBeInTheDocument();
-    });
-
-    it("should show last synced time for admins", () => {
-      const syncedAt = new Date();
-      syncedAt.setHours(syncedAt.getHours() - 2);
-
+  describe("empty state / onboarding", () => {
+    const empty = (currentUser: typeof mockAdminUser | null, primaryId: string | null) =>
       renderWithSidebar(
         <HomeClient
           {...defaultProps}
-          currentUser={mockAdminUser}
-          lastSyncedAt={syncedAt.toISOString()}
+          games={[]}
+          totalGames={0}
+          currentUser={currentUser}
+          primaryId={primaryId}
         />
       );
 
-      expect(screen.getByText(/Synced 2h ago/)).toBeInTheDocument();
-    });
-  });
-
-  describe("empty state / onboarding", () => {
-    it("should render onboarding when no games", () => {
-      renderWithSidebar(
-        <HomeClient {...defaultProps} games={[]} totalGames={0} currentUser={null} />
-      );
-
-      expect(screen.getByText("Welcome to Your Collection!")).toBeInTheDocument();
-      expect(screen.getByText("Login to Get Started")).toBeInTheDocument();
+    it("asks visitors to sign in", () => {
+      empty(null, null);
+      expect(screen.getByText("No games yet")).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: "Sign In" })).toHaveAttribute("href", "/login");
+      expect(screen.queryByRole("link", { name: /Import/ })).not.toBeInTheDocument();
     });
 
-    it("should show Go to Settings when logged in with empty collection", () => {
-      renderWithSidebar(
-        <HomeClient {...defaultProps} games={[]} totalGames={0} currentUser={mockAdminUser} />
+    it("lets an admin add games or import them", async () => {
+      empty(mockAdminUser, "main");
+      expect(screen.getByRole("link", { name: "Import from BoardGameGeek" })).toHaveAttribute(
+        "href",
+        "/settings?section=boardgamegeek"
       );
-
-      expect(screen.getByText("Go to Settings")).toBeInTheDocument();
+      // In the header and here
+      fireEvent.click(screen.getAllByRole("button", { name: "Add Games" })[1]);
+      expect(await screen.findByPlaceholderText("Search BoardGameGeek...")).toBeInTheDocument();
     });
 
-    it("should show onboarding steps", () => {
-      renderWithSidebar(
-        <HomeClient {...defaultProps} games={[]} totalGames={0} currentUser={null} />
-      );
-
-      expect(screen.getByText("Login as admin")).toBeInTheDocument();
-      expect(screen.getByText("Set your BGG username")).toBeInTheDocument();
-      expect(screen.getByText("Sync your collection")).toBeInTheDocument();
+    it("offers a manager no import: settings are closed to them", () => {
+      empty({ ...mockAdminUser, role: "manager" }, "main");
+      expect(screen.getAllByRole("button", { name: "Add Games" })).toHaveLength(2);
+      expect(screen.queryByRole("link", { name: /Import/ })).not.toBeInTheDocument();
     });
   });
 
@@ -337,17 +304,6 @@ describe("HomeClient", () => {
     });
   });
 
-  describe("footer", () => {
-    it("should render BGG link when username provided", () => {
-      renderWithSidebar(<HomeClient {...defaultProps} bggUsername="testuser" />);
-
-      const bggLink = screen.getByText("View on BGG");
-      expect(bggLink.getAttribute("href")).toBe(
-        "https://boardgamegeek.com/collection/user/testuser"
-      );
-    });
-  });
-
   describe("table view", () => {
     it("should switch to table view when table button clicked", () => {
       renderWithSidebar(<HomeClient {...defaultProps} />);
@@ -365,24 +321,13 @@ describe("HomeClient", () => {
     });
   });
 
-  describe("admin bulk operations", () => {
-    it("should show action dropdown for admins", () => {
-      renderWithSidebar(<HomeClient {...defaultProps} currentUser={mockAdminUser} />);
-
-      // Admin features are present
-      expect(screen.getByText("Sync")).toBeInTheDocument();
-    });
-  });
-
   describe("card menu", () => {
     const view = (role: string | null) => (
       <HomeClient
         games={[toListGame(createMockGame({ id: "1", name: "Catan" }))]}
         totalGames={1}
         collectionName="Mine"
-        bggUsername={null}
         selectedCollection={null}
-        lastSyncedAt={null}
         currentUser={role ? { id: "u", name: null, email: "u@example.test", role } : null}
       />
     );
@@ -393,7 +338,7 @@ describe("HomeClient", () => {
       expect(kebab.closest("a")).toBeNull();
 
       fireEvent.contextMenu(screen.getByRole("link", { name: /Catan/ }));
-      expect(await screen.findByRole("menuitem", { name: "Scrape Details" })).toBeInTheDocument();
+      expect(await screen.findByRole("menuitem", { name: "Refresh Details" })).toBeInTheDocument();
     });
 
     it.each([null, "user"])("gives %s none", (role) => {
@@ -446,8 +391,6 @@ describe("HomeClient list dialogs", () => {
         games={[]}
         totalGames={0}
         collectionName="Owner"
-        bggUsername={null}
-        lastSyncedAt={null}
         currentUser={{ id: "u", name: "A", email: "a@b.c", role: "admin" }}
         selectedCollection={{
           id: "l1",
@@ -457,7 +400,6 @@ describe("HomeClient list dialogs", () => {
           type: "manual",
           isPrimary: false,
           isPublic: true,
-          bggUsername: null,
           gameCount: 0,
         }}
       />
@@ -488,8 +430,6 @@ describe("HomeClient remove from list", () => {
       games={[game]}
       totalGames={1}
       collectionName="Owner"
-      bggUsername={null}
-      lastSyncedAt={null}
       currentUser={{ id: "u", name: "A", email: "a@b.c", role: "admin" }}
       initialViewMode="list"
       selectedCollection={
@@ -501,7 +441,6 @@ describe("HomeClient remove from list", () => {
               description: null,
               type: "manual",
               isPrimary: false,
-              bggUsername: null,
               gameCount: 1,
             }
           : null
@@ -536,12 +475,11 @@ describe("HomeClient remove from list", () => {
     });
   });
 
-  it("asks why on the home page", async () => {
+  it("removes at once on the home page", async () => {
     renderWithSidebar(view(false));
     openRowMenu();
     expect(screen.queryByRole("menuitem", { name: "Remove from List" })).not.toBeInTheDocument();
     fireEvent.click(await screen.findByRole("menuitem", { name: "Remove from Collection" }));
-    fireEvent.click(await screen.findByRole("button", { name: /No longer own it/ }));
 
     await waitFor(() =>
       expect(mockFetch).toHaveBeenCalledWith(
@@ -560,8 +498,6 @@ describe("HomeClient for a collection manager", () => {
       totalGames={0}
       collectionName="Ours"
       primaryId={role === "user" ? null : "main"}
-      bggUsername="owner"
-      lastSyncedAt={null}
       currentUser={{ id: "u", name: "A", email: "a@b.c", role }}
       selectedCollection={null}
     />
@@ -579,10 +515,9 @@ describe("HomeClient for a collection manager", () => {
     }));
   });
 
-  it("adds games from BoardGameGeek to the collection, without a sync button", async () => {
+  it("adds games from BoardGameGeek to the collection", async () => {
     renderWithSidebar(view("manager"));
-    expect(screen.queryByTitle("Sync collection")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Add Games" }));
+    fireEvent.click(screen.getAllByRole("button", { name: "Add Games" })[0]);
 
     // Straight to the search: the collection is what is being added to
     const search = await screen.findByPlaceholderText("Search BoardGameGeek...");
@@ -615,8 +550,6 @@ describe("HomeClient shared view", () => {
           games={[]}
           totalGames={0}
           collectionName="Party"
-          bggUsername={null}
-          lastSyncedAt={null}
           currentUser={null}
           isSharedView
           selectedCollection={{
@@ -626,7 +559,6 @@ describe("HomeClient shared view", () => {
             description: null,
             type: "manual",
             isPrimary: false,
-            bggUsername: null,
             gameCount: 0,
           }}
         />
@@ -654,8 +586,6 @@ describe("HomeClient image editor", () => {
         games={[toListGame(gameData({ id: "1", name: "Azul", lastScraped: "2024-01-01" }))]}
         totalGames={1}
         collectionName="Owner"
-        bggUsername={null}
-        lastSyncedAt={null}
         currentUser={{ id: "u", name: "A", email: "a@b.c", role: "admin" }}
         selectedCollection={null}
         initialViewMode="list"
@@ -681,8 +611,6 @@ describe("HomeClient filters", () => {
       games={games}
       totalGames={3}
       collectionName="Owner"
-      bggUsername={null}
-      lastSyncedAt={null}
       currentUser={role ? { id: "u", name: "A", email: "a@b.c", role } : null}
       selectedCollection={null}
     />
@@ -762,7 +690,7 @@ describe("HomeClient filters", () => {
     expect(screen.getByText(/2 more selected but hidden by filters/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /Actions/ }));
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Scrape Selected" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Refresh Details" }));
     await waitFor(() =>
       expect(screen.getByText("2 selected, hidden by filters")).toBeInTheDocument()
     );
@@ -783,8 +711,6 @@ describe("HomeClient search and navigation", () => {
         games={[toListGame(gameData({ id: "1", name: "Azul" }))]}
         totalGames={1}
         collectionName="Owner"
-        bggUsername={null}
-        lastSyncedAt={null}
         currentUser={null}
         selectedCollection={null}
       />
@@ -815,8 +741,6 @@ describe("HomeClient bulk actions under a filter", () => {
         games={listed}
         totalGames={listed.length}
         collectionName="Owner"
-        bggUsername={null}
-        lastSyncedAt={null}
         currentUser={{ id: "u", name: "A", email: "a@b.c", role: "admin" }}
         selectedCollection={{
           id: "l1",
@@ -825,7 +749,6 @@ describe("HomeClient bulk actions under a filter", () => {
           description: null,
           type: "manual",
           isPrimary: false,
-          bggUsername: null,
           gameCount: listed.length,
         }}
       />
@@ -933,8 +856,6 @@ describe("HomeClient bulk actions under a filter", () => {
           previousGames={previous.map(toListGame)}
           totalGames={1}
           collectionName="Mine"
-          bggUsername={null}
-          lastSyncedAt={null}
           currentUser={currentUser as never}
           selectedCollection={null}
         />
@@ -961,8 +882,6 @@ describe("HomeClient bulk actions under a filter", () => {
           previousGames={previous.map(toListGame)}
           totalGames={0}
           collectionName="Mine"
-          bggUsername="someone"
-          lastSyncedAt={null}
           currentUser={null}
           selectedCollection={null}
         />

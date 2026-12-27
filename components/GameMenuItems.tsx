@@ -1,6 +1,6 @@
 "use client";
 
-import { ExternalLink, FolderPlus, ImageIcon, Library, MoreVertical, RefreshCw, Trash2, User } from "lucide-react";
+import { Archive, ExternalLink, FolderPlus, ImageIcon, Library, MoreVertical, RefreshCw, Trash2, User } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -30,6 +30,8 @@ export interface GameMenuProps {
   onEditContributor?: (game: GameListData) => void;
   /** Home page only: take an owned game out of the main collection */
   onRemoveFromCollection?: (game: GameListData) => void;
+  /** Home page only: erase a game with its plays */
+  onDeleteGame?: (game: GameListData) => void;
   isScraping?: boolean;
   isInQueue?: boolean;
   isPending?: boolean;
@@ -50,6 +52,7 @@ export function GameMenuItems({
   onRemoveFromList,
   onEditContributor,
   onRemoveFromCollection,
+  onDeleteGame,
   isScraping = false,
   isInQueue = false,
   isPending = false,
@@ -74,7 +77,7 @@ export function GameMenuItems({
       {onScrape && (
         <Item onClick={() => onScrape(game.id)} disabled={isScraping || isInQueue} className="gap-2">
           <RefreshCw className={cn("size-4", isScraping && "animate-spin")} />
-          {isScraping ? "Scraping..." : isPending ? "Queued" : "Scrape Details"}
+          {isScraping ? "Refreshing..." : isPending ? "Queued" : "Refresh Details"}
         </Item>
       )}
 
@@ -113,16 +116,10 @@ export function GameMenuItems({
       )}
 
       {onRemoveFromCollection && !game.previouslyOwned && (
-        <>
-          <Separator />
-          <Item
-            onClick={() => onRemoveFromCollection(game)}
-            className="gap-2 text-destructive focus:text-destructive"
-          >
-            <Trash2 className="size-4" />
-            Remove from Collection
-          </Item>
-        </>
+        <Item onClick={() => onRemoveFromCollection(game)} className="gap-2">
+          <Archive className="size-4" />
+          Remove from Collection
+        </Item>
       )}
 
       <Separator />
@@ -134,6 +131,19 @@ export function GameMenuItems({
         <ExternalLink className="size-4" />
         View on BGG
       </Item>
+
+      {onDeleteGame && (
+        <>
+          <Separator />
+          <Item
+            onClick={() => onDeleteGame(game)}
+            className="gap-2 text-destructive focus:text-destructive"
+          >
+            <Trash2 className="size-4" />
+            Delete Game
+          </Item>
+        </>
+      )}
     </>
   );
 }

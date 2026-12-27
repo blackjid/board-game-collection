@@ -258,8 +258,6 @@ describe("home page and sidebar", () => {
   async function home() {
     const element = (await app.home()) as ReactElement<{
       totalGames: number;
-      bggUsername: string | null;
-      lastSyncedAt: string | null;
     }>;
     return element.props;
   }
@@ -277,13 +275,6 @@ describe("home page and sidebar", () => {
     as("user");
     expect((await home()).totalGames).toBe(PRIMARY_COUNT);
     expect((await sidebar()).allGamesCount).toBe(PRIMARY_COUNT);
-  });
-
-  it("keeps the BGG username from anonymous", async () => {
-    expect((await home()).bggUsername).toBeNull();
-    expect((await home()).lastSyncedAt).toBeNull();
-    as("user");
-    expect((await home()).bggUsername).toBe("bgg-user");
   });
 
   it("sends anonymous only visible collections and only what is rendered", async () => {

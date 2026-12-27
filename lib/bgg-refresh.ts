@@ -1,8 +1,8 @@
 /**
  * Slow rolling refresh: instrumentation.ts calls this hourly, and it rescrapes
  * the (up to) 20 games scraped longest ago, in one BGG request. Only games older
- * than BGG_REFRESH_DAYS (default 30; 0 turns it off), and only while no sync or
- * scrape queue is running. DISABLE_SCHEDULER turns it off too. lastScraped only
+ * than BGG_REFRESH_DAYS (default 30; 0 turns it off), and only while the scrape
+ * queue is idle. DISABLE_SCHEDULER turns it off too. lastScraped only
  * moves when a game was really scraped.
  */
 
@@ -11,7 +11,7 @@ import { OWNED } from "./ownership";
 import { isBggConfigured } from "./bgg/client";
 import { BggError } from "./bgg/errors";
 import { isQueueBusy } from "./scrape-queue";
-import { isSyncRunning, scrapeGames } from "./sync";
+import { scrapeGames } from "./scrape";
 
 const BATCH_SIZE = 20;
 const DEFAULT_AGE_DAYS = 30;
@@ -38,7 +38,7 @@ function refreshAgeDays(): number {
 /** Returns how many games were refreshed */
 export async function refreshStaleGames(): Promise<number> {
   const days = refreshAgeDays();
-  if (!days || !isBggConfigured() || isSyncRunning() || (await isQueueBusy())) return 0;
+  if (!days || !isBggConfigured() || (await isQueueBusy())) return 0;
 
   for (const [id, until] of setAside) {
     if (until <= Date.now()) setAside.delete(id);

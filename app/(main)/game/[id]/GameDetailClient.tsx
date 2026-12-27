@@ -83,16 +83,18 @@ interface GameDetailClientProps {
   stats?: React.ReactNode;
   /** Signed in only: see OwnershipPanel */
   ownership?: React.ReactNode;
+  /** For those who may edit it: see OwnershipMenu */
+  ownershipMenu?: React.ReactNode;
 }
 
-export function GameDetailClient({ game, parent = { label: "Collection", href: "/" }, currentUser, lists, plays: initialPlays, stats, ownership }: GameDetailClientProps) {
+export function GameDetailClient({ game, parent = { label: "Collection", href: "/" }, currentUser, lists, plays: initialPlays, stats, ownership, ownershipMenu }: GameDetailClientProps) {
   const router = useRouter();
   const gameHref = useGameHref();
   // Badges link to the filtered home page: not for share-link visitors, who
   // would leave their list, nor for anonymous ones if home doesn't have the game
   const shareToken = useShareToken();
   const canFilterHome =
-    !shareToken && (!!currentUser || !!game.collections?.some((c) => c.type === "bgg_sync"));
+    !shareToken && (!!currentUser || !!game.collections?.some((c) => c.isPrimary));
   const {
     plays,
     total: totalPlays,
@@ -295,6 +297,8 @@ export function GameDetailClient({ game, parent = { label: "Collection", href: "
           <Dice6 className="size-5" />
         </Button>
       )}
+
+      {ownershipMenu}
     </div>
   );
 
@@ -586,7 +590,7 @@ export function GameDetailClient({ game, parent = { label: "Collection", href: "
                 <div className="mb-6 sm:mb-8">
                   <div className="flex items-center gap-2 p-3 rounded-lg border border-amber-500/30 bg-amber-500/10 text-warning text-sm">
                     <AlertTriangle className="size-4 flex-shrink-0" />
-                    <span>Base game information not yet available. Try re-scraping this game.</span>
+                    <span>Base game information not yet available. Try refreshing this game&apos;s details.</span>
                   </div>
                 </div>
               )}

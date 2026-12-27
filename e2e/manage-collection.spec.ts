@@ -1,7 +1,14 @@
+import type { Page } from "@playwright/test";
 import { expect, signIn, test } from "./fixtures";
 
 const MANAGER = { email: "manager@example.test", password: "e2e-manager-password", name: "Kim Example" };
 const NEW_GAME = { id: "900099", name: "Paper Lighthouse", yearPublished: 2024 };
+
+/** From the "..." in the game page's header */
+async function collectionAction(page: Page, name: string) {
+  await page.getByRole("button", { name: "Collection actions" }).click();
+  await page.getByRole("menuitem", { name }).click();
+}
 
 test("a collection manager adds, retires and removes games", async ({ page, newPlayer }) => {
   // An admin gives someone the role
@@ -31,7 +38,6 @@ test("a collection manager adds, retires and removes games", async ({ page, newP
   // Settings stay closed
   await kim.goto("/settings");
   await expect(kim.getByText("You need an admin account to open that page.")).toBeVisible();
-  await expect(kim.getByRole("button", { name: "Sync" })).toHaveCount(0);
 
   // Added: on the home page at once, before it has details
   await kim.getByRole("button", { name: "Add Games" }).click();
@@ -45,16 +51,46 @@ test("a collection manager adds, retires and removes games", async ({ page, newP
 
   // Sold, then bought again
   await card.click();
-  await kim.getByRole("button", { name: "Remove from Collection" }).click();
-  await kim.getByRole("button", { name: /No longer own it/ }).click();
+  await collectionAction(kim, "Remove from Collection");
   await expect(kim.getByText("Previously owned", { exact: true })).toBeVisible();
-  await kim.getByRole("button", { name: "I own this again" }).click();
+  await collectionAction(kim, "I Own This Again");
+  await expect(kim.getByText("Previously owned", { exact: true })).toHaveCount(0);
 
   // A mistake after all
-  await kim.getByRole("button", { name: "Remove from Collection" }).click();
-  await kim.getByRole("button", { name: /Added by mistake/ }).click();
-  await expect(kim.getByText("Not in your collection")).toBeVisible();
-  await kim.goto("/");
+  await collectionAction(kim, "Delete Game");
+  await expect(kim.getByText(/cannot be undone/)).toBeVisible();
+  await kim.getByRole("button", { name: "Delete Game" }).click();
+  await expect(kim).toHaveURL("/");
   await expect(kim.getByText("Lantern Harbor").first()).toBeVisible();
   await expect(kim.getByText(NEW_GAME.name)).toHaveCount(0);
+});
+
+test("an admin imports chosen games from BoardGameGeek", async ({ page }) => {
+  const game = (id: string, name: string) => ({ id, name, yearPublished: 2023, isExpansion: false });
+  // BoardGameGeek's list, already compared with the collection
+  await page.route("**/api/collection/import", (route) =>
+    route.request().method() === "POST"
+      ? route.fulfill({
+          json: {
+            missing: [game("900201", "Copper Orchard"), game("900202", "Velvet Comet")],
+            previouslyOwned: [],
+            here: 3,
+            complete: true,
+          },
+        })
+      : route.continue()
+  );
+  await signIn(page);
+  await expect(page.getByRole("button", { name: /sync/i })).toHaveCount(0);
+
+  await page.goto("/settings?section=boardgamegeek");
+  await page.getByLabel("BoardGameGeek username").fill("someone");
+  await page.getByRole("button", { name: "Find Missing Games" }).click();
+  await page.getByRole("checkbox", { name: /Velvet Comet/ }).click();
+  await page.getByRole("button", { name: "Add 1 game" }).click();
+  await expect(page.getByText("Copper Orchard")).toHaveCount(0);
+
+  await page.goto("/");
+  await expect(page.getByText("Copper Orchard").first()).toBeVisible();
+  await expect(page.getByText("Velvet Comet")).toHaveCount(0);
 });

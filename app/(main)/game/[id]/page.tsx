@@ -11,7 +11,7 @@ import { GameDetailClient } from "./GameDetailClient";
 import { getVisibility } from "@/lib/visibility";
 import { canManageCollection } from "@/lib/roles";
 import { getOwnership } from "@/lib/ownership";
-import { OwnershipPanel } from "@/components/OwnershipPanel";
+import { OwnershipMenu, OwnershipPanel } from "@/components/OwnershipPanel";
 import { ShareTokenProvider } from "@/components/ShareTokenProvider";
 import { pageMetadata, summarize } from "@/lib/page-metadata";
 import { withShareToken } from "@/lib/share";
@@ -97,6 +97,11 @@ export default async function GameDetailPage({ params, searchParams }: PageProps
               ownership={ownership}
               canEdit={canManage}
             />
+          )
+        }
+        ownershipMenu={
+          canManage && (
+            <OwnershipMenu game={{ id: game.id, name: game.name }} ownership={ownership} />
           )
         }
       />

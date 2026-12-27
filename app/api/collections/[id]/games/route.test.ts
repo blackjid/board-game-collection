@@ -90,7 +90,7 @@ describe("/api/collections/[id]/games", () => {
       expect(prisma.collectionGame.upsert).toHaveBeenCalledWith({
         where: { collectionId_gameId: { collectionId: listId, gameId } },
         create: { collectionId: listId, gameId: gameId, contributorId: null },
-        update: { removedAt: null, addedBy: "manual" },
+        update: { removedAt: null },
         include: {
           game: true,
           contributor: true,
@@ -167,7 +167,7 @@ describe("/api/collections/[id]/games", () => {
       expect(prisma.collectionGame.upsert).toHaveBeenCalledWith({
         where: { collectionId_gameId: { collectionId: listId, gameId } },
         create: { collectionId: listId, gameId: gameId, contributorId: null },
-        update: { removedAt: null, addedBy: "manual" },
+        update: { removedAt: null },
         include: {
           game: true,
           contributor: true,

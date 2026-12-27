@@ -1,12 +1,9 @@
 import Image from "next/image";
-import { ExternalLink, Printer } from "lucide-react";
+import { Printer } from "lucide-react";
 
 export function HomeFooter({
-  bggUsername,
   printLabel,
 }: {
-  /** Links to the BGG collection when set */
-  bggUsername: string | null;
   /** Null hides the print button */
   printLabel: string | null;
 }) {
@@ -37,20 +34,6 @@ export function HomeFooter({
           />
         </a>
         <div className="flex items-center gap-3 text-muted-foreground text-xs">
-          {bggUsername && (
-            <>
-              <a
-                href={`https://boardgamegeek.com/collection/user/${bggUsername}`}
-                className="hover:text-primary transition-colors inline-flex items-center gap-1"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                View on BGG
-                <ExternalLink className="size-3" />
-              </a>
-              {printLabel && <span>•</span>}
-            </>
-          )}
           {printLabel && (
             <button
               onClick={() => window.print()}

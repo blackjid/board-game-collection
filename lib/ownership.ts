@@ -20,8 +20,6 @@ export const NOT_PREVIOUSLY_OWNED = {
 /** A game's record in the primary collection. Signed-in viewers only */
 export interface Ownership {
   previouslyOwned: boolean;
-  /** Kept up to date by the BGG sync, so not to be marked sold by hand */
-  synced: boolean;
   /** Calendar day, YYYY-MM-DD */
   acquisitionDate: string | null;
   notes: string | null;
@@ -31,13 +29,9 @@ export interface Ownership {
 export const hasHistory = (link: { acquisitionDate?: Date | null; notes?: string | null }) =>
   !!(link.acquisitionDate || link.notes);
 
-/** Put back by hand: "manual" from now on, so the sync does not mark it again */
-export const REVIVED = { removedAt: null, addedBy: "manual" } as const;
-
 /**
  * Take games out of a collection. The primary collection keeps a link with a
- * date or notes, as previously owned, and one already marked so (without it, a
- * sync would bring the game back); every other link is deleted. Returns the
+ * date or notes, as previously owned, and one already marked so; every other link is deleted. Returns the
  * number of links removed or marked as previously owned.
  */
 export async function removeLinks(
@@ -66,18 +60,8 @@ export async function removeLinks(
 export async function findPrimaryLink(gameId: string) {
   return prisma.collectionGame.findFirst({
     where: { gameId, collection: { isPrimary: true } },
-    include: { collection: { select: { type: true, bggUsername: true } } },
   });
 }
-
-/** Whether a BGG sync says if this is owned: not once no account is connected */
-export const isSyncDecided = (link: {
-  addedBy: string;
-  collection: { type: string; bggUsername: string | null };
-}) =>
-  link.addedBy === "sync" &&
-  link.collection.type === "bgg_sync" &&
-  !!link.collection.bggUsername;
 
 /** Null when the game was never in the primary collection */
 export async function getOwnership(gameId: string): Promise<Ownership | null> {
@@ -85,7 +69,6 @@ export async function getOwnership(gameId: string): Promise<Ownership | null> {
   return (
     link && {
       previouslyOwned: !!link.removedAt,
-      synced: isSyncDecided(link),
       acquisitionDate: link.acquisitionDate?.toISOString().slice(0, 10) ?? null,
       notes: link.notes,
     }

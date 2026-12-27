@@ -77,6 +77,7 @@ model GameRelationship {
   @@index([type])
 }
 
+// Unused since the app owns the collection
 model SyncLog {
   id         String   @id @default(cuid())
   username   String
@@ -197,15 +198,16 @@ model Collection {
   description String?
 
   // Collection type and designation
-  type        String   @default("manual")  // "bgg_sync" | "manual" | "automatic"
+  type        String   @default("manual")  // "manual" | "automatic"; older primaries still say "bgg_sync"
   isPrimary   Boolean  @default(false)     // The main/default collection
   isPublic    Boolean  @default(false)     // Whether the collection is public (viewable without auth)
 
   // Share token for "anyone with link" access
   shareToken  String?  @unique             // Random token for sharing private collections
 
-  // BGG sync settings (only used when type = "bgg_sync")
-  bggUsername        String?
+  bggUsername        String?                 // Account last imported from
+
+  // Unused since the app owns the collection, kept for going back a version
   syncSchedule       String   @default("manual")  // "manual" | "daily" | "weekly"
   autoScrapeNewGames Boolean  @default(false)
   lastSyncedAt       DateTime?               // Last successful sync
@@ -217,9 +219,8 @@ model Collection {
   autoRuleType    String?   // See lib/smart-list-rules.ts
   autoRuleConfig  String?   // JSON: { limit: 10, ... } - rule-specific settings
 
-  // JSON game ids the last sync would not mark as previously owned unconfirmed
+  // Unused, as above
   heldRemovals String?
-  // Until true, any removal the sync finds is held: see lib/sync.ts
   tracksRemovals Boolean @default(false)
 
   createdAt   DateTime @default(now())
@@ -239,7 +240,7 @@ model CollectionGame {
   id           String   @id @default(cuid())
   collectionId String
   gameId       String
-  addedBy      String   @default("manual")  // "sync" | "manual"
+  addedBy      String   @default("manual")  // Unused: "sync" on what older versions imported
   addedAt      DateTime @default(now())
 
   // Set when the game is no longer owned; see lib/ownership.ts

@@ -1,10 +1,11 @@
 # Board Game Collection Manager
 
-A Next.js application for managing your BoardGameGeek collection with collaborative game picking features.
+A Next.js application for managing your board game collection with collaborative game picking features.
 
 ## Features
 
-- Syncs your BGG collection using the official XML API v2
+- Keeps your collection in the app; imports games from BoardGameGeek when you ask
+- Gets game details from BoardGameGeek (official XML API v2)
 - Displays game covers, titles, year, player count, and playtime
 - Responsive grid layout (6 columns on desktop, 2 on mobile)
 - Print-optimized CSS with proper page breaks
@@ -96,7 +97,7 @@ This will:
 | `DATABASE_URL` | `file:/data/games.db` | SQLite database connection string |
 | `PORT` | `3000` | Port the server listens on |
 | `BASE_URL` | (the address in use) | Public URL for session QR codes, join links and canonical list URLs (e.g., `https://games.example.com`). Must start with `http://` or `https://`. Read at runtime. `NEXT_PUBLIC_BASE_URL` still works. |
-| `DISABLE_SCHEDULER` | (off) | `1`, `true`, `yes` or `on` stops scheduled syncs, the game refresh and resuming scrape jobs, for local servers. Starting a scrape by hand still works through all pending jobs. |
+| `DISABLE_SCHEDULER` | (off) | `1`, `true`, `yes` or `on` stops the game refresh and resuming scrape jobs, for local servers. Starting a scrape by hand still works through all pending jobs. |
 | `PRISMA_QUERY_LOG` | (off) | `1` logs every database query. |
 | `SESSION_EXPIRY_DAYS` | `30` | Auth session lifetime in days. Uses sliding expiration — sessions renew automatically on activity. |
 | `TRUST_PROXY` | `0` | Number of reverse proxies in front of the app (`1` behind one ingress). The client IP for rate limits is then read from `X-Forwarded-For`. Set it only if the app is reachable through those proxies alone. |
@@ -175,8 +176,7 @@ against that database. Then retry the upgrade.
 ### Scheduled cleanup
 
 The scheduler clears expired logins and active picks with no activity for 30 days.
-Completed picks are kept. Sync logs are kept for 90 days, with the latest attempt
-and the latest success retained even if older.
+Completed picks are kept.
 
 ### Development with Custom Base URL
 
@@ -220,7 +220,7 @@ docker rm board-game-geek
 
 ## Configuration
 
-The BGG username is configured via the Settings page in the app. Navigate to `/settings` to set your BoardGameGeek username and other options.
+Add games with "Add Games" on the home page. To import from a BoardGameGeek account, go to Settings → BoardGameGeek, enter the username and choose from the games missing here. Nothing is removed, and nothing is sent to BoardGameGeek.
 
 ## Project Structure
 

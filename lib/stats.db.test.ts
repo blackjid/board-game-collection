@@ -121,7 +121,7 @@ describe("lib/stats against a real database", () => {
       expect(result.hIndex).toBe(2);
       expect(result.locations).toEqual([{ id: "home", name: "home", count: 2 }]);
       expect(result.noLocation).toBe(3);
-      expect(result.neverPlayed.map((g) => g.id)).toEqual(["unplayed"]);
+      expect(result.neverPlayed.map((g) => g.id)).toEqual(["unplayed", "unscraped"]);
     });
 
     it("should summarise a player", async () => {

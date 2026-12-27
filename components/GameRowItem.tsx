@@ -112,7 +112,7 @@ export const GameRowItem = memo(function GameRowItem({
             </Badge>
           )}
           {game.lastScraped && (
-            <span title="Scraped">
+            <span title="Has details">
               <CheckCircle className="size-3 text-success" />
             </span>
           )}

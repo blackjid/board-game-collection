@@ -29,7 +29,7 @@ describe("GameDetailClient badges", () => {
               designers: ["Ann"],
               categories: ["Card Game"],
               mechanics: ["Drafting"],
-              collections: owned ? [{ id: "p", name: "Mine", type: "bgg_sync" }] : [],
+              collections: owned ? [{ id: "p", name: "Mine", type: "manual", isPrimary: true }] : [],
             })}
             currentUser={currentUser}
             lists={[]}

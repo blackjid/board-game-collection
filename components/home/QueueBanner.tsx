@@ -32,7 +32,7 @@ export function QueueBanner({ queue, onStop }: { queue: QueueStore; onStop: () =
             "text-sm font-medium",
             queueStatus.isStopping ? "text-warning" : "text-success"
           )}>
-            {queueStatus.isStopping ? "Stopping..." : "Scraping"}
+            {queueStatus.isStopping ? "Stopping..." : "Fetching details"}
             {queueStatus.currentJob && (
               <span className="text-muted-foreground ml-2">
                 {queueStatus.currentJob.gameName}

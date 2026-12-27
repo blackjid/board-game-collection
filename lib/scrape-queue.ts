@@ -8,7 +8,7 @@
 
 import type { Prisma } from "@prisma/client";
 import prisma from "./prisma";
-import { scrapeGames } from "./sync";
+import { scrapeGames } from "./scrape";
 import { BggError } from "./bgg/errors";
 
 // Job status types
@@ -548,6 +548,9 @@ async function runJobs(jobs: ScrapeJob[]): Promise<number> {
         },
       });
       console.log(`[ScrapeQueue] Completed: ${job.gameName}`);
+    } else if ((await prisma.game.count({ where: { id: job.gameId } })) === 0) {
+      // Deleted while it waited or was fetched: not a failure
+      await prisma.scrapeJob.deleteMany({ where: { id: job.id } });
     } else {
       delay = Math.max(delay, await handleJobFailure(job, reason));
     }

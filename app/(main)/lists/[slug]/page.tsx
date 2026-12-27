@@ -69,8 +69,6 @@ export default async function ListPage({ params, searchParams }: PageProps) {
         )}
         totalGames={collection.gameCount}
         collectionName={collection.name}
-        bggUsername={null}
-        lastSyncedAt={null}
         currentUser={
           currentUser
             ? {
@@ -92,7 +90,6 @@ export default async function ListPage({ params, searchParams }: PageProps) {
           shareToken: canShareCollection(currentUser, collection) ? collection.shareToken : null,
           autoRuleType: collection.autoRuleType,
           autoRuleConfig: canManage ? collection.autoRuleConfig : null,
-          bggUsername: null,
           gameCount: collection.gameCount,
         }}
         initialViewMode={uiPrefs.viewMode}

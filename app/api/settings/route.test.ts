@@ -64,9 +64,6 @@ describe("Settings API Route", () => {
 
       expect(response.status).toBe(200);
       expect(data.collectionName).toBe("My Games");
-      expect(data.bggUsername).toBe("testuser");
-      expect(data.syncSchedule).toBe("daily");
-      expect(data.autoScrapeNewGames).toBe(true);
     });
 
     it("should return null values when no primary collection exists", async () => {
@@ -77,9 +74,6 @@ describe("Settings API Route", () => {
 
       expect(response.status).toBe(200);
       expect(data.collectionName).toBeNull();
-      expect(data.bggUsername).toBeNull();
-      expect(data.syncSchedule).toBe("manual");
-      expect(data.autoScrapeNewGames).toBe(false);
     });
   });
 
@@ -102,7 +96,7 @@ describe("Settings API Route", () => {
 
     it.each([null, "", "  "])("should go back to the default name for %j", async (collectionName) => {
       vi.mocked(requireAdmin).mockResolvedValue({ id: "admin-1", role: "admin" } as never);
-      const collection = { id: "c1", name: "Custom", bggUsername: "someone" };
+      const collection = { id: "c1", name: "Custom" };
       vi.mocked(prisma.collection.findFirst).mockResolvedValue(collection as never);
       vi.mocked(prisma.collection.update).mockResolvedValue(collection as never);
 
@@ -115,7 +109,7 @@ describe("Settings API Route", () => {
 
       expect(response.status).toBe(200);
       expect(prisma.collection.update).toHaveBeenCalledWith(
-        expect.objectContaining({ data: expect.objectContaining({ name: "someone" }) })
+        expect.objectContaining({ data: expect.objectContaining({ name: "My Collection" }) })
       );
     });
 
@@ -145,39 +139,6 @@ describe("Settings API Route", () => {
 
       expect(response.status).toBe(200);
       expect(data.collectionName).toBe("Updated Name");
-    });
-
-    it("should update bggUsername and set type to bgg_sync", async () => {
-      vi.mocked(requireAdmin).mockResolvedValue({
-        id: "admin-1",
-        email: "admin@example.com",
-        name: "Admin",
-        role: "admin",
-        passwordHash: "hashed",
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      });
-      vi.mocked(prisma.collection.findFirst).mockResolvedValue({
-        ...mockPrimaryCollection,
-        bggUsername: null,
-        type: "manual",
-      });
-      vi.mocked(prisma.collection.update).mockResolvedValue({
-        ...mockPrimaryCollection,
-        bggUsername: "newuser",
-        type: "bgg_sync",
-      });
-
-      const request = new NextRequest("http://localhost/api/settings", {
-        method: "PATCH",
-        body: JSON.stringify({ bggUsername: "newuser" }),
-      });
-
-      const response = await PATCH(request);
-      const data = await response.json();
-
-      expect(response.status).toBe(200);
-      expect(data.bggUsername).toBe("newuser");
     });
 
     it("should create primary collection if none exists", async () => {

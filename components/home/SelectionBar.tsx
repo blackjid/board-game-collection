@@ -63,7 +63,7 @@ export function SelectionBar({
           <DropdownMenuContent align="start">
             <DropdownMenuItem onClick={onScrape}>
               <RefreshCw className="size-4" />
-              Scrape Selected
+              Refresh Details
             </DropdownMenuItem>
             {hasManualLists && (
               <DropdownMenuItem onClick={onAddToList} disabled={overListLimit}>

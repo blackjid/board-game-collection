@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { denyUnlessCollectionManager } from "@/lib/api-auth";
 import { apiRoute, check, isOptionalText, readJson } from "@/lib/api-route";
-import { findPrimaryLink, getOwnership, isSyncDecided } from "@/lib/ownership";
+import { findPrimaryLink, getOwnership } from "@/lib/ownership";
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -21,8 +21,7 @@ function parseDay(value: unknown): Date | null {
 /**
  * PATCH /api/games/[id]/ownership
  * Acquisition date, notes, and owned or previously owned, in the primary
- * collection. Owned or not, once changed by hand it is "manual", out of the
- * BoardGameGeek sync's reach
+ * collection
  */
 export const PATCH = apiRoute(
   "Failed to update game",
@@ -45,46 +44,14 @@ export const PATCH = apiRoute(
       data: {
         ...(acquisitionDate !== undefined && { acquisitionDate: parseDay(acquisitionDate) }),
         ...(notes !== undefined && { notes: notes?.trim() || null }),
-        // Only a change: saving what already holds keeps its day and its source
+        // Only a change: saving what already holds keeps its day
         ...(owned !== undefined &&
           owned === !!link.removedAt && {
             removedAt: owned ? null : new Date(),
-            addedBy: "manual",
           }),
       },
     });
 
     return NextResponse.json({ ownership: await getOwnership(id) });
-  }
-);
-
-/**
- * DELETE /api/games/[id]/ownership
- * The game was added by mistake: forget it was ever in the primary collection,
- * date and notes included. The game itself, its plays and lists stay
- */
-export const DELETE = apiRoute(
-  "Failed to remove game",
-  async (_request: NextRequest, { params }: RouteParams) => {
-    const denied = await denyUnlessCollectionManager();
-    if (denied) return denied;
-
-    const { id } = await params;
-    const link = await findPrimaryLink(id);
-    if (!link) {
-      return NextResponse.json({ error: "Game is not in your collection" }, { status: 404 });
-    }
-    if (isSyncDecided(link)) {
-      return NextResponse.json(
-        {
-          error:
-            'This game came from BoardGameGeek, so the next sync would add it back. Choose "No longer own it" instead.',
-        },
-        { status: 409 }
-      );
-    }
-
-    await prisma.collectionGame.delete({ where: { id: link.id } });
-    return NextResponse.json({ success: true });
   }
 );

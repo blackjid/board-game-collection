@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
-import { OWNED, removeLinks, REVIVED } from "@/lib/ownership";
+import { OWNED, removeLinks } from "@/lib/ownership";
 import { enqueueScrapeMany } from "@/lib/scrape-queue";
 import { denyUnlessCollectionManager } from "@/lib/api-auth";
 import { apiRoute, check, isObject, isOptionalText, isText, readJson } from "@/lib/api-route";
@@ -96,17 +96,7 @@ export const POST = apiRoute(
         for (const part of chunk(revived)) {
           await tx.collectionGame.updateMany({
             where: { id: { in: part.map((l) => l.id) } },
-            data: { ...REVIVED, ...(contributorId !== undefined && { contributorId }) },
-          });
-        }
-        // The home page hides synced games without details: adding one claims it
-        const claimed = collection.isPrimary
-          ? links.filter((l) => !l.removedAt && l.addedBy === "sync" && !known.get(l.gameId)?.lastScraped)
-          : [];
-        for (const part of chunk(claimed)) {
-          await tx.collectionGame.updateMany({
-            where: { id: { in: part.map((l) => l.id) } },
-            data: { addedBy: "manual" },
+            data: { removedAt: null, ...(contributorId !== undefined && { contributorId }) },
           });
         }
         const linked = new Set(links.map((link) => link.gameId));
@@ -116,7 +106,7 @@ export const POST = apiRoute(
             data: added.map((gameId) => ({ collectionId, gameId, contributorId: contributorId ?? null })),
           });
         }
-        count = added.length + revived.length + claimed.length;
+        count = added.length + revived.length;
       }
 
       if (count > 0) {

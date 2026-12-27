@@ -1,12 +1,16 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
-import { OwnershipPanel } from "./OwnershipPanel";
+import { toast } from "sonner";
+import { OwnershipMenu, OwnershipPanel } from "./OwnershipPanel";
 import type { Ownership } from "@/lib/ownership";
+
+const router = vi.hoisted(() => ({ refresh: vi.fn(), replace: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => router }));
+vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { error: vi.fn() }) }));
 
 const game = { id: "1", name: "Azul" };
 const record: Ownership = {
   previouslyOwned: true,
-  synced: false,
   acquisitionDate: "2024-03-01",
   notes: "A gift",
 };
@@ -37,16 +41,11 @@ describe("OwnershipPanel", () => {
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 
-  it("saves the date and notes", async () => {
-    render(<OwnershipPanel game={game} ownership={record} canEdit />);
-    click("Edit collection details");
-    click("Save");
-
-    expect(await request()).toEqual([
-      "PATCH",
-      "/api/games/1/ownership",
-      { acquisitionDate: "2024-03-01", notes: "A gift" },
-    ]);
+  it("shows nothing for an owned game without a date or notes", () => {
+    const { container } = render(
+      <OwnershipPanel game={game} ownership={{ ...owned, acquisitionDate: null, notes: null }} canEdit />
+    );
+    expect(container).toBeEmptyDOMElement();
   });
 
   it("adds a game that was never in the collection, for those who may edit", async () => {
@@ -57,42 +56,117 @@ describe("OwnershipPanel", () => {
     click("Add to Collection");
     expect(await request()).toEqual(["PATCH", "/api/games/1", { isActive: true }]);
   });
+});
 
-  it.each([
-    [false, "I own this again"],
-    [true, "I still own this"],
-  ])("takes a previously owned game back (synced: %s)", async (synced, label) => {
-    render(<OwnershipPanel game={game} ownership={{ ...record, synced }} canEdit />);
-    expect(screen.queryByRole("button", { name: "Remove from Collection" })).not.toBeInTheDocument();
-    click(label);
-    expect(await request()).toEqual(["PATCH", "/api/games/1/ownership", { owned: true }]);
+describe("OwnershipMenu", () => {
+  beforeEach(() => {
+    fetchMock.mockReset().mockResolvedValue({ ok: true, json: async () => ({}) });
   });
 
-  it.each([
-    [/No longer own it/, "PATCH", { owned: false }],
-    [/Added by mistake/, "DELETE", undefined],
-  ])("removes an owned game: %s", async (option, method, body) => {
-    render(<OwnershipPanel game={game} ownership={owned} canEdit />);
-    click("Remove from Collection");
-    expect(fetchMock).not.toHaveBeenCalled();
-    click(option);
-    expect(await request()).toEqual([method, "/api/games/1/ownership", body]);
+  const open = (ownership: Ownership) => {
+    render(<OwnershipMenu game={game} ownership={ownership} />);
+    click("Collection actions");
+  };
+  const choose = async (name: string) =>
+    fireEvent.click(await screen.findByRole("menuitem", { name }));
+
+  it("saves the date and notes", async () => {
+    open(record);
+    await choose("Edit Collection Details");
+    expect(await screen.findByLabelText("Acquired on")).toHaveValue("2024-03-01");
+    fireEvent.change(screen.getByLabelText("Notes"), { target: { value: "From Ana" } });
+    click("Save");
+
+    expect(await request()).toEqual([
+      "PATCH",
+      "/api/games/1/ownership",
+      { acquisitionDate: "2024-03-01", notes: "From Ana" },
+    ]);
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
-  it("offers no mistake for a synced game: the sync would add it back", () => {
-    render(<OwnershipPanel game={game} ownership={{ ...owned, synced: true }} canEdit />);
-    click("Remove from Collection");
-    expect(screen.getByRole("button", { name: /No longer own it/ })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Added by mistake/ })).not.toBeInTheDocument();
+  it("keeps what was typed when saving fails", async () => {
+    fetchMock.mockResolvedValue({ ok: false, status: 500, json: async () => ({ error: "Busy" }) });
+    open(owned);
+    await choose("Edit Collection Details");
+    fireEvent.change(await screen.findByLabelText("Notes"), { target: { value: "From Ana" } });
+    click("Save");
+    expect(await screen.findByText("Busy")).toBeInTheDocument();
+    expect(screen.getByLabelText("Notes")).toHaveValue("From Ana");
   });
 
-  it("stays open with the reason when it fails", async () => {
-    fetchMock.mockResolvedValue({ ok: false, status: 409, json: async () => ({ error: "Not now" }) });
-    render(<OwnershipPanel game={game} ownership={owned} canEdit />);
-    click("Remove from Collection");
-    click(/Added by mistake/);
-    expect(await screen.findByText("Not now")).toBeInTheDocument();
-    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  it("takes a previously owned game back", async () => {
+    open(record);
+    expect(screen.queryByRole("menuitem", { name: "Remove from Collection" })).not.toBeInTheDocument();
+    await choose("I Own This Again");
+    expect(await request()).toEqual(["PATCH", "/api/games/1/ownership", { owned: true }]);
+  });
+
+  it("removes at once, with an undo", async () => {
+    open(owned);
+    await choose("Remove from Collection");
+    expect(await request()).toEqual(["PATCH", "/api/games/1/ownership", { owned: false }]);
+    await waitFor(() => expect(vi.mocked(toast)).toHaveBeenCalled());
+
+    const { action } = vi.mocked(toast).mock.calls[0][1] as unknown as { action: { onClick: () => void } };
+    fetchMock.mockClear();
+    action.onClick();
+    expect(await request()).toEqual(["PATCH", "/api/games/1/ownership", { owned: true }]);
+  });
+
+  describe("deleting", () => {
+    const deletion = { plays: 0, asExpansion: 0, lists: 0, hasNotes: false, blockedBy: 0 };
+    const answer = (found: object, remove: object = { ok: true, json: async () => ({}) }) =>
+      fetchMock.mockImplementation(async (_url, init) =>
+        init?.method === "DELETE"
+          ? remove
+          : { ok: true, json: async () => ({ deletion: { ...deletion, ...found } }) }
+      );
+    const deletes = () => fetchMock.mock.calls.filter(([, init]) => init?.method === "DELETE");
+
+    it("says what goes, then deletes and leaves the page", async () => {
+      answer({ plays: 12, lists: 1, hasNotes: true });
+      open(owned);
+      await choose("Delete Game");
+      const button = await screen.findByRole("button", { name: "Delete Game and 12 Plays" });
+      expect(screen.getByText("12 plays, with players and scores")).toBeInTheDocument();
+      expect(screen.getByText("Its place in 1 list")).toBeInTheDocument();
+      expect(screen.getByText(/cannot be undone/)).toBeInTheDocument();
+      expect(deletes()).toEqual([]);
+
+      fireEvent.click(button);
+      await waitFor(() => expect(deletes()).toHaveLength(1));
+      const [url, init] = deletes()[0];
+      expect([url, JSON.parse(init.body)]).toEqual(["/api/games/1", { plays: 12 }]);
+      await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    });
+
+    it("is offered for a game that was never in the collection", async () => {
+      answer({});
+      render(<OwnershipMenu game={game} ownership={null} />);
+      click("Collection actions");
+      expect(await screen.findAllByRole("menuitem")).toHaveLength(1);
+      await choose("Delete Game");
+      expect(await screen.findByText(/no plays or notes/)).toBeInTheDocument();
+    });
+
+    it("cannot go on over plays someone else logged", async () => {
+      answer({ plays: 3, blockedBy: 2 });
+      open(owned);
+      await choose("Delete Game");
+      expect(await screen.findByText(/someone else logged 2 plays/)).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /Delete/ })).not.toBeInTheDocument();
+    });
+
+    it("stays open with the reason when it fails", async () => {
+      answer({}, { ok: false, status: 409, json: async () => ({ error: "Not now" }) });
+      open(owned);
+      await choose("Delete Game");
+      await waitFor(() => expect(screen.getByRole("button", { name: "Delete Game" })).toBeEnabled());
+      click("Delete Game");
+      expect(await screen.findByText("Not now")).toBeInTheDocument();
+      expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+    });
   });
 });

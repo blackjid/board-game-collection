@@ -411,7 +411,9 @@ export function SessionsSection() {
                             {session.winnerGame?.name || (
                               session.status === "active"
                                 ? "In progress..."
-                                : "No game picked"
+                                : session.winnerGameId
+                                  ? "Deleted game"
+                                  : "No game picked"
                             )}
                           </div>
 

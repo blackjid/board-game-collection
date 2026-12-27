@@ -4,13 +4,13 @@ import { register } from "./instrumentation";
 
 const resumeInterruptedJobs = vi.fn();
 const pruneOldRecords = vi.fn();
+const refreshStaleGames = vi.fn();
 vi.mock("@/lib/maintenance", () => ({ pruneOldRecords: () => pruneOldRecords() }));
-vi.mock("@/lib/bgg-refresh", () => ({ refreshStaleGames: vi.fn() }));
+vi.mock("@/lib/bgg-refresh", () => ({ refreshStaleGames: () => refreshStaleGames() }));
 vi.mock("@/lib/scrape-queue", () => ({
   resumeInterruptedJobs: () => resumeInterruptedJobs(),
   cleanupOldJobs: vi.fn(),
 }));
-vi.mock("@/lib/sync", () => ({ isSyncDue: vi.fn(), runScheduledSync: vi.fn() }));
 
 describe("register", () => {
   afterEach(() => {
@@ -34,7 +34,15 @@ describe("register", () => {
     expect(resumeInterruptedJobs).not.toHaveBeenCalled();
   });
 
-  it("prunes old records hourly without a sync", async () => {
+  it("refreshes games hourly, the first ones an hour after start", async () => {
+    await run("");
+    await vi.advanceTimersByTimeAsync(59 * 60 * 1000);
+    expect(refreshStaleGames).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(60 * 1000);
+    expect(refreshStaleGames).toHaveBeenCalledOnce();
+  });
+
+  it("prunes old records hourly", async () => {
     await run("false");
     expect(pruneOldRecords).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(60 * 60 * 1000);

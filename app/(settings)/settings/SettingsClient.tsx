@@ -2,11 +2,11 @@
 
 import { useState, useEffect, useCallback, createContext, useContext, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
-import { Settings, RefreshCw, Users, Gamepad2, Info, UsersRound, MapPin, Database } from "lucide-react";
+import { Settings, Download, Users, Gamepad2, Info, UsersRound, MapPin, Database } from "lucide-react";
 
 import { SiteHeader } from "@/components/SiteHeader";
 import { GeneralSection } from "./sections/GeneralSection";
-import { CollectionSection } from "./sections/CollectionSection";
+import { BoardGameGeekSection } from "./sections/BoardGameGeekSection";
 import { SessionsSection } from "./sections/SessionsSection";
 import { UsersSection } from "./sections/UsersSection";
 import { PlayersSection } from "./sections/PlayersSection";
@@ -47,7 +47,7 @@ export function useSettings() {
 
 const SECTIONS = [
   { id: "general", label: "General", Icon: Settings },
-  { id: "collection", label: "Collection Sync", Icon: RefreshCw },
+  { id: "boardgamegeek", label: "BoardGameGeek", Icon: Download },
   { id: "sessions", label: "Sessions", Icon: Gamepad2 },
   { id: "users", label: "Users", Icon: Users },
   { id: "players", label: "Players", Icon: UsersRound },
@@ -60,7 +60,7 @@ export type SectionId = (typeof SECTIONS)[number]["id"];
 
 const SECTION_COMPONENTS: Record<SectionId, React.ComponentType> = {
   general: GeneralSection,
-  collection: CollectionSection,
+  boardgamegeek: BoardGameGeekSection,
   sessions: SessionsSection,
   users: UsersSection,
   players: PlayersSection,

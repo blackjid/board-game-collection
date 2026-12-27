@@ -69,7 +69,7 @@ describe("Scrape Active Games API Route", () => {
       expect(data.queued).toBe(0);
     });
 
-    it("should queue all active games for scraping", async () => {
+    it("should queue the games without details", async () => {
       const mockCollectionGames = [
         { game: { id: "1", name: "Game One" } },
         { game: { id: "2", name: "Game Two" } },
@@ -141,7 +141,7 @@ describe("Scrape Active Games API Route", () => {
           },
         },
         distinct: ["gameId"],
-        where: { removedAt: null },
+        where: { removedAt: null, game: { lastScraped: null } },
       });
     });
 

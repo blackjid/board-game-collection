@@ -86,7 +86,7 @@ beforeEach(async () => {
   await add("expansion", { isExpansion: true });
   // Not on the home page: sold, not scraped, or only on a manual list
   await add("sold", { maxPlaytime: 20, playerCountPoll: poll }, { removedAt: NOW, addedAt: NOW });
-  await add("unscraped", { lastScraped: null }, { addedAt: NOW, addedBy: "sync" });
+  await add("unscraped", { lastScraped: null }, { addedAt: NOW });
   await prisma.game.create({
     data: {
       id: "listed",
@@ -125,9 +125,9 @@ const RULES: [string, object, string[]][] = [
   // A play with a game as an expansion is a play of it
   ["top_played", { limit: 10 }, ["brass", "expansion", "azul"]],
   ["top_played", { limit: 1 }, ["brass"]],
-  ["never_played", {}, ["carcassonne", "dune"]],
+  ["never_played", {}, ["carcassonne", "dune", "unscraped"]],
   ["not_played_recently", { months: 3 }, ["azul"]],
-  ["recently_added", { limit: 3 }, ["brass", "carcassonne", "azul"]],
+  ["recently_added", { limit: 3 }, ["unscraped", "brass", "carcassonne"]],
   ["quick", { minutes: 30 }, ["azul", "carcassonne"]],
   ["best_at", { players: 2 }, ["azul"]],
   ["best_at", { players: 3 }, []],
@@ -218,7 +218,7 @@ describe("smart list API", () => {
     const rule = { type: "never_played", config: {} };
 
     const response = await app.one.PATCH(req({ rule }, "PATCH"), params(list.id));
-    expect((await response.json()).collection.gameCount).toBe(2);
+    expect((await response.json()).collection.gameCount).toBe(3);
     expect(await db.prisma.collection.findUnique({ where: { id: list.id } })).toMatchObject({
       autoRuleType: "never_played",
       autoRuleConfig: "{}",

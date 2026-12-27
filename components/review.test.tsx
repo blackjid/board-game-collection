@@ -2,8 +2,6 @@
 import { it, expect, vi, beforeEach, afterEach } from "vitest";
 import { useState } from "react";
 import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
-import { toast } from "sonner";
-import { CollectionSection } from "@/app/(settings)/settings/sections/CollectionSection";
 import { PlayersSection } from "@/app/(settings)/settings/sections/PlayersSection";
 import { PlayerInput } from "./PlayerInput";
 import { LogPlayDialog } from "./LogPlayDialog";
@@ -15,7 +13,6 @@ import { HomeClient } from "./HomeClient";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { gameData } from "@/test/factories";
 import { failure, response, stubBrowser, stubFetch } from "@/test/http";
-import { pickOption } from "@/test/pick-option";
 const router = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
 vi.mock("next/navigation", async () => ({
   useRouter: () => router,
@@ -25,29 +22,6 @@ vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { error: vi.fn(), succe
 beforeEach(() => { vi.clearAllMocks(); stubBrowser(); });
 afterEach(() => vi.unstubAllGlobals());
 const click = (n: string | RegExp) => fireEvent.click(screen.getByRole("button", { name: n }));
-
-it("rolls back only the failed setting", async () => {
-  const f = stubFetch();
-  let failFirst!: (r: Response) => void;
-  f.mockImplementation(async (url, init) => {
-    if (init?.method === "PATCH") {
-      if (String(init.body).includes("autoScrape")) return new Promise<Response>((r) => { failFirst = r; });
-      return response({});
-    }
-    if (url === "/api/settings") return response({ bggUsername: "me", syncSchedule: "manual", autoScrapeNewGames: false });
-    if (url === "/api/scrape-status") return response({ isProcessing: false, pendingCount: 0, recentJobs: [] });
-    return response({ lastSync: null, stats: { total: 0, active: 0, scraped: 0, unscrapedActive: 0 } });
-  });
-  render(<CollectionSection />);
-  fireEvent.click(await screen.findByRole("switch"));
-  const box = screen.getByRole("combobox");
-  fireEvent.click(box);
-  pickOption(await screen.findByRole("option", { name: /daily/i }));
-  await waitFor(() => expect(box).toHaveTextContent(/daily/i));
-  await act(async () => failFirst(failure("x")));
-  await waitFor(() => expect(toast.error).toHaveBeenCalled());
-  expect(box).toHaveTextContent(/daily/i);
-});
 
 it("cannot run a bulk delete twice", async () => {
   const p = (id: string) => ({ id, displayName: id, firstName: null, lastName: null });
@@ -93,9 +67,9 @@ it("keeps only the failed rows selected after a bulk delete", async () => {
 
 const home = (g: string[]) => (
   <SidebarProvider defaultOpen={false}>
-    <HomeClient games={g.map((n) => gameData({ id: n, name: n }))} totalGames={2} collectionName="O" bggUsername={null} lastSyncedAt={null}
+    <HomeClient games={g.map((n) => gameData({ id: n, name: n }))} totalGames={2} collectionName="O"
       currentUser={{ id: "u", name: "A", email: "a@b.c", role: "admin" }} initialViewMode="list"
-      selectedCollection={{ id: "l1", name: "Party", slug: "party", description: null, type: "manual", isPrimary: false, bggUsername: null, gameCount: 2 }} />
+      selectedCollection={{ id: "l1", name: "Party", slug: "party", description: null, type: "manual", isPrimary: false, gameCount: 2 }} />
   </SidebarProvider>
 );
 

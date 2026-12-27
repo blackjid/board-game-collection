@@ -1,125 +1,54 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { denyUnlessAdmin } from "@/lib/api-auth";
-import {
-  performSyncWithAutoScrape,
-  getBggUsername,
-  getHeldRemovals,
-  keepHeldRemovals,
-} from "@/lib/sync";
+import { apiRoute, check, isText, readJson } from "@/lib/api-route";
+import { compareWithBgg } from "@/lib/bgg-import";
+import { BggError, bggErrorStatus } from "@/lib/bgg/errors";
+import { getPrimaryCollection } from "@/lib/collections";
 import { OWNED } from "@/lib/ownership";
-import { bggErrorStatus } from "@/lib/bgg/errors";
 
-export async function POST(request: NextRequest) {
+/** GET /api/collection/import: the account checked last, and how many games lack details */
+export const GET = apiRoute("Failed to load collection data", async () => {
   const denied = await denyUnlessAdmin();
   if (denied) return denied;
 
-  // Check for skipAutoScrape and collectionId in request body
-  let skipAutoScrape = false;
-  let collectionId: string | undefined;
-  // Games an admin agreed to mark previously owned after a sync held them back
-  let confirmRemovals: string[] | undefined;
-  // Held games an admin still owns: no sync needed, or wanted
-  let keepRemovals: string[] | undefined;
-  const strings = (list: unknown[]) => list.filter((id): id is string => typeof id === "string");
+  const [primary, total, withoutDetails] = await Promise.all([
+    getPrimaryCollection({ select: { id: true, bggUsername: true } }),
+    prisma.game.count({ where: { collections: { some: OWNED } } }),
+    prisma.game.count({ where: { collections: { some: OWNED }, lastScraped: null } }),
+  ]);
+  return NextResponse.json({
+    collectionId: primary?.id ?? null,
+    bggUsername: primary?.bggUsername ?? null,
+    total,
+    withoutDetails,
+  });
+});
+
+/**
+ * POST /api/collection/import { username }
+ * Compares that BoardGameGeek account with the collection, and remembers the
+ * name. Adds nothing: the chosen games go through /api/collections/[id]/games/bulk
+ */
+export const POST = apiRoute("Failed to check BoardGameGeek", async (request: NextRequest) => {
+  const denied = await denyUnlessAdmin();
+  if (denied) return denied;
+
+  const body = await readJson(request);
+  check(isText(body.username, 100) && body.username.trim(), "BGG username is required");
+  const username = body.username.trim();
+
   try {
-    const body = await request.json();
-    skipAutoScrape = body.skipAutoScrape === true;
-    collectionId = typeof body.collectionId === "string" ? body.collectionId : undefined;
-    if (Array.isArray(body.confirmRemovals)) {
-      confirmRemovals = strings(body.confirmRemovals);
-    }
-    if (Array.isArray(body.keepRemovals)) keepRemovals = strings(body.keepRemovals);
-  } catch {
-    // No body or invalid JSON - use defaults
-  }
-
-  if (keepRemovals) {
-    const kept = await keepHeldRemovals(keepRemovals);
-    return NextResponse.json({
-      success: true,
-      message: `Kept ${kept} game${kept !== 1 ? "s" : ""}. Syncs no longer change them`,
-    });
-  }
-
-  const result = await performSyncWithAutoScrape(
-    collectionId,
-    skipAutoScrape,
-    ...(confirmRemovals ? [confirmRemovals] : [])
-  );
-
-  if (!result.success) {
+    const comparison = await compareWithBgg(username);
+    // Only a name BoardGameGeek knows is worth remembering
+    await prisma.collection.updateMany({ where: { isPrimary: true }, data: { bggUsername: username } });
+    return NextResponse.json(comparison);
+  } catch (error) {
+    if (!(error instanceof BggError)) throw error;
+    console.error(`[Import] Could not fetch the collection of "${username}":`, error);
     return NextResponse.json(
-      { success: false, error: result.error, code: result.errorCode },
-      { status: result.errorCode ? bggErrorStatus(result.errorCode) : 500 }
+      { error: error.message, code: error.code },
+      { status: bggErrorStatus(error.code) }
     );
   }
-
-  return NextResponse.json({
-    success: true,
-    message:
-      `Sync complete: ${result.added} added, ${result.removed} removed` +
-      (result.held
-        ? `. Held back: ${result.held} no longer listed on BGG, confirm in Settings`
-        : "") +
-      (result.incomplete
-        ? ". BGG's list was incomplete, so nothing was marked previously owned"
-        : ""),
-    incomplete: result.incomplete,
-    added: result.added,
-    removed: result.removed,
-    held: result.held,
-    total: result.total,
-    created: result.created,
-    updated: result.updated,
-    autoScraped: result.autoScraped,
-    autoScrapeFailed: result.autoScrapeFailed,
-  });
-}
-
-export async function GET() {
-  const denied = await denyUnlessAdmin();
-  if (denied) return denied;
-
-  // Return the last sync status
-  const lastSync = await prisma.syncLog.findFirst({
-    orderBy: { syncedAt: "desc" },
-  });
-
-  const totalGames = await prisma.game.count();
-
-  // Count games in collections (active games)
-  const activeGameIds = await prisma.collectionGame.findMany({
-    where: OWNED,
-    select: { gameId: true },
-    distinct: ["gameId"],
-  });
-  const activeGames = activeGameIds.length;
-
-  const scrapedGames = await prisma.game.count({ where: { lastScraped: { not: null } } });
-
-  // Unscraped active games
-  const unscrapedActiveGameIds = await prisma.collectionGame.findMany({
-    where: {
-      ...OWNED,
-      game: { lastScraped: null },
-    },
-    select: { gameId: true },
-    distinct: ["gameId"],
-  });
-  const unscrapedActiveGames = unscrapedActiveGameIds.length;
-
-  const bggUsername = await getBggUsername();
-
-  return NextResponse.json({
-    lastSync,
-    bggUsername,
-    heldRemovals: await getHeldRemovals(),
-    stats: {
-      total: totalGames,
-      active: activeGames,
-      scraped: scrapedGames,
-      unscrapedActive: unscrapedActiveGames,
-    },
-  });
-}
+});

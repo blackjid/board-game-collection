@@ -21,7 +21,7 @@ const { scrapeGame, scrapeGames } = vi.hoisted(() => {
   });
   return { scrapeGame, scrapeGames };
 });
-vi.mock("./sync", () => ({ scrapeGames }));
+vi.mock("./scrape", () => ({ scrapeGames }));
 
 const MIGRATIONS = path.resolve(process.cwd(), "prisma/migrations");
 type Queue = typeof import("./scrape-queue");
@@ -82,6 +82,11 @@ describe("scrape queue against a real database", () => {
     scrapeGames.mockClear();
     delete globals.scrapeQueue;
     await prisma.scrapeJob.deleteMany();
+    await prisma.game.deleteMany();
+    const gameIds = Array.from({ length: 45 }, (_, i) => String(i + 1));
+    await prisma.game.createMany({
+      data: [...new Set(gameIds.flatMap((id) => [id, id.padStart(2, "0")]))].map((id) => ({ id, name: id })),
+    });
     queue = await loadQueue();
   });
 
@@ -95,6 +100,16 @@ describe("scrape queue against a real database", () => {
     await prisma.$disconnect();
     vi.unstubAllEnvs();
     rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("drops the job of a game deleted while it was fetched", async () => {
+    scrapeGame.mockImplementation(async (id) => {
+      await prisma.game.delete({ where: { id } });
+      return false;
+    });
+    await queue.enqueueScrape("1", "A");
+    await until(async () => expect(await statuses()).toEqual([]));
+    expect(scrapeGame).toHaveBeenCalledTimes(1);
   });
 
   it("never lets two workers take the same job", async () => {

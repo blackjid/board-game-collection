@@ -9,7 +9,7 @@ export async function register() {
       console.error("[Backup] Error removing old copies:", error);
     }
 
-    // For local servers: no scheduled syncs, no resumed scrape jobs
+    // For local servers: no game refresh, no resumed scrape jobs
     // (starting a scrape by hand still works through all pending jobs)
     const disable = (process.env.DISABLE_SCHEDULER ?? "").trim().toLowerCase();
     if (["1", "true", "yes", "on"].includes(disable)) {
@@ -23,7 +23,6 @@ export async function register() {
     console.log("[Scheduler] Initializing background services...");
 
     // Import functions dynamically to avoid bundling issues
-    const { isSyncDue, runScheduledSync } = await import("@/lib/sync");
     const { resumeInterruptedJobs, cleanupOldJobs } = await import("@/lib/scrape-queue");
 
     // Resume any interrupted scrape jobs from previous server run
@@ -33,47 +32,15 @@ export async function register() {
       console.error("[ScrapeQueue] Error resuming jobs:", error);
     }
 
-    // Check interval: every minute
-    const CHECK_INTERVAL_MS = 60 * 1000;
-
+    // Refresh the details of the games scraped longest ago, a few an hour
     const { refreshStaleGames } = await import("@/lib/bgg-refresh");
-    const REFRESH_INTERVAL_MS = 60 * 60 * 1000;
-    let lastRefresh = Date.now(); // the first one an hour after start
-
-    // Flag to prevent concurrent syncs
-    let isSyncing = false;
-
-    const checkAndSync = async () => {
-      if (isSyncing) {
-        console.log("[Scheduler] Still busy, skipping...");
-        return;
-      }
-
+    setInterval(async () => {
       try {
-        // Set before the first await so two checks cannot both start a sync
-        isSyncing = true;
-        if (await isSyncDue()) {
-          console.log("[Scheduler] Sync is due, starting...");
-          await runScheduledSync();
-          console.log("[Scheduler] Sync finished.");
-        }
-        // In here so a scheduled sync cannot start while it runs
-        if (Date.now() - lastRefresh >= REFRESH_INTERVAL_MS) {
-          lastRefresh = Date.now();
-          await refreshStaleGames();
-        }
+        await refreshStaleGames();
       } catch (error) {
-        console.error("[Scheduler] Error during sync check:", error);
-      } finally {
-        isSyncing = false;
+        console.error("[Scheduler] Error refreshing games:", error);
       }
-    };
-
-    // Run check every minute
-    setInterval(checkAndSync, CHECK_INTERVAL_MS);
-
-    // Also run an initial check after a short delay (let server fully start)
-    setTimeout(checkAndSync, 10000);
+    }, 60 * 60 * 1000);
 
     const { pruneOldRecords } = await import("@/lib/maintenance");
     // Hourly cleanup also runs when nobody signs in or creates a pick.
