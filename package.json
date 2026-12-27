@@ -71,7 +71,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^5.1.2",
     "@vitest/coverage-v8": "^4.0.16",
-    "eslint": "^9",
+    "eslint": "^10.0.0",
     "eslint-config-next": "16.5.3",
     "jsdom": "^27.4.0",
     "tailwindcss": "^4",
