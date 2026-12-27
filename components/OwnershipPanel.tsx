@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Archive, MoreVertical, Pencil, Plus, Trash2, Undo2 } from "lucide-react";
 
@@ -56,51 +57,84 @@ function useChange() {
   return { saving, change };
 }
 
+function Row({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex gap-4 py-1.5">
+      <dt className="w-24 shrink-0 text-muted-foreground">{label}</dt>
+      <dd className="min-w-0 break-words">{children}</dd>
+    </div>
+  );
+}
+
 /**
- * The game's record in the collection, on its page, when there is something to
- * say. Signed-in viewers only; OwnershipMenu changes it
+ * "Your copy" on the game page: the game's record in the collection. Signed-in
+ * viewers only; OwnershipMenu changes it
  */
 export function OwnershipPanel({
   game,
   ownership,
+  lists = [],
   canEdit,
 }: {
   game: GameRef;
   /** Null when the game was never in the collection */
   ownership: Ownership | null;
+  lists?: { name: string; slug: string; contributor?: string }[];
   canEdit: boolean;
 }) {
   const { saving, change } = useChange();
-  const box = "mb-6 sm:mb-8 rounded-lg border border-border bg-muted/30 p-3 text-sm";
+  const { previouslyOwned, acquisitionDate, notes, contributor } = ownership ?? {};
+  const nothingRecorded = !!ownership && !acquisitionDate && !notes && !contributor;
 
-  if (!ownership) {
-    if (!canEdit) return null;
-    return (
-      <div className={`${box} flex flex-wrap items-center justify-between gap-3`}>
-        <span className="text-muted-foreground">Not in your collection</span>
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={saving}
-          onClick={() => void change(`/api/games/${game.id}`, { isActive: true })}
-        >
-          <Plus className="size-4" />
-          Add to Collection
-        </Button>
-      </div>
-    );
-  }
-
-  const { previouslyOwned, acquisitionDate, notes } = ownership;
-  if (!previouslyOwned && !acquisitionDate && !notes) return null;
   return (
-    <div className={`${box} space-y-1`}>
-      {previouslyOwned && <Badge variant="secondary">Previously owned</Badge>}
-      {acquisitionDate && (
-        <p className="text-muted-foreground">Acquired {formatDay(new Date(acquisitionDate))}</p>
+    <section className="text-[15px]">
+      <h2 className="mb-3 text-lg font-semibold tracking-tight">Your copy</h2>
+      {!ownership && (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-muted-foreground">Not in your collection</p>
+          {canEdit && (
+            <Button
+              size="sm"
+              variant="outline"
+              className="max-md:h-10"
+              disabled={saving}
+              onClick={() => void change(`/api/games/${game.id}`, { isActive: true })}
+            >
+              <Plus className="size-4" />
+              Add to Collection
+            </Button>
+          )}
+        </div>
       )}
-      {notes && <p className="whitespace-pre-line break-words">{notes}</p>}
-    </div>
+      {previouslyOwned && <Badge variant="secondary" className="mb-1">Previously owned</Badge>}
+      {(acquisitionDate || contributor || lists.length > 0) && (
+        <dl>
+          {acquisitionDate && <Row label="Acquired">{formatDay(new Date(acquisitionDate))}</Row>}
+          {contributor && <Row label="Contributor">{contributor}</Row>}
+          {lists.length > 0 && (
+            <Row label="In lists">
+              <ul className="flex flex-wrap gap-x-3 gap-y-1">
+                {lists.map((list) => (
+                  <li key={list.slug}>
+                    <Link href={`/lists/${list.slug}`} className="underline underline-offset-4">
+                      {list.name}
+                    </Link>
+                    {list.contributor && `, from ${list.contributor}`}
+                  </li>
+                ))}
+              </ul>
+            </Row>
+          )}
+        </dl>
+      )}
+      {notes && <p className="mt-2 whitespace-pre-line break-words leading-relaxed">{notes}</p>}
+      {nothingRecorded && (
+        <p className="mt-2 text-muted-foreground">
+          No acquisition date or notes yet.
+          {canEdit && <span className="print:hidden"> Add them from the “...” menu.</span>}
+        </p>
+      )}
+    </section>
   );
 }
 
@@ -207,7 +241,7 @@ export function OwnershipMenu({
       <DropdownMenu>
         <DropdownMenuTrigger
           render={
-            <Button variant="ghost" size="icon" className="size-9" aria-label="Collection actions" />
+            <Button variant="ghost" size="icon" className="size-10 md:size-9" aria-label="Collection actions" />
           }
         >
           <MoreVertical className="size-5" />

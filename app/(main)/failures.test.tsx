@@ -44,8 +44,14 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 const deleteFirstPlay = (container: HTMLElement) => {
-  // Icon-only button on the play card
-  fireEvent.click(container.querySelector("svg.lucide-trash-2")!.closest("button")!);
+  // The game page keeps it in the play's menu, the plays page on an icon button
+  const menu = screen.queryAllByRole("button", { name: /^Actions for play/ })[0];
+  if (menu) {
+    fireEvent.click(menu);
+    fireEvent.click(screen.getByRole("menuitem", { name: "Delete play" }));
+  } else {
+    fireEvent.click(container.querySelector("svg.lucide-trash-2")!.closest("button")!);
+  }
   fireEvent.click(screen.getByRole("button", { name: "Delete" }));
 };
 
@@ -115,9 +121,7 @@ describe("deleting a play", () => {
     stubFetch({ "DELETE /api/plays/play1": failure("Not yours", 403) });
     const { container } = render(<SidebarProvider>{element}</SidebarProvider>);
 
-    // Icon-only button on the play card
-    fireEvent.click(container.querySelector("svg.lucide-trash-2")!.closest("button")!);
-    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    deleteFirstPlay(container);
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Not yours");
     expect(screen.getByRole("alertdialog")).toBeInTheDocument();

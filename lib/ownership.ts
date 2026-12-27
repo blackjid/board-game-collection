@@ -23,6 +23,8 @@ export interface Ownership {
   /** Calendar day, YYYY-MM-DD */
   acquisitionDate: string | null;
   notes: string | null;
+  /** Whose copy it is, when not the owner's */
+  contributor?: string | null;
 }
 
 /** A date or notes: a record worth keeping when the game goes */
@@ -65,12 +67,16 @@ export async function findPrimaryLink(gameId: string) {
 
 /** Null when the game was never in the primary collection */
 export async function getOwnership(gameId: string): Promise<Ownership | null> {
-  const link = await findPrimaryLink(gameId);
+  const link = await prisma.collectionGame.findFirst({
+    where: { gameId, collection: { isPrimary: true } },
+    include: { contributor: { select: { displayName: true } } },
+  });
   return (
     link && {
       previouslyOwned: !!link.removedAt,
       acquisitionDate: link.acquisitionDate?.toISOString().slice(0, 10) ?? null,
       notes: link.notes,
+      contributor: link.contributor?.displayName ?? null,
     }
   );
 }

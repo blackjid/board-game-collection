@@ -68,6 +68,13 @@ body {
 }
 
 /* Print Styles */
+/* The game page's button fixed at the bottom must not hide what gets focus */
+@media (width < 48rem) {
+  html:has([data-fixed-action]) {
+    scroll-padding-bottom: 5rem;
+  }
+}
+
 @media print {
   /* Reset page margins for maximum content */
   @page {

@@ -1,37 +1,23 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useSyncExternalStore } from "react";
 import Image from "next/image";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { usePagedPlays } from "@/lib/use-paged-plays";
 import { LoadMore } from "@/components/LoadMore";
 import {
-  ExternalLink,
-  Dice6,
-  Users,
-  Clock,
-  Baby,
-  FolderPlus,
-  Check,
-  Plus,
-  Loader2,
-  Pencil,
-  Trash2,
   AlertTriangle,
-  Puzzle,
-  ChevronRight,
-  Package,
-  Brain,
-  Award,
-  Star,
+  Check,
+  ExternalLink,
+  ListPlus,
+  Loader2,
+  Plus,
 } from "lucide-react";
 import type { GameData } from "@/lib/game-data";
 import type { ManualListSummary } from "@/lib/collections";
 import type { GamePlayData, GamePlayPage, PlayPrefill } from "@/types/play";
 
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -39,12 +25,12 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { cn, getRatingColor } from "@/lib/utils";
-import { SiteHeader, type BreadcrumbItemData } from "@/components/SiteHeader";
+import { cn } from "@/lib/utils";
+import { PageHeader } from "@/components/PageHeader";
+import { pageWidth } from "@/lib/page-width";
 import { CreateListDialog } from "@/components/ListDialogs";
 import { LogPlayDialog } from "@/components/LogPlayDialog";
 import { playAgain } from "@/lib/play-prefill";
-import { PlayPlayers } from "@/components/PlayPlayers";
 import { EditPlayDialog } from "@/components/EditPlayDialog";
 import {
   AlertDialog,
@@ -62,8 +48,16 @@ import { apiFetch } from "@/lib/api-client";
 import { updateListGames } from "@/lib/collection-requests";
 import { canManageCollection } from "@/lib/roles";
 import { toastError } from "@/lib/toast-error";
-import { useGameHref, useShareToken } from "@/components/ShareTokenProvider";
-import { formatPlayerCounts } from "@/lib/player-count";
+import { useShareToken } from "@/components/ShareTokenProvider";
+import { GameAbout } from "./GameAbout";
+import { GameHero } from "./GameHero";
+import { PlayRow } from "./PlayRow";
+import { RelatedGames } from "./RelatedGames";
+
+function subscribeToScroll(onChange: () => void) {
+  window.addEventListener("scroll", onChange, { passive: true });
+  return () => window.removeEventListener("scroll", onChange);
+}
 
 interface CurrentUser {
   id: string;
@@ -74,8 +68,8 @@ interface CurrentUser {
 
 interface GameDetailClientProps {
   game: GameData;
-  /** Breadcrumb back to where the game is listed */
-  parent?: BreadcrumbItemData;
+  /** Where the game is listed, for the back link */
+  parent?: { label: string; href: string };
   currentUser: CurrentUser | null;
   lists: ManualListSummary[];
   plays: GamePlayPage;
@@ -87,10 +81,15 @@ interface GameDetailClientProps {
   ownershipMenu?: React.ReactNode;
 }
 
-export function GameDetailClient({ game, parent = { label: "Collection", href: "/" }, currentUser, lists, plays: initialPlays, stats, ownership, ownershipMenu }: GameDetailClientProps) {
+export function GameDetailClient({ game, parent = { label: "Games", href: "/" }, currentUser, lists, plays: initialPlays, stats, ownership, ownershipMenu }: GameDetailClientProps) {
   const router = useRouter();
-  const gameHref = useGameHref();
-  // Badges link to the filtered home page: not for share-link visitors, who
+  // The header is clear over the backdrop until content scrolls under it
+  const scrolled = useSyncExternalStore(
+    subscribeToScroll,
+    () => window.scrollY > 0,
+    () => false
+  );
+  // Terms link to the filtered home page: not for share-link visitors, who
   // would leave their list, nor for anonymous ones if home doesn't have the game
   const shareToken = useShareToken();
   const canFilterHome =
@@ -127,27 +126,6 @@ export function GameDetailClient({ game, parent = { label: "Collection", href: "
   // Use selectedThumbnail if available, otherwise fall back to image/thumbnail
   const mainImage = game.selectedThumbnail || game.image || game.thumbnail || null;
 
-  const playerCount =
-    game.minPlayers && game.maxPlayers
-      ? game.minPlayers === game.maxPlayers
-        ? `${game.minPlayers} players`
-        : `${game.minPlayers}-${game.maxPlayers} players`
-      : null;
-
-  const communityCounts = [
-    { label: "Best at", counts: game.playerCounts?.best ?? [] },
-    { label: "Recommended at", counts: game.playerCounts?.recommended ?? [] },
-  ].filter(({ counts }) => counts.length > 0);
-
-  const playtime =
-    game.minPlaytime && game.maxPlaytime
-      ? game.minPlaytime === game.maxPlaytime
-        ? `${game.minPlaytime} min`
-        : `${game.minPlaytime}-${game.maxPlaytime} min`
-      : null;
-
-  const ageDisplay = game.minAge;
-
   // Check if game is in a list
   const isInList = useCallback(
     (listId: string) => localListMembership.get(listId) ?? false,
@@ -173,6 +151,7 @@ export function GameDetailClient({ game, parent = { label: "Collection", href: "
         await updateListGames(listId, "add", [gameBody]);
       }
       setLocalListMembership((prev) => new Map(prev).set(listId, !currentlyInList));
+      router.refresh(); // "In lists"
     } catch (error) {
       toastError(error, currentlyInList ? "Failed to remove from list" : "Failed to add to list");
     } finally {
@@ -216,14 +195,24 @@ export function GameDetailClient({ game, parent = { label: "Collection", href: "
     router.refresh();
   };
 
-  // Header actions for SiteHeader
+  // Only base games can be logged; visitors get "Let's Play!"
+  const hasPlayButton = !isLoggedIn || !game.isExpansion;
+  const availableExpansions = game.expansions
+    .filter((e) => e.inCollection)
+    .map((e) => ({ id: e.id, name: e.name, thumbnail: e.thumbnail }));
+
+  const hasRelated =
+    game.requiredGames.length > 0 ||
+    (game.isExpansion ? isLoggedIn || game.expandsGames.length > 0 : game.expansions.length > 0);
+  const hasMain = isLoggedIn || totalPlays > 0 || hasRelated;
+
   const headerActions = (
-    <div className="flex items-center gap-2">
+    <>
       {canManage && (
         <DropdownMenu>
-          <DropdownMenuTrigger render={<Button variant="outline" size="sm" className="gap-2" />}>
-              <FolderPlus className="size-4" />
-              <span className="sr-only sm:not-sr-only">Add to List</span>
+          <DropdownMenuTrigger render={<Button variant="ghost" className="h-10 min-w-10 gap-2 max-md:px-2 md:h-9" />}>
+              <ListPlus className="size-4" />
+              <span className="max-md:sr-only">Add to list</span>
             </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-56">
             {lists.length === 0 ? (
@@ -272,551 +261,140 @@ export function GameDetailClient({ game, parent = { label: "Collection", href: "
         </DropdownMenu>
       )}
 
-      {/* Log Play / Let's Play Button - Only show for base games, not expansions */}
-      {isLoggedIn && !game.isExpansion ? (
+      {hasPlayButton && (
         <Button
           onClick={() => {
+            if (!isLoggedIn) {
+              toast(`Tonight you're playing ${game.name}! 🎲`);
+              return;
+            }
             setPrefill(null);
             setShowLogPlayDialog(true);
           }}
-          className="rounded-full font-bold gap-2 shadow-lg shadow-primary/20"
-          size="sm"
+          data-fixed-action
+          // On a phone it sits at the bottom, within reach
+          className="max-md:fixed max-md:inset-x-4 max-md:bottom-[max(1rem,env(safe-area-inset-bottom))] max-md:h-12 max-md:text-base max-md:shadow-lg"
         >
-          <span className="sr-only sm:not-sr-only">Log Play</span>
-          <Dice6 className="size-5" />
-        </Button>
-      ) : isLoggedIn && game.isExpansion ? null : (
-        <Button
-          onClick={() => {
-            toast(`Tonight you're playing ${game.name}! 🎲`);
-          }}
-          className="rounded-full font-bold gap-2 shadow-lg shadow-primary/20"
-          size="sm"
-        >
-          <span className="sr-only sm:not-sr-only">Let&apos;s Play!</span>
-          <Dice6 className="size-5" />
+          {isLoggedIn ? "Log a play" : "Let's Play!"}
         </Button>
       )}
 
       {ownershipMenu}
-    </div>
+    </>
   );
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-card via-background to-background text-foreground">
-      {/* Site Header with breadcrumbs */}
-      <SiteHeader
-        breadcrumbs={[parent, { label: game.name }]}
-        actions={headerActions}
-      />
+    <div className={cn("relative isolate min-h-screen", hasPlayButton && "max-md:pb-20")}>
+      {mainImage && (
+        <div aria-hidden className="absolute inset-x-0 top-0 -z-10 h-[40rem] overflow-hidden md:h-[32rem] print:hidden">
+          {/* A tiny source: it is only ever seen blurred */}
+          <Image
+            src={mainImage}
+            alt=""
+            fill
+            sizes="64px"
+            className="scale-125 object-cover opacity-20 blur-3xl saturate-125 dark:opacity-30"
+          />
+          <div className="absolute inset-0 bg-gradient-to-b from-background/25 to-background" />
+        </div>
+      )}
 
-      {/* Hero Section with Background */}
-      <div className="relative">
-        {/* Blurred background */}
-        {mainImage && (
-          <div className="absolute inset-0 overflow-hidden">
-            <Image
-              src={mainImage}
-              alt=""
-              fill
-              sizes="100vw"
-              className="object-cover blur-3xl opacity-30 scale-110"
-            />
-            <div className="absolute inset-0 bg-gradient-to-b from-card/50 via-background/80 to-background" />
-          </div>
-        )}
+      <PageHeader
+        back={parent}
+        width="capped"
+        className={cn(!scrolled && "bg-transparent")}
+      >
+        {headerActions}
+      </PageHeader>
 
+      <div className={cn(pageWidth("capped"), "pb-14")}>
+        <GameHero game={game} image={mainImage} canFilterHome={canFilterHome} />
 
-        {/* Main Content */}
-        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 pb-8 sm:pb-16">
-          <div className="flex flex-col lg:flex-row gap-6 sm:gap-8 lg:gap-12">
-            {/* Left: Image Gallery */}
-            <div className="lg:w-2/5 flex-shrink-0">
-              {/* Main Image */}
-              <div className="relative rounded-xl sm:rounded-2xl overflow-hidden shadow-2xl border border-border bg-muted aspect-square sm:aspect-[3/4]">
-                {mainImage ? (
-                  <Image
-                    src={mainImage}
-                    alt={game.name}
-                    fill
-                    sizes="(max-width: 1024px) 100vw, 40vw"
-                    className="object-contain"
-                  />
-                ) : (
-                  <div className="w-full h-full flex items-center justify-center text-8xl">
-                    🎲
-                  </div>
-                )}
-
-                {/* Expansion badge */}
-                {game.isExpansion && (
-                  <Badge className="absolute top-2 sm:top-4 left-2 sm:left-4 bg-purple-600 hover:bg-purple-600 text-white text-xs sm:text-sm font-bold">
-                    Expansion
-                  </Badge>
-                )}
-
-                {/* Rating badge */}
-                {game.rating && (
-                  <div
-                    className="absolute top-2 sm:top-4 right-2 sm:right-4 px-2 sm:px-4 py-1 sm:py-2 rounded-lg sm:rounded-xl text-stone-950 font-black text-base sm:text-xl shadow-lg"
-                    style={{ backgroundColor: getRatingColor(game.rating) }}
-                  >
-                    ★ {game.rating.toFixed(1)}
-                  </div>
-                )}
-              </div>
-
-            </div>
-
-            {/* Right: Game Info */}
-            <div className="lg:w-3/5">
-              {/* Header */}
-              <div className="mb-4 sm:mb-6">
-                <div className="flex items-center gap-3 mb-2 sm:mb-3">
-                  {game.yearPublished && (
-                    <span className="text-primary text-xs sm:text-sm font-semibold tracking-wider">
-                      {game.yearPublished}
+        {/* One column until lg, read in the order shown */}
+        <div className="flex flex-col gap-10 lg:flex-row lg:gap-14">
+          {hasMain && (
+            <div className="flex min-w-0 flex-col gap-11 lg:flex-[2]">
+            {(isLoggedIn || totalPlays > 0) && (
+              <section>
+                <div className="mb-2 flex items-baseline justify-between gap-3">
+                  <h2 className="text-lg font-semibold tracking-tight">Your plays</h2>
+                  {totalPlays > 0 && (
+                    <span className="text-sm text-muted-foreground">
+                      {totalPlays} {totalPlays === 1 ? "play" : "plays"}
                     </span>
                   )}
                 </div>
-                <h1 className="text-2xl sm:text-4xl md:text-5xl lg:text-6xl font-black leading-tight mb-2 sm:mb-4">
-                  {game.name}
-                </h1>
-              </div>
-
-              {ownership}
-
-              {/* Quick Stats */}
-              <div className="flex flex-wrap gap-2 sm:gap-3 mb-6 sm:mb-8">
-                {playerCount && (
-                  <div className="px-3 sm:px-5 py-2 sm:py-3 bg-muted rounded-lg sm:rounded-xl text-xs sm:text-sm font-medium backdrop-blur-sm border border-border">
-                    <span className="text-muted-foreground block text-[10px] sm:text-xs mb-0.5 sm:mb-1">Players</span>
-                    <span className="text-foreground flex items-center gap-1.5">
-                      <Users className="size-4" />
-                      {playerCount}
-                    </span>
-                  </div>
-                )}
-                {communityCounts.map(({ label, counts }) => (
-                  <div key={label} className="px-3 sm:px-5 py-2 sm:py-3 bg-muted rounded-lg sm:rounded-xl text-xs sm:text-sm font-medium backdrop-blur-sm border border-border">
-                    <span className="text-muted-foreground block text-[10px] sm:text-xs mb-0.5 sm:mb-1">{label}</span>
-                    <span className="text-foreground flex items-center gap-1.5">
-                      <Users className="size-4" />
-                      {formatPlayerCounts(counts)} players
-                    </span>
-                  </div>
-                ))}
-                {playtime && (
-                  <div className="px-3 sm:px-5 py-2 sm:py-3 bg-muted rounded-lg sm:rounded-xl text-xs sm:text-sm font-medium backdrop-blur-sm border border-border">
-                    <span className="text-muted-foreground block text-[10px] sm:text-xs mb-0.5 sm:mb-1">Playtime</span>
-                    <span className="text-foreground flex items-center gap-1.5">
-                      <Clock className="size-4" />
-                      {playtime}
-                    </span>
-                  </div>
-                )}
-                {ageDisplay && (
-                  <div className="px-3 sm:px-5 py-2 sm:py-3 bg-muted rounded-lg sm:rounded-xl text-xs sm:text-sm font-medium backdrop-blur-sm border border-border">
-                    <span className="text-muted-foreground block text-[10px] sm:text-xs mb-0.5 sm:mb-1">Age</span>
-                    <span className="text-foreground flex items-center gap-1.5">
-                      <Baby className="size-4" />
-                      {ageDisplay}+
-                    </span>
-                  </div>
-                )}
-                {game.weight && (
-                  <div className="px-3 sm:px-5 py-2 sm:py-3 bg-muted rounded-lg sm:rounded-xl text-xs sm:text-sm font-medium backdrop-blur-sm border border-border">
-                    <span className="text-muted-foreground block text-[10px] sm:text-xs mb-0.5 sm:mb-1">Complexity</span>
-                    <span className="text-foreground flex items-center gap-1.5">
-                      <Brain className="size-4" />
-                      {game.weight.toFixed(1)}/5
-                    </span>
-                  </div>
-                )}
-                {game.bggRank && (
-                  <div className="px-3 sm:px-5 py-2 sm:py-3 bg-muted rounded-lg sm:rounded-xl text-xs sm:text-sm font-medium backdrop-blur-sm border border-border">
-                    <span className="text-muted-foreground block text-[10px] sm:text-xs mb-0.5 sm:mb-1">BGG Rank</span>
-                    <span className="text-foreground flex items-center gap-1.5">
-                      <Award className="size-4" />
-                      #{game.bggRank.toLocaleString()}
-                    </span>
-                  </div>
-                )}
-              </div>
-
-              {/* BGG Stats Row - Rating breakdown */}
-              {(game.rating && game.numRatings) && (
-                <div className="mb-6 sm:mb-8 flex items-center gap-2 text-sm text-muted-foreground">
-                  <Star className="size-4 text-primary" />
-                  <span>
-                    <span className="text-primary font-semibold">{game.rating.toFixed(1)}</span> average rating from{" "}
-                    <span className="font-medium">{game.numRatings.toLocaleString()}</span> {game.numRatings === 1 ? "rating" : "ratings"}
-                  </span>
-                </div>
-              )}
-
-              {/* Designers */}
-              {game.designers && game.designers.length > 0 && (
-                <div className="mb-4 sm:mb-6">
-                  <h2 className="text-base sm:text-lg font-semibold text-muted-foreground mb-2 sm:mb-3">
-                    {game.designers.length === 1 ? "Designer" : "Designers"}
-                  </h2>
-                  <div className="flex flex-wrap gap-1.5 sm:gap-2">
-                    {game.designers.map((designer: string, i: number) => (
-                      <Badge
-                        key={i}
-                        variant="outline"
-                        className="bg-primary/10 text-warning border-primary/30 text-xs sm:text-sm"
-                        render={canFilterHome ? <Link href={`/?designer=${encodeURIComponent(designer)}`} /> : undefined}
-                      >
-                        {designer}
-                      </Badge>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Description */}
-              {game.description && (
-                <div className="mb-6 sm:mb-8">
-                  <h2 className="text-base sm:text-lg font-semibold text-muted-foreground mb-2 sm:mb-3">About</h2>
-                  <p className="text-muted-foreground leading-relaxed text-sm sm:text-base whitespace-pre-line">
-                    {game.description}
-                  </p>
-                </div>
-              )}
-
-              {/* Works With Section - For expansions, show compatible base games */}
-              {game.isExpansion && game.expandsGames.length > 0 && (
-                <div className="mb-6 sm:mb-8">
-                  <h2 className="text-base sm:text-lg font-semibold text-muted-foreground mb-2 sm:mb-3 flex items-center gap-2">
-                    <Puzzle className="size-4" />
-                    Works with {game.expandsGames.length > 1 ? `(${game.expandsGames.length} games)` : ""}
-                  </h2>
-                  <div className="space-y-2">
-                    {game.expandsGames.map((baseGame) => (
-                      <Link
-                        key={baseGame.id}
-                        href={gameHref(baseGame.id)}
-                        className="flex items-center gap-3 p-3 rounded-lg border border-border bg-muted/30 hover:bg-muted/50 hover:border-primary/50 transition-all group"
-                      >
-                        {baseGame.thumbnail ? (
-                          <div className="w-12 h-12 rounded-lg overflow-hidden relative flex-shrink-0">
-                            <Image
-                              src={baseGame.thumbnail}
-                              alt={baseGame.name}
-                              fill
-                              sizes="48px"
-                              className="object-cover"
-                            />
-                          </div>
-                        ) : (
-                          <div className="w-12 h-12 rounded-lg bg-muted flex items-center justify-center flex-shrink-0">
-                            <Dice6 className="size-6 text-muted-foreground" />
-                          </div>
-                        )}
-                        <div className="flex-1 min-w-0">
-                          <span className="font-medium text-foreground group-hover:text-primary transition-colors truncate block">
-                            {baseGame.name}
-                          </span>
-                          {!baseGame.inCollection && (
-                            <span className="flex items-center gap-1 text-xs text-warning mt-0.5">
-                              <AlertTriangle className="size-3" />
-                              Not in your collection
-                            </span>
-                          )}
-                        </div>
-                        <ChevronRight className="size-4 text-muted-foreground group-hover:text-primary transition-colors" />
-                      </Link>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Required Games Section - For expansions that need other games */}
-              {game.requiredGames.length > 0 && (
-                <div className="mb-6 sm:mb-8">
-                  <h2 className="text-base sm:text-lg font-semibold text-muted-foreground mb-2 sm:mb-3 flex items-center gap-2">
-                    <AlertTriangle className="size-4 text-warning" />
-                    Requires ({game.requiredGames.length})
-                  </h2>
-                  <div className="space-y-2">
-                    {game.requiredGames.map((required) => (
-                      <Link
-                        key={required.id}
-                        href={gameHref(required.id)}
-                        className={cn(
-                          "flex items-center gap-3 p-3 rounded-lg border transition-all group",
-                          required.inCollection
-                            ? "border-border bg-muted/30 hover:bg-muted/50 hover:border-primary/50"
-                            : "border-red-500/30 bg-red-500/10 hover:bg-red-500/20"
-                        )}
-                      >
-                        {required.thumbnail ? (
-                          <div className="w-10 h-10 rounded-lg overflow-hidden relative flex-shrink-0">
-                            <Image
-                              src={required.thumbnail}
-                              alt={required.name}
-                              fill
-                              sizes="40px"
-                              className="object-cover"
-                            />
-                          </div>
-                        ) : (
-                          <div className="w-10 h-10 rounded-lg bg-muted flex items-center justify-center flex-shrink-0">
-                            <Dice6 className="size-4 text-muted-foreground" />
-                          </div>
-                        )}
-                        <div className="flex-1 min-w-0">
-                          <span className="font-medium text-sm text-foreground group-hover:text-primary transition-colors truncate block">
-                            {required.name}
-                          </span>
-                          {!required.inCollection && (
-                            <span className="flex items-center gap-1 text-xs text-destructive mt-0.5">
-                              <AlertTriangle className="size-3" />
-                              Missing from collection
-                            </span>
-                          )}
-                        </div>
-                        <ChevronRight className="size-4 text-muted-foreground group-hover:text-primary transition-colors" />
-                      </Link>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Warning for expansions without any base game info */}
-              {isLoggedIn && game.isExpansion && game.expandsGames.length === 0 && (
-                <div className="mb-6 sm:mb-8">
-                  <div className="flex items-center gap-2 p-3 rounded-lg border border-amber-500/30 bg-amber-500/10 text-warning text-sm">
-                    <AlertTriangle className="size-4 flex-shrink-0" />
-                    <span>Base game information not yet available. Try refreshing this game&apos;s details.</span>
-                  </div>
-                </div>
-              )}
-
-              {/* Expansions Section - For base games, show expansions that work with this game */}
-              {!game.isExpansion && game.expansions.length > 0 && (
-                <div className="mb-6 sm:mb-8">
-                  <h2 className="text-base sm:text-lg font-semibold text-muted-foreground mb-2 sm:mb-3 flex items-center gap-2">
-                    <Puzzle className="size-4" />
-                    Expansions ({game.expansions.length})
-                  </h2>
-                  <div className="space-y-2">
-                    {game.expansions.map((expansion) => (
-                      <Link
-                        key={expansion.id}
-                        href={gameHref(expansion.id)}
-                        className="flex items-center gap-3 p-3 rounded-lg border border-border bg-muted/30 hover:bg-muted/50 hover:border-primary/50 transition-all group"
-                      >
-                        {expansion.thumbnail ? (
-                          <div className="w-10 h-10 rounded-lg overflow-hidden relative flex-shrink-0">
-                            <Image
-                              src={expansion.thumbnail}
-                              alt={expansion.name}
-                              fill
-                              sizes="40px"
-                              className="object-cover"
-                            />
-                          </div>
-                        ) : (
-                          <div className="w-10 h-10 rounded-lg bg-muted flex items-center justify-center flex-shrink-0">
-                            <Puzzle className="size-4 text-muted-foreground" />
-                          </div>
-                        )}
-                        <div className="flex-1 min-w-0">
-                          <span className="font-medium text-sm text-foreground group-hover:text-primary transition-colors truncate block">
-                            {expansion.name}
-                          </span>
-                          {expansion.inCollection && (
-                            <span className="text-xs text-success mt-0.5">In collection</span>
-                          )}
-                        </div>
-                        <ChevronRight className="size-4 text-muted-foreground group-hover:text-primary transition-colors" />
-                      </Link>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Categories */}
-              {game.categories && game.categories.length > 0 && (
-                <div className="mb-4 sm:mb-6">
-                  <h2 className="text-base sm:text-lg font-semibold text-muted-foreground mb-2 sm:mb-3">Categories</h2>
-                  <div className="flex flex-wrap gap-1.5 sm:gap-2">
-                    {game.categories.map((cat: string, i: number) => (
-                      <Badge
-                        key={i}
-                        variant="outline"
-                        className="bg-info/10 text-info border-info/30 text-xs sm:text-sm"
-                        render={canFilterHome ? <Link href={`/?category=${encodeURIComponent(cat)}`} /> : undefined}
-                      >
-                        {cat}
-                      </Badge>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Mechanics */}
-              {game.mechanics && game.mechanics.length > 0 && (
-                <div className="mb-6 sm:mb-8">
-                  <h2 className="text-base sm:text-lg font-semibold text-muted-foreground mb-2 sm:mb-3">Mechanics</h2>
-                  <div className="flex flex-wrap gap-1.5 sm:gap-2">
-                    {game.mechanics.map((mech: string, i: number) => (
-                      <Badge
-                        key={i}
-                        variant="outline"
-                        className="bg-success/10 text-success border-emerald-500/30 text-xs sm:text-sm"
-                        render={canFilterHome ? <Link href={`/?mechanic=${encodeURIComponent(mech)}`} /> : undefined}
-                      >
-                        {mech}
-                      </Badge>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {stats}
-
-              {/* Play History */}
-              {totalPlays > 0 && (
-                <div className="mb-6 sm:mb-8">
-                  <h2 className="text-base sm:text-lg font-semibold text-muted-foreground mb-2 sm:mb-3">
-                    Play History ({totalPlays} {totalPlays === 1 ? "play" : "plays"})
-                  </h2>
-                  <div className="space-y-3">
-                    {plays.map((play) => {
-                      const playDate = new Date(play.playedAt);
-                      const dateStr = playDate.toLocaleDateString(undefined, {
-                        year: "numeric",
-                        month: "short",
-                        day: "numeric",
-                      });
-
-                      return (
-                        <div
-                          key={play.id}
-                          className="p-3 sm:p-4 rounded-lg border border-border bg-muted/30 group"
-                        >
-                          {/* Header: Date, Location, Duration + Actions */}
-                          <div className="flex items-start justify-between gap-2 mb-2">
-                            <div className="flex items-center gap-2 text-xs sm:text-sm text-muted-foreground">
-                              <span className="font-medium">{dateStr}</span>
-                              {play.location && (
-                                <>
-                                  <span>•</span>
-                                  <span>{play.location}</span>
-                                </>
-                              )}
-                              {play.duration && (
-                                <>
-                                  <span>•</span>
-                                  <span>{play.duration} min</span>
-                                </>
-                              )}
-                            </div>
-
-                            {/* Edit/Delete Actions */}
-                            {canModifyPlay(play) && (
-                              <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100 transition-opacity">
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={() => setEditingPlay(play)}
-                                  aria-label={`Edit play from ${dateStr}`}
-                                  className="h-7 w-7 p-0"
-                                >
-                                  <Pencil className="size-3.5" />
-                                </Button>
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={() => setDeletingPlay(play)}
-                                  aria-label={`Delete play from ${dateStr}`}
-                                  className="h-7 w-7 p-0 text-destructive hover:text-destructive"
-                                >
-                                  <Trash2 className="size-3.5" />
-                                </Button>
-                              </div>
-                            )}
-                          </div>
-
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setPrefill(playAgain(play));
-                              setShowLogPlayDialog(true);
-                            }}
-                            className="float-right mt-2 ml-2 text-xs font-medium text-primary hover:underline"
-                          >
-                            Play again
-                          </button>
-
-                          {/* Expansions Used */}
-                          {play.expansionsUsed && play.expansionsUsed.length > 0 && (
-                            <div className="flex items-center gap-1.5 mt-1 text-xs text-muted-foreground">
-                              <Package className="size-3" />
-                              <span>
-                                With: {play.expansionsUsed.map(e => e.name).join(", ")}
-                              </span>
-                            </div>
-                          )}
-
-                          <PlayPlayers outcome={play.outcome} players={play.players} />
-
-                          {/* Notes */}
-                          {play.notes && (
-                            <div className="mt-2 text-sm text-foreground italic">
-                              &ldquo;{play.notes}&rdquo;
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                  {plays.length < totalPlays && (
-                    <LoadMore
-                      shown={plays.length}
-                      total={totalPlays}
-                      noun="plays"
-                      hasMore={hasMore}
-                      loading={loadingPlays}
-                      error={playsError}
-                      onLoadMore={loadMore}
+                <ul className="@container">
+                  {plays.map((play) => (
+                    <PlayRow
+                      key={play.id}
+                      play={play}
+                      onPlayAgain={() => {
+                        setPrefill(playAgain(play));
+                        setShowLogPlayDialog(true);
+                      }}
+                      onEdit={canModifyPlay(play) ? () => setEditingPlay(play) : undefined}
+                      onDelete={canModifyPlay(play) ? () => setDeletingPlay(play) : undefined}
                     />
-                  )}
-                </div>
-              )}
+                  ))}
+                </ul>
+                {plays.length < totalPlays && (
+                  <LoadMore
+                    shown={plays.length}
+                    total={totalPlays}
+                    noun="plays"
+                    hasMore={hasMore}
+                    loading={loadingPlays}
+                    error={playsError}
+                    onLoadMore={loadMore}
+                  />
+                )}
+                {stats}
+              </section>
+            )}
 
-              {/* External Link */}
-              <div className="pt-4 sm:pt-6 border-t border-border flex items-center gap-4">
-                <a
-                  href={`https://boardgamegeek.com/boardgame/${game.id}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="group flex items-center gap-2 sm:gap-3 px-3 py-2 rounded-lg bg-muted border border-border hover:border-primary/50 transition-all"
-                >
-                  {/* Light mode logo */}
-                  <Image
-                    src="/powered-by-bgg-rgb.svg"
-                    alt="Powered by BoardGameGeek"
-                    width={120}
-                    height={24}
-                    className="h-5 sm:h-6 w-auto opacity-80 group-hover:opacity-100 transition-opacity dark:hidden"
-                  />
-                  {/* Dark mode logo */}
-                  <Image
-                    src="/powered-by-bgg.svg"
-                    alt="Powered by BoardGameGeek"
-                    width={120}
-                    height={24}
-                    className="h-5 sm:h-6 w-auto opacity-80 group-hover:opacity-100 transition-opacity hidden dark:block"
-                  />
-                  <ExternalLink className="size-3 sm:size-4 text-muted-foreground group-hover:text-primary transition-colors" />
-                </a>
+            {hasRelated && (
+              <div className="space-y-11">
+                {game.isExpansion && <RelatedGames title="Works with" games={game.expandsGames} />}
+                <RelatedGames
+                  title="Requires"
+                  games={game.requiredGames}
+                  missing="Missing from collection"
+                  missingClass="text-destructive"
+                />
+                {isLoggedIn && game.isExpansion && game.expandsGames.length === 0 && (
+                  <p className="flex items-center gap-2 text-sm text-warning">
+                    <AlertTriangle className="size-4 shrink-0" aria-hidden />
+                    Base game information not yet available. Try refreshing this game&apos;s details.
+                  </p>
+                )}
+                {!game.isExpansion && <RelatedGames title="Expansions" games={game.expansions} />}
               </div>
+            )}
             </div>
+          )}
+
+          <div
+            className={cn(
+              "flex min-w-0 flex-col gap-9",
+              // Alone, it keeps to a readable width
+              hasMain ? "lg:min-w-64 lg:flex-1" : "max-w-2xl"
+            )}
+          >
+            {ownership}
+            <GameAbout game={game} canFilterHome={canFilterHome} />
+            {/* BoardGameGeek asks for its logo where its data is shown */}
+            <a
+              href={`https://boardgamegeek.com/boardgame/${game.id}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="View on BoardGameGeek"
+              className="inline-flex h-10 items-center gap-2 rounded-lg hover:opacity-80 print:hidden"
+            >
+              <Image src="/powered-by-bgg-rgb.svg" alt="" width={120} height={24} className="h-6 w-auto dark:hidden" />
+              <Image src="/powered-by-bgg.svg" alt="" width={120} height={24} className="hidden h-6 w-auto dark:block" />
+              <ExternalLink className="size-4 text-muted-foreground" aria-hidden />
+            </a>
           </div>
         </div>
       </div>
@@ -838,9 +416,7 @@ export function GameDetailClient({ game, parent = { label: "Collection", href: "
         onPlayLogged={() => {
           router.refresh();
         }}
-        availableExpansions={game.expansions
-          .filter(e => e.inCollection)
-          .map(e => ({ id: e.id, name: e.name, thumbnail: e.thumbnail }))}
+        availableExpansions={availableExpansions}
       />
 
       {/* Edit Play Dialog */}
@@ -852,9 +428,7 @@ export function GameDetailClient({ game, parent = { label: "Collection", href: "
           onPlayUpdated={() => {
             router.refresh();
           }}
-          availableExpansions={game.expansions
-            .filter(e => e.inCollection)
-            .map(e => ({ id: e.id, name: e.name, thumbnail: e.thumbnail }))}
+          availableExpansions={availableExpansions}
         />
       )}
 

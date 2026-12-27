@@ -169,6 +169,7 @@ export async function getGameById(
     id: cg.collection.id,
     name: cg.collection.name,
     type: cg.collection.type,
+    isPrimary: cg.collection.isPrimary,
   }));
 
   // Get all related game IDs to check collection membership in one query
