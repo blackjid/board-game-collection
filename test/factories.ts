@@ -93,6 +93,8 @@ export function dbCollection(overrides: Partial<Collection> = {}): Collection {
     syncFailureCount: 0,
     autoRuleType: null,
     autoRuleConfig: null,
+    heldRemovals: null,
+    tracksRemovals: false,
     createdAt: new Date(),
     updatedAt: new Date(),
     ...overrides,
@@ -106,6 +108,9 @@ export function dbCollectionGame(overrides: Partial<CollectionGame> = {}): Colle
     gameId: "1",
     addedBy: "manual",
     addedAt: new Date(),
+    removedAt: null,
+    acquisitionDate: null,
+    notes: null,
     contributorId: null,
     ...overrides,
   };

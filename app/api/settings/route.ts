@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
+import { hasHistory, OWNED } from "@/lib/ownership";
 import { getBggClient } from "@/lib/bgg";
 import { chunk } from "@/lib/chunk";
 import { BggError, bggErrorStatus } from "@/lib/bgg/errors";
@@ -104,6 +105,7 @@ async function updateSettings(request: NextRequest) {
         lastAttemptAt: null,
         nextAttemptAt: null,
         syncFailureCount: 0,
+        heldRemovals: null,
       }),
     };
 
@@ -112,8 +114,9 @@ async function updateSettings(request: NextRequest) {
     if (usernameChanged && oldUsername?.trim() && bggUsername) {
       // Fetch before touching anything, and outside the transaction
       let games: BggCollectionItem[];
+      let complete: boolean;
       try {
-        games = await getBggClient().getCollection(bggUsername);
+        ({ games, complete } = await getBggClient().getCollection(bggUsername));
       } catch (error) {
         console.error(`[Settings] Could not fetch collection of "${bggUsername}":`, error);
         const bggError = error instanceof BggError ? error : null;
@@ -126,11 +129,23 @@ async function updateSettings(request: NextRequest) {
         );
       }
 
+      // Swapping to a short list would drop games the new account does own
+      if (!complete) {
+        return NextResponse.json(
+          {
+            error:
+              "Username not changed. BoardGameGeek returned an incomplete list. Try again later.",
+          },
+          { status: 502 }
+        );
+      }
+
       // Only synced games can be removed: manual and contributed ones stay
       const removable = { collectionId: id, addedBy: "sync", contributorId: null };
 
       // An empty list is valid, but swapping to it would remove every synced game
-      if (games.length === 0 && (await prisma.collectionGame.count({ where: removable })) > 0) {
+      const current = { ...removable, ...OWNED };
+      if (games.length === 0 && (await prisma.collectionGame.count({ where: current })) > 0) {
         return NextResponse.json(
           {
             error: `Username not changed. BoardGameGeek lists no owned games for "${bggUsername}", which would remove every synced game. To switch anyway without removing games, clear the username first.`,
@@ -149,16 +164,31 @@ async function updateSettings(request: NextRequest) {
           const keep = new Set(games.map((g) => g.id));
           const links = await tx.collectionGame.findMany({
             where: removable,
-            select: { id: true, gameId: true },
+            select: { id: true, gameId: true, removedAt: true, acquisitionDate: true, notes: true },
           });
-          const stale = links.filter((l) => !keep.has(l.gameId)).map((l) => l.id);
-          for (const ids of chunk(stale)) {
+          const stale = links.filter((l) => !keep.has(l.gameId));
+          // What has history is kept, as previously owned
+          const keepAsHistory = (l: (typeof links)[number]) => !!l.removedAt || hasHistory(l);
+          for (const ids of chunk(stale.filter((l) => !keepAsHistory(l)).map((l) => l.id))) {
             await tx.collectionGame.deleteMany({ where: { id: { in: ids } } });
+          }
+          const keptIds = stale.filter((l) => keepAsHistory(l) && !l.removedAt).map((l) => l.id);
+          for (const ids of chunk(keptIds)) {
+            await tx.collectionGame.updateMany({
+              where: { id: { in: ids } },
+              data: { removedAt: new Date() },
+            });
           }
           const imported = await importCollectionGames(tx, id, games);
           const collection = await tx.collection.update({
             where: { id },
-            data: { ...data, lastSyncedAt: new Date(), lastAttemptAt: new Date() },
+            // The synced games are now exactly the new account's
+            data: {
+              ...data,
+              tracksRemovals: true,
+              lastSyncedAt: new Date(),
+              lastAttemptAt: new Date(),
+            },
           });
           await tx.syncLog.create({
             data: { username: bggUsername, gamesFound: games.length, status: "success" },
@@ -178,7 +208,20 @@ async function updateSettings(request: NextRequest) {
         await queueNewGames(swapped.newGameIds);
       }
     } else {
-      primaryCollection = await prisma.collection.update({ where: { id }, data });
+      // Without a username the synced games become hand-added ones, so that a
+      // different account set later cannot mark them sold
+      const unlinked = usernameChanged && !bggUsername;
+      primaryCollection = await prisma.collection.update({
+        where: { id },
+        data: {
+          ...data,
+          ...(unlinked && {
+            games: {
+              updateMany: { where: { addedBy: "sync", ...OWNED }, data: { addedBy: "manual" } },
+            },
+          }),
+        },
+      });
     }
   }
 

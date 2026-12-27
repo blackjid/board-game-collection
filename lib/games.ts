@@ -2,6 +2,7 @@ import type { Prisma } from "@prisma/client";
 import prisma from "./prisma";
 import { chunk } from "./chunk";
 import { playerCounts } from "./player-count";
+import { NOT_PREVIOUSLY_OWNED, OWNED } from "./ownership";
 import type { Collection, CollectionGame, Game } from "@prisma/client";
 import type { Visibility } from "./visibility";
 import type { GameData } from "./game-data";
@@ -116,19 +117,20 @@ async function populateGameRelationships(
     )
   ).flat();
 
-  // Anonymous viewers never learn of games they cannot see
+  // Anonymous viewers never learn of games they cannot see, or that were sold.
+  // Signed-in ones get them all, marked as not in the collection
   const expandsRelations = visibility
-    ? allExpandsRelations.filter((r) => visibility.gameIds.has(r.toGameId))
+    ? allExpandsRelations.filter((r) => visibility.ownedIds.has(r.toGameId))
     : allExpandsRelations;
 
   // Check which related games are in any collection
   const relatedGameIds = new Set<string>();
   expandsRelations.forEach((r) => relatedGameIds.add(r.toGameId));
 
-  const gamesInCollections = new Set<string>(visibility?.gameIds);
+  const gamesInCollections = new Set<string>(visibility?.ownedIds);
   if (!visibility && relatedGameIds.size > 0) {
     const memberships = await prisma.collectionGame.findMany({
-      where: { gameId: { in: Array.from(relatedGameIds) } },
+      where: { gameId: { in: Array.from(relatedGameIds) }, ...OWNED },
       select: { gameId: true },
       distinct: ["gameId"],
     });
@@ -170,7 +172,7 @@ export async function homeGamesWhere(): Promise<Prisma.CollectionGameWhereInput 
     where: { isPrimary: true },
     select: { id: true },
   });
-  return primary && { collectionId: primary.id, game: { lastScraped: { not: null } } };
+  return primary && { collectionId: primary.id, ...OWNED, game: { lastScraped: { not: null } } };
 }
 
 /**
@@ -231,6 +233,30 @@ export async function getActiveGames(
 }
 
 /**
+ * What the home page's "Previously owned" filter lists. For signed-in viewers
+ * only: anonymous ones are not told what was once owned.
+ */
+export async function getPreviouslyOwnedGames(): Promise<GameData[]> {
+  const links = await prisma.collectionGame.findMany({
+    where: {
+      collection: { isPrimary: true },
+      removedAt: { not: null },
+      game: { lastScraped: { not: null } },
+    },
+    include: { game: true, collection: { select: { id: true, name: true, type: true } } },
+    orderBy: { game: { name: "asc" } },
+  });
+  const games = links.map((link) => ({
+    ...transformGame(link.game)!,
+    collections: [link.collection],
+    addedAt: link.addedAt.toISOString(),
+    previouslyOwned: true,
+  }));
+  await populateGameRelationships(games, null);
+  return games;
+}
+
+/**
  * @param visibility restricts what an anonymous viewer learns (null = no limit)
  */
 export async function getGameById(
@@ -283,17 +309,17 @@ export async function getGameById(
 
   if (visibility) {
     game.relationshipsFrom = game.relationshipsFrom.filter((r) =>
-      visibility.gameIds.has(r.toGameId)
+      visibility.ownedIds.has(r.toGameId)
     );
     game.relationshipsTo = game.relationshipsTo.filter((r) =>
-      visibility.gameIds.has(r.fromGameId)
+      visibility.ownedIds.has(r.fromGameId)
     );
   }
 
   const gameData = transformGame(game);
   if (gameData) {
     const memberOf = game.collections.filter(
-      (cg) => !visibility || visibility.collectionIds.has(cg.collection.id)
+      (cg) => !cg.removedAt && (!visibility || visibility.collectionIds.has(cg.collection.id))
     );
     gameData.collections = memberOf.map((cg: CollectionGameWithCollection) => ({
       id: cg.collection.id,
@@ -307,10 +333,10 @@ export async function getGameById(
     game.relationshipsTo.forEach((r) => relatedGameIds.add(r.fromGameId));
 
     // Check which related games are in any collection
-    const gamesInCollections = new Set<string>(visibility?.gameIds);
+    const gamesInCollections = new Set<string>(visibility?.ownedIds);
     if (!visibility && relatedGameIds.size > 0) {
       const memberships = await prisma.collectionGame.findMany({
-        where: { gameId: { in: Array.from(relatedGameIds) } },
+        where: { gameId: { in: Array.from(relatedGameIds) }, ...OWNED },
         select: { gameId: true },
         distinct: ["gameId"],
       });
@@ -434,6 +460,7 @@ export async function getAutomaticCollectionGameCount(
       // Count distinct games that have at least one play
       const count = await prisma.gamePlay.groupBy({
         by: ["gameId"],
+        where: { game: NOT_PREVIOUSLY_OWNED },
         _count: { gameId: true },
       });
       // Return the lesser of actual games with plays or the configured limit
@@ -467,6 +494,7 @@ async function getTopPlayedGames(limit: number): Promise<GameData[]> {
   // Group plays by gameId and count, ordered by count descending
   const topPlayed = await prisma.gamePlay.groupBy({
     by: ["gameId"],
+    where: { game: NOT_PREVIOUSLY_OWNED },
     _count: { gameId: true },
     orderBy: { _count: { gameId: "desc" } },
     take: limit,
@@ -600,11 +628,12 @@ export async function getPrimaryCollection(): Promise<CollectionSummary | null> 
             },
           },
         },
+        where: OWNED,
         orderBy: { addedAt: "desc" },
         take: 4,
       },
       _count: {
-        select: { games: true },
+        select: { games: { where: OWNED } },
       },
     },
   });
@@ -648,11 +677,12 @@ export async function getCollections(): Promise<CollectionSummary[]> {
             },
           },
         },
+        where: OWNED,
         orderBy: { addedAt: "desc" },
         take: 4,
       },
       _count: {
-        select: { games: true },
+        select: { games: { where: OWNED } },
       },
     },
     orderBy: [
@@ -735,6 +765,7 @@ export async function getManualLists(): Promise<ManualListSummary[]> {
     },
     include: {
       games: {
+        where: OWNED,
         select: { gameId: true },
       },
     },
@@ -763,10 +794,11 @@ export async function getCollectionWithGames(
           game: true,
           contributor: true,
         },
+        where: OWNED,
         orderBy: { addedAt: "desc" },
       },
       _count: {
-        select: { games: true },
+        select: { games: { where: OWNED } },
       },
     },
   });
@@ -794,7 +826,7 @@ export async function getCollectionWithGames(
         await Promise.all(
           chunk(gameIds).map((part) =>
             prisma.collectionGame.findMany({
-              where: { collectionId: primaryCollection.id, gameId: { in: part } },
+              where: { collectionId: primaryCollection.id, gameId: { in: part }, ...OWNED },
               select: { gameId: true },
             })
           )
@@ -856,7 +888,7 @@ export async function getCollectionWithGames(
       await Promise.all(
         chunk(gameIdsById).map((part) =>
           prisma.collectionGame.findMany({
-            where: { collectionId: primaryCollection.id, gameId: { in: part } },
+            where: { collectionId: primaryCollection.id, gameId: { in: part }, ...OWNED },
             select: { gameId: true },
           })
         )
@@ -925,10 +957,11 @@ export async function getCollectionBySlug(
           game: true,
           contributor: true,
         },
+        where: OWNED,
         orderBy: { addedAt: "desc" },
       },
       _count: {
-        select: { games: true },
+        select: { games: { where: OWNED } },
       },
     },
   });
@@ -956,7 +989,7 @@ export async function getCollectionBySlug(
         await Promise.all(
           chunk(gameIds).map((part) =>
             prisma.collectionGame.findMany({
-              where: { collectionId: primaryCollection.id, gameId: { in: part } },
+              where: { collectionId: primaryCollection.id, gameId: { in: part }, ...OWNED },
               select: { gameId: true },
             })
           )
@@ -1018,7 +1051,7 @@ export async function getCollectionBySlug(
       await Promise.all(
         chunk(gameIdsBySlug).map((part) =>
           prisma.collectionGame.findMany({
-            where: { collectionId: primaryCollection.id, gameId: { in: part } },
+            where: { collectionId: primaryCollection.id, gameId: { in: part }, ...OWNED },
             select: { gameId: true },
           })
         )

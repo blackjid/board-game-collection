@@ -55,6 +55,8 @@ export interface ListFilters {
   mechanic: string | null;
   designer: string | null;
   neverPlayed: boolean;
+  /** List what was once owned instead: the caller swaps the games shown */
+  previous: boolean;
 }
 
 export interface ListView extends ListFilters {
@@ -73,6 +75,7 @@ export const NO_FILTERS: ListFilters = {
   mechanic: null,
   designer: null,
   neverPlayed: false,
+  previous: false,
 };
 
 export interface ViewOptions {
@@ -80,6 +83,8 @@ export interface ViewOptions {
   canSeePlays: boolean;
   /** An automatic list: the server's order is the list's meaning */
   isAutomatic: boolean;
+  /** There are previously owned games to list (home page, signed in) */
+  canFilterPrevious?: boolean;
 }
 
 export const defaultSort = ({ isAutomatic }: ViewOptions): SortKey =>
@@ -115,6 +120,7 @@ export function parseListView(params: URLSearchParams, options: ViewOptions): Li
     mechanic: params.get("mechanic") || null,
     designer: params.get("designer") || null,
     neverPlayed: options.canSeePlays && params.get("played") === "never",
+    previous: !!options.canFilterPrevious && params.get("owned") === "previous",
     sort,
     dir: oneOf("dir", ["asc", "desc"] as const) ?? naturalDirection(sort),
     grouped: params.get("group") === "1",
@@ -138,6 +144,7 @@ export function listViewQuery(
     mechanic: view.mechanic,
     designer: view.designer,
     played: view.neverPlayed ? "never" : null,
+    owned: view.previous ? "previous" : null,
     sort: view.sort === defaultSort(options) ? null : view.sort,
     dir: view.dir === naturalDirection(view.sort) ? null : view.dir,
     group: view.grouped ? "1" : null,

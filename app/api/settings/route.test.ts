@@ -39,6 +39,8 @@ const mockPrimaryCollection = {
   lastSyncedAt: new Date("2024-01-01"),
   lastAttemptAt: null,
   syncFailureCount: 0,
+  heldRemovals: null,
+      tracksRemovals: false,
   nextAttemptAt: null,
   createdAt: new Date(),
   updatedAt: new Date(),

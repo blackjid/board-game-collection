@@ -824,4 +824,70 @@ describe("HomeClient bulk actions under a filter", () => {
     expect(screen.getByRole("button", { name: /Actions \(2\)/ })).toBeInTheDocument();
     expect(screen.queryByText(/hidden by filters/)).not.toBeInTheDocument();
   });
+
+  // ============================================================================
+  // Previously owned
+  // ============================================================================
+
+  describe("previously owned", () => {
+    const previous = [
+      { ...gameData({ id: "9", name: "Sold Game" }), previouslyOwned: true },
+    ];
+    const home = (currentUser: object | null = null) =>
+      renderWithSidebar(
+        <HomeClient
+          games={[toListGame(gameData({ id: "1", name: "Wingspan" }))]}
+          previousGames={previous.map(toListGame)}
+          totalGames={1}
+          collectionName="Mine"
+          bggUsername={null}
+          lastSyncedAt={null}
+          currentUser={currentUser as never}
+          selectedCollection={null}
+        />
+      );
+
+    it("hides them until the filter is on, then lists only them, with a badge", () => {
+      home();
+      expect(screen.queryByText("Sold Game")).not.toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole("button", { name: /filters/i }));
+      fireEvent.click(screen.getByRole("checkbox", { name: "Previously owned" }));
+      fireEvent.click(screen.getByRole("button", { name: "Show 1 game" }));
+
+      expect(screen.getByRole("heading", { name: "Sold Game" })).toBeInTheDocument();
+      expect(screen.queryByText("Wingspan")).not.toBeInTheDocument();
+      expect(screen.getAllByText("Previously owned").length).toBeGreaterThan(1);
+      expect(window.location.search).toBe("?owned=previous");
+    });
+
+    it("keeps the controls when nothing is owned any more", () => {
+      renderWithSidebar(
+        <HomeClient
+          games={[]}
+          previousGames={previous.map(toListGame)}
+          totalGames={0}
+          collectionName="Mine"
+          bggUsername="someone"
+          lastSyncedAt={null}
+          currentUser={null}
+          selectedCollection={null}
+        />
+      );
+
+      expect(screen.getByText("No games owned now")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /filters/i })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Show previously owned" }));
+      expect(screen.getByRole("heading", { name: "Sold Game" })).toBeInTheDocument();
+    });
+
+    it.each(["list", "table"])("badges them in the %s view", (mode) => {
+      visit("/?owned=previous");
+      home();
+      fireEvent.click(screen.getByRole("button", { name: new RegExp(`${mode} view`, "i") }));
+
+      // The chip above the list, and the badge on the game
+      expect(screen.getAllByText("Previously owned")).toHaveLength(2);
+    });
+  });
 });

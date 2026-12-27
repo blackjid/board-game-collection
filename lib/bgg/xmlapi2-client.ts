@@ -7,6 +7,7 @@ import type {
   BggClient,
   GameDetailsOptions,
   BggGameDetails,
+  BggCollection,
   BggCollectionItem,
   BggSearchResult,
   BggHotItem,
@@ -277,11 +278,16 @@ export class XmlApi2Client implements BggClient {
    * Fetch a URL and return the <item> elements of its <items> root.
    * An empty array means BGG really answered with an empty list.
    */
-  private async fetchItems<T>(
+  private async fetchItems<T>(url: string, deadline?: number, urgent?: boolean): Promise<T[]> {
+    return (await this.fetchList<T>(url, deadline, urgent)).items;
+  }
+
+  /** As fetchItems, with whether BGG sent as many items as it said */
+  private async fetchList<T>(
     url: string,
     deadline = Date.now() + CALL_BUDGET_MS,
     urgent = false
-  ): Promise<T[]> {
+  ): Promise<{ items: T[]; complete: boolean }> {
     const xmlString = await this.fetchWithRetry(url, deadline, urgent);
 
     let data: {
@@ -321,9 +327,10 @@ export class XmlApi2Client implements BggClient {
         const message = "BoardGameGeek returned an incomplete list";
         throw new BggError("BGG_UPSTREAM", message, undefined, true);
       }
-      return [];
+      return { items: [], complete: true };
     }
-    return Array.isArray(item) ? item : [item];
+    const items = Array.isArray(item) ? item : [item];
+    return { items, complete: !(items.length < Number(data.items["@_totalitems"])) };
   }
 
   /**
@@ -499,11 +506,11 @@ export class XmlApi2Client implements BggClient {
   /**
    * Get a user's owned collection
    */
-  async getCollection(username: string): Promise<BggCollectionItem[]> {
+  async getCollection(username: string): Promise<BggCollection> {
     const url = `${BGG_API_BASE}/collection?username=${encodeURIComponent(username)}&own=1&stats=1`;
-    const items = await this.fetchItems<CollectionItem>(url);
+    const { items, complete } = await this.fetchList<CollectionItem>(url);
 
-    return items
+    const games = items
       .map((item): BggCollectionItem | null => {
         try {
           const id = item["@_objectid"];
@@ -540,6 +547,9 @@ export class XmlApi2Client implements BggClient {
         }
       })
       .filter((x): x is BggCollectionItem => x !== null);
+
+    // A game dropped here would read as sold too
+    return { games, complete: complete && games.length === items.length };
   }
 
   /**

@@ -46,6 +46,40 @@ describe("XmlApi2Client errors", () => {
     return result;
   }
 
+  // There is no separate expansions request that could fail on its own and
+  // make expansions look sold: one call asks for everything owned
+  it("asks for base games and expansions in one collection request", async () => {
+    vi.mocked(fetch).mockResolvedValue(respond(200, EMPTY));
+
+    await settle(client.getCollection("u"));
+
+    expect(fetch).toHaveBeenCalledTimes(1);
+    const url = String(vi.mocked(fetch).mock.calls[0][0]);
+    expect(url).toContain("own=1");
+    expect(url).not.toContain("subtype");
+  });
+
+  const item = (attrs: string) => `<item ${attrs} subtype="boardgame"><name>A</name></item>`;
+
+  it.each([
+    ["shorter than it says", `totalitems="3">${item('objectid="1"')}`],
+    ["holding an item without an id", `totalitems="2">${item('objectid="1"')}${item("")}`],
+  ])("marks a collection %s as incomplete", async (_, rest) => {
+    vi.mocked(fetch).mockResolvedValue(respond(200, `<items ${rest}</items>`));
+
+    const { value } = await settle(client.getCollection("u"));
+
+    expect(value).toMatchObject({ complete: false, games: [{ id: "1" }] });
+  });
+
+  it("still rejects a count with no items at all", async () => {
+    vi.mocked(fetch).mockResolvedValue(respond(200, `<items totalitems="3"></items>`));
+
+    const { error } = await settle(client.getCollection("u"));
+
+    expect(error).toMatchObject({ code: "BGG_UPSTREAM" });
+  });
+
   it("spaces out calls made at the same time", async () => {
     const limited = new XmlApi2Client("token", 500);
     const sentAt: number[] = [];
@@ -61,7 +95,7 @@ describe("XmlApi2Client errors", () => {
 
   it("returns [] for a valid empty collection", async () => {
     vi.mocked(fetch).mockResolvedValue(respond(200, EMPTY));
-    expect((await settle(client.getCollection("u"))).value).toEqual([]);
+    expect((await settle(client.getCollection("u"))).value).toEqual({ games: [], complete: true });
   });
 
   it.each([
@@ -108,7 +142,7 @@ describe("XmlApi2Client errors", () => {
     }
     vi.mocked(fetch).mockResolvedValueOnce(respond(200, EMPTY));
 
-    expect((await settle(client.getCollection("u"))).value).toEqual([]);
+    expect((await settle(client.getCollection("u"))).value).toEqual({ games: [], complete: true });
     expect(fetch).toHaveBeenCalledTimes(7);
   });
 
@@ -122,7 +156,7 @@ describe("XmlApi2Client errors", () => {
     expect(fetch).toHaveBeenCalledTimes(1);
     await vi.advanceTimersByTimeAsync(1_000);
     expect(fetch).toHaveBeenCalledTimes(2);
-    await expect(promise).resolves.toEqual([]);
+    await expect(promise).resolves.toEqual({ games: [], complete: true });
   });
 
   it("gives up at once on a very long Retry-After and passes it on", async () => {
@@ -226,7 +260,7 @@ describe("XmlApi2Client errors", () => {
       expect(fetch).toHaveBeenCalledTimes(1);
       await vi.advanceTimersByTimeAsync(3_000);
 
-      await expect(Promise.all(calls)).resolves.toEqual([[], []]);
+      await expect(Promise.all(calls)).resolves.toMatchObject([{ games: [] }, { games: [] }]);
     });
   });
 

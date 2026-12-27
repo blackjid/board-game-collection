@@ -93,6 +93,8 @@ interface CollectionSummary {
 
 interface HomeClientProps {
   games: GameListData[];
+  /** Home page, signed in: listed by the "Previously owned" filter instead */
+  previousGames?: GameListData[];
   totalGames: number;
   collectionName: string | null;
   bggUsername: string | null;
@@ -126,7 +128,8 @@ function formatRelativeTime(dateString: string | null): string {
 // ============================================================================
 
 export function HomeClient({
-  games,
+  games: ownedGames,
+  previousGames = [],
   totalGames,
   collectionName,
   bggUsername,
@@ -146,9 +149,15 @@ export function HomeClient({
   // Search, filters, sort and grouping live in the URL
   const isAutomaticList = selectedCollection?.type === "automatic";
   const canSeePlays = !!currentUser;
-  const viewOptions = { canSeePlays, isAutomatic: isAutomaticList };
+  const canFilterPrevious = previousGames.length > 0;
+  const viewOptions = { canSeePlays, isAutomatic: isAutomaticList, canFilterPrevious };
   const { view, update, setQuery } = useListView(viewOptions);
   const [syncing, setSyncing] = useState(false);
+  // Everything below lists, counts and selects within this
+  const games = view.previous ? previousGames : ownedGames;
+  const displayGameCount = selectedCollection || view.previous ? games.length : totalGames;
+  // The controls stay when all that is left was once owned
+  const hasGames = games.length > 0 || canFilterPrevious;
 
   // Admin list management state
   const [listDialog, setListDialog] = useState<ListDialog | null>(null);
@@ -192,8 +201,6 @@ export function HomeClient({
   const displayTitle = selectedCollection
     ? selectedCollection.name
     : collectionName || (bggUsername ? `${bggUsername}'s` : "Board Game");
-
-  const displayGameCount = selectedCollection ? games.length : totalGames;
 
   // Get the link for "Pick a Game" - use slug-based URL for lists
   const shareToken = useShareToken();
@@ -277,11 +284,11 @@ export function HomeClient({
     setSyncing(true);
     const progress = toast.loading("Syncing with BoardGameGeek…");
     try {
-      const result = await apiFetch<{ message: string }>("/api/collection/import", {
+      const result = await apiFetch<{ message: string; held?: number }>("/api/collection/import", {
         method: "POST",
         body: { skipAutoScrape: false },
       });
-      toast.success(result.message, { id: progress });
+      (result.held ? toast.warning : toast.success)(result.message, { id: progress });
       router.refresh();
       // The sync may have queued scrapes: start following them
       await fetchQueueStatus();
@@ -626,7 +633,7 @@ export function HomeClient({
             </div>
 
             {/* Search bar */}
-            {games.length > 0 && (
+            {hasGames && (
               <div className="relative w-full sm:w-auto sm:min-w-[280px] sm:max-w-md">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
                 <Input
@@ -665,7 +672,7 @@ export function HomeClient({
       </div>
 
       {/* View Controls Bar - Compact strip */}
-      {games.length > 0 && (
+      {hasGames && (
         <div className="bg-muted/30 border-b border-border py-2.5 px-4 sm:px-6 print:hidden">
           <div className="max-w-7xl mx-auto lg:mx-0 lg:max-w-none flex items-center justify-between">
             {/* Left: Selection controls and View toggle */}
@@ -762,6 +769,7 @@ export function HomeClient({
                 filters={view}
                 matches={filteredAndSortedGames.length}
                 canSeePlays={canSeePlays}
+                canFilterPrevious={canFilterPrevious}
                 onChange={update}
               />
             </div>
@@ -787,7 +795,7 @@ export function HomeClient({
         </div>
       )}
 
-      {games.length > 0 && isNarrowed && (
+      {hasGames && isNarrowed && (
         <FilterSummary
           filters={view}
           matches={filteredAndSortedGames.length}
@@ -803,7 +811,15 @@ export function HomeClient({
         "max-w-7xl mx-auto lg:mx-0 lg:max-w-none print:px-0 print:py-0 print:max-w-none print:mx-0",
         viewMode === "table" ? "px-0 py-4" : "px-6 py-8"
       )}>
-        {games.length === 0 && !selectedCollection ? (
+        {games.length === 0 && canFilterPrevious ? (
+          <div className="text-center py-16">
+            <h2 className="text-xl font-bold text-foreground mb-2">No games owned now</h2>
+            <p className="text-muted-foreground mb-4">
+              The games you had are under &quot;Previously owned&quot;.
+            </p>
+            <Button onClick={() => update({ previous: true })}>Show previously owned</Button>
+          </div>
+        ) : games.length === 0 && !selectedCollection ? (
           <Onboarding loggedIn={!!currentUser} bggUsername={bggUsername} />
         ) : games.length === 0 && selectedCollection ? (
           // Empty collection state

@@ -42,6 +42,7 @@ export interface GameOption {
   image?: string | null;
   selectedThumbnail?: string | null;
   isExpansion?: boolean;
+  previouslyOwned?: boolean;
 }
 
 export interface SelectedGame {
@@ -71,6 +72,8 @@ interface GameSelectorDialogProps {
   description?: string;
   collectionGames?: GameOption[];
   existingGameIds?: Set<string>;
+  /** Single mode: found by the filter only, and badged */
+  previousGames?: GameOption[];
   /** Selection to start from when the dialog opens (multi mode) */
   initialSelected?: SelectedGame[];
 }
@@ -89,6 +92,7 @@ export function GameSelectorDialog({
   collectionGames: providedGames,
   existingGameIds = new Set(),
   initialSelected,
+  previousGames = [],
 }: GameSelectorDialogProps) {
   const [activeTab, setActiveTab] = useState<"collection" | "bgg">("collection");
 
@@ -153,10 +157,10 @@ export function GameSelectorDialog({
   const filteredCollectionGames = useMemo(() => {
     if (!collectionFilter.trim()) return collectionGames;
     const query = normalizeForSearch(collectionFilter);
-    return collectionGames.filter((game) =>
+    return [...collectionGames, ...previousGames].filter((game) =>
       normalizeForSearch(game.name).includes(query)
     );
-  }, [collectionGames, collectionFilter]);
+  }, [collectionGames, previousGames, collectionFilter]);
 
   const toSelectedGame = (game: GameOption, isFromBgg: boolean): SelectedGame => ({
     id: game.id,
@@ -425,6 +429,11 @@ export function GameSelectorDialog({
                           <span className="font-medium truncate block">
                             {game.name}
                           </span>
+                          {game.previouslyOwned && (
+                            <Badge variant="outline" className="text-[10px] shrink-0 text-muted-foreground">
+                              Previously owned
+                            </Badge>
+                          )}
                           {game.yearPublished && (
                             <span className="text-xs text-muted-foreground">
                               {game.yearPublished}

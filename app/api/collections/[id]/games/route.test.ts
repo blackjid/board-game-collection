@@ -18,7 +18,7 @@ vi.mock("@/lib/prisma", () => ({
     },
     collectionGame: {
       findUnique: vi.fn(),
-      create: vi.fn(),
+      upsert: vi.fn(),
       delete: vi.fn(),
       deleteMany: vi.fn(),
     },
@@ -62,7 +62,7 @@ describe("/api/collections/[id]/games", () => {
       vi.mocked(prisma.collectionGame.findUnique).mockResolvedValue(null);
 
       // Setup: CollectionGame.create returns the link
-      vi.mocked(prisma.collectionGame.create).mockResolvedValue({
+      vi.mocked(prisma.collectionGame.upsert).mockResolvedValue({
         ...dbCollectionGame({ collectionId: listId, gameId: gameId }),
         game: dbGame({ id: gameId, name: gameName, yearPublished: 2023 }),
       } as any);
@@ -87,12 +87,10 @@ describe("/api/collections/[id]/games", () => {
       expect(data.success).toBe(true);
 
       // Verify the game was added to the LIST
-      expect(prisma.collectionGame.create).toHaveBeenCalledWith({
-        data: {
-          collectionId: listId,
-          gameId: gameId,
-          contributorId: null,
-        },
+      expect(prisma.collectionGame.upsert).toHaveBeenCalledWith({
+        where: { collectionId_gameId: { collectionId: listId, gameId } },
+        create: { collectionId: listId, gameId: gameId, contributorId: null },
+        update: { removedAt: null, addedBy: "manual" },
         include: {
           game: true,
           contributor: true,
@@ -107,7 +105,7 @@ describe("/api/collections/[id]/games", () => {
       expect(prisma.collection.findFirst).not.toHaveBeenCalled();
 
       // Verify only ONE collectionGame.create call (to the list, not to primary)
-      expect(prisma.collectionGame.create).toHaveBeenCalledTimes(1);
+      expect(prisma.collectionGame.upsert).toHaveBeenCalledTimes(1);
     });
 
     it("should create a new game and add it ONLY to the specified list", async () => {
@@ -128,7 +126,7 @@ describe("/api/collections/[id]/games", () => {
       vi.mocked(prisma.game.create).mockResolvedValue(dbGame({ id: gameId, name: gameName, yearPublished: 2024 }));
 
       // Setup: CollectionGame.create adds to list
-      vi.mocked(prisma.collectionGame.create).mockResolvedValue({
+      vi.mocked(prisma.collectionGame.upsert).mockResolvedValue({
         ...dbCollectionGame({ collectionId: listId, gameId: gameId }),
         game: dbGame({ id: gameId, name: gameName, yearPublished: 2024 }),
       } as any);
@@ -165,13 +163,11 @@ describe("/api/collections/[id]/games", () => {
 
       // CRITICAL: Verify only added to the specified list, not to primary collection
       expect(prisma.collection.findFirst).not.toHaveBeenCalled();
-      expect(prisma.collectionGame.create).toHaveBeenCalledTimes(1);
-      expect(prisma.collectionGame.create).toHaveBeenCalledWith({
-        data: {
-          collectionId: listId,
-          gameId: gameId,
-          contributorId: null,
-        },
+      expect(prisma.collectionGame.upsert).toHaveBeenCalledTimes(1);
+      expect(prisma.collectionGame.upsert).toHaveBeenCalledWith({
+        where: { collectionId_gameId: { collectionId: listId, gameId } },
+        create: { collectionId: listId, gameId: gameId, contributorId: null },
+        update: { removedAt: null, addedBy: "manual" },
         include: {
           game: true,
           contributor: true,
@@ -185,7 +181,7 @@ describe("/api/collections/[id]/games", () => {
       vi.mocked(prisma.collectionGame.findUnique).mockResolvedValue(null);
       vi.mocked(prisma.game.findUnique).mockResolvedValue(null);
       vi.mocked(prisma.game.create).mockResolvedValue(dbGame({ id: "123" }));
-      vi.mocked(prisma.collectionGame.create).mockResolvedValue({
+      vi.mocked(prisma.collectionGame.upsert).mockResolvedValue({
         ...dbCollectionGame({ collectionId: "list-1", gameId: "123" }),
         game: dbGame({ id: "123" }),
       } as never);

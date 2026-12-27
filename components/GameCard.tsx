@@ -169,6 +169,13 @@ export function GameCard({ game, sizes = "(max-width: 640px) 50vw, 16vw" }: Game
               </span>
             )}
           </div>
+          {game.previouslyOwned && (
+            <div className="mt-1">
+              <Badge variant="outline" className="text-[10px] text-muted-foreground">
+                Previously owned
+              </Badge>
+            </div>
+          )}
           {/* Contributor badge - only show when someone else contributed */}
           {game.contributor && (
             <div className="mt-1">

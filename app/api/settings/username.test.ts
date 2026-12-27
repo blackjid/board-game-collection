@@ -112,7 +112,8 @@ describe("PATCH /api/settings username changes", () => {
   it.each(["", "   ", null])("keeps games when the username is cleared with %j", async (name) => {
     await patch({ bggUsername: name });
 
-    expect(await links()).toEqual(untouched);
+    // All kept, and no later account's sync can mark them
+    expect(await links()).toEqual(["1:manual", "2:manual", "3:manual", "4:manual"]);
     expect(await collection()).toMatchObject({
       bggUsername: null,
       type: "manual",
@@ -140,7 +141,7 @@ describe("PATCH /api/settings username changes", () => {
   });
 
   it("swaps synced games and keeps manual and contributed ones", async () => {
-    getCollection.mockResolvedValue([item("2"), item("5")]);
+    getCollection.mockResolvedValue({ games: [item("2"), item("5")], complete: true });
 
     const response = await patch({ bggUsername: " bob " });
 
@@ -155,7 +156,7 @@ describe("PATCH /api/settings username changes", () => {
 
   it("rolls the whole swap back if the import fails", async () => {
     // The second game has no name, so creating it fails part way through
-    getCollection.mockResolvedValue([item("5"), { ...item("6"), name: null }]);
+    getCollection.mockResolvedValue({ games: [item("5"), { ...item("6"), name: null }], complete: true });
 
     const response = await patch({ bggUsername: "bob" });
 
@@ -167,7 +168,7 @@ describe("PATCH /api/settings username changes", () => {
   });
 
   it("refuses to swap to an empty collection while synced games exist", async () => {
-    getCollection.mockResolvedValue([]);
+    getCollection.mockResolvedValue({ games: [], complete: true });
 
     const response = await patch({ bggUsername: "bob" });
 
@@ -179,7 +180,7 @@ describe("PATCH /api/settings username changes", () => {
 
   it("swaps to an empty collection when there is nothing synced to lose", async () => {
     await prisma.collectionGame.deleteMany({ where: { addedBy: "sync", contributorId: null } });
-    getCollection.mockResolvedValue([]);
+    getCollection.mockResolvedValue({ games: [], complete: true });
 
     expect((await patch({ bggUsername: "bob" })).status).toBe(200);
   });
@@ -226,7 +227,7 @@ describe("PATCH /api/settings username changes", () => {
     });
 
     it("switches account", async () => {
-      getCollection.mockResolvedValue(ids.slice(0, 1200).map(item));
+      getCollection.mockResolvedValue({ games: ids.slice(0, 1200).map(item), complete: true });
 
       const response = await patch({ bggUsername: "bob" });
 

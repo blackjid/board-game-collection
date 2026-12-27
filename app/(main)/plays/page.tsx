@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import { getGamePlaysPage } from "@/lib/plays";
-import { getActiveGames } from "@/lib/games";
+import { getActiveGames, getPreviouslyOwnedGames } from "@/lib/games";
 import { PlaysClient } from "./PlaysClient";
 
 export const dynamic = "force-dynamic";
@@ -13,24 +13,28 @@ export default async function PlaysPage() {
     redirect("/login");
   }
 
-  const [plays, games] = await Promise.all([
+  const [plays, games, previous] = await Promise.all([
     getGamePlaysPage({ limit: 100 }),
     getActiveGames(),
+    getPreviouslyOwnedGames(),
   ]);
 
   // Simplify games for the selector - only include base games, not expansions
-  const gameOptions = games
-    .filter((g) => !g.isExpansion)
-    .map((g) => ({
-      id: g.id,
-      name: g.name,
-      thumbnail: g.thumbnail,
-    }));
+  const toOptions = (list: typeof games) =>
+    list
+      .filter((g) => !g.isExpansion)
+      .map((g) => ({
+        id: g.id,
+        name: g.name,
+        thumbnail: g.thumbnail,
+        ...(g.previouslyOwned && { previouslyOwned: true }),
+      }));
 
   return (
     <PlaysClient
       plays={plays}
-      games={gameOptions}
+      games={toOptions(games)}
+      previousGames={toOptions(previous)}
       currentUser={{
         id: currentUser.id,
         name: currentUser.name,
