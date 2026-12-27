@@ -1,5 +1,6 @@
 // Regressions from the BLK-96 review
 import { it, expect, vi, beforeEach, afterEach } from "vitest";
+import { useState } from "react";
 import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
 import { toast } from "sonner";
 import { CollectionSection } from "@/app/(settings)/settings/sections/CollectionSection";
@@ -174,6 +175,31 @@ it("useConfirm gives focus back to the menu trigger", async () => {
   click("Cancel");
 
   await waitFor(() => expect(trigger).toHaveFocus());
+});
+
+function ConfirmThenRemove() {
+  const [confirm, dialog] = useConfirm();
+  const [gone, setGone] = useState(false);
+  return (
+    <main>
+      <button>Other</button>
+      {!gone && (
+        <button onClick={() => { setGone(true); void confirm({ title: "Sure?" }); }}>Remove</button>
+      )}
+      {dialog}
+    </main>
+  );
+}
+
+it("useConfirm focuses the page, not a control in it, when the opener is gone", async () => {
+  render(<ConfirmThenRemove />);
+  const opener = screen.getByRole("button", { name: "Remove" });
+  act(() => opener.focus());
+  fireEvent.click(opener);
+
+  click("Confirm");
+
+  await waitFor(() => expect(screen.getByRole("main")).toHaveFocus());
 });
 
 it.each([

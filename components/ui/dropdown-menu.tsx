@@ -5,6 +5,7 @@ import { Menu as DropdownMenuPrimitive } from "@base-ui/react/menu"
 import { CheckIcon, ChevronRightIcon, CircleIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BACKDROP_LAYER } from "@/components/ui/backdrop-layer"
 
 function DropdownMenu({
   ...props
@@ -41,7 +42,7 @@ function DropdownMenuContent({
 }: DropdownMenuPrimitive.Popup.Props &
   Pick<DropdownMenuPrimitive.Positioner.Props, "align" | "alignOffset" | "side" | "sideOffset">) {
   return (
-    <DropdownMenuPrimitive.Portal>
+    <DropdownMenuPrimitive.Portal className={BACKDROP_LAYER}>
       <DropdownMenuPrimitive.Positioner
         className="isolate z-50 outline-none"
         align={align}
@@ -270,7 +271,7 @@ function DropdownMenuSubContent({
 }: DropdownMenuPrimitive.Popup.Props &
   Pick<DropdownMenuPrimitive.Positioner.Props, "align" | "alignOffset" | "side" | "sideOffset">) {
   return (
-    <DropdownMenuPrimitive.Portal>
+    <DropdownMenuPrimitive.Portal className={BACKDROP_LAYER}>
       <DropdownMenuPrimitive.Positioner
         className="isolate z-50 outline-none"
         align={align}

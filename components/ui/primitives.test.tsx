@@ -138,3 +138,19 @@ it("a click on the trigger of an open context menu does nothing", async () => {
   expect(onClick).toHaveBeenCalledTimes(1);
   expect(screen.getByRole("menu")).toBeInTheDocument();
 });
+
+it("a context menu trigger still clicks when its tooltip is open", () => {
+  const onClick = vi.fn();
+  render(
+    <ContextMenu>
+      {/* A tooltip on the same element marks it with data-popup-open too */}
+      <ContextMenuTrigger data-popup-open="" onClick={onClick}>Row</ContextMenuTrigger>
+      <ContextMenuContent>
+        <ContextMenuItem>Edit</ContextMenuItem>
+      </ContextMenuContent>
+    </ContextMenu>
+  );
+
+  fireEvent.click(screen.getByText("Row"));
+  expect(onClick).toHaveBeenCalledTimes(1);
+});

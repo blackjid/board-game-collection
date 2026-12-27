@@ -5,6 +5,7 @@ import { Select as SelectPrimitive } from "@base-ui/react/select"
 import { CheckIcon, ChevronDownIcon, ChevronUpIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BACKDROP_LAYER } from "@/components/ui/backdrop-layer"
 
 // Pass `items` (value and label), or the trigger shows the raw value
 function Select<Value>({
@@ -68,7 +69,7 @@ function SelectContent({
   ...props
 }: SelectPrimitive.Popup.Props & Pick<SelectPrimitive.Positioner.Props, "align">) {
   return (
-    <SelectPrimitive.Portal>
+    <SelectPrimitive.Portal className={BACKDROP_LAYER}>
       {/* The popup lies over the trigger, selected item on the value */}
       <SelectPrimitive.Positioner className="isolate z-50" align={align}>
         <SelectPrimitive.Popup
