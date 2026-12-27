@@ -323,8 +323,12 @@ jobs:
       cancel-in-progress: false
 
     steps:
-      - name: Checkout repository
+      # Not this run's commit: release-please acts on the newest main, so a run that
+      # started before the release was merged must not tag it ahead of its image
+      - name: Checkout main
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
 
       # A release whose image is still building, or failed, is left to its own run
       - name: Check that the last release has its image
@@ -335,7 +339,7 @@ jobs:
             docker manifest inspect "$REGISTRY/$IMAGE_NAME:$version" > /dev/null; then
             echo "ready=true" >> "$GITHUB_OUTPUT"
           else
-            echo "::warning::$version has no image yet, so it is not tagged. If its CI run failed, run that again."
+            echo "::warning::$version has no image yet, so it is not tagged. If its CI run failed, run all its jobs again. If it cannot pass, push the tag by hand to go on to the next release."
           fi
 
       # A pull request opened with GITHUB_TOKEN does not start CI; one from the app does
