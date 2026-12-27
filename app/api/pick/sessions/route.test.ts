@@ -44,7 +44,7 @@ describe("pick session routes", () => {
     }
     await db.executeScript(
       `INSERT INTO Game(id,name,updatedAt) VALUES('g1','One',0),('g2','Two',0),('g3','Other',0),('secret','Hidden',0);
-       INSERT INTO Collection(id,name,isPrimary,updatedAt) VALUES('main','Main',1,0);
+       UPDATE Collection SET id='main', name='Main' WHERE isPrimary=1;
        INSERT INTO Collection(id,name,shareToken,updatedAt) VALUES('private','Private','tok',0);
        INSERT INTO CollectionGame(id,collectionId,gameId) VALUES('c1','main','g1'),('c2','main','g2'),('c3','main','g3'),('c4','private','secret');`
     );
@@ -331,6 +331,47 @@ describe("pick session routes", () => {
       expect(last.data.session.status).toBe("completed");
       const final = await results(code);
       expect(final.unanimousMatches.map((g: { id: string }) => g.id)).toEqual(["g1"]);
+    });
+
+    it("does not redraw a winner when stored results are unreadable", async () => {
+      const { code, host } = await started();
+      await act("end", code, host);
+      const row = { id: "g1", likes: 1, picks: 0, skips: 0, likedBy: ["A"], pickedBy: [], isUnanimous: false };
+      const saved = (rankedResults: unknown[], tieBreak?: unknown) =>
+        JSON.stringify({ unanimousMatches: [], rankedResults, tieBreak });
+      const damaged = [
+        "{",
+        "null",
+        saved([null]),
+        saved([{ id: "g1" }]),
+        saved([{ ...row, likedBy: null }]),
+        saved([row], null),
+        saved([row], { gameIds: ["g1", "g2"], votes: {} }),
+        saved([row], { gameIds: ["g1", "g2"], votes: {}, winnerId: "other" }),
+        saved([row], { gameIds: ["g1", "g2"], votes: { p1: 5 }, winnerId: null }),
+      ];
+      for (const finalResultsJson of damaged) {
+        // Past the tie window, where an open tie-break would be decided and saved
+        await prisma.pickSession.update({
+          where: { code },
+          data: { finalResultsJson, winnerGameId: "g2", completedAt: new Date(0) },
+        });
+        const response = await routes.results.GET(request("/"), params(code));
+        expect(response.status).toBe(409);
+        expect(await response.json()).toEqual({ error: "Saved results are unavailable" });
+        expect(await prisma.pickSession.findUnique({ where: { code } })).toMatchObject({
+          finalResultsJson, winnerGameId: "g2",
+        });
+      }
+    });
+
+    it("rolls back completion if the stored game list cannot be read", async () => {
+      const { code, host } = await started();
+      await prisma.pickSession.update({ where: { code }, data: { gameIdsJson: "broken" } });
+      expect((await act("end", code, host)).status).toBe(409);
+      expect(await prisma.pickSession.findUnique({ where: { code } })).toMatchObject({
+        status: "active", finalResultsJson: null,
+      });
     });
 
     it("ends once under concurrent and repeated ends, so ties never reshuffle", async () => {

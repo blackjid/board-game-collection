@@ -153,17 +153,6 @@ export async function requireAdmin() {
   return user;
 }
 
-// Cookie utilities
-export async function setSessionCookie(token: string) {
-  const cookieStore = await cookies();
-  cookieStore.set(SESSION_COOKIE_NAME, token, await getSessionCookieOptions());
-}
-
-export async function clearSessionCookie() {
-  const cookieStore = await cookies();
-  cookieStore.delete(SESSION_COOKIE_NAME);
-}
-
 // Check if this is the first user (to make them admin)
 export async function isFirstUser(): Promise<boolean> {
   const count = await prisma.user.count();

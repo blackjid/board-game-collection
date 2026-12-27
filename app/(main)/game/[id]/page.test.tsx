@@ -2,17 +2,16 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { ReactElement } from "react";
 
 vi.mock("@/lib/auth", () => ({ getCurrentUser: vi.fn() }));
-vi.mock("@/lib/games", () => ({
-  getGameById: vi.fn(),
-  getManualLists: vi.fn(),
-}));
+vi.mock("@/lib/games", () => ({ getGameById: vi.fn() }));
+vi.mock("@/lib/collections", () => ({ getManualLists: vi.fn() }));
 vi.mock("@/lib/visibility", () => ({ getVisibility: vi.fn() }));
 vi.mock("@/lib/plays", () => ({ getGamePlaysPage: vi.fn() }));
 vi.mock("@/lib/stats", () => ({ getGameStats: vi.fn() }));
 vi.mock("./GameDetailClient", () => ({ GameDetailClient: () => null }));
 
 import { getCurrentUser } from "@/lib/auth";
-import { getGameById, getManualLists } from "@/lib/games";
+import { getGameById } from "@/lib/games";
+import { getManualLists } from "@/lib/collections";
 import { getGamePlaysPage } from "@/lib/plays";
 import { getGameStats } from "@/lib/stats";
 import GameDetailPage from "./page";

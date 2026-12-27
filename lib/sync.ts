@@ -4,7 +4,9 @@ import { getBggClient } from "@/lib/bgg";
 import { decodeHtmlEntities } from "@/lib/bgg/xmlapi2-client";
 import { chunk } from "@/lib/chunk";
 import { isBggId } from "@/lib/game-id";
-import { isSuspiciousRemoval, parseHeldRemovals } from "@/lib/held-removals";
+import { isSuspiciousRemoval } from "@/lib/held-removals";
+import { parseJsonArray } from "@/lib/json-array";
+import { getOrCreatePrimaryCollection, getPrimaryCollection } from "@/lib/collections";
 import { OWNED } from "@/lib/ownership";
 import { BggError, type BggErrorCode } from "@/lib/bgg/errors";
 import type { BggCollectionItem, BggGameDetails } from "@/lib/bgg/types";
@@ -43,21 +45,8 @@ export interface SyncWithAutoScrapeResult extends SyncResult {
 /**
  * Get the primary collection (or create one if it doesn't exist)
  */
-export async function getPrimaryCollection() {
-  let collection = await prisma.collection.findFirst({
-    where: { isPrimary: true },
-  });
-
-  if (!collection) {
-    collection = await prisma.collection.create({
-      data: {
-        name: "My Collection",
-        type: "manual",
-        isPrimary: true,
-      },
-    });
-  }
-
+export async function ensurePrimaryCollection() {
+  const { collection } = await getOrCreatePrimaryCollection({ name: "My Collection", type: "manual" });
   return collection;
 }
 
@@ -65,7 +54,7 @@ export async function getPrimaryCollection() {
  * Get the BGG username from the primary collection
  */
 export async function getBggUsername(): Promise<string> {
-  const collection = await getPrimaryCollection();
+  const collection = await ensurePrimaryCollection();
   return collection.bggUsername || "";
 }
 
@@ -74,7 +63,7 @@ export async function getBggUsername(): Promise<string> {
  * This is a compatibility layer for code that expects the old Settings model
  */
 export async function getSettings() {
-  const collection = await getPrimaryCollection();
+  const collection = await ensurePrimaryCollection();
 
   return {
     id: collection.id,
@@ -224,7 +213,7 @@ export async function keepHeldRemovals(gameIds: string[]): Promise<number> {
     });
     if (!primary) return 0;
     const wanted = new Set(gameIds);
-    const held = parseHeldRemovals(primary.heldRemovals);
+    const held = parseJsonArray(primary.heldRemovals);
     const kept = held.filter((id) => wanted.has(id));
     for (const part of chunk(kept)) {
       await tx.collectionGame.updateMany({
@@ -246,11 +235,8 @@ export async function keepHeldRemovals(gameIds: string[]): Promise<number> {
 
 /** The primary collection's games waiting for an admin to confirm their removal */
 export async function getHeldRemovals(): Promise<{ id: string; name: string }[]> {
-  const primary = await prisma.collection.findFirst({
-    where: { isPrimary: true },
-    select: { id: true, heldRemovals: true },
-  });
-  const ids = parseHeldRemovals(primary?.heldRemovals);
+  const primary = await getPrimaryCollection({ select: { id: true, heldRemovals: true } });
+  const ids = parseJsonArray(primary?.heldRemovals);
   if (!primary || ids.length === 0) return [];
   const links = (
     await Promise.all(
@@ -338,7 +324,7 @@ async function runSync(
   // Get the collection to sync
   const collection = collectionId
     ? await prisma.collection.findUnique({ where: { id: collectionId } })
-    : await getPrimaryCollection();
+    : await ensurePrimaryCollection();
 
   if (!collection) {
     return {
@@ -536,7 +522,7 @@ export async function performSyncWithAutoScrape(
   // Get the collection to sync
   const collection = collectionId
     ? await prisma.collection.findUnique({ where: { id: collectionId } })
-    : await getPrimaryCollection();
+    : await ensurePrimaryCollection();
 
   if (!collection) {
     return {
@@ -731,7 +717,7 @@ async function linkExpansions({ id, isExpansion, baseGameIds, expansionIds }: Bg
 // ============================================================================
 
 export async function isSyncDue(): Promise<boolean> {
-  const collection = await getPrimaryCollection();
+  const collection = await ensurePrimaryCollection();
 
   if (collection.syncSchedule === "manual" || !collection.bggUsername) {
     return false;
@@ -772,7 +758,7 @@ export async function isSyncDue(): Promise<boolean> {
 export async function runScheduledSync(): Promise<void> {
   console.log("[Scheduler] Running scheduled sync...");
 
-  const collection = await getPrimaryCollection();
+  const collection = await ensurePrimaryCollection();
   const result = await performSyncWithAutoScrape(collection.id);
 
   if (!result.success) {

@@ -36,6 +36,7 @@ describe("API input limits against a real database", () => {
       tokens[role] = (await auth.createSession(user.id, "h"))!;
     }
     await db.prisma.game.create({ data: { id: "1", name: "One" } });
+    await db.prisma.collection.deleteMany({ where: { isPrimary: true } });
     await db.prisma.collection.create({
       data: { id: "main", name: "Main", isPrimary: true, games: { create: { gameId: "1" } } },
     });

@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
-import { getGameById, getManualLists } from "@/lib/games";
+import { getGameById } from "@/lib/games";
+import { getManualLists } from "@/lib/collections";
 import { getCurrentUser } from "@/lib/auth";
 import { getGamePlaysPage } from "@/lib/plays";
 import { getGameStats } from "@/lib/stats";

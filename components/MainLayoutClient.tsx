@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
 import { SkipLink } from "@/components/SkipLink";
 import { AppSidebar, type CurrentUser } from "@/components/AppSidebar";
-import type { SidebarCollection } from "@/lib/games";
+import type { SidebarCollection } from "@/lib/collections";
 import { SignedInContext } from "@/lib/signed-in";
 
 interface MainLayoutClientProps {

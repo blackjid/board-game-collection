@@ -3,6 +3,7 @@ import prisma from "@/lib/prisma";
 import { denyUnlessAdmin } from "@/lib/api-auth";
 import { apiRoute, check, readJson } from "@/lib/api-route";
 import { isAllowedImageUrl } from "@/lib/image-url";
+import { parseJsonArray } from "@/lib/json-array";
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -32,8 +33,8 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
   return NextResponse.json({
     gameId: game.id,
     selectedThumbnail: game.selectedThumbnail,
-    componentImages: game.componentImages ? JSON.parse(game.componentImages) : [],
-    availableImages: game.availableImages ? JSON.parse(game.availableImages) : [],
+    componentImages: parseJsonArray(game.componentImages),
+    availableImages: parseJsonArray(game.availableImages),
     defaultImage: game.image,
   });
 }
@@ -85,6 +86,6 @@ async function updateGame(request: NextRequest, { params }: RouteParams) {
     success: true,
     gameId: updatedGame.id,
     selectedThumbnail: updatedGame.selectedThumbnail,
-    componentImages: updatedGame.componentImages ? JSON.parse(updatedGame.componentImages) : [],
+    componentImages: parseJsonArray(updatedGame.componentImages),
   });
 }

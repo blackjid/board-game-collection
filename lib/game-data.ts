@@ -3,7 +3,9 @@
  * database code may be imported here (see lib/client-bundle.test.ts).
  */
 
-import type { PlayerCounts } from "./player-count";
+import type { Game } from "@prisma/client";
+import { playerCounts, type PlayerCounts } from "./player-count";
+import { parseJsonArray } from "./json-array";
 
 // Game info for relationship references (base games, expansions, requirements)
 export interface GameRelationshipRef {
@@ -55,6 +57,49 @@ export interface GameData {
   addedAt?: string;
   /** Only on the games of the "Previously owned" filter */
   previouslyOwned?: boolean;
+}
+
+export function parseGameArrays(
+  game: Pick<Game, "categories" | "mechanics" | "availableImages" | "componentImages">
+) {
+  return {
+    categories: parseJsonArray(game.categories),
+    mechanics: parseJsonArray(game.mechanics),
+    availableImages: parseJsonArray(game.availableImages),
+    componentImages: parseJsonArray(game.componentImages),
+  };
+}
+
+export function transformGame(game: Game): GameData {
+  return {
+    id: game.id,
+    name: game.name,
+    yearPublished: game.yearPublished,
+    image: game.image,
+    thumbnail: game.thumbnail,
+    selectedThumbnail: game.selectedThumbnail,
+    description: game.description,
+    minPlayers: game.minPlayers,
+    maxPlayers: game.maxPlayers,
+    playerCounts: playerCounts(game.playerCountPoll),
+    minPlaytime: game.minPlaytime,
+    maxPlaytime: game.maxPlaytime,
+    rating: game.rating,
+    minAge: game.minAge,
+    isExpansion: game.isExpansion,
+    ...parseGameArrays(game),
+    lastScraped: game.lastScraped?.toISOString() ?? null,
+    // Extended BGG statistics
+    numRatings: game.numRatings,
+    bggRank: game.bggRank,
+    weight: game.weight,
+    designers: parseJsonArray(game.designers),
+    // Relationships are populated separately when needed
+    expandsGames: [],
+    requiredGames: [],
+    expansions: [],
+    requiredBy: [],
+  };
 }
 
 // ============================================================================
@@ -145,6 +190,39 @@ export function toListGame(game: GameData): GameListData {
     ...(game.previouslyOwned && { previouslyOwned: true }),
   };
 }
+
+export function toSessionGame(game: GameData) {
+  return {
+    id: game.id,
+    name: game.name,
+    yearPublished: game.yearPublished,
+    image: getDisplayImage(game),
+    description: game.description,
+    minPlayers: game.minPlayers,
+    maxPlayers: game.maxPlayers,
+    minPlaytime: game.minPlaytime,
+    maxPlaytime: game.maxPlaytime,
+    rating: game.rating,
+    minAge: game.minAge,
+    isExpansion: game.isExpansion,
+    categories: game.categories,
+    mechanics: game.mechanics,
+    weight: game.weight,
+    playerCounts: game.playerCounts,
+  };
+}
+
+export function toPickerGame(game: GameData) {
+  return {
+    ...toSessionGame(game),
+    thumbnail: game.thumbnail,
+    selectedThumbnail: game.selectedThumbnail,
+    componentImages: game.componentImages,
+    availableImages: game.availableImages,
+  };
+}
+
+export type PickerGame = ReturnType<typeof toPickerGame>;
 
 // Helper to get the display image (selectedThumbnail or fallback to image)
 export function getDisplayImage(game: GameListData): string | null {

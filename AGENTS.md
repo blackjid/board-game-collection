@@ -303,52 +303,11 @@ export async function POST(request: NextRequest) {
 
 ### Data Access Layer Pattern (lib/)
 
-```tsx
-// lib/games.ts
-import prisma from "./prisma";
-
-// Define interfaces for external use
-export interface GameData {
-  id: string;
-  name: string;
-  categories: string[];  // Parsed from JSON
-}
-
-// Helper to parse JSON stored in SQLite
-function parseJsonArray(json: string | null): string[] {
-  if (!json) return [];
-  try {
-    return JSON.parse(json);
-  } catch {
-    return [];
-  }
-}
-
-// Transform Prisma model to external interface
-function transformGame(game: PrismaGame): GameData {
-  return {
-    ...game,
-    categories: parseJsonArray(game.categories),
-  };
-}
-
-// Export data access functions - query via collections
-export async function getActiveGames(): Promise<GameData[]> {
-  const primaryCollection = await prisma.collection.findFirst({
-    where: { isPrimary: true },
-  });
-
-  if (!primaryCollection) return [];
-
-  const collectionGames = await prisma.collectionGame.findMany({
-    where: { collectionId: primaryCollection.id },
-    include: { game: true },
-    orderBy: { game: { name: "asc" } },
-  });
-
-  return collectionGames.map((cg) => transformGame(cg.game));
-}
-```
+- Keep Prisma queries in server modules. Use `lib/games.ts` for games and `lib/collections.ts` for collections and lists.
+- Read the primary with `getPrimaryCollection()`. Only initialization paths should call `getOrCreatePrimaryCollection()`. SQLite enforces at most one primary with the partial unique index `Collection_one_primary`. Preserve this SQL index when rebuilding the Collection table.
+- Import `GameData`, `transformGame` and other pure display helpers from `lib/game-data.ts`. Keep this module safe for client bundles.
+- Use `parseJsonArray` from `lib/json-array.ts` for stored string arrays. It returns an empty array for missing, malformed or non-string data. Validate required values before writes. Never recompute a persisted pick winner if saved results are unreadable.
+- Scheduled maintenance in `lib/maintenance.ts` preserves completed picks, the last sync attempt and the last successful sync.
 
 ---
 
@@ -434,11 +393,8 @@ await prisma.game.update({
   },
 });
 
-// Retrieving (in lib layer)
-function parseJsonArray(json: string | null): string[] {
-  if (!json) return [];
-  try { return JSON.parse(json); } catch { return []; }
-}
+// Retrieving with parseJsonArray from "@/lib/json-array"
+const categories = parseJsonArray(game.categories);
 ```
 
 ### Unified Collection Model
@@ -448,7 +404,7 @@ All game lists (BGG-synced collections, manual curated lists) use a single `Coll
 **Key concepts:**
 
 - **Collection types**: `bgg_sync` (automatically synced from BGG) or `manual` (user-curated)
-- **Primary collection**: One collection is marked as `isPrimary: true` - this is the main collection displayed by default
+- **Primary collection**: At most one collection has `isPrimary: true`. It is displayed by default
 - **Game membership**: Games belong to collections via `CollectionGame` junction table
 - **Active games**: A game is "active" (visible) if it belongs to at least one collection
 
@@ -494,12 +450,11 @@ model CollectionGame {
 
 ```tsx
 // Get games in primary collection
-const primaryCollection = await prisma.collection.findFirst({
-  where: { isPrimary: true },
-});
+const primaryCollection = await getPrimaryCollection();
+if (!primaryCollection) return [];
 
 const games = await prisma.collectionGame.findMany({
-  where: { collectionId: primaryCollection.id },
+  where: { collectionId: primaryCollection.id, ...OWNED },
   include: { game: true },
 });
 
@@ -1082,7 +1037,7 @@ import { GameThumbnail, GameThumbnailIcons } from "@/components/GameThumbnail";
 - `full` - Fills container, use with `aspectRatio` prop
 
 **When NOT to use GameThumbnail:**
-- Small list items where `object-cover` cropping is acceptable (e.g., `GameListItem`)
+- Small list items where `object-cover` cropping is acceptable
 - Gallery/picker thumbnails where uniform sizing is more important than preserving aspect ratio
 - Background images or decorative uses
 
@@ -1335,7 +1290,7 @@ Before committing any code changes:
 
    // Good - query via collections
    const collectionGames = await prisma.collectionGame.findMany({
-     where: { collectionId: primaryCollection.id },
+     where: { collectionId: primaryCollection.id, ...OWNED },
      include: { game: true },
    });
    ```

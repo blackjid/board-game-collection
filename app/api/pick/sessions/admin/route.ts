@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
+import { parseJsonArray } from "@/lib/json-array";
 import { denyUnlessAdmin } from "@/lib/api-auth";
 import { apiRoute, intParam, isText, readJson } from "@/lib/api-route";
 import { decodeCursor, encodeCursor } from "@/lib/cursor";
@@ -107,7 +108,7 @@ export const GET = apiRoute(
 
     // Transform to response format
     const sessionList: SessionWithDetails[] = sessions.map((session) => {
-      const gameIds: string[] = JSON.parse(session.gameIdsJson);
+      const gameIds = parseJsonArray(session.gameIdsJson);
       return {
         id: session.id,
         code: session.code,

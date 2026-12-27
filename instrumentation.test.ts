@@ -3,6 +3,9 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import { register } from "./instrumentation";
 
 const resumeInterruptedJobs = vi.fn();
+const pruneOldRecords = vi.fn();
+vi.mock("@/lib/maintenance", () => ({ pruneOldRecords: () => pruneOldRecords() }));
+vi.mock("@/lib/bgg-refresh", () => ({ refreshStaleGames: vi.fn() }));
 vi.mock("@/lib/scrape-queue", () => ({
   resumeInterruptedJobs: () => resumeInterruptedJobs(),
   cleanupOldJobs: vi.fn(),
@@ -29,6 +32,13 @@ describe("register", () => {
 
     expect(vi.getTimerCount()).toBe(0);
     expect(resumeInterruptedJobs).not.toHaveBeenCalled();
+  });
+
+  it("prunes old records hourly without a sync", async () => {
+    await run("false");
+    expect(pruneOldRecords).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(60 * 60 * 1000);
+    expect(pruneOldRecords).toHaveBeenCalledOnce();
   });
 
   it("warns about an unknown value and starts them", async () => {

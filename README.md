@@ -149,6 +149,29 @@ The app also refuses to start if `games.db` is missing or empty while snapshots
 exist. To start empty on purpose, move the `games.db.pre-migration-*.bak` files
 out of the data directory too.
 
+### Primary collection upgrade
+
+The database allows at most one primary collection. Before upgrading an older
+database, check for conflicting primaries with this read-only query.
+
+```sql
+SELECT id, name, bggUsername FROM Collection WHERE isPrimary = 1;
+```
+
+Zero or one row needs no action. With multiple rows, the migration stops before
+changing the schema. Back up the database and choose the primary collection.
+Clear the primary flag on the others while preserving their game memberships.
+If Prisma recorded a failed migration, verify the failure was on the first
+statement (`Collection_one_primary`) and no changes were applied before running
+`npx prisma migrate resolve --rolled-back 20261227010302_tighten_collection_and_session_indexes`
+against that database. Then retry the upgrade.
+
+### Scheduled cleanup
+
+The scheduler clears expired logins and active picks with no activity for 30 days.
+Completed picks are kept. Sync logs are kept for 90 days, with the latest attempt
+and the latest success retained even if older.
+
 ### Development with Custom Base URL
 
 For local network testing (e.g., testing on your phone):

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
+import { getPrimaryCollection } from "@/lib/collections";
 import { OWNED } from "@/lib/ownership";
 import { getBggClient } from "@/lib/bgg";
 import { BggError, bggErrorStatus } from "@/lib/bgg/errors";
@@ -168,10 +169,7 @@ export async function GET(request: NextRequest) {
     const gameIds = searchResults.map((item) => item.id);
 
     // Get primary collection
-    const primaryCollection = await prisma.collection.findFirst({
-      where: { isPrimary: true },
-      select: { id: true },
-    });
+    const primaryCollection = await getPrimaryCollection({ select: { id: true } });
 
     // Find which games are in the primary collection
     const mainCollectionIds = new Set<string>();

@@ -1,6 +1,6 @@
 import { createHash, timingSafeEqual } from "crypto";
 import prisma from "@/lib/prisma";
-import { getAutomaticCollectionGames } from "@/lib/games";
+import { getAutomaticCollectionGames } from "@/lib/collections";
 
 /**
  * Who may see which collections and games.

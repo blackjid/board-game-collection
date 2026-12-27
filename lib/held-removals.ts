@@ -1,13 +1,3 @@
-/** Game ids a sync would not mark as previously owned without an admin's word */
-export function parseHeldRemovals(json: string | null | undefined): string[] {
-  if (!json) return [];
-  try {
-    return JSON.parse(json);
-  } catch {
-    return [];
-  }
-}
-
 /**
  * Whether BGG's answer is too much smaller than the collection to be believed:
  * it lists nothing at all, or more than 5 games and more than a fifth of the

@@ -4,105 +4,21 @@ import { getSettings } from "@/lib/sync";
 import { getCurrentUser } from "@/lib/auth";
 import { getVisibility } from "@/lib/visibility";
 import { homeGamesWhere } from "@/lib/games";
-import { playerCounts, type PlayerCounts } from "@/lib/player-count";
+import { toPickerGame, transformGame, type PickerGame } from "@/lib/game-data";
 import { withLastPlayed } from "@/lib/play-summary";
 import { OWNED } from "@/lib/ownership";
-
-interface GameData {
-  id: string;
-  name: string;
-  yearPublished: number | null;
-  image: string | null;
-  thumbnail: string | null;
-  selectedThumbnail: string | null;
-  description: string | null;
-  minPlayers: number | null;
-  maxPlayers: number | null;
-  minPlaytime: number | null;
-  maxPlaytime: number | null;
-  rating: number | null;
-  minAge: number | null;
-  isExpansion: boolean;
-  categories: string[];
-  mechanics: string[];
-  componentImages: string[];
-  availableImages: string[];
-  weight: number | null;
-  playerCounts: PlayerCounts | null;
-}
 
 interface ExperienceStats {
   totalGames: number;
   avgRating: number;
   totalPlaytimeHours: number;
-  oldestGame: GameData | null;
-  newestGame: GameData | null;
-  shortestGame: GameData | null;
-  longestGame: GameData | null;
+  oldestGame: PickerGame | null;
+  newestGame: PickerGame | null;
+  shortestGame: PickerGame | null;
+  longestGame: PickerGame | null;
   topCategory: string | null;
   topMechanic: string | null;
   persona: string;
-}
-
-function parseJsonField(value: string | null): string[] {
-  if (!value) return [];
-  try {
-    return JSON.parse(value);
-  } catch {
-    return [];
-  }
-}
-
-interface RawGame {
-  id: string;
-  name: string;
-  yearPublished: number | null;
-  image: string | null;
-  thumbnail: string | null;
-  selectedThumbnail: string | null;
-  description: string | null;
-  minPlayers: number | null;
-  maxPlayers: number | null;
-  minPlaytime: number | null;
-  maxPlaytime: number | null;
-  rating: number | null;
-  minAge: number | null;
-  isExpansion: boolean;
-  categories: string | null;
-  mechanics: string | null;
-  componentImages: string | null;
-  availableImages: string | null;
-  weight: number | null;
-  playerCountPoll: string | null;
-}
-
-function transformGame(game: RawGame): GameData {
-  // Use the main game image (box art), not component images
-  // Priority: selectedThumbnail (user choice) > image (full size) > thumbnail
-  const mainImage = game.selectedThumbnail || game.image || game.thumbnail;
-
-  return {
-    id: game.id,
-    name: game.name,
-    yearPublished: game.yearPublished,
-    image: mainImage,
-    thumbnail: game.thumbnail,
-    selectedThumbnail: game.selectedThumbnail,
-    description: game.description,
-    minPlayers: game.minPlayers,
-    maxPlayers: game.maxPlayers,
-    minPlaytime: game.minPlaytime,
-    maxPlaytime: game.maxPlaytime,
-    rating: game.rating,
-    minAge: game.minAge,
-    isExpansion: game.isExpansion,
-    categories: parseJsonField(game.categories),
-    mechanics: parseJsonField(game.mechanics),
-    componentImages: parseJsonField(game.componentImages),
-    availableImages: parseJsonField(game.availableImages),
-    weight: game.weight,
-    playerCounts: playerCounts(game.playerCountPoll),
-  };
 }
 
 function detectPersona(categoryCount: Record<string, number>): string {
@@ -159,7 +75,7 @@ export async function GET() {
   }
   const rawGames = Array.from(gameMap.values()).sort((a, b) => (b.rating || 0) - (a.rating || 0));
 
-  const games = rawGames.map(transformGame);
+  const games = rawGames.map((game) => toPickerGame(transformGame(game)));
 
   const homeWhere = await homeGamesWhere();
   const home = homeWhere
@@ -185,26 +101,26 @@ export async function GET() {
 
   // Find extremes
   const gamesWithYear = games.filter((g) => g.yearPublished !== null);
-  const oldestGame = gamesWithYear.reduce<GameData | null>(
+  const oldestGame = gamesWithYear.reduce<PickerGame | null>(
     (oldest, g) =>
       !oldest || (g.yearPublished && g.yearPublished < (oldest.yearPublished || Infinity))
         ? g
         : oldest,
     null
   );
-  const newestGame = gamesWithYear.reduce<GameData | null>(
+  const newestGame = gamesWithYear.reduce<PickerGame | null>(
     (newest, g) =>
       !newest || (g.yearPublished && g.yearPublished > (newest.yearPublished || 0)) ? g : newest,
     null
   );
 
   const gamesWithPlaytime = games.filter((g) => g.minPlaytime || g.maxPlaytime);
-  const shortestGame = gamesWithPlaytime.reduce<GameData | null>((shortest, g) => {
+  const shortestGame = gamesWithPlaytime.reduce<PickerGame | null>((shortest, g) => {
     const time = g.minPlaytime || g.maxPlaytime || Infinity;
     const shortestTime = shortest?.minPlaytime || shortest?.maxPlaytime || Infinity;
     return !shortest || time < shortestTime ? g : shortest;
   }, null);
-  const longestGame = gamesWithPlaytime.reduce<GameData | null>((longest, g) => {
+  const longestGame = gamesWithPlaytime.reduce<PickerGame | null>((longest, g) => {
     const time = g.maxPlaytime || g.minPlaytime || 0;
     const longestTime = longest?.maxPlaytime || longest?.minPlaytime || 0;
     return !longest || time > longestTime ? g : longest;

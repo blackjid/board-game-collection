@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { AppSidebar } from "./AppSidebar";
 import { SidebarProvider } from "@/components/ui/sidebar";
-import type { CollectionSummary } from "@/lib/games";
+import type { CollectionSummary } from "@/lib/collections";
 
 vi.mock("./ThemeSwitcher", () => ({ ThemeSwitcher: () => null }));
 

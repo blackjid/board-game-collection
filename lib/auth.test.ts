@@ -29,7 +29,6 @@ vi.mock("@/lib/prisma", () => ({
 const mockCookieStore = {
   get: vi.fn(),
   set: vi.fn(),
-  delete: vi.fn(),
 };
 
 vi.mock("next/headers", () => ({
@@ -48,8 +47,6 @@ import {
   getCurrentUser,
   requireAuth,
   requireAdmin,
-  setSessionCookie,
-  clearSessionCookie,
   getSessionCookieOptions,
 } from "./auth";
 
@@ -379,30 +376,6 @@ describe("lib/auth", () => {
       const result = await requireAdmin();
 
       expect(result).toEqual(user);
-    });
-  });
-
-  describe("setSessionCookie", () => {
-    it("should set session cookie with correct options", async () => {
-      await setSessionCookie("session-123");
-
-      expect(mockCookieStore.set).toHaveBeenCalledWith(
-        "session_id",
-        "session-123",
-        expect.objectContaining({
-          httpOnly: true,
-          sameSite: "lax",
-          path: "/",
-        })
-      );
-    });
-  });
-
-  describe("clearSessionCookie", () => {
-    it("should delete session cookie", async () => {
-      await clearSessionCookie();
-
-      expect(mockCookieStore.delete).toHaveBeenCalledWith("session_id");
     });
   });
 

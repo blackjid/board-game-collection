@@ -107,20 +107,21 @@ describe("Game [id] API Route", () => {
       expect(data.error).toBe("Game not found");
     });
 
-    it("should parse JSON fields correctly", async () => {
-      const gameWithNullFields = {
+    it("returns empty arrays for malformed, missing, or non-string-array fields", async () => {
+      const gameWithInvalidArrays = {
         ...mockGame,
-        categories: null,
+        categories: "[",
         mechanics: null,
-        availableImages: null,
-        componentImages: null,
+        availableImages: '{"url":"main.jpg"}',
+        componentImages: '["component.jpg", 3]',
       };
-      vi.mocked(prisma.game.findUnique).mockResolvedValue(gameWithNullFields as never);
+      vi.mocked(prisma.game.findUnique).mockResolvedValue(gameWithInvalidArrays as never);
 
       const request = new NextRequest("http://localhost:3000/api/games/123");
       const response = await GET(request, createMockParams("123"));
       const data = await response.json();
 
+      expect(response.status).toBe(200);
       expect(data.game.categories).toEqual([]);
       expect(data.game.mechanics).toEqual([]);
       expect(data.game.availableImages).toEqual([]);

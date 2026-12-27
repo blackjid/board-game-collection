@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { cache } from "react";
 import { getBaseUrl } from "@/lib/base-url";
-import { getCollectionBySlug } from "@/lib/games";
+import { getCollectionBySlug } from "@/lib/collections";
 import { getCurrentUser } from "@/lib/auth";
 import { getServerUIPreferences } from "@/lib/cookies.server";
 import { HomeClient } from "@/components/HomeClient";

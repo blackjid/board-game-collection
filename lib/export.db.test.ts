@@ -31,8 +31,8 @@ const SEED = `
     ('member','member@example.test','pw-hash-member','user',0);
   INSERT INTO Session(id,userId,expiresAt) VALUES
     ('${hash("admin-token")}','admin',${FAR}),('${hash("member-token")}','member',${FAR});
+  UPDATE Collection SET id='primary', name='Shelf' WHERE isPrimary=1;
   INSERT INTO Collection(id,name,isPrimary,isPublic,shareToken,type,updatedAt) VALUES
-    ('primary','Shelf',1,0,NULL,'manual',0),
     ('secret','Secret list',0,0,'share-secret','manual',0);
   INSERT INTO Game(id,name,yearPublished,minPlayers,maxPlayers,minPlaytime,maxPlaytime,weight,rating,isExpansion,updatedAt) VALUES
     ('10','Árbol, the game',1999,2,4,30,60,2.5,7.1,0,0),

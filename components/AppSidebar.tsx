@@ -52,7 +52,7 @@ import {
   DuplicateListDialog,
   ShareListDialog,
 } from "@/components/ListDialogs";
-import type { SidebarCollection } from "@/lib/games";
+import type { SidebarCollection } from "@/lib/collections";
 
 // ============================================================================
 // Types

@@ -1,4 +1,5 @@
-import { getCollections, getGameCount } from "@/lib/games";
+import { getGameCount } from "@/lib/games";
+import { getCollections } from "@/lib/collections";
 import { getCurrentUser } from "@/lib/auth";
 import { MainLayoutClient } from "@/components/MainLayoutClient";
 import { canViewCollection, getVisibility } from "@/lib/visibility";
