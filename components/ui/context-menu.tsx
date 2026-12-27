@@ -5,17 +5,23 @@ import { ContextMenu as ContextMenuPrimitive } from "@base-ui/react/context-menu
 import { CheckIcon, ChevronRightIcon, CircleIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { BACKDROP_LAYER } from "@/components/ui/backdrop-layer"
 
-// Escape gives focus back to what had it, even if Tab cannot reach it
-const ReturnFocus = React.createContext<React.RefObject<HTMLElement | null> | null>(null)
+const MenuState = React.createContext<{
+  // Not the trigger's data-popup-open: a tooltip on the same element sets it too
+  isOpen: React.RefObject<boolean>
+  // Escape gives focus back to what had it, even if Tab cannot reach it
+  returnTo: React.RefObject<HTMLElement | null>
+} | null>(null)
 
 function ContextMenu({
   onOpenChange,
   ...props
 }: ContextMenuPrimitive.Root.Props) {
+  const isOpen = React.useRef(false)
   const returnTo = React.useRef<HTMLElement | null>(null)
   return (
-    <ReturnFocus value={returnTo}>
+    <MenuState value={{ isOpen, returnTo }}>
       <ContextMenuPrimitive.Root
         data-slot="context-menu"
         onOpenChange={(open, details) => {
@@ -30,25 +36,27 @@ function ContextMenu({
             details.cancel()
           }
           // Only on Escape: after an item, focus may belong to what it opened
-        if (open) returnTo.current = document.activeElement as HTMLElement | null
-        else if (details.reason !== "escape-key") returnTo.current = null
+          if (open) returnTo.current = document.activeElement as HTMLElement | null
+          else if (details.reason !== "escape-key") returnTo.current = null
           onOpenChange?.(open, details)
+          if (!details.isCanceled) isOpen.current = open
         }}
         {...props}
       />
-    </ReturnFocus>
+    </MenuState>
   )
 }
 
 function ContextMenuTrigger({
   ...props
 }: ContextMenuPrimitive.Trigger.Props) {
+  const state = React.useContext(MenuState)
   return (
     <ContextMenuPrimitive.Trigger
       data-slot="context-menu-trigger"
       // Lifting the finger after a long press must not click what is underneath
       onClickCapture={(e) => {
-        if (!e.currentTarget.hasAttribute("data-popup-open")) return
+        if (!state?.isOpen.current) return
         e.preventDefault()
         e.stopPropagation()
       }}
@@ -124,7 +132,7 @@ function ContextMenuSubContent({
 }: ContextMenuPrimitive.Popup.Props &
   Pick<ContextMenuPrimitive.Positioner.Props, "align" | "alignOffset" | "side" | "sideOffset">) {
   return (
-    <ContextMenuPrimitive.Portal>
+    <ContextMenuPrimitive.Portal className={BACKDROP_LAYER}>
       <ContextMenuPrimitive.Positioner
         className="isolate z-50 outline-none"
         align={align}
@@ -156,9 +164,9 @@ function ContextMenuContent({
   ...props
 }: ContextMenuPrimitive.Popup.Props &
   Pick<ContextMenuPrimitive.Positioner.Props, "align" | "alignOffset" | "side" | "sideOffset">) {
-  const returnTo = React.useContext(ReturnFocus)
+  const returnTo = React.useContext(MenuState)?.returnTo
   return (
-    <ContextMenuPrimitive.Portal>
+    <ContextMenuPrimitive.Portal className={BACKDROP_LAYER}>
       <ContextMenuPrimitive.Positioner
         className="isolate z-50 outline-none"
         align={align}
@@ -169,18 +177,18 @@ function ContextMenuContent({
         collisionAvoidance={{ side: "flip", align: "shift" }}
       >
         <ContextMenuPrimitive.Popup
-        finalFocus={() => {
-          // A dialog opened by an item has taken focus already: leave it there
-          const active = document.activeElement
-          if (active && active !== document.body && !active.closest('[role="menu"]')) {
+          finalFocus={() => {
+            // A dialog opened by an item has taken focus already: leave it there
+            const active = document.activeElement
+            if (active && active !== document.body && !active.closest('[role="menu"]')) {
+              return false
+            }
+            const el = returnTo?.current
+            if (!el?.isConnected || el === document.body) return true
+            // Base UI would move on to the next tabbable element
+            el.focus({ preventScroll: true })
             return false
-          }
-          const el = returnTo?.current
-          if (!el?.isConnected || el === document.body) return true
-          // Base UI would move on to the next tabbable element
-          el.focus({ preventScroll: true })
-          return false
-        }}
+          }}
           data-slot="context-menu-content"
           className={cn(
             "bg-popover text-popover-foreground data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0 data-closed:zoom-out-95 data-open:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 z-50 max-h-(--available-height) min-w-[8rem] origin-(--transform-origin) overflow-x-hidden overflow-y-auto rounded-md border p-1 shadow-md outline-none",

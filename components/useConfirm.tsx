@@ -44,7 +44,10 @@ function focusTarget(opener: Element | null): HTMLElement | boolean {
   if (!(target instanceof HTMLElement)) return true;
   // Rows and <main> are not focusable by themselves
   if (!target.matches("a[href],button,input,select,textarea,[tabindex]")) target.tabIndex = -1;
-  return target;
+  if (target.tabIndex >= 0) return target;
+  // Given this one, Base UI would focus the first control inside it
+  target.focus({ preventScroll: true });
+  return false;
 }
 
 export function useConfirm() {

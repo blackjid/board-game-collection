@@ -632,7 +632,7 @@ The primitives are hand-ported to Base UI; don't add `@radix-ui/*` packages.
 - `Select` needs `items`, or the trigger shows the raw value. Its `onValueChange` value can be `null`.
 - `Checkbox` takes `indeterminate` as its own prop.
 - `AlertDialogAction` does not close the dialog; close it through `open`.
-- `components/ui/context-menu.tsx`, `initial-focus.ts`, `alert-dialog.tsx` and the end of `globals.css` hold fixes for focus, long press and `space-y` margins; keep them when porting.
+- `components/ui/context-menu.tsx`, `initial-focus.ts`, `alert-dialog.tsx`, `backdrop-layer.ts` and the end of `globals.css` hold fixes for focus, long press, click-through and `space-y` margins; keep them when porting.
 - State attributes are `data-open`, `data-closed`, `data-popup-open`, `data-checked`, `data-active`; popup CSS variables are `--anchor-width`, `--available-height`, `--transform-origin`.
 - In tests, open menus and selects with `fireEvent.click`, choose an option with `pickOption` (`test/pick-option.ts`).
 

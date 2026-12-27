@@ -168,6 +168,9 @@ describe("contributor and player pickers", () => {
     expect(await alertText()).toContain("Games down");
     expect(screen.queryByText("No games in collection")).not.toBeInTheDocument();
 
+    // The dialog focuses its first tab a frame after opening, and a focused tab is
+    // selected. fireEvent.click moves no focus, so it must not come first
+    await waitFor(() => expect(screen.getByRole("tab", { name: "From Collection" })).toHaveFocus());
     fireEvent.click(screen.getByRole("tab", { name: "Search BGG" }));
     const search = screen.getByPlaceholderText("Search BoardGameGeek...");
     type(search, "azul");
