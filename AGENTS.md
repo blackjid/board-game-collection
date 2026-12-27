@@ -314,6 +314,11 @@ await apiFetch(`/api/x/${id}`, { method: "DELETE" }); // inside try/catch
   from the play dialogs.
 - A play that cannot be saved throws `PlayError` (`lib/play-error.ts`, 400/409);
   its message is shown to the user. Names match with `playerNameKey`.
+- A play's day and month are its UTC date (`lib/play-day.ts`). What the plays
+  page says about all plays (calendar, month counts, winners) comes from
+  `getPlaySummary` (`lib/play-calendar.ts`), never from the loaded pages. Filters
+  (`?game=`, `?player=`) are applied by the server; list or timeline (`?view=`)
+  only changes the URL.
 - Long lists page by cursor (`lib/cursor.ts`, order `date desc, id desc`) and
   count in the database. Play lists use `usePagedPlays`, which keeps loaded pages
   across `router.refresh()`.

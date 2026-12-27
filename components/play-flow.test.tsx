@@ -8,11 +8,17 @@ import { PlaysClient } from "@/app/(main)/plays/PlaysClient";
 import { Picker } from "./picker/Picker";
 import { SignedInContext } from "@/lib/signed-in";
 import { response, stubBrowser, stubFetch } from "@/test/http";
+import { playsPageProps } from "@/test/factories";
+import { SidebarProvider } from "./ui/sidebar";
 import type { PickGame } from "@/lib/picker";
 import type { PlayDefaults } from "@/types/play";
 
 const router = vi.hoisted(() => ({ refresh: vi.fn(), push: vi.fn() }));
-vi.mock("next/navigation", () => ({ useRouter: () => router, usePathname: () => "/" }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => router,
+  usePathname: () => "/",
+  useSearchParams: () => new URLSearchParams(),
+}));
 vi.mock("@/components/GameSelectorDialog", () => ({
   GameSelectorDialog: ({ open, onSelect }: { open: boolean; onSelect: (g: object[]) => void }) =>
     open ? <button onClick={() => onSelect([{ id: "o", name: "Other" }])}>Pick Other</button> : null,
@@ -49,6 +55,11 @@ const posted = (fetchMock: ReturnType<typeof stubFetch>) =>
     .filter(([url, init]) => url === "/api/plays" && init?.method === "POST")
     .map(([, init]) => JSON.parse(String(init?.body)));
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
+/** "Play again", from the menu of a play on the plays page */
+const playAgainOf = (game: string) => {
+  fireEvent.click(screen.getByRole("button", { name: `Actions for play of ${game}` }));
+  fireEvent.click(screen.getByRole("menuitem", { name: "Play again" }));
+};
 const open = (props: Partial<React.ComponentProps<typeof LogPlayDialog>> = {}) =>
   render(<LogPlayDialog open onOpenChange={vi.fn()} gameId="g" gameName="Azul" {...props} />);
 const rows = () =>
@@ -188,13 +199,15 @@ describe("play again", () => {
     };
     render(
       <PlaysClient
+        {...playsPageProps}
         plays={{ items: [play], total: 1, nextCursor: null }}
         games={[]}
         currentUser={{ id: "u", name: null, email: "a@b.c", role: "user" }}
-      />
+      />,
+      { wrapper: SidebarProvider }
     );
 
-    click("Play again");
+    playAgainOf("Azul");
     await settle();
     expect(screen.getByText("Log Play - Azul")).toBeInTheDocument();
     expect(rows()).toEqual(["Pili Bravo", "ZoeGuest"]);
@@ -320,11 +333,14 @@ const past = (id: string, gameName: string, extra: object = {}) => ({
   ...extra,
 });
 const playsPage = (...items: ReturnType<typeof past>[]) => (
-  <PlaysClient
-    plays={{ items, total: items.length, nextCursor: null }}
-    games={[]}
-    currentUser={{ id: "u", name: null, email: "a@b.c", role: "user" }}
-  />
+  <SidebarProvider>
+    <PlaysClient
+      {...playsPageProps}
+      plays={{ items, total: items.length, nextCursor: null }}
+      games={[]}
+      currentUser={{ id: "u", name: null, email: "a@b.c", role: "user" }}
+    />
+  </SidebarProvider>
 );
 const expansionsOf = (id: string, name: string) => ({
   game: { expansions: [{ id, name, thumbnail: null, inCollection: true }] },
@@ -391,9 +407,9 @@ describe("late answers", () => {
     const { answer } = deferredFetch();
     render(playsPage(past("a", "Azul"), past("b", "Root")));
 
-    fireEvent.click(screen.getAllByRole("button", { name: "Play again" })[0]);
+    playAgainOf("Azul");
     click("Cancel");
-    fireEvent.click(screen.getAllByRole("button", { name: "Play again" })[1]);
+    playAgainOf("Root");
     await answer("/api/games/b", expansionsOf("rx", "Riverfolk"));
     await answer("/api/games/a", expansionsOf("ax", "Azul Extra"));
 
@@ -406,7 +422,7 @@ describe("the plays page", () => {
   it("leaves the default location out when the played again play had none", async () => {
     stub({ lastLocation: { location: "Club", savedLocationId: null } });
     render(playsPage(past("a", "Azul")));
-    click("Play again");
+    playAgainOf("Azul");
     await settle();
     expect(location()).toHaveTextContent("Select or enter location...");
   });
@@ -414,10 +430,10 @@ describe("the plays page", () => {
   it("forgets the past play when another game is chosen", async () => {
     stub();
     render(playsPage(past("a", "Azul")));
-    click("Play again");
+    playAgainOf("Azul");
     await settle();
     click("Cancel");
-    click("Log Play");
+    click("Log a play");
     click("Pick Other");
     await settle();
     expect(screen.getByText("Log Play - Other")).toBeInTheDocument();
@@ -429,7 +445,7 @@ describe("the plays page", () => {
     render(
       playsPage(past("a", "Azul", { expansionsUsed: [{ id: "x", name: "Sold", thumbnail: null }] }))
     );
-    click("Play again");
+    playAgainOf("Azul");
     await settle();
     expect(screen.getByRole("checkbox", { name: /Sold/ })).toBeChecked();
     fireEvent.click(screen.getAllByRole("button", { name: "Log Play" }).at(-1)!);

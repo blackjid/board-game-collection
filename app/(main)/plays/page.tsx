@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import { getGamePlaysPage } from "@/lib/plays";
+import { getPlayFilterOptions, getPlaySummary } from "@/lib/play-calendar";
 import { getActiveGames, getPreviouslyOwnedGames } from "@/lib/games";
 import { PlaysClient } from "./PlaysClient";
 
@@ -9,15 +10,25 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = { title: "Plays" };
 
-export default async function PlaysPage() {
+interface PlaysPageProps {
+  searchParams: Promise<{ game?: string | string[]; player?: string | string[] }>;
+}
+
+export default async function PlaysPage({ searchParams }: PlaysPageProps) {
   const currentUser = await getCurrentUser();
 
   if (!currentUser) {
     redirect("/login?redirect=/plays");
   }
 
-  const [plays, games, previous] = await Promise.all([
-    getGamePlaysPage({ limit: 100 }),
+  const { game, player } = await searchParams;
+  const one = (value?: string | string[]) => (typeof value === "string" && value) || undefined;
+  const filters = { gameId: one(game), playerId: one(player) };
+
+  const [plays, summary, options, games, previous] = await Promise.all([
+    getGamePlaysPage({ ...filters, limit: 100 }),
+    getPlaySummary(filters),
+    getPlayFilterOptions(),
     getActiveGames(),
     getPreviouslyOwnedGames(),
   ]);
@@ -36,6 +47,9 @@ export default async function PlaysPage() {
   return (
     <PlaysClient
       plays={plays}
+      summary={summary}
+      filters={filters}
+      filterOptions={options}
       games={toOptions(games)}
       previousGames={toOptions(previous)}
       currentUser={{

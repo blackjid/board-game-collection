@@ -9,7 +9,7 @@ import { checkPlayInput } from "@/lib/play-input";
 /**
  * GET /api/plays
  * List game plays with optional filters
- * Query params: gameId, userId, limit (1-100), cursor (a previous nextCursor)
+ * Query params: gameId, userId, playerId, limit (1-100), cursor (a previous nextCursor)
  */
 export const GET = apiRoute(
   "Failed to list plays",
@@ -20,12 +20,14 @@ export const GET = apiRoute(
     const searchParams = request.nextUrl.searchParams;
     const gameId = searchParams.get("gameId") || undefined;
     const userId = searchParams.get("userId") || undefined;
+    const playerId = searchParams.get("playerId") || undefined;
     const cursor = searchParams.get("cursor") || undefined;
     const limit = intParam(searchParams, "limit", { min: 1, max: 100, fallback: 100 });
 
     const { items: plays, nextCursor, total } = await getGamePlaysPage({
       gameId,
       userId,
+      playerId,
       cursor,
       limit,
     });

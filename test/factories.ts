@@ -143,3 +143,9 @@ export function queueStatus(overrides: Partial<QueueStatus> = {}): QueueStatus {
     ...overrides,
   };
 }
+
+/** What the plays page needs besides its plays, empty */
+export const playsPageProps = {
+  summary: { days: {}, winners: [], leaders: {} },
+  filterOptions: { games: [], players: [] },
+};

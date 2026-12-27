@@ -303,20 +303,31 @@ export async function getGamePlayById(playId: string): Promise<GamePlayData | nu
   return transformGamePlay(play);
 }
 
+export interface PlayFilters {
+  gameId?: string;
+  userId?: string;
+  /** A tracked player who took part */
+  playerId?: string;
+}
+
+export function playsWhere({ gameId, userId, playerId }: PlayFilters): Prisma.GamePlayWhereInput {
+  return {
+    ...(gameId && { gameId }),
+    ...(userId && { loggedById: userId }),
+    ...(playerId && { players: { some: { playerId } } }),
+  };
+}
+
 /**
  * List game plays with optional filters, newest first
  */
-export async function listGamePlays(filters?: {
-  gameId?: string;
-  userId?: string;
-  limit?: number;
-  cursor?: string;
-}): Promise<GamePlayData[]> {
+export async function listGamePlays(
+  filters?: PlayFilters & { limit?: number; cursor?: string }
+): Promise<GamePlayData[]> {
   const after = filters?.cursor ? decodeCursor(filters.cursor) : null;
   const plays = await prisma.gamePlay.findMany({
     where: {
-      ...(filters?.gameId && { gameId: filters.gameId }),
-      ...(filters?.userId && { loggedById: filters.userId }),
+      ...playsWhere(filters ?? {}),
       ...(after && {
         OR: [
           { playedAt: { lt: after.date } },
@@ -344,19 +355,14 @@ export async function listGamePlays(filters?: {
 /**
  * One page of plays, with the cursor of the next and the count of all matches
  */
-export async function getGamePlaysPage(filters: {
-  gameId?: string;
-  userId?: string;
-  limit: number;
-  cursor?: string;
-}): Promise<GamePlayPage> {
-  const { gameId, userId, limit } = filters;
+export async function getGamePlaysPage(
+  filters: PlayFilters & { limit: number; cursor?: string }
+): Promise<GamePlayPage> {
+  const { limit } = filters;
   const [plays, total] = await Promise.all([
     // One extra row tells whether there is a next page
     listGamePlays({ ...filters, limit: limit + 1 }),
-    prisma.gamePlay.count({
-      where: { ...(gameId && { gameId }), ...(userId && { loggedById: userId }) },
-    }),
+    prisma.gamePlay.count({ where: playsWhere(filters) }),
   ]);
   const items = plays.slice(0, limit);
   const last = items[items.length - 1];
