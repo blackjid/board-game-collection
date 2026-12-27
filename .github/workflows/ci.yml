@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
-  # Run by hand on main: publishes main as `latest`, to try it before a release
+  # Run by hand on main: publishes main again
   workflow_dispatch:
 
 # A new push to a pull request cancels its older run. Runs on main finish, so an
@@ -41,27 +41,26 @@ jobs:
 
       # version: v1.2.0 on a release, v1.2.0-3-gabc1234 after it. The release commit
       #   has no tag yet, so its version is read from the manifest it changes.
-      # publish: push the image (a release, or a run by hand on main)
-      # build: also build it, without pushing, for the release pull request and for
-      #   changes to the Docker files
+      # publish: push the image (every push to main, or a run by hand on it)
+      # build: also build it, without pushing, for pull requests that change the
+      #   Docker files
       - name: Version
         id: version
         run: |
           changed() { ! git diff --quiet HEAD^ HEAD -- "$@"; }
           version=$(git describe --tags --match 'v*' --always)
           release='' build=false publish=false
-          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
-            if [ "$GITHUB_REF" = refs/heads/main ]; then publish=true; fi
-          elif changed .release-please-manifest.json; then
-            release=v$(jq -er '."."' .release-please-manifest.json)
-            version=$release
-            build=true
-            if [ "$GITHUB_EVENT_NAME" = push ]; then publish=true; fi
-          elif [ "$GITHUB_EVENT_NAME" = pull_request ] &&
-            changed Dockerfile .dockerignore 'docker-*' scripts/smoke-image.sh .github/workflows/ci.yml; then
-            build=true
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            if changed Dockerfile .dockerignore 'docker-*' scripts/smoke-image.sh .github/workflows/ci.yml; then
+              build=true
+            fi
+          elif [ "$GITHUB_REF" = refs/heads/main ]; then
+            build=true publish=true
+            if [ "$GITHUB_EVENT_NAME" = push ] && changed .release-please-manifest.json; then
+              release=v$(jq -er '."."' .release-please-manifest.json)
+              version=$release
+            fi
           fi
-          if [ "$publish" = true ]; then build=true; fi
           printf '%s\n' "version=$version" "release=$release" "build=$build" "publish=$publish" | tee -a "$GITHUB_OUTPUT"
 
       - name: Setup Node.js
@@ -175,13 +174,15 @@ jobs:
             APP_COMMIT_SHA=${{ github.sha }}
           cache-from: type=gha,scope=amd64
           cache-to: type=gha,mode=max,scope=amd64
-          # Publishing: push by digest for the merge below. Else: load for the smoke test
+          # Publishing: push by digest for the merge below. Else: load locally
           outputs: ${{ needs.test.outputs.publish == 'true' && format('type=image,name={0}/{1},push-by-digest=true,name-canonical=true,push=true', env.REGISTRY, env.IMAGE_NAME) || 'type=docker,name=bgg-smoke:ci' }}
 
+      # A published image is pulled by digest and tested before the merge tags it
       - name: Smoke test the image
-        if: needs.test.outputs.publish != 'true'
         timeout-minutes: 5
-        run: sh scripts/smoke-image.sh bgg-smoke:ci
+        env:
+          IMAGE: ${{ needs.test.outputs.publish == 'true' && format('{0}/{1}@{2}', env.REGISTRY, env.IMAGE_NAME, steps.build.outputs.digest) || 'bgg-smoke:ci' }}
+        run: sh scripts/smoke-image.sh "$IMAGE"
 
       - name: Export digest
         if: needs.test.outputs.publish == 'true'
@@ -290,8 +291,9 @@ jobs:
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          # latest is added below; semver tags would add it by themselves
+          flavor: latest=false
           tags: |
-            type=raw,value=latest
             type=sha,prefix=
             type=semver,pattern={{version}},value=${{ needs.test.outputs.release }},enable=${{ needs.test.outputs.release != '' }}
             type=semver,pattern={{major}}.{{minor}},value=${{ needs.test.outputs.release }},enable=${{ needs.test.outputs.release != '' }}
@@ -299,11 +301,17 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
+      # latest only while this commit is the head of main, so that an older run (a
+      # release, or one run again) never moves it back
       - name: Create and push manifest
         working-directory: /tmp/digests
         run: |
-          docker buildx imagetools create $(jq -cr '.tags | map("-t " + .) | join(" ")' <<< "$DOCKER_METADATA_OUTPUT_JSON") \
-            $(printf '${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}@sha256:%s ' *)
+          head=$(git ls-remote --exit-code "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" refs/heads/main)
+          tags=$(jq -r '.tags | map("-t " + .) | join(" ")' <<< "$DOCKER_METADATA_OUTPUT_JSON")
+          if [ "${head%%[[:space:]]*}" = "$GITHUB_SHA" ]; then tags="$tags -t $REGISTRY/$IMAGE_NAME:latest"; fi
+          # shellcheck disable=SC2046,SC2086 # the tags and digests are meant to split
+          docker buildx imagetools create $tags \
+            $(printf "$REGISTRY/$IMAGE_NAME@sha256:%s " *)
 
   # Conventional commits on main drive this: release-please keeps one release pull
   # request open with the next version and its changelog. Merging that one tags the
@@ -314,7 +322,7 @@ jobs:
     if: >-
       !cancelled() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' &&
       needs.test.result == 'success' &&
-      (needs.test.outputs.publish != 'true' || needs.merge.result == 'success')
+      (needs.test.outputs.release == '' || needs.merge.result == 'success')
     runs-on: ubuntu-latest
     permissions:
       contents: read
