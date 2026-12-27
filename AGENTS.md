@@ -706,8 +706,6 @@ const {
   toggleAll,
   clearSelection,
   isSelected,
-  allSelected,
-  someSelected,
 } = useRowSelection({
   items: games,
   getItemId: (game) => game.id,
@@ -871,6 +869,10 @@ Printing always uses the light theme (`app/globals.css`). Hide screen-only contr
   `lib/player-count.ts`).
 - `Rating`: the number in one of five colours (`--rating-1..5`,
   `lib/rating.ts`), no box. `getRatingColor` is for pages not migrated yet.
+- Settings sections render `SettingsPage` and `SettingGroup`; their lists use
+  `ListRow` and `ListMenu` (`app/(settings)/settings/`). While rows are selected,
+  pass `selection` to `SettingsPage`: the header becomes the selection bar, so
+  nothing in the list moves.
 
 ### Game Thumbnail Pattern
 

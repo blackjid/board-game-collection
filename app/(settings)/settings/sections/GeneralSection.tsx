@@ -1,23 +1,89 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { Save } from "lucide-react";
+import { useTheme } from "next-themes";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { ErrorNote } from "@/components/ErrorNote";
+import { useBaseUrl } from "@/components/BaseUrlProvider";
 import { apiFetch } from "@/lib/api-client";
+import { cn, onFormSubmit } from "@/lib/utils";
+import { SettingGroup, SettingsPage } from "../SettingsPage";
 
 interface Settings {
   collectionName: string | null;
+}
+
+const THEMES = [
+  { value: "light", label: "Light", help: "Always light on this device." },
+  { value: "dark", label: "Dark", help: "Always dark on this device." },
+  { value: "system", label: "System", help: "Follows this device." },
+];
+
+function ThemeSetting() {
+  const { theme, setTheme } = useTheme();
+  return (
+    <SettingGroup
+      title="Theme"
+      help={THEMES.find((t) => t.value === theme)?.help}
+      control={
+        <div role="group" aria-label="Theme" className="flex rounded-lg bg-muted p-0.5">
+          {THEMES.map(({ value, label }) => (
+            <Button
+              key={value}
+              variant="ghost"
+              size="sm"
+              aria-pressed={theme === value}
+              onClick={() => setTheme(value)}
+              className={cn(
+                "px-3 max-md:h-10",
+                theme === value
+                  ? "bg-background shadow-sm ring-1 ring-input hover:bg-background dark:hover:bg-background"
+                  : "text-muted-foreground"
+              )}
+            >
+              {label}
+            </Button>
+          ))}
+        </div>
+      }
+    />
+  );
+}
+
+/** The home page is public: its address is all there is to share */
+function Sharing() {
+  const baseUrl = useBaseUrl();
+  const [copied, setCopied] = useState(false);
+  const [failed, setFailed] = useState("");
+
+  const copy = async () => {
+    const url = baseUrl || window.location.origin;
+    try {
+      // Missing on plain http
+      await navigator.clipboard.writeText(url);
+      setFailed("");
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setFailed(`Couldn't copy. Copy the address by hand: ${url}`);
+    }
+  };
+
+  return (
+    <SettingGroup
+      title="Who can see the collection"
+      help="Anyone with the address can see the games. Plays and notes stay private."
+      control={
+        <Button variant="outline" className="max-md:h-10" onClick={copy}>
+          {copied ? "Copied!" : "Copy link"}
+        </Button>
+      }
+    >
+      <ErrorNote error={failed} className="break-all" />
+    </SettingGroup>
+  );
 }
 
 export function GeneralSection() {
@@ -65,75 +131,54 @@ export function GeneralSection() {
 
   const hasChanges = collectionNameInput !== (settings.collectionName || "");
 
-  if (loading) {
+  if (loading || loadError) {
     return (
-      <div className="flex items-center justify-center py-12">
-        <div className="text-muted-foreground">Loading settings...</div>
-      </div>
-    );
-  }
-
-  if (loadError) {
-    return (
-      <ErrorNote
-        error={loadError}
-        fallback="Failed to load settings"
-        onRetry={() => {
-          setLoading(true);
-          fetchSettings();
-        }}
-      />
+      <SettingsPage title="General">
+        {loading ? (
+          <p className="py-12 text-center text-muted-foreground">Loading settings...</p>
+        ) : (
+          <ErrorNote
+            error={loadError}
+            fallback="Failed to load settings"
+            onRetry={() => {
+              setLoading(true);
+              fetchSettings();
+            }}
+          />
+        )}
+      </SettingsPage>
     );
   }
 
   return (
-    <div className="space-y-6 pb-20 lg:pb-0">
-      <div>
-        <h2 className="text-xl sm:text-2xl font-bold text-foreground">General</h2>
-        <p className="text-muted-foreground text-sm mt-1">
-          Configure your collection display settings
-        </p>
-      </div>
-
-      {/* Collection Name Card */}
-      <Card className="gap-0">
-        <CardHeader className="border-b border-border">
-          <CardTitle className="text-lg">Collection Name</CardTitle>
-          <CardDescription>
-            Shown on the home page. Leave empty for &quot;My Collection&quot;.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="pt-6">
-          <div className="flex flex-col sm:flex-row gap-3 max-w-xl">
-            <div className="flex-1 space-y-2">
-              <Label htmlFor="collection-name" className="sr-only">
-                Collection Name
-              </Label>
-              <Input
-                id="collection-name"
-                maxLength={100}
-                type="text"
-                value={collectionNameInput}
-                onChange={(e) => setCollectionNameInput(e.target.value)}
-                placeholder="My Board Game Collection"
-              />
-            </div>
-            <Button
-              onClick={saveSettings}
-              disabled={saving || !hasChanges}
-            >
-              <Save className="size-4" />
+    <SettingsPage title="General">
+      <SettingGroup
+        title="Collection name"
+        help="Shown in the sidebar and on the home page. Leave empty for “My Collection”."
+        control={
+          <form onSubmit={onFormSubmit(saveSettings)} className="flex w-full gap-2">
+            <Input
+              id="collection-name"
+              aria-label="Collection name"
+              maxLength={100}
+              type="text"
+              value={collectionNameInput}
+              onChange={(e) => setCollectionNameInput(e.target.value)}
+              placeholder="My Board Game Collection"
+              className="min-w-0 max-md:h-10 sm:w-56"
+            />
+            <Button type="submit" variant="outline" className="max-md:h-10" disabled={saving || !hasChanges}>
               {saving ? "Saving..." : "Save"}
             </Button>
-          </div>
-          <ErrorNote error={saveError} fallback="Failed to save settings" className="mt-3 max-w-xl" />
-          {settings.collectionName && (
-            <p className="text-xs text-muted-foreground mt-3">
-              Currently using: <span className="text-foreground">{settings.collectionName}</span>
-            </p>
-          )}
-        </CardContent>
-      </Card>
-    </div>
+          </form>
+        }
+      >
+        <ErrorNote error={saveError} fallback="Failed to save settings" />
+      </SettingGroup>
+
+      <Sharing />
+
+      <ThemeSetting />
+    </SettingsPage>
   );
 }

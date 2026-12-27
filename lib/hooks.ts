@@ -150,7 +150,7 @@ export function useRowSelection<T>({ items, getItemId }: UseRowSelectionOptions<
 
   const toggleAll = useCallback(() => {
     setSelectedIds((prev) => {
-      if (prev.size === items.length) {
+      if (items.every((item) => prev.has(getItemId(item)))) {
         return new Set()
       }
       return new Set(items.map(getItemId))
@@ -175,19 +175,15 @@ export function useRowSelection<T>({ items, getItemId }: UseRowSelectionOptions<
     [items, selectedIds, getItemId]
   )
 
-  const allSelected = items.length > 0 && selectedIds.size === items.length
-  const someSelected = selectedIds.size > 0 && selectedIds.size < items.length
-
   return {
     selectedIds,
     selectedItems,
-    selectedCount: selectedIds.size,
+    // Counted over the items: a ticked one may be gone
+    selectedCount: selectedItems.length,
     toggleItem,
     toggleAll,
     clearSelection,
     setSelection,
     isSelected,
-    allSelected,
-    someSelected,
   }
 }

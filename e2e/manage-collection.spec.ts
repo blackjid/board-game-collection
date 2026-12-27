@@ -14,7 +14,7 @@ test("a collection manager adds, retires and removes games", async ({ page, newP
   // An admin gives someone the role
   await signIn(page);
   await page.goto("/settings?section=users");
-  await page.getByRole("button", { name: "Add User" }).click();
+  await page.getByRole("button", { name: "Add user" }).click();
   await page.getByLabel("Email").fill(MANAGER.email);
   await page.getByLabel("Name (optional)").fill(MANAGER.name);
   await page.getByLabel("Password").fill(MANAGER.password);

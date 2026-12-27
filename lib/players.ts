@@ -31,7 +31,7 @@ function playerMatchesQuery(player: { displayName: string; firstName: string | n
 /**
  * Transform Prisma Player to external PlayerData interface
  */
-function transformPlayer(player: Player, playCount?: number): PlayerData {
+function transformPlayer(player: Player, playCount?: number, lastPlayed?: Date): PlayerData {
   return {
     id: player.id,
     displayName: player.displayName,
@@ -40,6 +40,7 @@ function transformPlayer(player: Player, playCount?: number): PlayerData {
     createdAt: player.createdAt,
     updatedAt: player.updatedAt,
     ...(playCount !== undefined && { playCount }),
+    ...(lastPlayed && { lastPlayed }),
   };
 }
 
@@ -92,20 +93,25 @@ export async function listPlayers(search?: string): Promise<PlayerData[]> {
     : allPlayers;
 
   // Count plays, not rows: old data can hold a player twice in one play
-  const playerIds = players.map((p) => p.id);
-  const appearances = await prisma.gamePlayPlayer.groupBy({
-    by: ["playerId", "playId"],
-    where: { playerId: { in: playerIds } },
+  const appearances = await prisma.gamePlayPlayer.findMany({
+    where: { playerId: { in: players.map((p) => p.id) } },
+    distinct: ["playerId", "playId"],
+    select: { playerId: true, play: { select: { playedAt: true } } },
   });
 
-  const playCountMap = new Map<string | null, number>();
-  for (const { playerId } of appearances) {
-    playCountMap.set(playerId, (playCountMap.get(playerId) ?? 0) + 1);
+  const stats = new Map<string | null, { count: number; last: Date }>();
+  for (const { playerId, play } of appearances) {
+    const seen = stats.get(playerId);
+    stats.set(playerId, {
+      count: (seen?.count ?? 0) + 1,
+      last: seen && seen.last > play.playedAt ? seen.last : play.playedAt,
+    });
   }
 
-  return players.map((player) =>
-    transformPlayer(player, playCountMap.get(player.id) || 0)
-  );
+  return players.map((player) => {
+    const seen = stats.get(player.id);
+    return transformPlayer(player, seen?.count ?? 0, seen?.last);
+  });
 }
 
 /**

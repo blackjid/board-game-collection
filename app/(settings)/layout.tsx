@@ -1,3 +1,5 @@
+import { BaseUrlProvider } from "@/components/BaseUrlProvider";
+import { getBaseUrl } from "@/lib/base-url";
 import { getCurrentUser } from "@/lib/auth";
 import { getSidebarOpen } from "@/lib/cookies.server";
 import { SettingsLayoutClient } from "@/components/SettingsLayoutClient";
@@ -25,7 +27,7 @@ export default async function SettingsLayout({
 
   return (
     <SettingsLayoutClient sidebarOpen={await getSidebarOpen()}>
-      {children}
+      <BaseUrlProvider value={getBaseUrl()}>{children}</BaseUrlProvider>
     </SettingsLayoutClient>
   );
 }

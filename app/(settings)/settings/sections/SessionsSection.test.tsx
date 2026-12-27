@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { act, render, screen, fireEvent } from "@testing-library/react";
+import { act, render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { SidebarProvider } from "@/components/ui/sidebar";
 import { SessionsSection } from "./SessionsSection";
 import { response, stubBrowser, stubFetch } from "@/test/http";
 import { pickOption } from "@/test/pick-option";
@@ -40,10 +41,11 @@ describe("SessionsSection", () => {
       if (String(url).includes("cursor=")) return new Promise<Response>((r) => (finishOld = r));
       return String(url).includes("type=solo") ? page(["NEW"]) : page(FIRST, "next");
     });
-    render(<SessionsSection />);
+    render(<SessionsSection />, { wrapper: SidebarProvider });
 
     fireEvent.click(await screen.findByRole("button", { name: "Load more" }));
-    fireEvent.click(screen.getAllByRole("combobox")[0]);
+    fireEvent.click(screen.getByRole("button", { name: /^Filter/ }));
+    fireEvent.click(await screen.findByRole("combobox", { name: "Type" }));
     pickOption(await screen.findByRole("option", { name: "Solo" }));
     expect(await screen.findByText("NEW")).toBeInTheDocument();
 
@@ -59,7 +61,7 @@ describe("SessionsSection", () => {
       if (!String(url).includes("cursor=")) return page(fail ? ["NEW", ...FIRST.slice(1)] : FIRST, "next");
       return fail ? response({ error: "Down" }, 500) : page(["OLDER"]);
     });
-    render(<SessionsSection />);
+    render(<SessionsSection />, { wrapper: SidebarProvider });
 
     fireEvent.click(await screen.findByRole("button", { name: "Load more" }));
     expect(await screen.findByText("OLDER")).toBeInTheDocument();
@@ -76,10 +78,12 @@ describe("SessionsSection", () => {
     stubFetch().mockImplementation(async (url) =>
       String(url).includes("type=solo") ? new Promise<Response>(() => {}) : page(["OLD"])
     );
-    render(<SessionsSection />);
+    render(<SessionsSection />, { wrapper: SidebarProvider });
     await screen.findByText("OLD");
     const pick = async (name: string) => {
-      fireEvent.click(screen.getAllByRole("combobox")[0]);
+      if (!screen.queryByRole("combobox", { name: "Type" }))
+        fireEvent.click(screen.getByRole("button", { name: /^Filter/ }));
+      fireEvent.click(await screen.findByRole("combobox", { name: "Type" }));
       pickOption(await screen.findByRole("option", { name }));
     };
 
@@ -89,5 +93,39 @@ describe("SessionsSection", () => {
     await pick("Solo");
     expect(screen.getByText("Loading sessions...")).toBeInTheDocument();
     expect(screen.queryByText("OLD")).not.toBeInTheDocument();
+  });
+
+  it("deletes only the row asked for, and leaves the ticked ones ticked", async () => {
+    let codes = ["A", "B", "C"];
+    const fetchMock = stubFetch();
+    fetchMock.mockImplementation(async (_url, init) => {
+      if (init?.method !== "DELETE") return page(codes);
+      codes = ["A", "B"];
+      return response({});
+    });
+    render(<SessionsSection />, { wrapper: SidebarProvider });
+    const box = (code: string) => screen.getByRole("checkbox", { name: `Select session ${code}` });
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Select session A" }));
+    fireEvent.click(box("B"));
+    const deleteC = async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Actions for session C" }));
+      fireEvent.click(await screen.findByRole("menuitem", { name: "Delete" }));
+      return screen.findByRole("dialog");
+    };
+
+    await deleteC();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(box("A")).toBeChecked();
+    expect(box("B")).toBeChecked();
+    expect(box("C")).not.toBeChecked();
+
+    await deleteC();
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    await waitFor(() => expect(screen.queryByText("C")).not.toBeInTheDocument());
+
+    const sent = fetchMock.mock.calls.find(([, init]) => init?.method === "DELETE");
+    expect(JSON.parse(String(sent?.[1]?.body))).toEqual({ sessionIds: ["C"] });
+    expect(box("A")).toBeChecked();
+    expect(box("B")).toBeChecked();
   });
 });

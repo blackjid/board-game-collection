@@ -1,20 +1,11 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { Trash2, Edit, UserPlus, ChevronDown, Merge, MoreVertical } from "lucide-react";
+import { Trash2, Edit, UserPlus, ChevronDown, Merge } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -28,15 +19,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-  DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
-import {
-  ContextMenu,
-  ContextMenuContent,
-  ContextMenuItem,
-  ContextMenuTrigger,
-  ContextMenuSeparator,
-} from "@/components/ui/context-menu";
 import {
   Select,
   SelectContent,
@@ -44,13 +27,16 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { cn, onFormSubmit } from "@/lib/utils";
+import { onFormSubmit } from "@/lib/utils";
 import type { PlayerData } from "@/types/player";
 import { ErrorNote } from "@/components/ErrorNote";
 import { useConfirm } from "@/components/useConfirm";
 import { apiFetch, settleEach } from "@/lib/api-client";
+import { formatDay } from "@/lib/format-day";
 import { toastError } from "@/lib/toast-error";
 import { useRowSelection } from "@/lib/hooks";
+import { ListMenu, ListRow, Initial } from "../ListRow";
+import { MainAction, SettingsPage } from "../SettingsPage";
 
 export function PlayersSection() {
   const [players, setPlayers] = useState<PlayerData[]>([]);
@@ -80,8 +66,6 @@ export function PlayersSection() {
     clearSelection,
     setSelection,
     isSelected,
-    allSelected,
-    someSelected,
     selectedItems,
   } = useRowSelection({
     items: players,
@@ -185,10 +169,16 @@ export function PlayersSection() {
 
   const playsLabel = (count = 0) => `${count} play${count === 1 ? "" : "s"}`;
 
+  // Empty when it adds nothing to the display name
+  const fullName = (player: PlayerData) => {
+    const name = [player.firstName, player.lastName].filter(Boolean).join(" ");
+    return name === player.displayName ? "" : name;
+  };
+
   // Names can repeat: tell same-named players apart
   const playerLabel = (player: PlayerData) => {
-    const fullName = [player.firstName, player.lastName].filter(Boolean).join(" ");
-    return fullName ? `${player.displayName} (${fullName})` : player.displayName;
+    const name = [player.firstName, player.lastName].filter(Boolean).join(" ");
+    return name ? `${player.displayName} (${name})` : player.displayName;
   };
 
   const mergeOptions = players
@@ -247,202 +237,115 @@ export function PlayersSection() {
     setBulkRunning(false);
   };
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center py-12">
-        <div className="text-muted-foreground">Loading players...</div>
-      </div>
-    );
-  }
+  const description = "The people in your plays. Merge two entries if someone was added twice.";
 
-  if (loadError) {
+  if (loading || loadError) {
     return (
-      <ErrorNote
-        error={loadError}
-        fallback="Failed to load players"
-        onRetry={() => {
-          setLoading(true);
-          fetchPlayers();
-        }}
-      />
+      <SettingsPage title="Players" description={description}>
+        {loading ? (
+          <p className="py-12 text-center text-muted-foreground">Loading players...</p>
+        ) : (
+          <ErrorNote
+            error={loadError}
+            fallback="Failed to load players"
+            onRetry={() => {
+              setLoading(true);
+              fetchPlayers();
+            }}
+          />
+        )}
+      </SettingsPage>
     );
   }
 
   return (
-    <div className="space-y-6 pb-20 lg:pb-0">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-xl sm:text-2xl font-bold text-foreground">Players</h2>
-          <p className="text-muted-foreground text-sm mt-1">
-            Manage player information and track play statistics
-          </p>
-        </div>
-        <Button onClick={() => handleOpenPlayerModal()}>
-          <UserPlus className="size-4" />
-          Add Player
-        </Button>
-      </div>
-
-      <Card className="gap-0">
-        <CardHeader className="border-b border-border">
-          <CardTitle className="text-lg">{players.length} Players</CardTitle>
-        </CardHeader>
-
-        <CardContent className="p-0">
-          {/* Select All Header with Bulk Actions */}
+    <SettingsPage
+      title="Players"
+      count={players.length}
+      description={description}
+      selection={{
+        count: selectedCount,
+        total: players.length,
+        disabled: bulkRunning,
+        onToggleAll: toggleAll,
+        onClear: clearSelection,
+        actions: (
+          <DropdownMenu>
+            <DropdownMenuTrigger render={<Button variant="outline" size="sm" disabled={bulkRunning} />}>
+              Actions
+              <ChevronDown className="size-4" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={handleBulkDelete}>
+                <Trash2 className="size-4" />
+                Delete Selected
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ),
+      }}
+      actions={
+        <>
+          <MainAction icon={UserPlus} label="Add player" onClick={() => handleOpenPlayerModal()} />
           {players.length > 0 && (
-            <div className={cn(
-              "px-3 sm:px-4 h-12 border-b border-border flex items-center gap-3 sm:gap-4",
-              selectedCount > 0 ? "bg-primary/10" : "bg-muted/30"
-            )}>
-              <Checkbox
-                checked={!someSelected && allSelected}
-                indeterminate={someSelected}
-                onCheckedChange={toggleAll}
-                disabled={bulkRunning}
-                aria-label="Select all"
-              />
-              <span className="text-xs text-muted-foreground flex-1">
-                {selectedCount > 0
-                  ? `${selectedCount} player${selectedCount !== 1 ? "s" : ""} selected`
-                  : allSelected ? "Deselect all" : "Select all"}
-              </span>
-              {selectedCount > 0 && (
-                <div className="flex items-center gap-2">
-                  <DropdownMenu>
-                    <DropdownMenuTrigger render={<Button variant="outline" size="sm" disabled={bulkRunning} />}>
-                        Actions
-                        <ChevronDown className="size-4" />
-                      </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuItem
-                        className="text-destructive focus:text-destructive"
-                        onClick={handleBulkDelete}
-                      >
-                        <Trash2 className="size-4" />
-                        Delete Selected
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                  <Button variant="ghost" size="sm" onClick={clearSelection} disabled={bulkRunning}>
-                    Clear
-                  </Button>
-                </div>
-              )}
-            </div>
+            <ListMenu onSelectAll={() => setSelection(players.map((p) => p.id))} disabled={bulkRunning} />
           )}
-
-          <div className="divide-y divide-border">
-            {players.map((player) => {
-              // Actions component for both context menu and dropdown
-              const PlayerActions = ({ asContext = false }: { asContext?: boolean }) => {
-                const MenuItem = asContext ? ContextMenuItem : DropdownMenuItem;
-                const MenuSeparator = asContext ? ContextMenuSeparator : DropdownMenuSeparator;
-
-                return (
-                  <>
-                    <MenuItem onClick={() => handleOpenPlayerModal(player)}>
-                      <Edit className="size-4" />
-                      Edit
-                    </MenuItem>
-                    {players.length > 1 && (
-                      <MenuItem onClick={() => openMerge(player)}>
-                        <Merge className="size-4" />
-                        Merge into…
-                      </MenuItem>
-                    )}
-                    <MenuSeparator />
-                    <MenuItem
-                      className="text-destructive focus:text-destructive"
-                      onClick={() => handleDeletePlayer(player.id)}
-                    >
-                      <Trash2 className="size-4" />
-                      Delete
-                    </MenuItem>
-                  </>
-                );
-              };
-
-              return (
-                <ContextMenu key={player.id}>
-                  <ContextMenuTrigger className={cn(
-                        "p-3 sm:p-4 flex items-center gap-3 sm:gap-4 hover:bg-muted/50 transition-colors cursor-default",
-                        isSelected(player.id) && "bg-primary/5"
-                      )}>
-                      {/* Checkbox */}
-                      <Checkbox
-                        checked={isSelected(player.id)}
-                        onCheckedChange={() => toggleItem(player.id)}
-                        disabled={bulkRunning}
-                        aria-label={`Select ${player.displayName}`}
-                      />
-
-                      <Avatar className="size-10 bg-secondary flex-shrink-0">
-                        <AvatarFallback className="bg-secondary text-secondary-foreground font-bold">
-                          {player.displayName.charAt(0).toUpperCase()}
-                        </AvatarFallback>
-                      </Avatar>
-
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-medium text-foreground truncate text-sm sm:text-base">
-                            {player.displayName}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-2 sm:gap-3 text-xs text-muted-foreground mt-0.5">
-                          {(player.firstName || player.lastName) && (
-                            <>
-                              <span className="truncate">
-                                {[player.firstName, player.lastName].filter(Boolean).join(" ")}
-                              </span>
-                              <span className="hidden sm:inline">•</span>
-                            </>
-                          )}
-                          <span className="hidden sm:inline">
-                            {player.playCount || 0} play{player.playCount !== 1 ? "s" : ""}
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* Play Count Badge */}
-                      <Badge
-                        variant="secondary"
-                        className="text-xs hidden sm:flex"
-                      >
-                        {player.playCount || 0} plays
-                      </Badge>
-
-                      {/* Status dot for mobile */}
-                      <div
-                        className="size-2 rounded-full sm:hidden flex-shrink-0 bg-muted-foreground"
-                        title={`${player.playCount || 0} plays`}
-                      />
-
-                      {/* Actions Menu */}
-                      <DropdownMenu>
-                        <DropdownMenuTrigger render={<Button variant="ghost" size="sm" className="h-8 w-8 p-0 flex-shrink-0" />}>
-                            <MoreVertical className="size-4" />
-                            <span className="sr-only">Open menu</span>
-                          </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <PlayerActions />
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </ContextMenuTrigger>
-                  <ContextMenuContent>
-                    <PlayerActions asContext />
-                  </ContextMenuContent>
-                </ContextMenu>
-              );
-            })}
-            {players.length === 0 && (
-              <div className="p-8 text-center text-muted-foreground text-sm">
-                No players found. Add your first player to get started.
-              </div>
-            )}
-          </div>
-        </CardContent>
-      </Card>
+        </>
+      }
+    >
+      {players.map((player) => (
+        <ListRow
+          key={player.id}
+          leading={<Initial name={player.displayName} />}
+          name={<span className="truncate">{player.displayName}</span>}
+          details={
+            fullName(player) && <p className="truncate">{fullName(player)}</p>
+          }
+          meta={
+            <>
+              <span className="w-20 text-right">{playsLabel(player.playCount)}</span>
+              <span className="w-28 text-right max-sm:hidden" title="Last played">
+                {player.lastPlayed && formatDay(new Date(player.lastPlayed))}
+              </span>
+            </>
+          }
+          select={{
+            label: `Select ${player.displayName}`,
+            checked: isSelected(player.id),
+            selecting: selectedCount > 0,
+            disabled: bulkRunning,
+            onToggle: () => toggleItem(player.id),
+          }}
+          menuLabel={`Actions for ${player.displayName}`}
+          actions={(Item, Separator) => (
+            <>
+              <Item onClick={() => handleOpenPlayerModal(player)}>
+                <Edit className="size-4" />
+                Edit
+              </Item>
+              {players.length > 1 && (
+                <Item onClick={() => openMerge(player)}>
+                  <Merge className="size-4" />
+                  Merge into…
+                </Item>
+              )}
+              <Separator />
+              <Item
+                className="text-destructive focus:text-destructive"
+                onClick={() => handleDeletePlayer(player.id)}
+              >
+                <Trash2 className="size-4" />
+                Delete
+              </Item>
+            </>
+          )}
+        />
+      ))}
+      {players.length === 0 && (
+        <p className="border-t py-8 text-center text-sm text-muted-foreground">
+          No players found. Add your first player to get started.
+        </p>
+      )}
 
       {/* Player Modal */}
       <Dialog open={showPlayerModal} onOpenChange={setShowPlayerModal}>
@@ -552,6 +455,6 @@ export function PlayersSection() {
       </Dialog>
 
       {confirmDialog}
-    </div>
+    </SettingsPage>
   );
 }

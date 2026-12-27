@@ -1,6 +1,7 @@
 // Failed loads must not look like empty data, and failed saves must be shown
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { SidebarProvider } from "@/components/ui/sidebar";
 import { toast } from "sonner";
 import { GeneralSection } from "./GeneralSection";
 import { BoardGameGeekSection } from "./BoardGameGeekSection";
@@ -32,14 +33,14 @@ describe("failed loads show an error with Retry", () => {
   it.each([
     ["GeneralSection", <GeneralSection key="g" />, "/api/settings", null],
     ["BoardGameGeekSection", <BoardGameGeekSection key="c" />, "/api/collection/import", null],
-    ["UsersSection", <UsersSection key="u" />, "/api/auth/users", "0 Users"],
-    ["PlayersSection", <PlayersSection key="p" />, "/api/players", "0 Players"],
-    ["LocationsSection", <LocationsSection key="l" />, "/api/locations", "0 Locations"],
+    ["UsersSection", <UsersSection key="u" />, "/api/auth/users", "No users found."],
+    ["PlayersSection", <PlayersSection key="p" />, "/api/players", /No players found/],
+    ["LocationsSection", <LocationsSection key="l" />, "/api/locations", /No locations saved yet/],
     ["SessionsSection", <SessionsSection key="s" />, "/api/pick/sessions/admin", "No sessions found"],
     ["SettingsClient", <SettingsClient key="x" />, "/api/auth/me", null],
   ])("%s", async (_name, element, url, emptyText) => {
     const fetchMock = stubFetch({ [`GET ${url}`]: failure("Database locked") });
-    render(element);
+    render(element, { wrapper: SidebarProvider });
 
     expect(await alertText()).toContain("Database locked");
     if (emptyText) expect(screen.queryByText(emptyText)).not.toBeInTheDocument();
@@ -58,14 +59,16 @@ describe("failed changes", () => {
       "GET /api/settings": response({ collectionName: "Mine" }),
       "PATCH /api/settings": failure("Read only"),
     });
-    render(<GeneralSection />);
-    const input = await screen.findByLabelText("Collection Name");
+    render(<GeneralSection />, { wrapper: SidebarProvider });
+    const input = await screen.findByLabelText("Collection name");
 
     fireEvent.change(input, { target: { value: "Theirs" } });
     click("Save");
 
     expect(await alertText()).toContain("Read only");
-    expect(screen.getByText("Mine")).toBeInTheDocument();
+    // Still unsaved against "Mine": typed back, there is nothing to save
+    fireEvent.change(input, { target: { value: "Mine" } });
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
   });
 
   const player = (id: string) => ({ id, displayName: id, firstName: null, lastName: null });
@@ -75,10 +78,11 @@ describe("failed changes", () => {
       "GET /api/players": response({ players: [player("Ana"), player("Bo")] }),
       "DELETE /api/players/Bo": failure("Busy"),
     });
-    render(<PlayersSection />);
+    render(<PlayersSection />, { wrapper: SidebarProvider });
 
-    fireEvent.click(await screen.findByRole("checkbox", { name: "Select all" }));
-    fireEvent.click(screen.getByRole("button", { name: /actions/i }));
+    fireEvent.click(await screen.findByRole("button", { name: "More actions" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Select all" }));
+    fireEvent.click(screen.getByRole("button", { name: "Actions" }));
     fireEvent.click(await screen.findByRole("menuitem", { name: "Delete Selected" }));
     click("Delete");
 
@@ -94,9 +98,9 @@ describe("failed changes", () => {
       "GET /api/players": response({ players: [] }),
       "POST /api/players": failure("Duplicate name", 409),
     });
-    render(<PlayersSection />);
+    render(<PlayersSection />, { wrapper: SidebarProvider });
 
-    fireEvent.click(await screen.findByRole("button", { name: "Add Player" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Add player" }));
     fireEvent.change(screen.getByLabelText(/display name/i), { target: { value: "Ana" } });
     click(/^(Create|Add|Save)$/);
 
@@ -113,10 +117,11 @@ describe("failed changes", () => {
       }),
       "DELETE /api/auth/users/2": failure("Last admin", 400),
     });
-    render(<UsersSection />);
+    render(<UsersSection />, { wrapper: SidebarProvider });
 
-    fireEvent.click(await screen.findByRole("checkbox", { name: "Select all" }));
-    fireEvent.click(screen.getByRole("button", { name: /actions/i }));
+    fireEvent.click(await screen.findByRole("button", { name: "More actions" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Select all" }));
+    fireEvent.click(screen.getByRole("button", { name: "Actions" }));
     fireEvent.click(await screen.findByRole("menuitem", { name: "Delete Selected" }));
     expect(screen.getByRole("alertdialog")).toHaveTextContent(
       '3 logged play(s) will be kept and shown as logged by "Deleted user".'
@@ -135,9 +140,10 @@ describe("failed changes", () => {
       }),
       "DELETE /api/locations/1": failure("In use", 409),
     });
-    render(<LocationsSection />);
+    render(<LocationsSection />, { wrapper: SidebarProvider });
 
-    fireEvent.click(await screen.findByRole("checkbox", { name: "Select all" }));
+    fireEvent.click(await screen.findByRole("button", { name: "More actions" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Select all" }));
     click("Delete Selected");
     click("Delete");
 
@@ -160,10 +166,9 @@ describe("failed changes", () => {
       }),
       "DELETE /api/pick/sessions/admin": failure("Could not delete"),
     });
-    render(<SessionsSection />);
+    render(<SessionsSection />, { wrapper: SidebarProvider });
 
-    await screen.findByText("Select all");
-    fireEvent.click(screen.getAllByRole("checkbox")[0]);
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Select session ABC" }));
     click("Delete 1 Selected");
     click(/^Delete( \d+)?( Sessions?)?$/);
 

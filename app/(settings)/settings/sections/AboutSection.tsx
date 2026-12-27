@@ -1,15 +1,22 @@
 "use client";
 
-import { Info, Package, GitCommit, FolderGit2, ExternalLink } from "lucide-react";
+import { ExternalLink } from "lucide-react";
 
-import { Badge } from "@/components/ui/badge";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { SettingGroup, SettingsPage } from "../SettingsPage";
+
+function ExternalValue({ href, children }: { href: string; children: React.ReactNode }) {
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="inline-flex min-h-10 items-center gap-1.5 rounded-md text-sm underline-offset-4 hover:underline md:min-h-0"
+    >
+      {children}
+      <ExternalLink className="size-3.5 text-muted-foreground" aria-hidden />
+    </a>
+  );
+}
 
 export function AboutSection() {
   // Get version and commit SHA from environment variables (baked in at build time)
@@ -23,79 +30,19 @@ export function AboutSection() {
   const repoUrl = process.env.NEXT_PUBLIC_REPO_URL || "https://github.com/blackjid/board-game-collection";
 
   return (
-    <div className="space-y-6 pb-20 lg:pb-0">
-      <div>
-        <h2 className="text-xl sm:text-2xl font-bold text-foreground">About</h2>
-        <p className="text-muted-foreground text-sm mt-1">
-          Application information and version details
-        </p>
-      </div>
-
-      <Card className="gap-0">
-        <CardHeader className="border-b border-border">
-          <div className="flex items-center gap-2">
-            <Info className="size-4 text-muted-foreground" />
-            <CardTitle className="text-lg">Version Info</CardTitle>
-          </div>
-          <CardDescription>
-            Current application version and build information
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="pt-6">
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-            {/* Version */}
-            <div className="bg-muted/40 rounded-lg p-3">
-              <div className="flex items-center gap-2 mb-1">
-                <Package className="size-3.5 text-muted-foreground" />
-                <span className="text-muted-foreground text-xs">Version</span>
-              </div>
-              <Badge variant="secondary" className="font-mono text-xs">
-                {appVersion}
-              </Badge>
-            </div>
-
-            {/* Commit */}
-            {formattedCommitSha && (
-              <div className="bg-muted/40 rounded-lg p-3">
-                <div className="flex items-center gap-2 mb-1">
-                  <GitCommit className="size-3.5 text-muted-foreground" />
-                  <span className="text-muted-foreground text-xs">Commit</span>
-                </div>
-                <a
-                  href={`${repoUrl}/commit/${commitSha}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 group"
-                >
-                  <Badge variant="outline" className="font-mono text-xs group-hover:bg-muted transition-colors">
-                    {formattedCommitSha}
-                  </Badge>
-                  <ExternalLink className="size-3 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
-                </a>
-              </div>
-            )}
-
-            {/* Repository */}
-            <div className="bg-muted/40 rounded-lg p-3">
-              <div className="flex items-center gap-2 mb-1">
-                <FolderGit2 className="size-3.5 text-muted-foreground" />
-                <span className="text-muted-foreground text-xs">Repository</span>
-              </div>
-              <a
-                href={repoUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 group"
-              >
-                <Badge variant="outline" className="font-mono text-xs group-hover:bg-muted transition-colors">
-                  GitHub
-                </Badge>
-                <ExternalLink className="size-3 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
-              </a>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-    </div>
+    <SettingsPage title="About" description="Application information and version details">
+      <SettingGroup title="Version" control={<span className="font-mono text-sm">{appVersion}</span>} />
+      {formattedCommitSha && (
+        <SettingGroup
+          title="Commit"
+          control={
+            <ExternalValue href={`${repoUrl}/commit/${commitSha}`}>
+              <span className="font-mono">{formattedCommitSha}</span>
+            </ExternalValue>
+          }
+        />
+      )}
+      <SettingGroup title="Repository" control={<ExternalValue href={repoUrl}>GitHub</ExternalValue>} />
+    </SettingsPage>
   );
 }

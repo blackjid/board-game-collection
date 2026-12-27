@@ -1,18 +1,9 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef } from "react";
-import { Trash2, Users, User, Clock, Gamepad2, RefreshCw, CheckCircle, XCircle, PlayCircle, AlertTriangle } from "lucide-react";
-import Image from "next/image";
+import { Trash2, Gamepad2, RefreshCw, CheckCircle, XCircle, PlayCircle, AlertTriangle, ListFilter } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import {
   Select,
   SelectContent,
@@ -20,7 +11,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Badge } from "@/components/ui/badge";
 import {
   Dialog,
   DialogContent,
@@ -29,10 +19,15 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ErrorNote } from "@/components/ErrorNote";
+import { GameThumbnail } from "@/components/GameThumbnail";
 import { apiFetch } from "@/lib/api-client";
+import { cn } from "@/lib/utils";
 import { LoadMore } from "@/components/LoadMore";
 import { appendPage, loadUpTo, type Page } from "@/lib/paging";
+import { ListMenu, ListRow } from "../ListRow";
+import { listFocusTarget, SettingsPage } from "../SettingsPage";
 
 interface SessionData {
   id: string;
@@ -82,6 +77,9 @@ export function SessionsSection() {
   const [deleting, setDeleting] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+  // What the dialog deletes: the selection, or one row
+  const [toDelete, setToDelete] = useState<string[]>([]);
+  const deleted = useRef(false);
   const [loadError, setLoadError] = useState<unknown>(null);
   const [deleteError, setDeleteError] = useState<unknown>(null);
 
@@ -120,7 +118,8 @@ export function SessionsSection() {
           }
           if (current !== generation.current) return;
           setPage(all);
-          setSelectedIds(new Set());
+          // Keep what is still listed ticked
+          setSelectedIds((prev) => new Set(all.items.map((s) => s.id).filter((id) => prev.has(id))));
           setLoadError(null);
         })
         .catch((error) => {
@@ -184,8 +183,10 @@ export function SessionsSection() {
     }
   };
 
-  const handleDeleteClick = () => {
-    if (selectedIds.size === 0) return;
+  const askToDelete = (ids: string[]) => {
+    if (ids.length === 0) return;
+    setToDelete(ids);
+    deleted.current = false;
     setDeleteError(null);
     setShowDeleteDialog(true);
   };
@@ -196,10 +197,17 @@ export function SessionsSection() {
     try {
       await apiFetch("/api/pick/sessions/admin", {
         method: "DELETE",
-        body: { sessionIds: Array.from(selectedIds) },
+        body: { sessionIds: toDelete },
       });
+      deleted.current = true;
       setShowDeleteDialog(false);
-      await reload(sessions.length - selectedIds.size);
+      // Deleted rows go at once; the rest stay on screen while refetching
+      const gone = new Set(toDelete);
+      setPage(page && { ...page, items: page.items.filter((s) => !gone.has(s.id)) });
+      setSelectedIds((prev) => new Set([...prev].filter((id) => !gone.has(id))));
+      setLoadingMore(false);
+      setMoreError(null);
+      await fetchSessions(sessions.length - gone.size);
     } catch (error) {
       setDeleteError(error);
     } finally {
@@ -218,75 +226,78 @@ export function SessionsSection() {
     });
   };
 
-  const getStatusBadge = (status: string) => {
-    switch (status) {
-      case "completed":
-        return (
-          <Badge variant="default" className="bg-emerald-700">
-            <CheckCircle className="size-3 mr-1" />
-            Completed
-          </Badge>
-        );
-      case "active":
-        return (
-          <Badge variant="default" className="bg-blue-600">
-            <PlayCircle className="size-3 mr-1" />
-            Active
-          </Badge>
-        );
-      case "cancelled":
-        return (
-          <Badge variant="secondary">
-            <XCircle className="size-3 mr-1" />
-            Cancelled
-          </Badge>
-        );
-      default:
-        return <Badge variant="secondary">{status}</Badge>;
-    }
-  };
-
-  const getTypeBadge = (type: string) => {
-    if (type === "solo") {
-      return (
-        <Badge variant="outline" className="text-warning border-amber-500/50">
-          <User className="size-3 mr-1" />
-          Solo
-        </Badge>
-      );
-    }
+  const getStatus = (status: string) => {
+    const [Icon, label, color] =
+      status === "completed"
+        ? [CheckCircle, "Completed", "text-success"]
+        : status === "active"
+          ? [PlayCircle, "Active", "text-info"]
+          : status === "cancelled"
+            ? [XCircle, "Cancelled", ""]
+            : [null, status, ""];
     return (
-      <Badge variant="outline" className="text-info border-info/50">
-        <Users className="size-3 mr-1" />
-        Collaborative
-      </Badge>
+      <span className={cn("inline-flex items-center gap-1", color)}>
+        {Icon && <Icon className="size-3.5" />}
+        {label}
+      </span>
     );
   };
 
-  return (
-    <div className="space-y-6 pb-20 lg:pb-0">
-      <div>
-        <h2 className="text-xl sm:text-2xl font-bold text-foreground">Pick Sessions</h2>
-        <p className="text-muted-foreground text-sm mt-1">
-          View and manage game picking sessions
-        </p>
-      </div>
+  const activeFilters = [typeFilter, statusFilter].filter((value) => value !== "all").length;
+  const shown = !loading && !loadError;
 
-      {/* Filters and Actions */}
-      <Card>
-        <CardHeader className="border-b border-border pb-4">
-          <div className="flex flex-col sm:flex-row gap-4 sm:items-center sm:justify-between">
-            <div className="flex flex-wrap gap-3">
+  return (
+    <SettingsPage
+      title="Pick sessions"
+      count={shown ? page?.total : undefined}
+      description={
+        shown && page && page.total > 0
+          ? `${page.stats.solo} solo · ${page.stats.collaborative} collaborative · ${page.stats.completed} completed`
+          : "Game picking sessions, newest first."
+      }
+      selection={{
+        count: shown ? selectedIds.size : 0,
+        total: sessions.length,
+        disabled: deleting,
+        onToggleAll: toggleSelectAll,
+        onClear: () => setSelectedIds(new Set()),
+        actions: (
+          <Button
+            variant="destructive"
+            size="sm"
+            className="max-sm:w-10"
+            aria-label={`Delete ${selectedIds.size} Selected`}
+            onClick={() => askToDelete([...selectedIds])}
+            disabled={deleting}
+          >
+            <Trash2 className="size-4" />
+            <span className="max-sm:hidden">Delete {selectedIds.size} Selected</span>
+          </Button>
+        ),
+      }}
+      actions={
+        <>
+          <Popover>
+            <PopoverTrigger
+              render={<Button variant="outline" className="max-sm:h-10 max-sm:min-w-10 max-sm:px-2" />}
+              aria-label={activeFilters ? `Filter (${activeFilters} active)` : "Filter"}
+            >
+              <ListFilter className="size-4" />
+              <span className="max-sm:hidden">Filter</span>
+              {activeFilters > 0 && <span className="text-muted-foreground">{activeFilters}</span>}
+            </PopoverTrigger>
+            <PopoverContent align="end" className="w-52 space-y-3">
               <Select
                 items={TYPE_OPTIONS}
                 value={typeFilter}
                 onValueChange={(value) => {
                   if (value === null) return;
                   startLoading();
+                  setSelectedIds(new Set());
                   setTypeFilter(value);
                 }}
               >
-                <SelectTrigger className="w-[140px]" aria-label="Type">
+                <SelectTrigger className="w-full max-md:data-[size=default]:h-10" aria-label="Type">
                   <SelectValue placeholder="Type" />
                 </SelectTrigger>
                 <SelectContent>
@@ -302,10 +313,11 @@ export function SessionsSection() {
                 onValueChange={(value) => {
                   if (value === null) return;
                   startLoading();
+                  setSelectedIds(new Set());
                   setStatusFilter(value);
                 }}
               >
-                <SelectTrigger className="w-[140px]" aria-label="Status">
+                <SelectTrigger className="w-full max-md:data-[size=default]:h-10" aria-label="Status">
                   <SelectValue placeholder="Status" />
                 </SelectTrigger>
                 <SelectContent>
@@ -314,216 +326,119 @@ export function SessionsSection() {
                   ))}
                 </SelectContent>
               </Select>
-
-              <Button variant="outline" size="icon" aria-label="Refresh sessions" onClick={() => reload(sessions.length)} disabled={loading}>
-                <RefreshCw className={`size-4 ${loading ? "animate-spin" : ""}`} />
-              </Button>
-            </div>
-
-            {selectedIds.size > 0 && (
-              <Button
-                variant="destructive"
-                onClick={handleDeleteClick}
-                disabled={deleting}
-                className="gap-2"
-              >
-                <Trash2 className="size-4" />
-                Delete {selectedIds.size} Selected
-              </Button>
-            )}
-          </div>
-        </CardHeader>
-
-        <CardContent className="pt-0">
-          {loading ? (
-            <div className="py-12 text-center text-muted-foreground">
-              Loading sessions...
-            </div>
-          ) : loadError ? (
-            <ErrorNote
-              error={loadError}
-              fallback="Failed to load sessions"
-              onRetry={() => reload()}
-              className="mt-4"
-            />
-          ) : sessions.length === 0 ? (
-            <div className="py-12 text-center text-muted-foreground">
-              <Gamepad2 className="size-12 mx-auto mb-4 opacity-50" />
-              <p>No sessions found</p>
-              <p className="text-sm mt-1">Sessions will appear here after users pick games</p>
-            </div>
-          ) : (
-            <>
-              {/* Select all row */}
-              <div className="flex items-center gap-3 py-3 px-2 border-b border-border">
-                <Checkbox
-                  checked={selectedIds.size === sessions.length && sessions.length > 0}
-                  indeterminate={selectedIds.size > 0 && selectedIds.size < sessions.length}
-                  onCheckedChange={toggleSelectAll}
-                  aria-label="Select all sessions"
-                />
-                <span className="text-sm text-muted-foreground">
-                  {selectedIds.size > 0
-                    ? `${selectedIds.size} selected`
-                    : "Select all"}
-                </span>
-              </div>
-
-              {/* Session rows */}
-              <div className="divide-y divide-border">
-                {sessions.map((session) => (
-                  <div
-                    key={session.id}
-                    className={`flex items-start gap-3 py-4 px-2 hover:bg-muted/50 transition-colors ${
-                      selectedIds.has(session.id) ? "bg-muted/30" : ""
-                    }`}
-                  >
-                    <Checkbox
-                      checked={selectedIds.has(session.id)}
-                      onCheckedChange={() => toggleSelect(session.id)}
-                      aria-label={`Select session ${session.code}`}
-                      className="mt-1"
-                    />
-
-                    {/* Session content */}
-                    <div className="flex-1 min-w-0">
-                      <div className="flex gap-3">
-                        {/* Thumbnail */}
-                        {session.winnerGame?.image ? (
-                          <div className="size-12 sm:size-12 rounded-lg overflow-hidden bg-muted flex-shrink-0">
-                            <Image
-                              src={session.winnerGame.image}
-                              alt={session.winnerGame.name}
-                              width={48}
-                              height={48}
-                              className="size-full object-cover"
-                            />
-                          </div>
-                        ) : (
-                          <div className="size-12 sm:size-12 rounded-lg bg-muted flex items-center justify-center flex-shrink-0">
-                            <Gamepad2 className="size-5 text-muted-foreground" />
-                          </div>
-                        )}
-
-                        {/* Info */}
-                        <div className="flex-1 min-w-0">
-                          <div className="font-medium text-foreground truncate">
-                            {session.winnerGame?.name || (
-                              session.status === "active"
-                                ? "In progress..."
-                                : session.winnerGameId
-                                  ? "Deleted game"
-                                  : "No game picked"
-                            )}
-                          </div>
-
-                          {/* Metadata row */}
-                          <div className="text-sm text-muted-foreground mt-0.5">
-                            <span className="font-mono text-xs bg-muted px-1.5 py-0.5 rounded">
-                              {session.code}
-                            </span>
-                            <span className="ml-2">{session.hostName}</span>
-                            <span className="hidden sm:inline ml-3">
-                              <Users className="size-3 inline mr-1" />
-                              {session.playerCount}
-                            </span>
-                            <span className="hidden sm:inline ml-3">
-                              <Gamepad2 className="size-3 inline mr-1" />
-                              {session.gameCount} games
-                            </span>
-                          </div>
-
-                          {/* Badges + Date - desktop: inline, mobile: stacked */}
-                          <div className="flex flex-wrap items-center gap-2 mt-2">
-                            {getTypeBadge(session.type)}
-                            {getStatusBadge(session.status)}
-
-                            {/* Mobile: extra info */}
-                            <span className="sm:hidden text-xs text-muted-foreground flex items-center gap-1">
-                              <Users className="size-3" />
-                              {session.playerCount}
-                            </span>
-                            <span className="sm:hidden text-xs text-muted-foreground flex items-center gap-1">
-                              <Gamepad2 className="size-3" />
-                              {session.gameCount}
-                            </span>
-
-                            {/* Date - always visible */}
-                            <span className="text-xs text-muted-foreground flex items-center gap-1 sm:ml-auto">
-                              <Clock className="size-3" />
-                              <span className="sm:hidden">
-                                {new Date(session.createdAt).toLocaleDateString(undefined, {
-                                  month: "short",
-                                  day: "numeric",
-                                })}
-                              </span>
-                              <span className="hidden sm:inline">
-                                {formatDate(session.createdAt)}
-                              </span>
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              {page && (
-                <LoadMore
-                  shown={sessions.length}
-                  total={page.total}
-                  noun="sessions"
-                  hasMore={!!page.nextCursor}
-                  loading={loadingMore}
-                  error={moreError}
-                  onLoadMore={loadMore}
-                />
-              )}
-            </>
+            </PopoverContent>
+          </Popover>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-10 md:size-9"
+            aria-label="Refresh sessions"
+            onClick={() => reload(sessions.length)}
+            disabled={loading}
+          >
+            <RefreshCw className={cn("size-4", loading && "motion-safe:animate-spin")} />
+          </Button>
+          {shown && sessions.length > 0 && (
+            <ListMenu onSelectAll={() => setSelectedIds(new Set(sessions.map((s) => s.id)))} />
           )}
-        </CardContent>
-      </Card>
+        </>
+      }
+    >
+      {loading ? (
+        <p className="py-12 text-center text-muted-foreground">Loading sessions...</p>
+      ) : loadError ? (
+        <ErrorNote error={loadError} fallback="Failed to load sessions" onRetry={() => reload()} />
+      ) : sessions.length === 0 ? (
+        <div className="border-t py-12 text-center text-muted-foreground">
+          <p>No sessions found</p>
+          <p className="mt-1 text-sm">Sessions will appear here after users pick games</p>
+        </div>
+      ) : (
+        <>
+          {sessions.map((session) => (
+            <ListRow
+              key={session.id}
+              leading={
+                <GameThumbnail
+                  src={session.winnerGame?.image ?? null}
+                  alt={session.winnerGame?.name ?? ""}
+                  size="sm"
+                  fallbackIcon={<Gamepad2 className="size-full" />}
+                />
+              }
+              name={
+                <span className="truncate">
+                  {session.winnerGame?.name ||
+                    (session.status === "active"
+                      ? "In progress..."
+                      : session.winnerGameId
+                        ? "Deleted game"
+                        : "No game picked")}
+                </span>
+              }
+              details={
+                <>
+                  <p className="break-words">
+                    <span className="font-mono text-xs">{session.code}</span> · {session.hostName} ·{" "}
+                    {session.type === "solo" ? "Solo" : "Collaborative"} · {session.playerCount} player
+                    {session.playerCount !== 1 ? "s" : ""} · {session.gameCount} game
+                    {session.gameCount !== 1 ? "s" : ""}
+                  </p>
+                  {/* Their columns do not fit a phone */}
+                  <p className="flex gap-2 sm:hidden">
+                    {getStatus(session.status)}
+                    <span>
+                      {new Date(session.createdAt).toLocaleDateString(undefined, {
+                        month: "short",
+                        day: "numeric",
+                      })}
+                    </span>
+                  </p>
+                </>
+              }
+              meta={
+                <div className="text-right max-sm:hidden">
+                  <p>{getStatus(session.status)}</p>
+                  <p className="text-[13px]">{formatDate(session.createdAt)}</p>
+                </div>
+              }
+              select={{
+                label: `Select session ${session.code}`,
+                checked: selectedIds.has(session.id),
+                selecting: selectedIds.size > 0,
+                onToggle: () => toggleSelect(session.id),
+              }}
+              menuLabel={`Actions for session ${session.code}`}
+              actions={(Item) => (
+                <Item className="text-destructive focus:text-destructive" onClick={() => askToDelete([session.id])}>
+                  <Trash2 className="size-4" />
+                  Delete
+                </Item>
+              )}
+            />
+          ))}
 
-      {/* Stats Card */}
-      {page && page.total > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-lg">Session Statistics</CardTitle>
-            <CardDescription>Overview of all pick sessions</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-              <div className="text-center p-4 bg-muted/50 rounded-lg">
-                <div className="text-2xl font-bold text-foreground">{page.total}</div>
-                <div className="text-sm text-muted-foreground">Total Sessions</div>
-              </div>
-              <div className="text-center p-4 bg-muted/50 rounded-lg">
-                <div className="text-2xl font-bold text-warning">
-                  {page.stats.solo}
-                </div>
-                <div className="text-sm text-muted-foreground">Solo</div>
-              </div>
-              <div className="text-center p-4 bg-muted/50 rounded-lg">
-                <div className="text-2xl font-bold text-info">
-                  {page.stats.collaborative}
-                </div>
-                <div className="text-sm text-muted-foreground">Collaborative</div>
-              </div>
-              <div className="text-center p-4 bg-muted/50 rounded-lg">
-                <div className="text-2xl font-bold text-success">
-                  {page.stats.completed}
-                </div>
-                <div className="text-sm text-muted-foreground">Completed</div>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
+          {page && (
+            <LoadMore
+              shown={sessions.length}
+              total={page.total}
+              noun="sessions"
+              hasMore={!!page.nextCursor}
+              loading={loadingMore}
+              error={moreError}
+              onLoadMore={loadMore}
+            />
+          )}
+        </>
       )}
 
       {/* Delete Confirmation Dialog */}
       <Dialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent
+          className="sm:max-w-md"
+          // After a delete, what opened it is gone
+          finalFocus={() => (deleted.current && listFocusTarget()) || true}
+        >
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-destructive">
               <AlertTriangle className="size-5" />
@@ -531,8 +446,8 @@ export function SessionsSection() {
             </DialogTitle>
             <DialogDescription className="pt-2">
               Are you sure you want to delete{" "}
-              <span className="font-semibold text-foreground">{selectedIds.size}</span>{" "}
-              session{selectedIds.size !== 1 ? "s" : ""}? This action cannot be undone.
+              <span className="font-semibold text-foreground">{toDelete.length}</span>{" "}
+              session{toDelete.length !== 1 ? "s" : ""}? This action cannot be undone.
             </DialogDescription>
           </DialogHeader>
           <ErrorNote error={deleteError} fallback="Failed to delete sessions" />
@@ -565,6 +480,6 @@ export function SessionsSection() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </SettingsPage>
   );
 }

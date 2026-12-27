@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { SidebarProvider } from "@/components/ui/sidebar";
 import { toast } from "sonner";
 import { DataSection } from "./DataSection";
-import { response, stubFetch } from "@/test/http";
+import { response, stubBrowser, stubFetch } from "@/test/http";
 
 const { search, replace } = vi.hoisted(() => ({ search: { value: "" }, replace: vi.fn() }));
 
@@ -15,6 +16,7 @@ vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
 beforeEach(() => {
   vi.clearAllMocks();
   search.value = "";
+  stubBrowser();
 });
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -31,7 +33,7 @@ describe("DataSection", () => {
     vi.spyOn(Number.prototype, "toLocaleString").mockReturnValue(decimal);
     const fetch = stubFetch();
     fetch.mockResolvedValue(response({ error: "Nope" }, 500));
-    render(<DataSection />);
+    render(<DataSection />, { wrapper: SidebarProvider });
 
     click("Download collection as CSV");
 
@@ -40,7 +42,7 @@ describe("DataSection", () => {
   });
 
   it("posts the backup as a form, so the browser streams it", () => {
-    render(<DataSection />);
+    render(<DataSection />, { wrapper: SidebarProvider });
 
     const form = screen.getByRole("button", { name: "Download backup" }).closest("form")!;
 
@@ -51,7 +53,7 @@ describe("DataSection", () => {
   it("says why the backup did not start, once back on the page", () => {
     search.value = "section=data&backup=busy";
 
-    render(<DataSection />);
+    render(<DataSection />, { wrapper: SidebarProvider });
 
     expect(toast.error).toHaveBeenCalledWith(
       "Could not download the backup",

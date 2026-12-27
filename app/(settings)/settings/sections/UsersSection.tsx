@@ -1,21 +1,13 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { Trash2, Edit, UserPlus, ChevronDown, Library, MoreVertical, Shield, User } from "lucide-react";
+import { Trash2, Edit, UserPlus, ChevronDown, Library, Shield, User } from "lucide-react";
 
 import { useSettings } from "../SettingsClient";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -38,13 +30,6 @@ import {
   DropdownMenuTrigger,
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
-import {
-  ContextMenu,
-  ContextMenuContent,
-  ContextMenuItem,
-  ContextMenuTrigger,
-  ContextMenuSeparator,
-} from "@/components/ui/context-menu";
 import { cn, onFormSubmit } from "@/lib/utils";
 import { ErrorNote } from "@/components/ErrorNote";
 import { useConfirm } from "@/components/useConfirm";
@@ -52,6 +37,8 @@ import { ROLES, roleLabel, type Role } from "@/lib/roles";
 import { apiFetch, settleEach } from "@/lib/api-client";
 import { toastError } from "@/lib/toast-error";
 import { useRowSelection } from "@/lib/hooks";
+import { ListMenu, ListRow, Initial } from "../ListRow";
+import { MainAction, SettingsPage } from "../SettingsPage";
 
 interface UserData {
   id: string;
@@ -104,8 +91,6 @@ export function UsersSection() {
     clearSelection,
     setSelection,
     isSelected,
-    allSelected,
-    someSelected,
     selectedItems,
   } = useRowSelection({
     items: selectableUsers,
@@ -240,229 +225,151 @@ export function UsersSection() {
 
   const handleBulkRoleChange = (role: string) => runBulk((user) => setRole(user.id, role));
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center py-12">
-        <div className="text-muted-foreground">Loading users...</div>
-      </div>
-    );
-  }
+  const description = "Who can sign in and what they can change.";
 
-  if (loadError) {
+  if (loading || loadError) {
     return (
-      <ErrorNote
-        error={loadError}
-        fallback="Failed to load users"
-        onRetry={() => {
-          setLoading(true);
-          fetchUsers();
-        }}
-      />
+      <SettingsPage title="Users" description={description}>
+        {loading ? (
+          <p className="py-12 text-center text-muted-foreground">Loading users...</p>
+        ) : (
+          <ErrorNote
+            error={loadError}
+            fallback="Failed to load users"
+            onRetry={() => {
+              setLoading(true);
+              fetchUsers();
+            }}
+          />
+        )}
+      </SettingsPage>
     );
   }
 
   return (
-    <div className="space-y-6 pb-20 lg:pb-0">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-xl sm:text-2xl font-bold text-foreground">Users</h2>
-          <p className="text-muted-foreground text-sm mt-1">
-            Manage who can sign in and what they can change
-          </p>
-        </div>
-        <Button onClick={() => handleOpenUserModal()}>
-          <UserPlus className="size-4" />
-          Add User
-        </Button>
-      </div>
-
-      <Card className="gap-0">
-        <CardHeader className="border-b border-border">
-          <CardTitle className="text-lg">{users.length} Users</CardTitle>
-        </CardHeader>
-
-        <CardContent className="p-0">
-          {/* Select All Header with Bulk Actions */}
-          {selectableUsers.length > 0 && (
-            <div className={cn(
-              "px-3 sm:px-4 h-12 border-b border-border flex items-center gap-3 sm:gap-4",
-              selectedCount > 0 ? "bg-primary/10" : "bg-muted/30"
-            )}>
-              <Checkbox
-                checked={!someSelected && allSelected}
-                indeterminate={someSelected}
-                onCheckedChange={toggleAll}
-                disabled={bulkRunning}
-                aria-label="Select all"
-              />
-              <span className="text-xs text-muted-foreground flex-1">
-                {selectedCount > 0
-                  ? `${selectedCount} user${selectedCount !== 1 ? "s" : ""} selected`
-                  : allSelected ? "Deselect all" : "Select all (except yourself)"}
-              </span>
-              {selectedCount > 0 && (
-                <div className="flex items-center gap-2">
-                  <DropdownMenu>
-                    <DropdownMenuTrigger render={<Button variant="outline" size="sm" disabled={bulkRunning} />}>
-                        Actions
-                        <ChevronDown className="size-4" />
-                      </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      {ROLE_OPTIONS.map(({ value, label }) => {
-                        const Icon = ROLE_ICONS[value];
-                        return (
-                          <DropdownMenuItem key={value} onClick={() => handleBulkRoleChange(value)}>
-                            <Icon className="size-4" />
-                            Make {label}
-                          </DropdownMenuItem>
-                        );
-                      })}
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem
-                        className="text-destructive focus:text-destructive"
-                        onClick={handleBulkDelete}
-                      >
-                        <Trash2 className="size-4" />
-                        Delete Selected
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                  <Button variant="ghost" size="sm" onClick={clearSelection} disabled={bulkRunning}>
-                    Clear
-                  </Button>
-                </div>
-              )}
-            </div>
-          )}
-
-          <div className="divide-y divide-border">
-            {users.map((user) => {
-              const isCurrentUser = currentUser?.id === user.id;
-
-              // Actions component for both context menu and dropdown
-              const UserActions = ({ asContext = false }: { asContext?: boolean }) => {
-                const MenuItem = asContext ? ContextMenuItem : DropdownMenuItem;
-                const MenuSeparator = asContext ? ContextMenuSeparator : DropdownMenuSeparator;
-
+    <SettingsPage
+      title="Users"
+      count={users.length}
+      description={description}
+      // Everyone but yourself can be selected
+      selection={{
+        count: selectedCount,
+        total: selectableUsers.length,
+        disabled: bulkRunning,
+        onToggleAll: toggleAll,
+        onClear: clearSelection,
+        actions: (
+          <DropdownMenu>
+            <DropdownMenuTrigger render={<Button variant="outline" size="sm" disabled={bulkRunning} />}>
+              Actions
+              <ChevronDown className="size-4" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              {ROLE_OPTIONS.map(({ value, label }) => {
+                const Icon = ROLE_ICONS[value];
                 return (
-                  <>
-                    <MenuItem onClick={() => handleOpenUserModal(user)}>
-                      <Edit className="size-4" />
-                      Edit
-                    </MenuItem>
-                    {!isCurrentUser && (
-                      <>
-                        <MenuSeparator />
-                        {ROLE_OPTIONS.filter(({ value }) => value !== user.role).map(({ value, label }) => {
-                          const Icon = ROLE_ICONS[value];
-                          return (
-                            <MenuItem key={value} onClick={() => handleSetRole(user.id, value)}>
-                              <Icon className="size-4" />
-                              Make {label}
-                            </MenuItem>
-                          );
-                        })}
-                        <MenuSeparator />
-                        <MenuItem
-                          className="text-destructive focus:text-destructive"
-                          onClick={() => handleDeleteUser(user.id)}
-                        >
-                          <Trash2 className="size-4" />
-                          Delete
-                        </MenuItem>
-                      </>
-                    )}
-                  </>
+                  <DropdownMenuItem key={value} onClick={() => handleBulkRoleChange(value)}>
+                    <Icon className="size-4" />
+                    Make {label}
+                  </DropdownMenuItem>
                 );
-              };
-
-              return (
-                <ContextMenu key={user.id}>
-                  <ContextMenuTrigger className={cn(
-                        "p-3 sm:p-4 flex items-center gap-3 sm:gap-4 hover:bg-muted/50 transition-colors cursor-default",
-                        !isCurrentUser && isSelected(user.id) && "bg-primary/5"
-                      )}>
-                      {/* Checkbox - only for non-current users */}
-                      {!isCurrentUser ? (
-                        <Checkbox
-                          checked={isSelected(user.id)}
-                          onCheckedChange={() => toggleItem(user.id)}
-                          disabled={bulkRunning}
-                          aria-label={`Select ${user.name || user.email}`}
-                        />
-                      ) : (
-                        <div className="size-4" />
-                      )}
-
-                      <Avatar className="size-10 bg-secondary flex-shrink-0">
-                        <AvatarFallback className="bg-secondary text-secondary-foreground font-bold">
-                          {(user.name || user.email).charAt(0).toUpperCase()}
-                        </AvatarFallback>
-                      </Avatar>
-
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-medium text-foreground truncate text-sm sm:text-base">
-                            {user.name || user.email}
-                          </span>
-                          {isCurrentUser && (
-                            <Badge variant="outline" className="text-xs">
-                              You
-                            </Badge>
-                          )}
-                        </div>
-                        <div className="flex items-center gap-2 sm:gap-3 text-xs text-muted-foreground mt-0.5">
-                          <span className="truncate">{user.email}</span>
-                          <span className="hidden sm:inline">•</span>
-                          <span className="hidden sm:inline">{roleLabel(user.role)}</span>
-                        </div>
-                      </div>
-
-                      {/* Role Badge */}
-                      <Badge
-                        variant={user.role === "admin" ? "default" : "secondary"}
-                        className={cn(
-                          "text-xs hidden sm:flex",
-                          user.role === "admin" && "bg-primary/20 text-warning hover:bg-primary/30"
-                        )}
-                      >
-                        {roleLabel(user.role)}
-                      </Badge>
-
-                      {/* Status dot for mobile */}
-                      <div
-                        className={cn(
-                          "size-2 rounded-full sm:hidden flex-shrink-0",
-                          user.role === "admin" ? "bg-primary" : "bg-muted-foreground"
-                        )}
-                        title={roleLabel(user.role)}
-                      />
-
-                      {/* Actions Menu */}
-                      <DropdownMenu>
-                        <DropdownMenuTrigger render={<Button variant="ghost" size="sm" className="h-8 w-8 p-0 flex-shrink-0" />}>
-                            <MoreVertical className="size-4" />
-                            <span className="sr-only">Open menu</span>
-                          </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <UserActions />
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </ContextMenuTrigger>
-                  <ContextMenuContent>
-                    <UserActions asContext />
-                  </ContextMenuContent>
-                </ContextMenu>
-              );
-            })}
-            {users.length === 0 && (
-              <div className="p-8 text-center text-muted-foreground text-sm">
-                No users found.
-              </div>
+              })}
+              <DropdownMenuSeparator />
+              <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={handleBulkDelete}>
+                <Trash2 className="size-4" />
+                Delete Selected
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ),
+      }}
+      actions={
+        <>
+          <MainAction icon={UserPlus} label="Add user" onClick={() => handleOpenUserModal()} />
+          {selectableUsers.length > 0 && (
+            <ListMenu
+              onSelectAll={() => setSelection(selectableUsers.map((u) => u.id))}
+              disabled={bulkRunning}
+            />
+          )}
+        </>
+      }
+    >
+      {users.map((user) => {
+        const isCurrentUser = currentUser?.id === user.id;
+        const name = user.name || user.email;
+        return (
+          <ListRow
+            key={user.id}
+            leading={<Initial name={name} />}
+            name={
+              <>
+                <span className="truncate">{name}</span>
+                {isCurrentUser && <Badge variant="outline">You</Badge>}
+              </>
+            }
+            details={
+              <>
+                <p className="truncate">{user.email}</p>
+                {/* Its column does not fit a phone */}
+                <p className={cn("sm:hidden", user.role === "admin" && "text-warning")}>
+                  {roleLabel(user.role)}
+                </p>
+              </>
+            }
+            meta={
+              <span className={cn("w-36 text-right max-sm:hidden", user.role === "admin" && "text-warning")}>
+                {roleLabel(user.role)}
+              </span>
+            }
+            select={
+              isCurrentUser
+                ? undefined
+                : {
+                    label: `Select ${name}`,
+                    checked: isSelected(user.id),
+                    selecting: selectedCount > 0,
+                    disabled: bulkRunning,
+                    onToggle: () => toggleItem(user.id),
+                  }
+            }
+            menuLabel={`Actions for ${name}`}
+            actions={(Item, Separator) => (
+              <>
+                <Item onClick={() => handleOpenUserModal(user)}>
+                  <Edit className="size-4" />
+                  Edit
+                </Item>
+                {!isCurrentUser && (
+                  <>
+                    <Separator />
+                    {ROLE_OPTIONS.filter(({ value }) => value !== user.role).map(({ value, label }) => {
+                      const Icon = ROLE_ICONS[value];
+                      return (
+                        <Item key={value} onClick={() => handleSetRole(user.id, value)}>
+                          <Icon className="size-4" />
+                          Make {label}
+                        </Item>
+                      );
+                    })}
+                    <Separator />
+                    <Item
+                      className="text-destructive focus:text-destructive"
+                      onClick={() => handleDeleteUser(user.id)}
+                    >
+                      <Trash2 className="size-4" />
+                      Delete
+                    </Item>
+                  </>
+                )}
+              </>
             )}
-          </div>
-        </CardContent>
-      </Card>
+          />
+        );
+      })}
+      {users.length === 0 && (
+        <p className="border-t py-8 text-center text-sm text-muted-foreground">No users found.</p>
+      )}
 
       {/* User Modal */}
       <Dialog open={showUserModal} onOpenChange={setShowUserModal}>
@@ -558,6 +465,6 @@ export function UsersSection() {
       </Dialog>
 
       {confirmDialog}
-    </div>
+    </SettingsPage>
   );
 }
