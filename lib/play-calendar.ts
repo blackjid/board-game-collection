@@ -17,6 +17,7 @@ export async function getPlaySummary(filters: PlayFilters = {}): Promise<PlaySum
       by: ["playedAt", "gameId"],
       where,
       _count: { _all: true },
+      _max: { id: true },
       orderBy: [{ playedAt: "desc" }, { gameId: "asc" }],
     }),
     prisma.gamePlayPlayer.findMany({
@@ -26,7 +27,10 @@ export async function getPlaySummary(filters: PlayFilters = {}): Promise<PlaySum
     getPlayerLabels(),
   ]);
 
-  // The latest play of a day gives its cover
+  // The first play of a day in the list's order (time, then id) gives its cover
+  rows.sort(
+    (a, b) => b.playedAt.getTime() - a.playedAt.getTime() || (b._max.id! > a._max.id! ? 1 : -1)
+  );
   const days = new Map<string, { count: number; gameId: string }>();
   for (const row of rows) {
     const key = dayKey(row.playedAt);
@@ -64,7 +68,7 @@ export async function getPlaySummary(filters: PlayFilters = {}): Promise<PlaySum
     leaders[month] = { name: labels.get(first[0]) ?? "Unknown player", wins: first[1].size };
   }
 
-  // Labels come oldest player first, so a player keeps their colour
+  // Labels come oldest player first, so a filter does not change anyone's colour
   const order = [...labels.keys()];
   return {
     days: Object.fromEntries(

@@ -33,6 +33,7 @@
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
+  --color-track: var(--track);
   --color-destructive: var(--destructive);
   --color-success: var(--success);
   --color-warning: var(--warning);
@@ -337,6 +338,8 @@ input[type="range"]::-moz-range-thumb {
   --rating-5: #047857;
   /* Stone-200 for borders */
   --border: #e7e5e4;
+  /* The plays timeline's path */
+  --track: #d6d3d1;
   --input: #8f8884;
   /* Amber-700 for ring/focus */
   --ring: #b45309;
@@ -398,6 +401,7 @@ input[type="range"]::-moz-range-thumb {
     --rating-5: #34d399;
     /* Stone-800 for borders */
     --border: #292524;
+    --track: #292524;
     --input: #78716c;
     /* Amber-500 for ring/focus */
     --ring: #f59e0b;

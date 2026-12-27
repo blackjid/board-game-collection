@@ -40,10 +40,20 @@ export const dayId = (day: string) => `day-${day}`;
 
 export const playCount = (count: number) => `${count} ${count === 1 ? "play" : "plays"}`;
 
-/** "December", with the year once it is not this one */
-export function monthName(month: string): string {
+/** "December" or "Dec", with the year once it is not this one */
+export function monthName(month: string, width: "long" | "short" = "long"): string {
   const thisYear = month.startsWith(String(new Date().getUTCFullYear()));
-  return formatKey(month, { month: "long", ...(!thisYear && { year: "numeric" }) });
+  return formatKey(month, { month: width, ...(!thisYear && { year: "numeric" }) });
+}
+
+/** How many plays each month has, loaded or not */
+export function monthTotals(days: PlaySummary["days"]): Map<string, number> {
+  const totals = new Map<string, number>();
+  for (const [day, { count }] of Object.entries(days)) {
+    const month = day.slice(0, 7);
+    totals.set(month, (totals.get(month) ?? 0) + count);
+  }
+  return totals;
 }
 
 /** Plays come newest first, so a month's are together */
@@ -73,7 +83,8 @@ function Players({ play }: { play: GamePlayData }) {
         <span
           key={player.id}
           className={cn(
-            "whitespace-nowrap",
+            // A long name must wrap, not widen a phone
+            "max-w-full min-w-0 [overflow-wrap:anywhere]",
             player.isWinner ? "font-semibold text-warning" : "text-muted-foreground"
           )}
         >
@@ -196,9 +207,9 @@ function PlayRow({
             {expansionNote}
           </div>
           <div className="flex shrink-0 flex-col items-end">
-            <span aria-hidden className="text-[13px] text-muted-foreground @md:hidden">
+            <time dateTime={day} className="text-[13px] text-muted-foreground @md:hidden">
               {formatKey(day, { weekday: "short" })} {formatKey(day, { day: "numeric" })}
-            </span>
+            </time>
             <DropdownMenu>
               <DropdownMenuTrigger
                 render={
@@ -235,20 +246,17 @@ export function PlayList({
   days: PlaySummary["days"];
   actions: PlayActions;
 }) {
+  const totals = monthTotals(days);
+
   return (
     <div className="@container space-y-7 text-sm">
-      {byMonth(plays).map(({ month, plays: inMonth }) => {
-        // All of the month's, loaded or not
-        const total = Object.entries(days)
-          .filter(([day]) => day.startsWith(month))
-          .reduce((sum, [, { count }]) => sum + count, 0);
-        return (
+      {byMonth(plays).map(({ month, plays: inMonth }) => (
           <section key={month} aria-labelledby={`month-${month}`}>
             <div className="mb-1.5 flex justify-between gap-3 border-b border-border pb-2 @md:px-3">
               <h2 id={`month-${month}`} className="text-[15px] font-semibold">
                 {monthName(month)}
               </h2>
-              <span className="text-muted-foreground">{playCount(total || inMonth.length)}</span>
+              <span className="text-muted-foreground">{playCount(totals.get(month) ?? inMonth.length)}</span>
             </div>
             <ul className="max-md:divide-y max-md:divide-border">
               {inMonth.map((play, i) => (
@@ -261,8 +269,7 @@ export function PlayList({
               ))}
             </ul>
           </section>
-        );
-      })}
+      ))}
     </div>
   );
 }

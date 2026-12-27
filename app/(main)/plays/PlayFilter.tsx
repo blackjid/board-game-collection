@@ -1,12 +1,14 @@
 "use client";
 
-import { ListFilter } from "lucide-react";
+import { useTransition } from "react";
+import { ListFilter, Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useSyncedState } from "@/lib/hooks";
 import type { PlayFilterOptions } from "@/types/play";
 
 export interface PlayPageFilters {
@@ -14,28 +16,37 @@ export interface PlayPageFilters {
   playerId?: string;
 }
 
-/** The filter is applied by the server, so it lives in the URL */
-export function useSetPlayFilters() {
+/**
+ * The filter is applied by the server, so it lives in the URL. The choice is
+ * kept here too, so that a second one made before the answer keeps the first.
+ */
+export function usePlayFilters({ gameId, playerId }: PlayPageFilters) {
   const router = useRouter();
-  return ({ gameId, playerId }: PlayPageFilters) => {
+  const [pending, startTransition] = useTransition();
+  const [game, setGame] = useSyncedState(gameId);
+  const [player, setPlayer] = useSyncedState(playerId);
+
+  const setFilters = (next: PlayPageFilters) => {
+    setGame(next.gameId);
+    setPlayer(next.playerId);
     const params = new URLSearchParams(window.location.search);
-    for (const [key, value] of [["game", gameId], ["player", playerId]] as const) {
+    for (const [key, value] of [["game", next.gameId], ["player", next.playerId]] as const) {
       if (value) params.set(key, value);
       else params.delete(key);
     }
     const query = params.toString();
-    router.replace(query ? `/plays?${query}` : "/plays", { scroll: false });
+    startTransition(() => router.replace(query ? `/plays?${query}` : "/plays", { scroll: false }));
   };
+
+  return { filters: { gameId: game, playerId: player }, setFilters, pending };
 }
 
 export function PlayFilter({
   filters,
+  setFilters,
+  pending,
   options,
-}: {
-  filters: PlayPageFilters;
-  options: PlayFilterOptions;
-}) {
-  const setFilters = useSetPlayFilters();
+}: ReturnType<typeof usePlayFilters> & { options: PlayFilterOptions }) {
   const active = [filters.gameId, filters.playerId].filter(Boolean).length;
 
   const field = (label: string, key: keyof PlayPageFilters, any: string, list: PlayFilterOptions["games"]) => {
@@ -68,7 +79,11 @@ export function PlayFilter({
       <PopoverTrigger
         render={<Button variant="ghost" size="sm" className="max-lg:min-w-10 max-md:h-10" />}
       >
-        <ListFilter className="size-4" aria-hidden />
+        {pending ? (
+          <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />
+        ) : (
+          <ListFilter className="size-4" aria-hidden />
+        )}
         <span className="max-lg:sr-only">Filter</span>
         {active > 0 && (
           <span className="text-muted-foreground">
@@ -77,7 +92,7 @@ export function PlayFilter({
           </span>
         )}
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-64 space-y-3">
+      <PopoverContent align="end" className="w-64 space-y-3" aria-busy={pending}>
         {field("Game", "gameId", "Any game", options.games)}
         {field("Player", "playerId", "Anyone", options.players)}
         {active > 0 && (
@@ -85,6 +100,9 @@ export function PlayFilter({
             Clear filters
           </Button>
         )}
+        <p role="status" className="sr-only">
+          {pending ? "Applying filters" : ""}
+        </p>
       </PopoverContent>
     </Popover>
   );

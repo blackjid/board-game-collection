@@ -13,7 +13,8 @@ import { monthName } from "./PlayList";
 
 // A player's colour, like a playing piece: the same in both themes
 const COLORS = ["#f87171", "#fbbf24", "#34d399", "#60a5fa", "#f472b6", "#a3e635", "#e7e5e4"];
-const GUEST = "#a8a29e";
+// Darker than any player colour, with a light initial
+const GUEST = "#78716c";
 const MAX_PAWNS = 3;
 
 function Pawn({ color, name, className }: { color: string; name: string; className?: string }) {
@@ -25,7 +26,7 @@ function Pawn({ color, name, className }: { color: string; name: string; classNa
         stroke="#0c0a09"
         strokeWidth="1.5"
       />
-      <text x="15" y="32" textAnchor="middle" fontSize="13" fontWeight="600" fill="#0c0a09">
+      <text x="15" y="32" textAnchor="middle" fontSize="13" fontWeight="600" fill={color === GUEST ? "#fff" : "#0c0a09"}>
         {[...name][0]?.toUpperCase()}
       </text>
     </svg>
@@ -57,7 +58,7 @@ function Track({ index, columns, className }: { index: number; columns: number; 
     return (
       <span
         aria-hidden
-        className={cn("absolute h-(--band) w-full bg-muted", BAND_TOP, leftward ? "right-1/2" : "left-1/2", className)}
+        className={cn("absolute h-(--band) w-full bg-track", BAND_TOP, leftward ? "right-1/2" : "left-1/2", className)}
       >
         <span className={cn(DOTS, "inset-x-0 top-[calc(50%-1.5px)] border-t-[3px]")} />
       </span>
@@ -67,7 +68,7 @@ function Track({ index, columns, className }: { index: number; columns: number; 
     <span
       aria-hidden
       className={cn(
-        "absolute h-[calc(var(--pitch)+var(--band))] w-[calc(var(--turn)+var(--band)/2)] border-(length:--band) border-muted",
+        "absolute h-[calc(var(--pitch)+var(--band))] w-[calc(var(--turn)+var(--band)/2)] border-(length:--band) border-track",
         BAND_TOP,
         leftward
           ? "right-1/2 rounded-[100%_0_0_100%/50%_0_0_50%] border-r-0"
@@ -105,6 +106,7 @@ function Space({
   const winners = play.players.filter((p) => p.isWinner);
   const names = winners.map((p) => p.label ?? p.name).join(", ");
   const coop = isCoop(play.outcome) ? outcomeLabel(play.outcome) : null;
+  const result = coop && names ? `${coop}: ${names}` : (coop ?? names);
 
   // Faded, but the cover's tile stays opaque: the track must not show through
   const fade = cn("motion-safe:transition-opacity", dimmed && "opacity-25 group-focus-visible:opacity-100");
@@ -117,8 +119,10 @@ function Space({
     >
       <span className="relative block size-(--cover) motion-safe:transition-transform motion-safe:group-hover:-translate-y-0.5">
         {month && (
-          <span aria-hidden className="absolute bottom-[calc(100%+9px)] left-0 text-[15px] font-semibold whitespace-nowrap">
-            {monthName(month)}
+          // Above the pawns. Short where the columns are narrow
+          <span aria-hidden className="absolute bottom-[calc(100%+18px)] left-0 text-[15px] leading-5 font-semibold whitespace-nowrap">
+            <span className="@2xl:hidden">{monthName(month, "short")}</span>
+            <span className="hidden @2xl:inline">{monthName(month)}</span>
           </span>
         )}
         <span className="absolute inset-0 overflow-hidden rounded-lg bg-card shadow-lg ring-4 ring-background">
@@ -150,10 +154,12 @@ function Space({
         <span className="block truncate font-medium" title={name}>
           {name}
         </span>
-        <span className="block truncate text-muted-foreground">
+        <span className="block truncate text-muted-foreground" title={result || undefined}>
           {formatKey(day, { month: "short", day: "numeric" })}
-          {(coop || names) && ", "}
-          {coop ?? (names && <><span className="sr-only">won by </span>{names}</>)}
+          <span className="sr-only">, {day.slice(0, 4)}</span>
+          {result && ", "}
+          {!coop && names && <span className="sr-only">won by </span>}
+          {result}
         </span>
       </span>
     </Link>
@@ -177,18 +183,26 @@ export function PlayTimeline({
   return (
     <div className="@container">
       {winners.length > 0 && (
-        <div className="mb-4 flex flex-col items-start gap-x-4 sm:flex-row">
-          <span id="timeline-wins" className="flex items-center text-muted-foreground sm:h-11">
+        <div className="mb-4 flex items-start gap-2 sm:gap-4">
+          <span id="timeline-wins" className="flex h-11 shrink-0 items-center text-muted-foreground">
             Wins
           </span>
-          <div role="group" aria-labelledby="timeline-wins" className="flex flex-wrap gap-1">
+          {/* One row on a phone, scrolling in itself. `relative` keeps the sr-only words
+              inside it, and the padding keeps focus rings whole */}
+          <div
+            role="group"
+            aria-labelledby="timeline-wins"
+            className="relative -m-1 flex min-w-0 flex-1 gap-1 overflow-x-auto scroll-px-1 p-1 sm:flex-wrap"
+          >
             {winners.map((winner) => (
               <button
                 key={winner.id}
                 type="button"
                 aria-pressed={winner.id === chosen?.id}
                 onClick={() => setWho(winner.id === chosen?.id ? null : winner.id)}
-                className="flex h-11 items-center gap-2 rounded-lg pr-2.5 pl-1.5 font-medium outline-ring hover:bg-muted focus-visible:outline-2 aria-pressed:bg-muted"
+                // A browser leaves a button that is only just in view where it is
+                onFocus={(e) => e.currentTarget.scrollIntoView?.({ block: "nearest", inline: "nearest" })}
+                className="flex h-11 shrink-0 items-center gap-2 rounded-lg pr-2.5 pl-1.5 font-medium outline-ring hover:bg-muted focus-visible:outline-2 aria-pressed:bg-muted"
               >
                 <Pawn color={colors.get(winner.id)!} name={winner.name} className="h-[30px] w-6" />
                 {winner.name}{" "}
@@ -208,7 +222,7 @@ export function PlayTimeline({
       </p>
       <ol
         aria-label="Plays, newest first"
-        className="grid grid-cols-3 px-6 [--band:1.625rem] [--cover:3.5rem] [--pitch:9.25rem] [--top:2.5rem] [--turn:3.75rem] @2xl:grid-cols-6 @2xl:px-12 @2xl:[--band:2.75rem] @2xl:[--cover:5rem] @2xl:[--pitch:11.75rem] @2xl:[--turn:4.5rem] @5xl:px-14 @5xl:[--band:4rem] @5xl:[--cover:7rem] @5xl:[--pitch:13.75rem] @5xl:[--turn:6.5rem] @[84rem]:grid-cols-9"
+        className="grid grid-cols-3 px-6 [--band:1.625rem] [--cover:3.5rem] [--pitch:9.25rem] [--top:2.75rem] [--turn:3.75rem] @2xl:grid-cols-6 @2xl:px-12 @2xl:[--band:2.75rem] @2xl:[--cover:5rem] @2xl:[--pitch:11.75rem] @2xl:[--turn:4.5rem] @5xl:px-14 @5xl:[--band:4rem] @5xl:[--cover:7rem] @5xl:[--pitch:13.75rem] @5xl:[--turn:6.5rem] @[84rem]:grid-cols-9"
       >
         {plays.map((play, i) => {
           const month = dayKey(play.playedAt).slice(0, 7);

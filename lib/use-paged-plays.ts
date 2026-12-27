@@ -43,6 +43,7 @@ export function usePagedPlays(
     [gameId, playerId]
   );
 
+  /** Whether the result was applied: a later load supersedes this one */
   const load = useCallback(
     async (run: () => Promise<GamePlayPage>, snapshot: GamePlayPage, onError: (e: unknown) => void) => {
       const current = ++generation.current;
@@ -56,14 +57,16 @@ export function usePagedPlays(
           deletes = deleted.current.size;
           next = await run();
         } while (current === generation.current && deletes !== deleted.current.size);
-        if (current !== generation.current) return;
+        if (current !== generation.current) return false;
         const items = next.items.filter((play) => !deleted.current.has(play.id));
         // Nothing was fetched: the server's page may still count deleted plays
         const stale = next === snapshot ? next.items.length - items.length : 0;
         shown.current = items.length;
         setPage({ ...next, items, total: next.total - stale });
+        return true;
       } catch (error) {
         if (current === generation.current) onError(error);
+        return false;
       } finally {
         if (current === generation.current) setLoading(false);
       }
@@ -103,10 +106,27 @@ export function usePagedPlays(
     );
   };
 
-  /** Load until this many are on screen, for a jump further down the list */
-  const loadTo = (count: number) => {
-    if (!page.nextCursor || page.items.length >= count) return;
-    void load(() => loadUpTo(page, count, 100, fetchPage), page, setError);
+  /**
+   * Load until this many are on screen, for a jump further down the list.
+   * Pages fetched before a failure stay. Null if another load took over.
+   */
+  const loadTo = async (count: number): Promise<{ error: unknown } | null> => {
+    let failure: unknown = null;
+    if (!page.nextCursor || page.items.length >= count) return { error: failure };
+    const run = async () => {
+      let result = page;
+      failure = null;
+      try {
+        while (result.nextCursor && result.items.length < count) {
+          const next = Math.min(count, result.items.length + 100);
+          result = await loadUpTo(result, next, 100, fetchPage);
+        }
+      } catch (error) {
+        failure = error;
+      }
+      return result;
+    };
+    return (await load(run, page, setError)) ? { error: failure } : null;
   };
 
   /** Drop a play the server has deleted */

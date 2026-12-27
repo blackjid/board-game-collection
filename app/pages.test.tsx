@@ -21,6 +21,7 @@ vi.mock("@/components/SettingsLayoutClient", () => ({ SettingsLayoutClient: () =
 
 import { getCurrentUser } from "@/lib/auth";
 import { getGamePlaysPage } from "@/lib/plays";
+import { getPlayFilterOptions, getPlaySummary } from "@/lib/play-calendar";
 import PlaysPage from "./(main)/plays/page";
 import { getStats, getPlayerStats } from "@/lib/stats";
 import StatsPage from "./(main)/stats/page";
@@ -41,6 +42,8 @@ describe("server page guards", () => {
 
     await expect(PlaysPage({ searchParams: Promise.resolve({}) })).rejects.toThrow("REDIRECT /login");
     expect(getGamePlaysPage).not.toHaveBeenCalled();
+    expect(getPlaySummary).not.toHaveBeenCalled();
+    expect(getPlayFilterOptions).not.toHaveBeenCalled();
   });
 
   it("shows /plays to a user", async () => {

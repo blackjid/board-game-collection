@@ -1,6 +1,7 @@
 /**
  * A play's day and month, read in UTC like the statistics (see lib/stats.ts).
- * Client-safe.
+ * The dialogs save noon of the chosen day in the browser's zone, so at UTC+13
+ * and +14 a play lands on the day before. Client-safe.
  */
 
 /** "2026-12-27" */

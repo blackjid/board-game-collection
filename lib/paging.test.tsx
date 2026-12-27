@@ -48,6 +48,40 @@ describe("usePagedPlays", () => {
     expect(result.current.hasMore).toBe(true);
   });
 
+  it("starts over from the server's page when the filter changes", async () => {
+    server(() => ALL);
+    const { result, rerender } = renderHook(
+      ({ first, player }) => usePagedPlays(first, 2, undefined, player),
+      { initialProps: { first: pageOf(ALL, 0, 2), player: undefined as string | undefined } }
+    );
+    await act(async () => result.current.loadMore());
+    expect(result.current.plays).toHaveLength(4);
+
+    rerender({ first: pageOf(ALL.slice(3), 0, 2), player: "p" });
+
+    await waitFor(() => expect(result.current.plays.map((p) => p.id)).toEqual(["d", "e"]));
+  });
+
+  it("keeps the pages fetched before a later one fails", async () => {
+    const many = Array.from({ length: 250 }, (_, i) => ({ id: String(i) }) as GamePlayData);
+    stubFetch().mockImplementation(async (url) => {
+      const params = new URL(String(url), "http://x").searchParams;
+      if (params.get("cursor") === "102") throw new Error("Down");
+      const page = pageOf(many, Number(params.get("cursor")), Number(params.get("limit")));
+      return response({ plays: page.items, nextCursor: page.nextCursor, total: page.total });
+    });
+    const first = pageOf(many, 0, 2);
+    const { result } = renderHook(() => usePagedPlays(first, 2));
+
+    let outcome: { error: unknown } | null = null;
+    await act(async () => {
+      outcome = await result.current.loadTo(250);
+    });
+
+    expect(result.current.plays).toHaveLength(102);
+    expect(outcome).toEqual({ error: expect.any(Error) });
+  });
+
   /** A fetch whose answers are sent by hand, oldest first */
   function held() {
     const waiting: ((response: Response) => void)[] = [];

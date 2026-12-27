@@ -24,7 +24,7 @@ import { pageWidth } from "@/lib/page-width";
 import { cn } from "@/lib/utils";
 import { GameSelectorDialog, type SelectedGame } from "@/components/GameSelectorDialog";
 import { PlayCalendar } from "./PlayCalendar";
-import { PlayFilter, useSetPlayFilters, type PlayPageFilters } from "./PlayFilter";
+import { PlayFilter, usePlayFilters, type PlayPageFilters } from "./PlayFilter";
 import { dayId, PlayList, type PlayActions } from "./PlayList";
 import { PlayTimeline } from "./PlayTimeline";
 import {
@@ -93,7 +93,7 @@ function showView(view: View) {
   window.history.replaceState(null, "", query ? `?${query}` : window.location.pathname);
 }
 
-function ViewSwitch({ view }: { view: View }) {
+function ViewSwitch({ view, disabled }: { view: View; disabled: boolean }) {
   const other = VIEWS.find((v) => v.view !== view)!;
   return (
     <>
@@ -103,6 +103,7 @@ function ViewSwitch({ view }: { view: View }) {
         size="icon"
         className="size-10 md:hidden"
         aria-label={`Show as ${other.label.toLowerCase()}`}
+        disabled={disabled}
         onClick={() => showView(other.view)}
       >
         <other.icon className="size-4" />
@@ -114,6 +115,7 @@ function ViewSwitch({ view }: { view: View }) {
             variant="ghost"
             size="sm"
             aria-pressed={view === value}
+            disabled={disabled}
             onClick={() => showView(value)}
             className="rounded-md text-muted-foreground aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-sm"
           >
@@ -151,11 +153,20 @@ export function PlaysClient({
 }: PlaysClientProps) {
   const router = useRouter();
   const view: View = useSearchParams().get("view") === "timeline" ? "timeline" : "list";
-  const setFilters = useSetPlayFilters();
+  const filtering = usePlayFilters(filters);
   const { plays, total, hasMore, loading, error, loadMore, loadTo, remove } =
     usePagedPlays(initialPlays, 100, filters.gameId, filters.playerId);
-  /** A day picked in the calendar whose plays are still loading */
+  // A day picked in the calendar: the ref is the one still wanted, the state is
+  // what the calendar shows and, once loaded, what there is to scroll to
   const jumpTo = useRef<string | null>(null);
+  const [jump, setJump] = useState<{ day: string; loaded?: boolean; error?: unknown } | null>(null);
+  // Another view or filter drops the jump
+  const listKey = `${view}/${filters.gameId}/${filters.playerId}`;
+  const [jumpKey, setJumpKey] = useState(listKey);
+  if (jumpKey !== listKey) {
+    setJumpKey(listKey);
+    setJump(null);
+  }
   const [editingPlay, setEditingPlay] = useState<GamePlayData | null>(null);
   const [deletingPlay, setDeletingPlay] = useState<GamePlayData | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -183,19 +194,35 @@ export function PlaysClient({
   }, []);
 
   useEffect(() => {
-    if (jumpTo.current && showDay(jumpTo.current)) jumpTo.current = null;
-  }, [plays]);
-
-  const handleDay = (day: string) => {
     jumpTo.current = null;
+  }, [listKey]);
+
+  useEffect(() => {
+    if (!jump?.loaded || jumpTo.current !== jump.day) return;
+    jumpTo.current = null;
+    showDay(jump.day);
+  }, [jump, plays]);
+
+  const handleDay = async (day: string) => {
+    if (jumpTo.current === day) return; // already on its way
+    jumpTo.current = null;
+    setJump(null);
     if (showDay(day)) return;
     jumpTo.current = day;
+    setJump({ day });
     // Everything down to the end of that day
-    loadTo(
+    const result = await loadTo(
       Object.entries(summary.days)
         .filter(([key]) => key >= day)
         .reduce((sum, [, { count }]) => sum + count, 0)
     );
+    if (jumpTo.current !== day) return;
+    if (!result || result.error) {
+      jumpTo.current = null;
+      setJump(result && { day, error: result.error });
+    } else {
+      setJump({ day, loaded: true });
+    }
   };
 
   const handlePlayAgain = (play: GamePlayData) => {
@@ -247,7 +274,7 @@ export function PlaysClient({
   return (
     <div className="min-h-screen flex-1 bg-background">
       <PageHeader title="Plays" count={total} width={width}>
-        {(total > 0 || filtered) && <PlayFilter filters={filters} options={filterOptions} />}
+        {(total > 0 || filtered) && <PlayFilter {...filtering} options={filterOptions} />}
         {/* The collection too: members cannot open Settings */}
         <DropdownMenu>
           <DropdownMenuTrigger
@@ -259,8 +286,13 @@ export function PlaysClient({
           <DropdownMenuContent align="end">
             {(total > 0 || filtered) && (
               <>
-                <DropdownMenuItem onClick={() => download("plays", "csv")}>Plays as CSV</DropdownMenuItem>
-                <DropdownMenuItem onClick={() => download("plays", "json")}>Plays as JSON</DropdownMenuItem>
+                {/* The export knows no filter */}
+                <DropdownMenuItem onClick={() => download("plays", "csv")}>
+                  {filtered ? "All plays" : "Plays"} as CSV
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => download("plays", "json")}>
+                  {filtered ? "All plays" : "Plays"} as JSON
+                </DropdownMenuItem>
                 <DropdownMenuSeparator />
               </>
             )}
@@ -268,7 +300,7 @@ export function PlaysClient({
             <DropdownMenuItem onClick={() => download("collection", "json")}>Collection as JSON</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
-        <ViewSwitch view={view} />
+        <ViewSwitch view={view} disabled={filtering.pending} />
         <Button size="sm" onClick={() => setShowGameSelector(true)} className="max-md:size-10">
           <Plus className="size-4 md:hidden" aria-hidden />
           <span className="max-md:sr-only">Log a play</span>
@@ -288,7 +320,7 @@ export function PlaysClient({
                 : "Start tracking your game sessions by logging your first play!"}
             </p>
             {filtered ? (
-              <Button variant="outline" onClick={() => setFilters({})}>
+              <Button variant="outline" onClick={() => filtering.setFilters({})}>
                 Clear filters
               </Button>
             ) : (
@@ -321,7 +353,11 @@ export function PlaysClient({
                 aria-label="Calendar"
                 className="sticky top-20 hidden w-[308px] shrink-0 pt-1 text-sm lg:block print:hidden"
               >
-                <PlayCalendar summary={summary} onDay={handleDay} />
+                <PlayCalendar
+                  summary={summary}
+                  jump={jump && !jump.loaded ? jump : null}
+                  onDay={handleDay}
+                />
               </aside>
             )}
           </div>
