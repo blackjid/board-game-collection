@@ -27,6 +27,7 @@ const play: GamePlayData = {
   savedLocationId: null,
   duration: null,
   notes: null,
+  outcome: null,
   game: { id: "g", name: "Azul", thumbnail: null },
   loggedBy: { id: "u", name: "A" },
   players: [],

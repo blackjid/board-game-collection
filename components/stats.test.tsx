@@ -32,7 +32,7 @@ describe("statistics views", () => {
   it("should show a win rate only with enough plays with a winner", () => {
     const { rerender } = render(<PlayerStatsView stats={player(4, 4)} />);
     expect(screen.queryByText("100%")).not.toBeInTheDocument();
-    expect(screen.getByText("Needs 5 plays with a winner marked")).toBeInTheDocument();
+    expect(screen.getByText("Needs 5 plays with a result")).toBeInTheDocument();
 
     rerender(<PlayerStatsView stats={player(5, 2)} />);
     expect(screen.getByText("40%")).toBeInTheDocument();
@@ -82,7 +82,7 @@ describe("statistics views", () => {
   });
 
   it("should link tracked players only", () => {
-    const base = { id: "r", name: "Ana", isWinner: false };
+    const base = { id: "r", name: "Ana", isWinner: false, score: null, team: null };
     render(
       <>
         <PlayerName player={{ ...base, playerId: "a1", label: "Ana Rojas" }} />

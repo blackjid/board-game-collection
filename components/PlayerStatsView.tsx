@@ -2,6 +2,7 @@ import Link from "next/link";
 import { BarList } from "@/components/BarList";
 import { StatSection, StatTile } from "@/components/StatBlocks";
 import { formatDay } from "@/lib/format-day";
+import { outcomeLabel } from "@/lib/play-result";
 import { MIN_DECIDED_FOR_RATE, type PlayerStats } from "@/lib/stats";
 
 export function PlayerStatsView({ stats }: { stats: PlayerStats }) {
@@ -22,15 +23,15 @@ export function PlayerStatsView({ stats }: { stats: PlayerStats }) {
         <StatTile
           label="Wins"
           value={stats.wins}
-          note={`In ${stats.decided} ${stats.decided === 1 ? "play" : "plays"} with a winner marked`}
+          note={`In ${stats.decided} ${stats.decided === 1 ? "play" : "plays"} with a result`}
         />
         <StatTile
           label="Win rate"
           value={rated ? `${Math.round((stats.wins / stats.decided) * 100)}%` : "—"}
           note={
             rated
-              ? "Only plays with a winner marked"
-              : `Needs ${MIN_DECIDED_FOR_RATE} plays with a winner marked`
+              ? "Only plays with a result"
+              : `Needs ${MIN_DECIDED_FOR_RATE} plays with a result`
           }
         />
       </dl>
@@ -77,9 +78,10 @@ export function PlayerStatsView({ stats }: { stats: PlayerStats }) {
                 <span className="shrink-0 text-muted-foreground">{formatDay(play.playedAt)}</span>
               </div>
               <p className="text-xs text-muted-foreground">
-                {play.winners.length
-                  ? `${play.won ? "Won. " : ""}Winner: ${play.winners.join(", ")}`
-                  : "No winner marked"}
+                {outcomeLabel(play.outcome) ??
+                  (play.winners.length
+                    ? `${play.won ? "Won. " : ""}Winner: ${play.winners.join(", ")}`
+                    : "No winner marked")}
               </p>
             </li>
           ))}

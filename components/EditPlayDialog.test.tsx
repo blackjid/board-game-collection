@@ -68,6 +68,7 @@ const mockPlay: GamePlayData = {
   savedLocationId: null,
   duration: 60,
   notes: "Great game!",
+  outcome: null,
   game: {
     id: "game1",
     name: "Test Game",
@@ -78,8 +79,8 @@ const mockPlay: GamePlayData = {
     name: "Test User",
   },
   players: [
-    { id: "p1", name: "Alice", isWinner: true },
-    { id: "p2", name: "Bob", isWinner: false },
+    { id: "p1", name: "Alice", isWinner: true, score: null, team: null },
+    { id: "p2", name: "Bob", isWinner: false, score: null, team: null },
   ],
   expansionsUsed: [],
 };
@@ -247,7 +248,7 @@ describe("EditPlayDialog", () => {
   it("should disable submit when no players have names", () => {
     const emptyPlayersPlay: GamePlayData = {
       ...mockPlay,
-      players: [{ id: "p1", name: "", isWinner: false }],
+      players: [{ id: "p1", name: "", isWinner: false, score: null, team: null }],
     };
 
     render(

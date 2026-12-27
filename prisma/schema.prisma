@@ -299,6 +299,7 @@ model GamePlay {
   pickSessionId   String?  // Group pick session this play was logged from
   duration        Int?     // minutes
   notes           String?
+  outcome         String?  // null = competitive, "coop_won", "coop_lost", "team"
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
@@ -322,6 +323,8 @@ model GamePlayPlayer {
   name      String
   playerId  String?  // Optional link to Player entity
   isWinner  Boolean  @default(false)
+  score     Float?
+  team      String?  // Only when the play's outcome is "team"
   createdAt DateTime @default(now())
 
   play      GamePlay @relation(fields: [playId], references: [id], onDelete: Cascade)

@@ -72,6 +72,7 @@ export function LogPlayDialog({
         savedLocationId: values.savedLocationId || undefined,
         duration: values.duration ?? undefined,
         notes: values.notes || undefined,
+        outcome: values.outcome,
         players: values.players,
         expansionIds: values.expansionIds.length > 0 ? values.expansionIds : undefined,
         sessionCode,

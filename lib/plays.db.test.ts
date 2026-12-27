@@ -12,6 +12,8 @@ vi.unmock("@/lib/prisma");
 const MIGRATIONS = path.resolve(process.cwd(), "prisma/migrations");
 const KEEP_PLAYS = "20261226000000_keep_plays_on_user_delete";
 
+const SCORES = "20261227024522_add_play_scores";
+
 const SEED = `
   INSERT INTO User(id,email,passwordHash,updatedAt) VALUES('u1','a@x','h',0),('u2','b@x','h',0);
   INSERT INTO Game(id,name,updatedAt) VALUES('g1','Base',0),('e1','Exp',0);
@@ -35,6 +37,8 @@ describe("lib/plays against a real database", () => {
     const migrations = readdirSync(MIGRATIONS).filter((m) => !m.endsWith(".toml")).sort();
     for (const name of migrations) {
       if (name === KEEP_PLAYS) await db.executeScript(SEED);
+      // A winner recorded before plays had scores or result types
+      if (name === SCORES) await db.executeScript("UPDATE GamePlayPlayer SET isWinner=1 WHERE id='gp2'");
       await db.executeScript(readFileSync(path.join(MIGRATIONS, name, "migration.sql"), "utf8"));
     }
     await db.dispose();
@@ -49,6 +53,100 @@ describe("lib/plays against a real database", () => {
     await prisma.$disconnect();
     vi.unstubAllEnvs();
     rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("should leave plays from before scores existed as they were", async () => {
+    const play = await plays.getGamePlayById("p2");
+
+    expect(play?.outcome).toBeNull();
+    expect(play?.players).toMatchObject([{ name: "Bob", isWinner: true, score: null, team: null }]);
+    const [{ sql }] = await prisma.$queryRaw<{ sql: string }[]>`
+      SELECT sql FROM sqlite_master WHERE name = 'Collection_one_primary'`;
+    expect(sql).toContain("WHERE");
+  });
+
+  describe("results and scores", () => {
+    type Saved = Awaited<ReturnType<typeof plays.createGamePlay>>;
+    const rows = (play: Saved) =>
+      play.players.map((p) => [p.name, p.isWinner, p.score, p.team]).sort();
+    const save = (input: Partial<Parameters<typeof plays.createGamePlay>[1]>) =>
+      plays.createGamePlay("u1", { gameId: "g1", players: [], ...input });
+
+    it("should make the winners follow the result type", async () => {
+      const won = await save({ outcome: "coop_won", players: [{ name: "Ann" }, { name: "Bob" }] });
+      const lost = await save({
+        outcome: "coop_lost",
+        players: [{ name: "Ann", isWinner: true }, { name: "Bob" }],
+      });
+      const teams = await save({
+        outcome: "team",
+        players: [
+          { name: "Ann", team: "A", isWinner: true, score: -1.5 },
+          { name: "Bob", team: "A" },
+          { name: "Cat", team: "B" },
+        ],
+      });
+
+      expect(rows(won).map((r) => r[1])).toEqual([true, true]);
+      expect(rows(lost).map((r) => r[1])).toEqual([false, false]);
+      expect(rows(teams)).toEqual([
+        ["Ann", true, -1.5, "A"],
+        ["Bob", true, null, "A"],
+        ["Cat", false, null, "B"],
+      ]);
+      await expect(save({ players: [{ name: "Ann", team: "A" }] })).rejects.toThrow("team result");
+    });
+
+    it("should keep what an edit does not send, and clear what it sends as null", async () => {
+      const { id } = await save({
+        outcome: "team",
+        players: [
+          { name: "Ann", team: "A", score: 10, isWinner: true },
+          { name: "Bob", team: "B", score: 0 },
+        ],
+      });
+      const update = (input: Parameters<typeof plays.updateGamePlay>[2]) =>
+        plays.updateGamePlay(id, "u1", input);
+
+      expect((await update({ notes: "n" })).outcome).toBe("team");
+      // A client that knows nothing of scores, teams or result types
+      const old = await update({ players: [{ name: "ann", isWinner: true }, { name: "Bob" }] });
+      expect(old.outcome).toBe("team");
+      expect(rows(old)).toEqual([["Bob", false, 0, "B"], ["ann", true, 10, "A"]]);
+
+      const cleared = await update({
+        outcome: null,
+        players: [{ name: "Ann", score: null }, { name: "Bob" }],
+      });
+      expect(cleared.outcome).toBeNull();
+      expect(rows(cleared)).toEqual([["Ann", false, null, null], ["Bob", false, 0, null]]);
+    });
+  });
+
+  it("should keep scores with the right person among namesakes and renamed players", async () => {
+    const player = await prisma.player.create({ data: { displayName: "Dee" } });
+    const { id } = await plays.createGamePlay("u1", {
+      gameId: "g1",
+      players: [
+        { name: "Dee", score: 5 },
+        { name: "Dee", playerId: player.id, score: 9 },
+      ],
+    });
+    const update = async (players: Parameters<typeof plays.updateGamePlay>[2]["players"]) =>
+      (await plays.updateGamePlay(id, "u1", { players })).players
+        .map((p) => [p.name, !!p.playerId, p.score])
+        .sort();
+
+    expect(await update([{ name: "Dee", playerId: player.id }, { name: "Dee" }])).toEqual([
+      ["Dee", false, 5],
+      ["Dee", true, 9],
+    ]);
+
+    await prisma.player.update({ where: { id: player.id }, data: { displayName: "Didi" } });
+    await update([{ name: "Didi", playerId: player.id }]);
+    await prisma.player.update({ where: { id: player.id }, data: { displayName: "Dora" } });
+    // A new guest with the player's former name is somebody else
+    expect(await update([{ name: "Didi" }])).toEqual([["Didi", false, null]]);
   });
 
   it("should keep a play's players and expansions when its logger is deleted", async () => {

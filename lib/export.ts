@@ -21,7 +21,9 @@ export interface ExportedPlay {
   /** ISO 8601 instant; the CSV has its UTC date (see lib/stats.ts) */
   playedAt: string;
   game: { bggId: string; name: string };
-  players: { name: string; isWinner: boolean; isGuest: boolean }[];
+  /** null = competitive, "coop_won", "coop_lost" or "team" */
+  outcome: string | null;
+  players: { name: string; isWinner: boolean; isGuest: boolean; score: number | null; team: string | null }[];
   location: string | null;
   durationMinutes: number | null;
   notes: string | null;
@@ -79,11 +81,14 @@ export async function getExportPlays(): Promise<ExportedPlay[]> {
     id: play.id,
     playedAt: play.playedAt.toISOString(),
     game: { bggId: play.gameId, name: play.game.name },
+    outcome: play.outcome,
     players: play.players.map((p) => ({
       // The linked player's current name, told apart from namesakes
       name: (p.playerId && labels.get(p.playerId)) || p.name,
       isWinner: p.isWinner,
       isGuest: !p.playerId,
+      score: p.score,
+      team: p.team,
     })),
     location: play.location || play.savedLocation?.name || null,
     durationMinutes: play.duration,
@@ -154,7 +159,7 @@ const joined = (names: string[]) => names.join("; ");
 
 export function playsCsv(plays: ExportedPlay[], separator?: CsvSeparator): string {
   return toCsv(
-    ["date", "game", "bgg_id", "players", "winners", "guests", "location", "duration_minutes", "notes", "expansions"],
+    ["date", "game", "bgg_id", "players", "winners", "guests", "location", "duration_minutes", "notes", "expansions", "result", "scores", "teams"],
     plays.map((play) => [
       play.playedAt.slice(0, 10),
       play.game.name,
@@ -166,6 +171,9 @@ export function playsCsv(plays: ExportedPlay[], separator?: CsvSeparator): strin
       play.durationMinutes,
       play.notes,
       joined(play.expansions.map((e) => e.name)),
+      play.outcome,
+      joined(play.players.flatMap((p) => (p.score === null ? [] : [`${p.name}: ${p.score}`]))),
+      joined(play.players.flatMap((p) => (p.team === null ? [] : [`${p.name}: ${p.team}`]))),
     ]),
     separator
   );

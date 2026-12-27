@@ -145,6 +145,8 @@ describe("lib/stats against a real database", () => {
       expect(await stats.getGameStats("catan")).toEqual({
         plays: 2,
         lastPlayed: new Date("2026-02-01T15:00:00Z"),
+        coopWon: 0,
+        coopLost: 0,
         decided: 2,
         winners: [{ id: "a2", name: "Ana Soto", count: 1 }],
         guestWins: 1,
@@ -252,5 +254,55 @@ describe("lib/stats against a real database", () => {
     expect(stats.hIndex([])).toBe(0);
     expect(stats.hIndex([1, 1, 1])).toBe(1);
     expect(stats.hIndex([9, 3, 3, 1])).toBe(3);
+  });
+
+  // Last, so its plays cannot change the totals above
+  describe("with co-op and team plays", () => {
+    beforeAll(async () => {
+      const { prisma } = db;
+      await prisma.game.create({ data: { id: "coop", name: "Coop" } });
+      for (const id of ["eve", "fay"]) {
+        await prisma.player.create({ data: { id, displayName: id } });
+      }
+      const user = await prisma.user.create({ data: { email: "t@x", passwordHash: "h" } });
+      const save = (
+        outcome: "coop_won" | "coop_lost" | "team",
+        day: number,
+        players: Parameters<typeof plays.createGamePlay>[1]["players"]
+      ) =>
+        plays.createGamePlay(user.id, {
+          gameId: "coop",
+          playedAt: `2030-01-0${day}T12:00:00Z`,
+          outcome,
+          players,
+        });
+      const eve = { name: "eve", playerId: "eve" };
+      const fay = { name: "fay", playerId: "fay" };
+      await save("coop_won", 1, [eve, fay]);
+      await save("coop_won", 2, [eve]);
+      await save("coop_lost", 3, [eve, fay]);
+      await save("team", 4, [{ ...eve, team: "A" }, { ...fay, team: "B", isWinner: true }]);
+    });
+
+    it("should count co-op as a player's results, a loss included", async () => {
+      expect(await stats.getPlayerStats("eve")).toMatchObject({ plays: 4, decided: 4, wins: 2 });
+      const fay = await stats.getPlayerStats("fay");
+      expect(fay).toMatchObject({ plays: 3, decided: 3, wins: 2 });
+      expect(fay!.recentPlays.map((p) => p.outcome)).toEqual(["team", "coop_lost", "coop_won"]);
+    });
+
+    it("should leave co-op out of rankings between players", async () => {
+      expect(await stats.getGameStats("coop")).toMatchObject({
+        plays: 4,
+        coopWon: 2,
+        coopLost: 1,
+        decided: 1,
+        winners: [{ id: "fay", name: "fay", count: 1 }],
+        guestWins: 0,
+      });
+      const { recap, players } = await stats.getStats(2030);
+      expect(recap).toMatchObject({ decided: 1, mostWins: [{ id: "fay", wins: 1 }] });
+      expect(players.find((p) => p.id === "eve")).toMatchObject({ wins: 2, decided: 4 });
+    });
   });
 });

@@ -6,10 +6,8 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { usePagedPlays } from "@/lib/use-paged-plays";
 import { LoadMore } from "@/components/LoadMore";
-import { PlayerName } from "@/components/PlayerName";
 import { format } from "date-fns";
 import {
-  Trophy,
   MapPin,
   Clock,
   MessageSquare,
@@ -38,6 +36,7 @@ import { EditPlayDialog } from "@/components/EditPlayDialog";
 import { LogPlayDialog } from "@/components/LogPlayDialog";
 import { useExpansions } from "@/lib/use-expansions";
 import { playAgain } from "@/lib/play-prefill";
+import { PlayPlayers } from "@/components/PlayPlayers";
 import { GameSelectorDialog, type SelectedGame } from "@/components/GameSelectorDialog";
 import {
   AlertDialog,
@@ -182,22 +181,7 @@ function PlayCard({
           )}
         </div>
 
-        {/* Players */}
-        <div className="mt-2 flex flex-wrap gap-2">
-          {play.players.map((player) => (
-            <span
-              key={player.id}
-              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs ${
-                player.isWinner
-                  ? "bg-primary/20 text-warning"
-                  : "bg-muted text-muted-foreground"
-              }`}
-            >
-              {player.isWinner && <Trophy className="size-3" />}
-              <PlayerName player={player} />
-            </span>
-          ))}
-        </div>
+        <PlayPlayers outcome={play.outcome} players={play.players} />
 
         {/* Notes */}
         {play.notes && (

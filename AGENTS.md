@@ -317,6 +317,10 @@ await apiFetch(`/api/x/${id}`, { method: "DELETE" }); // inside try/catch
 - Long lists page by cursor (`lib/cursor.ts`, order `date desc, id desc`) and
   count in the database. Play lists use `usePagedPlays`, which keeps loaded pages
   across `router.refresh()`.
+- `GamePlay.outcome` is null (competitive), `coop_won`, `coop_lost` or `team`;
+  winners follow it (`applyOutcome`, `lib/play-result.ts`). Co-op counts in a
+  player's own wins and win rate (a loss included), never in rankings between
+  players. An edit that omits `score`, `team` or `outcome` keeps them.
 - "The games on the home page" (and its counts) is `homeGamesWhere` in
   `lib/games.ts`.
 - Statistics live in `lib/stats.ts`: a play counts once, players are grouped by

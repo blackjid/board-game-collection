@@ -52,6 +52,8 @@ const SEED = `
   INSERT INTO GamePlayPlayer(id,playId,name,playerId,isWinner,createdAt) VALUES
     ('a','first','old name','pl',1,0),('b','first','Guest',NULL,0,1);
   INSERT INTO GamePlayExpansion(id,playId,gameId) VALUES('x','first','11');
+  UPDATE GamePlay SET outcome='team' WHERE id='first';
+  UPDATE GamePlayPlayer SET score=-1.5, team='A' WHERE id='a';
   WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i < ${PLAYS - 1})
   INSERT INTO GamePlay(id,gameId,playedAt,updatedAt)
     SELECT 'p'||i,'10',${Date.parse("2021-01-01T12:00:00Z")}+i*1000,0 FROM n;
@@ -122,9 +124,10 @@ describe("play export", () => {
       id: "first",
       playedAt: "2020-05-04T12:00:00.000Z",
       game: { bggId: "12", name: "Hidden gem" },
+      outcome: "team",
       players: [
-        { name: "Zoë", isWinner: true, isGuest: false },
-        { name: "Guest", isWinner: false, isGuest: true },
+        { name: "Zoë", isWinner: true, isGuest: false, score: -1.5, team: "A" },
+        { name: "Guest", isWinner: false, isGuest: true, score: null, team: null },
       ],
       location: "Club",
       durationMinutes: 45,
@@ -141,7 +144,7 @@ describe("play export", () => {
     expect([...bytes.subarray(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
     expect(lines).toHaveLength(PLAYS + 2);
     expect(lines[1]).toBe(
-      '2020-05-04,Hidden gem,12,Zoë; Guest,Zoë,Guest,Club,45,"\'@note ""x""",\'=Expansion'
+      '2020-05-04,Hidden gem,12,Zoë; Guest,Zoë,Guest,Club,45,"\'@note ""x""",\'=Expansion,team,Zoë: -1.5,Zoë: A'
     );
   });
 });
