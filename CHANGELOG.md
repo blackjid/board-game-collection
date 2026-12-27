@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.4.0](https://github.com/blackjid/board-game-collection/compare/v0.3.0...v0.4.0) (2026-12-27)
+
+
+### Features
+
+* page titles, link previews, phone install and breadcrumbs ([#74](https://github.com/blackjid/board-game-collection/issues/74)) ([3d4e366](https://github.com/blackjid/board-game-collection/commit/3d4e366c3316df9d7f3f32d1a155dd995fc12585))
+
+
+### Fixes
+
+* cache resized images when the root filesystem is read-only ([#76](https://github.com/blackjid/board-game-collection/issues/76)) ([20779b0](https://github.com/blackjid/board-game-collection/commit/20779b06212a5529373c9ed8728be06a3fdc421b))
+* **deps:** update dependency lucide-react to v1 ([#70](https://github.com/blackjid/board-game-collection/issues/70)) ([daa6faa](https://github.com/blackjid/board-game-collection/commit/daa6faaf42efdbb1c64bf5c0a6e11cb470dee873))
+
+
+### Changes
+
+* fix the React hook lint warnings ([#73](https://github.com/blackjid/board-game-collection/issues/73)) ([0b9b514](https://github.com/blackjid/board-game-collection/commit/0b9b51450e8e7526df0af89cd03c4fde676551a2))
+
+
+### Documentation
+
+* fix setup steps and AGENTS.md drift ([#71](https://github.com/blackjid/board-game-collection/issues/71)) ([d97030c](https://github.com/blackjid/board-game-collection/commit/d97030c7b25ff661ef4bee9cf6591590d8bfa1bb))
+
 ## [0.3.0](https://github.com/blackjid/board-game-collection/compare/v0.2.0...v0.3.0) (2026-12-27)
 
 
