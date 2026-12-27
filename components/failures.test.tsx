@@ -213,7 +213,7 @@ describe("LogPlayDialog", () => {
     const posts = fetchMock.mock.calls.filter(([, init]) => init?.method === "POST");
     expect(posts.map(([url]) => url)).toEqual(["/api/plays"]);
     expect(JSON.parse(String(posts[0][1]?.body)).players).toEqual([
-      { name: "Ana", isWinner: false, track: true },
+      { name: "Ana", isWinner: false, score: null, team: null, track: true },
     ]);
     expect(onOpenChange).not.toHaveBeenCalled();
   });

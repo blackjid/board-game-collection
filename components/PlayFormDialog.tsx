@@ -18,19 +18,27 @@ import { PlayerInput } from "@/components/PlayerInput";
 import { LocationInput } from "@/components/LocationInput";
 import { ExpansionSelector, type ExpansionOption } from "@/components/ExpansionSelector";
 import { ErrorNote } from "@/components/ErrorNote";
+import { PlayResultFields, type ResultType } from "@/components/PlayResultFields";
 import { useResetOnOpen } from "@/lib/hooks";
 import { playerNameKey } from "@/lib/player-name";
+import { applyOutcome, isCoop, parseScore, suggestWinners, type PlayOutcome } from "@/lib/play-result";
 import type { PlayDefaults, PrefillPlayer } from "@/types/play";
 
 // ============================================================================
 // Types
 // ============================================================================
 
-export type PlayerRow = PrefillPlayer & { id: string; isWinner: boolean };
+export type PlayerRow = PrefillPlayer & {
+  id: string;
+  isWinner: boolean;
+  score: string; // as typed
+  team: string;
+};
 
 /** What the form starts with */
 export interface PlayFormStart {
-  players: (PrefillPlayer & { isWinner?: boolean })[];
+  players: (PrefillPlayer & { isWinner?: boolean; score?: number | null; team?: string | null })[];
+  outcome?: PlayOutcome;
   playedAt: string; // yyyy-MM-dd
   location: string;
   savedLocationId: string | null;
@@ -46,7 +54,15 @@ export interface PlayFormValues {
   savedLocationId: string | null;
   duration: number | null;
   notes: string;
-  players: { name: string; playerId: string | undefined; isWinner: boolean; track: boolean }[];
+  outcome: PlayOutcome;
+  players: {
+    name: string;
+    playerId: string | undefined;
+    isWinner: boolean;
+    score: number | null;
+    team: string | null;
+    track: boolean;
+  }[];
   expansionIds: string[];
 }
 
@@ -78,6 +94,8 @@ const emptyRow = (id: string): PlayerRow => ({
   playerId: null,
   isGuest: false,
   isWinner: false,
+  score: "",
+  team: "",
 });
 
 /** A row id that none of `rows` has */
@@ -89,6 +107,8 @@ const toRows = (players: PlayFormStart["players"], rows: PlayerRow[] = []): Play
     ...player,
     id: String(nextId(rows) + i),
     isWinner: player.isWinner ?? false,
+    score: player.score?.toString() ?? "",
+    team: player.team ?? "",
   }));
 
 const isUntouched = (rows: PlayerRow[]) => rows.length === 1 && !rows[0].name.trim();
@@ -149,6 +169,16 @@ export function PlayFormDialog({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [selectedExpansionIds, setSelectedExpansionIds] = useState<string[]>([]);
+  // `handPicked`: the user's winners, which the scores never overwrite
+  const [result, setResult] = useState({
+    open: false,
+    type: "competitive" as ResultType,
+    coopWon: null as boolean | null,
+    lowestWins: false,
+    handPicked: false,
+  });
+  const updateResult = (updates: Partial<typeof result>) =>
+    setResult((prev) => ({ ...prev, ...updates }));
   const { location, savedLocationId } = place;
 
   // Reset the form when the dialog opens
@@ -165,6 +195,15 @@ export function PlayFormDialog({
     setDuration(initial.duration);
     setNotes(initial.notes);
     setSelectedExpansionIds(initial.expansionIds);
+    const outcome = initial.outcome ?? null;
+    const scored = initial.players.some((p) => p.score != null);
+    setResult({
+      open: !!outcome || scored,
+      type: outcome === "team" ? "team" : isCoop(outcome) ? "coop" : "competitive",
+      coopWon: isCoop(outcome) ? outcome === "coop_won" : null,
+      lowestWins: false,
+      handPicked: scored || initial.players.some((p) => p.isWinner),
+    });
     setError(null);
   });
 
@@ -207,7 +246,48 @@ export function PlayFormDialog({
     setPlayers(players.map((p) => (p.id === id ? { ...p, ...updates } : p)));
   };
 
-  const validPlayers = players.filter((p) => p.name.trim() !== "");
+  const teams = result.type === "team";
+  const coop = result.type === "coop";
+  const outcome: PlayOutcome = teams
+    ? "team"
+    : coop && result.coopWon !== null
+      ? result.coopWon ? "coop_won" : "coop_lost"
+      : null;
+  const suggestion = coop
+    ? null
+    : suggestWinners(
+        players
+          .filter((p) => p.name.trim())
+          .map((p) => ({ id: p.id, score: parseScore(p.score), team: p.team })),
+        { lowestWins: result.lowestWins, teams }
+      );
+  const following = !result.handPicked;
+  // The rows with the winners that will be saved
+  const shown = applyOutcome(
+    outcome,
+    following && suggestion
+      ? players.map((p) => ({ ...p, isWinner: suggestion.has(p.id) }))
+      : players
+  );
+
+  /** Marks a winner by hand: in team play, the whole team */
+  const toggleWinner = (row: PlayerRow) => {
+    const isWinner = !row.isWinner;
+    setPlayers(
+      shown.map((p) =>
+        p.id === row.id || (teams && row.team && p.team === row.team) ? { ...p, isWinner } : p
+      )
+    );
+    updateResult({ handPicked: true });
+  };
+
+  const updateResultPlayer = (id: string, updates: { score?: string; team?: string }) => {
+    // Who moves to another team shares that team's result
+    const mate = updates.team && shown.find((p) => p.id !== id && p.team === updates.team);
+    updatePlayer(id, mate ? { ...updates, isWinner: mate.isWinner } : updates);
+  };
+
+  const validPlayers = shown.filter((p) => p.name.trim() !== "");
   const canSubmit = validPlayers.length > 0 && !saving && !blocked;
 
   const handleSubmit = async (event: FormEvent) => {
@@ -224,6 +304,14 @@ export function PlayFormDialog({
       setError(`Choose who "${unclear.name}" is`);
       return;
     }
+    const fail = (message: string) => {
+      updateResult({ open: true });
+      setError(message);
+    };
+    if (coop && result.coopWon === null) return fail("Choose whether you won or lost");
+    const badScore = validPlayers.find((p) => Number.isNaN(parseScore(p.score)));
+    if (badScore) return fail(`The score of "${badScore.name}" is not a number`);
+    if (teams && validPlayers.some((p) => !p.team)) return fail("Choose a team for every player");
     // Without one the server would take "now", which in UTC can be another day
     if (!playedAt) {
       setError("Please choose a date");
@@ -240,10 +328,13 @@ export function PlayFormDialog({
         duration: duration ? parseInt(duration, 10) : null,
         notes: notes.trim(),
         // The server finds or creates tracked players as part of the save
+        outcome,
         players: validPlayers.map((p) => ({
           name: p.name.trim(),
           playerId: p.playerId || undefined,
           isWinner: p.isWinner,
+          score: parseScore(p.score),
+          team: teams ? p.team : null,
           track: !p.playerId && !p.isGuest,
         })),
         expansionIds: selectedExpansionIds,
@@ -324,7 +415,7 @@ export function PlayFormDialog({
                 </div>
               )}
               <div className="space-y-2">
-                {players.map((player, index) => (
+                {shown.map((player, index) => (
                   <div
                     key={player.id}
                     className={`flex flex-wrap items-center gap-2 p-3 rounded-lg border bg-muted/30 ${
@@ -343,21 +434,23 @@ export function PlayFormDialog({
                       className="flex-1 min-w-0"
                     />
 
-                    {/* Winner toggle */}
-                    <button
-                      type="button"
-                      onClick={() => updatePlayer(player.id, { isWinner: !player.isWinner })}
-                      className={`p-2 rounded-md transition-colors ${
-                        player.isWinner
-                          ? "bg-primary text-primary-foreground"
-                          : "bg-background hover:bg-accent"
-                      }`}
-                      aria-pressed={player.isWinner}
-                      aria-label={`${player.name || `Player ${index + 1}`} won`}
-                      title={player.isWinner ? "Winner" : "Mark as winner"}
-                    >
-                      <Trophy className="size-4" />
-                    </button>
+                    {/* Winner toggle: co-op is won or lost by all */}
+                    {!coop && (
+                      <button
+                        type="button"
+                        onClick={() => toggleWinner(player)}
+                        className={`p-2 rounded-md transition-colors ${
+                          player.isWinner
+                            ? "bg-primary text-primary-foreground"
+                            : "bg-background hover:bg-accent"
+                        }`}
+                        aria-pressed={player.isWinner}
+                        aria-label={`${player.name || `Player ${index + 1}`} won`}
+                        title={player.isWinner ? "Winner" : "Mark as winner"}
+                      >
+                        <Trophy className="size-4" />
+                      </button>
+                    )}
 
                     {/* Guest toggle - only show for players without a linked Player entity */}
                     {!player.playerId && (
@@ -436,6 +529,26 @@ export function PlayFormDialog({
                 </Button>
               </div>
             </div>
+
+            <PlayResultFields
+              open={result.open}
+              onToggle={() => updateResult({ open: !result.open })}
+              type={result.type}
+              onTypeChange={(type) => updateResult({ type })}
+              coopWon={result.coopWon}
+              onCoopWonChange={(coopWon) => updateResult({ coopWon })}
+              players={shown.filter((p) => p.name.trim())}
+              onPlayerChange={updateResultPlayer}
+              lowestWins={result.lowestWins}
+              onLowestWinsChange={(lowestWins) => updateResult({ lowestWins })}
+              suggested={
+                suggestion &&
+                players.filter((p) => suggestion.has(p.id)).map((p) => p.name.trim())
+              }
+              following={following}
+              matches={!!suggestion && shown.every((p) => p.isWinner === suggestion.has(p.id))}
+              onUseScores={() => updateResult({ handPicked: false })}
+            />
 
             {/* Date */}
             <div className="space-y-2">

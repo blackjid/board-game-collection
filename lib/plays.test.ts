@@ -100,8 +100,8 @@ describe("lib/plays", () => {
             notes: "Great game",
             players: {
               create: [
-                { name: "Alice", playerId: null, isWinner: true },
-                { name: "Bob", playerId: null, isWinner: false },
+                { name: "Alice", playerId: null, isWinner: true, score: null, team: null },
+                { name: "Bob", playerId: null, isWinner: false, score: null, team: null },
               ],
             },
           }),

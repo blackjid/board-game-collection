@@ -196,6 +196,9 @@ export async function mergePlayers(fromId: string, intoId: string): Promise<{ pl
           playerId: intoId,
           name: into.displayName,
           isWinner: playRows.some((row) => row.isWinner),
+          // Keep the team that won with the win, and a score if only one had it
+          team: (playRows.find((row) => row.isWinner) ?? kept).team,
+          score: kept.score ?? extra.find((row) => row.score !== null)?.score ?? null,
         },
       });
     }

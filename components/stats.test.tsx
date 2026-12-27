@@ -82,7 +82,7 @@ describe("statistics views", () => {
   });
 
   it("should link tracked players only", () => {
-    const base = { id: "r", name: "Ana", isWinner: false };
+    const base = { id: "r", name: "Ana", isWinner: false, score: null, team: null };
     render(
       <>
         <PlayerName player={{ ...base, playerId: "a1", label: "Ana Rojas" }} />

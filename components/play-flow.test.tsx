@@ -78,9 +78,9 @@ describe("prefill in the Log Play dialog", () => {
     const [body] = posted(fetchMock);
     expect(body.sessionCode).toBe("ABC123");
     expect(body.players).toEqual([
-      { name: "Ann", playerId: "1", isWinner: false, track: false },
-      { name: "Pili", playerId: "3", isWinner: false, track: false },
-      { name: "Zoe", isWinner: false, track: false },
+      { name: "Ann", playerId: "1", isWinner: false, score: null, team: null, track: false },
+      { name: "Pili", playerId: "3", isWinner: false, score: null, team: null, track: false },
+      { name: "Zoe", isWinner: false, score: null, team: null, track: false },
     ]);
     expect(body.playedAt).toBe(new Date(new Date().setHours(12, 0, 0, 0)).toISOString());
   });
@@ -177,9 +177,10 @@ describe("play again", () => {
       savedLocationId: null,
       duration: 30,
       notes: "Close one",
+      outcome: null,
       players: [
-        { id: "x", name: "Pili", label: "Pili Bravo", playerId: "3", isWinner: true },
-        { id: "y", name: "Zoe", playerId: null, isWinner: false },
+        { id: "x", name: "Pili", label: "Pili Bravo", playerId: "3", isWinner: true, score: null, team: null },
+        { id: "y", name: "Zoe", playerId: null, isWinner: false, score: null, team: null },
       ],
       expansionsUsed: [],
       game: { id: "g", name: "Azul", thumbnail: null },
@@ -205,8 +206,8 @@ describe("play again", () => {
     expect(body.duration).toBeUndefined();
     expect(new Date(body.playedAt).toDateString()).toBe(new Date().toDateString());
     expect(body.players).toEqual([
-      { name: "Pili", playerId: "3", isWinner: false, track: false },
-      { name: "Zoe", isWinner: false, track: false },
+      { name: "Pili", playerId: "3", isWinner: false, score: null, team: null, track: false },
+      { name: "Zoe", isWinner: false, score: null, team: null, track: false },
     ]);
   });
 });
@@ -311,7 +312,8 @@ const past = (id: string, gameName: string, extra: object = {}) => ({
   savedLocationId: null,
   duration: null,
   notes: null,
-  players: [{ id: `p${id}`, name: "Zoe", playerId: null, isWinner: false }],
+  outcome: null,
+  players: [{ id: `p${id}`, name: "Zoe", playerId: null, isWinner: false, score: null, team: null }],
   expansionsUsed: [] as { id: string; name: string; thumbnail: null }[],
   game: { id, name: gameName, thumbnail: null },
   ...extra,

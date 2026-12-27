@@ -16,7 +16,6 @@ import {
   Check,
   Plus,
   Loader2,
-  Trophy,
   Pencil,
   Trash2,
   AlertTriangle,
@@ -43,9 +42,9 @@ import {
 import { cn, getRatingColor } from "@/lib/utils";
 import { SiteHeader, type BreadcrumbItemData } from "@/components/SiteHeader";
 import { CreateListDialog } from "@/components/ListDialogs";
-import { PlayerName } from "@/components/PlayerName";
 import { LogPlayDialog } from "@/components/LogPlayDialog";
 import { playAgain } from "@/lib/play-prefill";
+import { PlayPlayers } from "@/components/PlayPlayers";
 import { EditPlayDialog } from "@/components/EditPlayDialog";
 import {
   AlertDialog,
@@ -774,23 +773,7 @@ export function GameDetailClient({ game, parent = { label: "Collection", href: "
                             </div>
                           )}
 
-                          {/* Players with inline badges */}
-                          <div className="flex flex-wrap gap-1.5 mt-2">
-                            {play.players.map((player, idx) => (
-                              <span
-                                key={idx}
-                                className={cn(
-                                  "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs",
-                                  player.isWinner
-                                    ? "bg-primary/20 text-warning"
-                                    : "bg-muted text-muted-foreground"
-                                )}
-                              >
-                                {player.isWinner && <Trophy className="size-3" />}
-                                <PlayerName player={player} />
-                              </span>
-                            ))}
-                          </div>
+                          <PlayPlayers outcome={play.outcome} players={play.players} />
 
                           {/* Notes */}
                           {play.notes && (

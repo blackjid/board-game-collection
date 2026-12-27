@@ -1,3 +1,4 @@
+import { outcomeLabel } from "@/lib/play-result";
 import Link from "next/link";
 import { BarList } from "@/components/BarList";
 import { StatSection, StatTile } from "@/components/StatBlocks";
@@ -22,7 +23,7 @@ export function PlayerStatsView({ stats }: { stats: PlayerStats }) {
         <StatTile
           label="Wins"
           value={stats.wins}
-          note={`In ${stats.decided} ${stats.decided === 1 ? "play" : "plays"} with a winner marked`}
+          note={`In ${stats.decided} ${stats.decided === 1 ? "play" : "plays"} with a result`}
         />
         <StatTile
           label="Win rate"
@@ -77,9 +78,10 @@ export function PlayerStatsView({ stats }: { stats: PlayerStats }) {
                 <span className="shrink-0 text-muted-foreground">{formatDay(play.playedAt)}</span>
               </div>
               <p className="text-xs text-muted-foreground">
-                {play.winners.length
-                  ? `${play.won ? "Won. " : ""}Winner: ${play.winners.join(", ")}`
-                  : "No winner marked"}
+                {outcomeLabel(play.outcome) ??
+                  (play.winners.length
+                    ? `${play.won ? "Won. " : ""}Winner: ${play.winners.join(", ")}`
+                    : "No winner marked")}
               </p>
             </li>
           ))}

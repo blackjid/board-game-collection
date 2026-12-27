@@ -2,6 +2,7 @@ import { parseJsonArray } from "@/lib/json-array";
 import prisma from "./prisma";
 import { decodeCursor, encodeCursor } from "./cursor";
 import { PlayError } from "./play-error";
+import { applyOutcome, type PlayOutcome } from "./play-result";
 import { playerNameKey } from "./player-name";
 import { getPlayerLabels } from "./player-labels";
 import type {
@@ -25,7 +26,7 @@ type PrismaGamePlay = GamePlay & {
   savedLocation?: SavedLocation | Pick<SavedLocation, "id" | "name"> | null;
 };
 
-type PrismaPlayer = Pick<GamePlayPlayer, "id" | "name" | "playerId" | "isWinner"> & {
+type PrismaPlayer = Pick<GamePlayPlayer, "id" | "name" | "playerId" | "isWinner" | "score" | "team"> & {
   player?: { displayName: string } | null;
 };
 
@@ -62,12 +63,15 @@ function transformGamePlay(play: PrismaGamePlay): GamePlayData {
     savedLocationId: play.savedLocationId,
     duration: play.duration,
     notes: play.notes,
+    outcome: play.outcome as PlayOutcome,
     players: play.players?.map((p: PrismaPlayer) => ({
       id: p.id,
       // The linked player's current name, so renames reach past plays
       name: p.player?.displayName ?? p.name,
       playerId: p.playerId,
       isWinner: p.isWinner,
+      score: p.score,
+      team: p.team,
     })) || [],
     expansionsUsed: play.expansionsUsed?.map((e) => ({
       id: e.game.id,
@@ -137,7 +141,13 @@ async function resolvePlayers(tx: Prisma.TransactionClient, players: GamePlayPla
     byName.set(key, player);
   }
 
-  const rows: { name: string; playerId: string | null; isWinner: boolean }[] = [];
+  const rows: {
+    name: string;
+    playerId: string | null;
+    isWinner: boolean;
+    score: number | null | undefined;
+    team: string | null | undefined;
+  }[] = [];
   const listed = new Set<string>();
   for (const input of players) {
     let name = input.name;
@@ -169,9 +179,48 @@ async function resolvePlayers(tx: Prisma.TransactionClient, players: GamePlayPla
       }
       listed.add(player.id);
     }
-    rows.push({ name, playerId: player?.id ?? null, isWinner: input.isWinner ?? false });
+    rows.push({
+      name,
+      playerId: player?.id ?? null,
+      isWinner: input.isWinner ?? false,
+      score: input.score,
+      team: input.team === undefined ? undefined : input.team?.trim() || null,
+    });
   }
   return rows;
+}
+
+type PlayerRows = Awaited<ReturnType<typeof resolvePlayers>>;
+
+/**
+ * The rows to store. An edit replaces them all, so a score or team that was not
+ * sent is taken from the player's old row. Winners follow the result type.
+ */
+function finishPlayers(
+  outcome: string | null,
+  rows: PlayerRows,
+  old: Pick<GamePlayPlayer, "name" | "playerId" | "score" | "team">[] = []
+) {
+  if (outcome !== "team" && rows.some((row) => row.team)) {
+    throw new PlayError("Teams need the team result type", 400);
+  }
+  const unclaimed = [...old];
+  return applyOutcome(
+    outcome,
+    rows.map((row) => {
+      const at = unclaimed.findIndex((o) =>
+        row.playerId && o.playerId
+          ? o.playerId === row.playerId
+          : playerNameKey(o.name) === playerNameKey(row.name)
+      );
+      const [before] = at < 0 ? [] : unclaimed.splice(at, 1);
+      return {
+        ...row,
+        score: row.score === undefined ? (before?.score ?? null) : row.score,
+        team: outcome !== "team" ? null : row.team === undefined ? (before?.team ?? null) : row.team,
+      };
+    })
+  );
 }
 
 /**
@@ -216,8 +265,9 @@ export async function createGamePlay(
       savedLocationId: input.savedLocationId || null,
       duration: input.duration || null,
       notes: input.notes || null,
+      outcome: input.outcome ?? null,
       players: {
-        create: await resolvePlayers(tx, input.players),
+        create: finishPlayers(input.outcome ?? null, await resolvePlayers(tx, input.players)),
       },
       expansionsUsed: input.expansionIds && input.expansionIds.length > 0
         ? {
@@ -333,29 +383,41 @@ export async function updateGamePlay(
 
   // One transaction: if anything fails, the existing players and expansions are
   // kept and no new player is left behind
-  const play = await prisma.$transaction(async (tx) => tx.gamePlay.update({
-    where: { id: playId },
-    data: {
-      ...(input.playedAt !== undefined && { playedAt: parsePlayedAt(input.playedAt) }),
-      ...(input.location !== undefined && { location: input.location || null }),
-      ...(input.savedLocationId !== undefined && { savedLocationId: input.savedLocationId || null }),
-      ...(input.duration !== undefined && { duration: input.duration || null }),
-      ...(input.notes !== undefined && { notes: input.notes || null }),
-      ...(input.players && {
-        players: {
-          deleteMany: {},
-          create: await resolvePlayers(tx, input.players),
-        },
-      }),
-      ...(input.expansionIds !== undefined && {
-        expansionsUsed: {
-          deleteMany: {},
-          create: input.expansionIds.map(gameId => ({ gameId })),
-        },
-      }),
-    },
-    include: playInclude,
-  }));
+  const play = await prisma.$transaction(async (tx) => {
+    // What a client that sends no result type or scores must not lose
+    const before = input.players
+      ? await tx.gamePlay.findUnique({
+          where: { id: playId },
+          select: { outcome: true, players: { orderBy: { createdAt: "asc" } } },
+        })
+      : null;
+    const outcome = input.outcome !== undefined ? input.outcome : (before?.outcome ?? null);
+
+    return tx.gamePlay.update({
+      where: { id: playId },
+      data: {
+        ...(input.playedAt !== undefined && { playedAt: parsePlayedAt(input.playedAt) }),
+        ...(input.location !== undefined && { location: input.location || null }),
+        ...(input.savedLocationId !== undefined && { savedLocationId: input.savedLocationId || null }),
+        ...(input.duration !== undefined && { duration: input.duration || null }),
+        ...(input.notes !== undefined && { notes: input.notes || null }),
+        ...(input.outcome !== undefined && { outcome: input.outcome }),
+        ...(input.players && {
+          players: {
+            deleteMany: {},
+            create: finishPlayers(outcome, await resolvePlayers(tx, input.players), before?.players),
+          },
+        }),
+        ...(input.expansionIds !== undefined && {
+          expansionsUsed: {
+            deleteMany: {},
+            create: input.expansionIds.map(gameId => ({ gameId })),
+          },
+        }),
+      },
+      include: playInclude,
+    });
+  });
 
   return transformGamePlay(play);
 }

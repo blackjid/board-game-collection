@@ -1,4 +1,5 @@
 // TypeScript interfaces for game play tracking
+import type { PlayOutcome } from "@/lib/play-result";
 
 // ============================================================================
 // Saved Location Types
@@ -28,6 +29,8 @@ export interface GamePlayPlayer {
   name: string;
   playerId?: string | null;
   isWinner: boolean;
+  score: number | null;
+  team: string | null; // only in team plays
   /** In lists, when another player shares the name: see getPlayerLabels */
   label?: string;
 }
@@ -47,6 +50,7 @@ export interface GamePlayData {
   savedLocationId: string | null;
   duration: number | null; // minutes
   notes: string | null;
+  outcome: PlayOutcome;
   players: GamePlayPlayer[];
   expansionsUsed: GamePlayExpansionUsed[];
   // Optional related data for GET responses
@@ -112,6 +116,9 @@ export interface GamePlayPlayerInput {
   name: string;
   playerId?: string;
   isWinner?: boolean;
+  /** `undefined` on an edit keeps the stored value; `null` clears it */
+  score?: number | null;
+  team?: string | null;
   /** Without a playerId: link the player of this name, creating it if needed */
   track?: boolean;
 }
@@ -124,6 +131,7 @@ export interface CreateGamePlayInput {
   duration?: number;
   notes?: string;
   players: GamePlayPlayerInput[];
+  outcome?: PlayOutcome;
   expansionIds?: string[];
   /** The group pick session this play came from; a game is logged once per session */
   sessionCode?: string;
@@ -136,5 +144,6 @@ export interface UpdateGamePlayInput {
   duration?: number;
   notes?: string;
   players?: GamePlayPlayerInput[];
+  outcome?: PlayOutcome;
   expansionIds?: string[];
 }

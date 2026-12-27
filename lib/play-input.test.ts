@@ -12,6 +12,14 @@ describe("checkPlayInput", () => {
     ).not.toThrow();
   });
 
+  it("accepts scores and teams, and refuses teams outside team play", () => {
+    const players = [{ name: "Ann", score: -2.5, team: "A" }];
+
+    expect(() => checkPlayInput({ outcome: "team", players })).not.toThrow();
+    expect(() => checkPlayInput({ outcome: "coop_won", players })).toThrow("team result type");
+    expect(() => checkPlayInput({ outcome: null, players })).toThrow("team result type");
+  });
+
   it.each([
     ["playedAt", 5],
     ["location", "x".repeat(201)],
@@ -26,6 +34,12 @@ describe("checkPlayInput", () => {
     ["players", [{ name: 5 }]],
     ["players", [{ name: "x".repeat(101) }]],
     ["players", [{ name: "a", isWinner: "yes" }]],
+    ["players", [{ name: "a", score: "3" }]],
+    ["players", [{ name: "a", score: Infinity }]],
+    ["players", [{ name: "a", score: 1e12 }]],
+    ["players", [{ name: "a", team: "x".repeat(21) }]],
+    ["outcome", "won"],
+    ["outcome", "team"], // without the players
     ["expansionIds", [5]],
     ["expansionIds", Array(101).fill("1")],
   ])("rejects a bad %s", (field, value) => {

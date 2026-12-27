@@ -5,7 +5,10 @@
  * - A play counts once, however many player rows it has.
  * - Tracked players are grouped by id, never by name. Guests are only stored
  *   names, so they are counted but never grouped or ranked.
- * - Wins and win rates only look at plays with a winner marked.
+ * - Wins and win rates only look at plays with a result: a winner marked, or a
+ *   co-op loss.
+ * - Co-op plays count in a player's own wins and rate, never in rankings between
+ *   players (most wins, a game's winners, tie-breaks).
  * - Dates are read in UTC. The play dialogs save noon of the chosen day in the
  *   browser's time zone, so the UTC date is that day from UTC-11 to UTC+12.
  *
@@ -15,6 +18,7 @@ import type { Prisma } from "@prisma/client";
 import prisma from "./prisma";
 import { homeGamesWhere } from "./games";
 import { getPlayerLabels } from "./player-labels";
+import { isCoop } from "./play-result";
 
 /** Fewer plays with a winner than this say nothing about a win rate */
 export const MIN_DECIDED_FOR_RATE = 5;
@@ -32,7 +36,7 @@ export interface PlayerTally {
   id: string;
   name: string;
   plays: number;
-  decided: number; // plays with a winner marked
+  decided: number; // plays with a result
   wins: number;
 }
 
@@ -41,6 +45,7 @@ const playSelect = {
   playedAt: true,
   gameId: true,
   location: true,
+  outcome: true,
   game: { select: { name: true } },
   savedLocation: { select: { name: true } },
   players: { select: { name: true, playerId: true, isWinner: true } },
@@ -69,6 +74,8 @@ function trackedPlayers(play: Play): Map<string, boolean> {
 }
 
 const hasWinner = (play: Play) => play.players.some((p) => p.isWinner);
+const hasResult = (play: Play) => play.outcome === "coop_lost" || hasWinner(play);
+const competitive = (plays: Play[]) => plays.filter((p) => !isCoop(p.outcome));
 
 const byCount = (a: Ranked, b: Ranked) => b.count - a.count || a.name.localeCompare(b.name);
 
@@ -87,11 +94,12 @@ function rank<T>(items: T[], entry: (item: T) => { id: string; name: string } | 
 const rankGames = (plays: Play[]) =>
   rank(plays, (p) => ({ id: p.gameId, name: p.game.name }));
 
-/** By plays, then wins */
+/** By plays, then competitive wins */
 function tallyPlayers(plays: Play[], labels: Map<string, string>): PlayerTally[] {
   const tallies = new Map<string, PlayerTally>();
+  const coopWins = new Map<string, number>();
   for (const play of plays) {
-    const decided = hasWinner(play);
+    const decided = hasResult(play);
     for (const [id, won] of trackedPlayers(play)) {
       let tally = tallies.get(id);
       if (!tally) {
@@ -101,10 +109,12 @@ function tallyPlayers(plays: Play[], labels: Map<string, string>): PlayerTally[]
       tally.plays++;
       if (decided) tally.decided++;
       if (won) tally.wins++;
+      if (won && isCoop(play.outcome)) coopWins.set(id, (coopWins.get(id) ?? 0) + 1);
     }
   }
+  const beaten = (t: PlayerTally) => t.wins - (coopWins.get(t.id) ?? 0);
   return [...tallies.values()].sort(
-    (a, b) => b.plays - a.plays || b.wins - a.wins || a.name.localeCompare(b.name)
+    (a, b) => b.plays - a.plays || beaten(b) - beaten(a) || a.name.localeCompare(b.name)
   );
 }
 
@@ -136,7 +146,8 @@ function yearRecap(plays: Play[], year: number, labels: Map<string, string>) {
   const games = rankGames(inYear);
   const players = tallyPlayers(inYear, labels);
   const mostPlays = players[0]?.plays ?? 0;
-  const mostWins = Math.max(0, ...players.map((p) => p.wins));
+  const ranked = tallyPlayers(competitive(inYear), labels);
+  const mostWins = Math.max(0, ...ranked.map((p) => p.wins));
   const months = Array.from({ length: 12 }, () => 0);
   for (const play of inYear) months[play.playedAt.getUTCMonth()]++;
 
@@ -146,10 +157,10 @@ function yearRecap(plays: Play[], year: number, labels: Map<string, string>) {
     games: games.length,
     newGames: games.filter((g) => !playedBefore.has(g.id)).length,
     days: new Set(inYear.map((p) => dayOf(p.playedAt))).size,
-    decided: inYear.filter(hasWinner).length,
+    decided: competitive(inYear).filter(hasWinner).length,
     topGames: games.filter((g) => g.count === games[0].count),
     mostActive: players.filter((p) => p.plays === mostPlays),
-    mostWins: mostWins ? players.filter((p) => p.wins === mostWins) : [],
+    mostWins: mostWins ? ranked.filter((p) => p.wins === mostWins) : [],
     months,
   };
 }
@@ -222,6 +233,7 @@ export async function getPlayerStats(playerId: string) {
       gameName: play.game.name,
       playedAt: play.playedAt,
       won: !!trackedPlayers(play).get(playerId),
+      outcome: play.outcome,
       winners: [
         ...new Set(
           play.players
@@ -239,16 +251,20 @@ export type PlayerStats = NonNullable<Awaited<ReturnType<typeof getPlayerStats>>
 export async function getGameStats(gameId: string) {
   const [plays, labels] = await Promise.all([findPlays({ gameId }), getPlayerLabels()]);
 
+  const versus = competitive(plays);
+
   return {
     plays: plays.length,
     lastPlayed: plays[0]?.playedAt ?? null,
-    decided: plays.filter(hasWinner).length,
-    winners: tallyPlayers(plays, labels)
+    coopWon: plays.filter((p) => p.outcome === "coop_won").length,
+    coopLost: plays.filter((p) => p.outcome === "coop_lost").length,
+    decided: versus.filter(hasWinner).length,
+    winners: tallyPlayers(versus, labels)
       .filter((t) => t.wins > 0)
       .map((t) => ({ id: t.id, name: t.name, count: t.wins }))
       .sort(byCount),
     // Guests who won are only names: counted together, never told apart
-    guestWins: plays.filter((p) => p.players.some((r) => r.isWinner && !r.playerId)).length,
+    guestWins: versus.filter((p) => p.players.some((r) => r.isWinner && !r.playerId)).length,
   };
 }
 
