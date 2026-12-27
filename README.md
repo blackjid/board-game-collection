@@ -99,6 +99,8 @@ This will:
 | `DISABLE_SCHEDULER` | (off) | `1`, `true`, `yes` or `on` stops scheduled syncs, the game refresh and resuming scrape jobs, for local servers. Starting a scrape by hand still works through all pending jobs. |
 | `PRISMA_QUERY_LOG` | (off) | `1` logs every database query. |
 | `SESSION_EXPIRY_DAYS` | `30` | Auth session lifetime in days. Uses sliding expiration — sessions renew automatically on activity. |
+| `TRUST_PROXY` | `0` | Number of reverse proxies in front of the app (`1` behind one ingress). The client IP for rate limits is then read from `X-Forwarded-For`. Set it only if the app is reachable through those proxies alone. |
+| `SETUP_TOKEN` | (generated) | Secret needed to create the first admin in production, 20+ characters. Unset: one is printed to the server log. |
 
 ### Health Checks
 
