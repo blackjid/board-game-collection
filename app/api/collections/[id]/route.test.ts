@@ -4,6 +4,7 @@ import { NextRequest } from "next/server";
 vi.mock("@/lib/auth", () => ({
   requireAuth: vi.fn(),
   requireAdmin: vi.fn(),
+  requireCollectionManager: vi.fn(),
 }));
 
 import prisma from "@/lib/prisma";

@@ -35,7 +35,7 @@ export type SortDirection = "asc" | "desc";
 
 export interface GameTableProps {
   games: GameListData[];
-  isAdmin?: boolean;
+  canManage?: boolean;
   selectedIds?: Set<string>;
   onSelectGame?: (gameId: string) => void;
   sortField?: SortField;
@@ -47,6 +47,7 @@ export interface GameTableProps {
   onAddToList?: (gameId: string) => void;
   onRemoveFromList?: (gameId: string) => void;
   onEditContributor?: (game: GameListData) => void;
+  onRemoveFromCollection?: (game: GameListData) => void;
   scrapingIds?: Set<string>;
   queuedIds?: Set<string>;
   showRemoveFromList?: boolean;
@@ -95,7 +96,7 @@ function SortableHeader({
 
 export function GameTable({
   games,
-  isAdmin = false,
+  canManage = false,
   selectedIds = new Set(),
   onSelectGame,
   sortField,
@@ -107,6 +108,7 @@ export function GameTable({
   onAddToList,
   onRemoveFromList,
   onEditContributor,
+  onRemoveFromCollection,
   scrapingIds = new Set(),
   queuedIds = new Set(),
   showRemoveFromList = false,
@@ -125,10 +127,10 @@ export function GameTable({
       <Table className="min-w-[600px]">
         <TableHeader>
           <TableRow className="hover:bg-transparent h-8">
-            {isAdmin && onSelectGame && (
+            {canManage && onSelectGame && (
               <TableHead className="w-10 pl-4 pr-3"></TableHead>
             )}
-            <TableHead className={cn("w-10", isAdmin ? "px-2" : "pl-4 pr-2")}></TableHead>
+            <TableHead className={cn("w-10", canManage ? "px-2" : "pl-4 pr-2")}></TableHead>
             <TableHead className="px-2" aria-sort={ariaSort("name")}>
               <SortableHeader
                 label="Name"
@@ -203,7 +205,7 @@ export function GameTable({
                 />
               </TableHead>
             )}
-            {isAdmin && showInCollectionColumn && (
+            {canManage && showInCollectionColumn && (
               <TableHead className="w-24 px-2" aria-sort={ariaSort("inCollection")}>
                 <SortableHeader
                   label="In Collection"
@@ -214,7 +216,7 @@ export function GameTable({
                 />
               </TableHead>
             )}
-            {isAdmin && <TableHead className="w-8 px-1"></TableHead>}
+            {canManage && <TableHead className="w-8 px-1"></TableHead>}
           </TableRow>
         </TableHeader>
       <TableBody>
@@ -247,6 +249,7 @@ export function GameTable({
             onAddToList,
             onRemoveFromList,
             onEditContributor,
+  onRemoveFromCollection,
             isScraping: scrapingIds.has(game.id),
             isInQueue: queuedIds.has(game.id),
             isPending: queuedIds.has(game.id),
@@ -269,7 +272,7 @@ export function GameTable({
                 router.push(gameHref(game.id));
               }}
             >
-              {isAdmin && onSelectGame && (
+              {canManage && onSelectGame && (
                 <TableCell className="pl-4 pr-3 py-1" onClick={(e) => e.stopPropagation()}>
                   <Checkbox
                     checked={isSelected}
@@ -278,7 +281,7 @@ export function GameTable({
                   />
                 </TableCell>
               )}
-              <TableCell className={cn("py-1", isAdmin ? "px-2" : "pl-4 pr-2")}>
+              <TableCell className={cn("py-1", canManage ? "px-2" : "pl-4 pr-2")}>
                 <div className="w-8 h-8 rounded overflow-hidden bg-muted relative flex-shrink-0">
                   {imageUrl ? (
                     <Image
@@ -314,6 +317,11 @@ export function GameTable({
                   {game.previouslyOwned && (
                     <Badge variant="outline" className="text-[9px] px-1 py-0 h-4 flex-shrink-0 text-muted-foreground">
                       Previously owned
+                    </Badge>
+                  )}
+                  {!game.lastScraped && (
+                    <Badge variant="outline" className="text-[9px] px-1 py-0 h-4 flex-shrink-0 text-muted-foreground">
+                      No details yet
                     </Badge>
                   )}
                   {/* Warning for expansions without any base game in collection */}
@@ -368,7 +376,7 @@ export function GameTable({
                   {game.contributor ? game.contributor.displayName : "-"}
                 </TableCell>
               )}
-              {isAdmin && showInCollectionColumn && (
+              {canManage && showInCollectionColumn && (
                 <TableCell className="px-2 py-1">
                   <span
                     className={cn(
@@ -382,7 +390,7 @@ export function GameTable({
                   </span>
                 </TableCell>
               )}
-              {isAdmin && (
+              {canManage && (
                 <TableCell className="px-1 py-1" onClick={(e) => e.stopPropagation()}>
                   <DropdownMenu>
                     <DropdownMenuTrigger render={<Button variant="ghost" size="sm" className="h-6 w-6 p-0" />}>
@@ -399,7 +407,7 @@ export function GameTable({
           );
 
           // Wrap with context menu for admin
-          if (isAdmin) {
+          if (canManage) {
             return (
               <ContextMenu key={game.id}>
                 <ContextMenuTrigger render={rowContent} />

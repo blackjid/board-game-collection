@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireAdmin, requireAuth } from "@/lib/auth";
+import { requireAdmin, requireAuth, requireCollectionManager } from "@/lib/auth";
 import { AuthError } from "@/lib/http-error";
 
 /**
@@ -26,6 +26,16 @@ export async function denyUnlessUser(): Promise<NextResponse | null> {
 export async function denyUnlessAdmin(): Promise<NextResponse | null> {
   try {
     await requireAdmin();
+    return null;
+  } catch (error) {
+    return authErrorResponse(error);
+  }
+}
+
+/** Returns a 401/403 response to send back, or null if the caller may edit the collection. */
+export async function denyUnlessCollectionManager(): Promise<NextResponse | null> {
+  try {
+    await requireCollectionManager();
     return null;
   } catch (error) {
     return authErrorResponse(error);

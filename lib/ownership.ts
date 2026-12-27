@@ -36,15 +36,16 @@ export const REVIVED = { removedAt: null, addedBy: "manual" } as const;
 
 /**
  * Take games out of a collection. The primary collection keeps a link with a
- * date or notes, as previously owned; every other link is deleted. Returns
- * the number of links removed or marked as previously owned.
+ * date or notes, as previously owned, and one already marked so (without it, a
+ * sync would bring the game back); every other link is deleted. Returns the
+ * number of links removed or marked as previously owned.
  */
 export async function removeLinks(
   db: Prisma.TransactionClient,
   isPrimary: boolean,
-  links: { id: string; acquisitionDate?: Date | null; notes?: string | null }[]
+  links: { id: string; removedAt: Date | null; acquisitionDate?: Date | null; notes?: string | null }[]
 ) {
-  const kept = isPrimary ? links.filter(hasHistory) : [];
+  const kept = isPrimary ? links.filter((link) => link.removedAt || hasHistory(link)) : [];
   const gone = links.filter((link) => !kept.includes(link));
   let count = 0;
   for (const part of chunk(kept)) {

@@ -11,11 +11,11 @@ import { AuthError } from "@/lib/http-error";
 
 vi.unmock("@/lib/prisma");
 
-const { requireAdmin, enqueueScrapeMany } = vi.hoisted(() => ({
-  requireAdmin: vi.fn(),
+const { requireCollectionManager, enqueueScrapeMany } = vi.hoisted(() => ({
+  requireCollectionManager: vi.fn(),
   enqueueScrapeMany: vi.fn(async () => []),
 }));
-vi.mock("@/lib/auth", () => ({ requireAdmin, requireAuth: vi.fn(), getCurrentUser: vi.fn() }));
+vi.mock("@/lib/auth", () => ({ requireCollectionManager, requireAuth: vi.fn(), getCurrentUser: vi.fn() }));
 vi.mock("@/lib/scrape-queue", () => ({ enqueueScrape: vi.fn(), enqueueScrapeMany }));
 
 const MIGRATIONS = path.resolve(process.cwd(), "prisma/migrations");
@@ -39,7 +39,7 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   vi.clearAllMocks();
-  requireAdmin.mockResolvedValue({ id: "u", role: "admin" });
+  requireCollectionManager.mockResolvedValue({ id: "u", role: "admin" });
   await prisma.collection.deleteMany();
   await prisma.game.deleteMany();
   await prisma.player.deleteMany();
@@ -79,7 +79,7 @@ describe("permissions and validation", () => {
     ["Unauthorized", 401],
     ["Forbidden", 403],
   ] as const)("answers %s and changes nothing", async (message, status) => {
-    requireAdmin.mockRejectedValue(new AuthError(message));
+    requireCollectionManager.mockRejectedValue(new AuthError(message));
     expect((await bulk("list", { action: "add", games: games("1") })).status).toBe(status);
     expect(await links("list")).toEqual([]);
   });
@@ -120,7 +120,8 @@ describe("permissions and validation", () => {
 });
 
 describe("add", () => {
-  it("skips what is there, creates unknown games and queues them", async () => {
+  it("skips what is there, creates unknown games and queues those without details", async () => {
+    await prisma.game.update({ where: { id: "1" }, data: { lastScraped: new Date() } });
     await bulk("list", { action: "add", games: games("1") });
 
     const result = await bulk("list", {
@@ -135,8 +136,10 @@ describe("add", () => {
       ["2", "ana"],
       ["99", "ana"],
     ]);
-    expect(enqueueScrapeMany).toHaveBeenCalledWith([
-      { id: "99", name: "New", yearPublished: 2020, isExpansion: false },
+    // 2 was known but has no details either; 1 has them
+    expect(enqueueScrapeMany).toHaveBeenLastCalledWith([
+      { id: "99", name: "New" },
+      { id: "2", name: "Game 2" },
     ]);
   });
 

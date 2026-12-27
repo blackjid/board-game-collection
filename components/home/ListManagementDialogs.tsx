@@ -27,6 +27,7 @@ interface ListManagementDialogsProps {
   onClose: () => void;
   existingGameIds: Set<string>;
   showContributor: boolean;
+  onGamesAdded: () => void;
 }
 
 /** The dialogs that manage the list being viewed */
@@ -36,6 +37,7 @@ export function ListManagementDialogs({
   onClose,
   existingGameIds,
   showContributor,
+  onGamesAdded,
 }: ListManagementDialogsProps) {
   const router = useRouter();
   const info = {
@@ -72,7 +74,7 @@ export function ListManagementDialogs({
         listName={list.name}
         existingGameIds={existingGameIds}
         showContributor={showContributor}
-        onGamesAdded={() => router.refresh()}
+        onGamesAdded={onGamesAdded}
       />
     </>
   );

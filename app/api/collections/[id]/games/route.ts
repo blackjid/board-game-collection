@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { removeLinks, REVIVED } from "@/lib/ownership";
 import { enqueueScrape } from "@/lib/scrape-queue";
-import { denyUnlessAdmin } from "@/lib/api-auth";
+import { denyUnlessCollectionManager } from "@/lib/api-auth";
 import { apiRoute, check, isOptionalText, isText, readJson } from "@/lib/api-route";
 import { isBggId } from "@/lib/game-id";
 import { assertChosenByHand } from "@/lib/smart-lists";
@@ -31,7 +31,7 @@ export const POST = apiRoute(
   async (request: NextRequest, { params }: RouteParams) => {
     const { id: collectionId } = await params;
 
-    const denied = await denyUnlessAdmin();
+    const denied = await denyUnlessCollectionManager();
     if (denied) return denied;
 
     const body = await readJson<AddGameBody>(request);
@@ -165,7 +165,7 @@ export const PATCH = apiRoute(
   async (request: NextRequest, { params }: RouteParams) => {
     const { id: collectionId } = await params;
 
-    const denied = await denyUnlessAdmin();
+    const denied = await denyUnlessCollectionManager();
     if (denied) return denied;
 
     const body = await readJson(request);
@@ -251,7 +251,7 @@ export const DELETE = apiRoute(
   async (request: NextRequest, { params }: RouteParams) => {
     const { id: collectionId } = await params;
 
-    const denied = await denyUnlessAdmin();
+    const denied = await denyUnlessCollectionManager();
     if (denied) return denied;
 
     const body = await readJson(request);

@@ -6,7 +6,8 @@ import prisma from "@/lib/prisma";
  * - Logged-in users (any role) see everything.
  * - Anonymous visitors see public collections, the primary collection, and the
  *   collection matching a share token they present.
- * - Share tokens themselves are only ever sent to admins.
+ * - Share tokens themselves are only ever sent to those who may edit
+ *   the collection (lib/roles.ts).
  */
 
 interface ViewableCollection {

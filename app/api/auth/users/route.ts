@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { passwordError } from "@/lib/password-policy";
 import { findUserByEmail, normalizeEmail } from "@/lib/users";
+import { isRole } from "@/lib/roles";
 import { requireAdmin, hashPassword } from "@/lib/auth";
 import { apiRoute, check, isOptionalText, isText, readJson } from "@/lib/api-route";
 
@@ -52,7 +53,7 @@ export const POST = apiRoute(
       return NextResponse.json({ error: invalidPassword }, { status: 400 });
     }
 
-    if (role && !["user", "admin"].includes(role as string)) {
+    if (role && !isRole(role)) {
       return NextResponse.json(
         { error: "Invalid role" },
         { status: 400 }

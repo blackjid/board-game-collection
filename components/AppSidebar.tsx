@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { canManageCollection } from "@/lib/roles";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Library,
@@ -87,6 +88,7 @@ export function AppSidebar({ collections, allGamesCount, user }: AppSidebarProps
   const [selectedList, setSelectedList] = useState<SidebarCollection | null>(null);
 
   const isAdmin = user?.role === "admin";
+  const canManage = canManageCollection(user);
 
   // The dialogs follow refreshed data, not the copy taken when the menu opened
   const dialogList =
@@ -149,7 +151,7 @@ export function AppSidebar({ collections, allGamesCount, user }: AppSidebarProps
     autoRuleConfig: dialogList.autoRuleConfig,
   };
 
-  /** A list's sidebar entry, with its menu for admins */
+  /** A list's sidebar entry, with its menu for those who may edit it */
   const listItem = (collection: SidebarCollection, Icon: typeof FolderHeart) => {
     const link = (
       <SidebarMenuButton isActive={currentListSlug === collection.slug} tooltip={collection.name} render={<Link href={`/lists/${collection.slug}`} onClick={handleItemClick} />}>
@@ -169,7 +171,7 @@ export function AppSidebar({ collections, allGamesCount, user }: AppSidebarProps
     );
     return (
       <SidebarMenuItem key={collection.id}>
-        {isAdmin ? (
+        {canManage ? (
           <ContextMenu>
             <ContextMenuTrigger render={link} />
             <ContextMenuContent>
@@ -284,7 +286,7 @@ export function AppSidebar({ collections, allGamesCount, user }: AppSidebarProps
           {/* Lists Group */}
           <SidebarGroup>
             <SidebarGroupLabel>Lists</SidebarGroupLabel>
-            {isAdmin && (
+            {canManage && (
               <SidebarGroupAction
                 onClick={() => setShowCreateDialog(true)}
                 title="Create new list"

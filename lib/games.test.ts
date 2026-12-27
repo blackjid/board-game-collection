@@ -125,9 +125,7 @@ describe("lib/games", () => {
         where: {
           collectionId: "col-1",
           removedAt: null,
-          game: {
-            lastScraped: { not: null },
-          },
+          OR: [{ addedBy: "manual" }, { game: { lastScraped: { not: null } } }],
         },
       });
       expect(result).toHaveLength(1);
@@ -343,7 +341,7 @@ describe("lib/games", () => {
       expect(prisma.collectionGame.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: { collectionId: "col-1",
-          removedAt: null, game: { lastScraped: { not: null } } },
+          removedAt: null, OR: [{ addedBy: "manual" }, { game: { lastScraped: { not: null } } }] },
         })
       );
     });
@@ -413,6 +411,7 @@ describe("lib/games", () => {
         where: { isPrimary: true },
       });
       expect(result).toEqual({
+        id: "col-1",
         collectionName: "Primary Collection",
         bggUsername: "testuser",
       });

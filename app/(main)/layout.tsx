@@ -3,6 +3,7 @@ import { getCollections } from "@/lib/collections";
 import { getCurrentUser } from "@/lib/auth";
 import { getSidebarOpen } from "@/lib/cookies.server";
 import { MainLayoutClient } from "@/components/MainLayoutClient";
+import { canManageCollection, canShareCollection } from "@/lib/roles";
 import { canViewCollection, getVisibility } from "@/lib/visibility";
 
 export const dynamic = "force-dynamic";
@@ -20,7 +21,7 @@ export default async function MainLayout({
   ]);
 
   // Props are serialized to the browser: send only what the sidebar renders.
-  // Share tokens are secrets, for the admins who manage sharing.
+  // Share tokens are secrets, for those who manage sharing.
   const visibleCollections = collections
     .filter((c) => canViewCollection(c, currentUser))
     .map((c) => ({
@@ -32,9 +33,9 @@ export default async function MainLayout({
       isPrimary: c.isPrimary,
       isPublic: c.isPublic,
       autoRuleType: c.autoRuleType,
-      autoRuleConfig: currentUser?.role === "admin" ? c.autoRuleConfig : null,
+      autoRuleConfig: canManageCollection(currentUser) ? c.autoRuleConfig : null,
       gameCount: c.gameCount,
-      shareToken: currentUser?.role === "admin" ? c.shareToken : null,
+      shareToken: canShareCollection(currentUser, c) ? c.shareToken : null,
     }));
 
   return (

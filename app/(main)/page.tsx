@@ -4,6 +4,7 @@ import {
   getPreviouslyOwnedGames,
 } from "@/lib/games";
 import { getCollectionSettings, getLastSyncInfo } from "@/lib/collections";
+import { canManageCollection } from "@/lib/roles";
 import { getCurrentUser } from "@/lib/auth";
 import { getServerUIPreferences } from "@/lib/cookies.server";
 import { HomeClient } from "@/components/HomeClient";
@@ -42,6 +43,7 @@ export default async function Home({
       totalGames={counts.active}
       notice={error === "unauthorized" ? "You need an admin account to open that page." : undefined}
       collectionName={settings.collectionName}
+      primaryId={canManageCollection(currentUser) ? settings.id : null}
       bggUsername={currentUser ? settings.bggUsername : null}
       lastSyncedAt={(currentUser && lastSync.syncedAt?.toISOString()) || null}
       currentUser={currentUser ? {

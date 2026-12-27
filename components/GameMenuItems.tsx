@@ -1,6 +1,6 @@
 "use client";
 
-import { Eye, ExternalLink, FolderPlus, ImageIcon, MoreVertical, RefreshCw, Trash2, User } from "lucide-react";
+import { ExternalLink, FolderPlus, ImageIcon, Library, MoreVertical, RefreshCw, Trash2, User } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -28,6 +28,8 @@ export interface GameMenuProps {
   onAddToList?: (gameId: string) => void;
   onRemoveFromList?: (gameId: string) => void;
   onEditContributor?: (game: GameListData) => void;
+  /** Home page only: take an owned game out of the main collection */
+  onRemoveFromCollection?: (game: GameListData) => void;
   isScraping?: boolean;
   isInQueue?: boolean;
   isPending?: boolean;
@@ -47,6 +49,7 @@ export function GameMenuItems({
   onAddToList,
   onRemoveFromList,
   onEditContributor,
+  onRemoveFromCollection,
   isScraping = false,
   isInQueue = false,
   isPending = false,
@@ -63,8 +66,8 @@ export function GameMenuItems({
     <>
       {onToggleVisibility && !isVisible && (
         <Item onClick={() => onToggleVisibility(game)} className="gap-2">
-          <Eye className="size-4" />
-          Show in Collection
+          <Library className="size-4" />
+          Add to Collection
         </Item>
       )}
 
@@ -105,6 +108,19 @@ export function GameMenuItems({
           >
             <Trash2 className="size-4" />
             Remove from List
+          </Item>
+        </>
+      )}
+
+      {onRemoveFromCollection && !game.previouslyOwned && (
+        <>
+          <Separator />
+          <Item
+            onClick={() => onRemoveFromCollection(game)}
+            className="gap-2 text-destructive focus:text-destructive"
+          >
+            <Trash2 className="size-4" />
+            Remove from Collection
           </Item>
         </>
       )}

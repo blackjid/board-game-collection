@@ -92,7 +92,7 @@ describe("GameRowItem", () => {
           game={createMockGame({
             collections: [{ id: "1", name: "Primary", type: "bgg_sync" }],
           })}
-          isAdmin={true}
+          canManage={true}
         />
       );
       expect(screen.getByText("Visible")).toBeInTheDocument();
@@ -100,7 +100,7 @@ describe("GameRowItem", () => {
 
     it("should show Hidden badge for games not in collection", () => {
       render(
-        <GameRowItem game={createMockGame({ collections: [] })} isAdmin={true} />
+        <GameRowItem game={createMockGame({ collections: [] })} canManage={true} />
       );
       expect(screen.getByText("Hidden")).toBeInTheDocument();
     });
@@ -110,7 +110,7 @@ describe("GameRowItem", () => {
       render(
         <GameRowItem
           game={createMockGame()}
-          isAdmin={true}
+          canManage={true}
           onSelect={onSelect}
         />
       );
@@ -122,7 +122,7 @@ describe("GameRowItem", () => {
       render(
         <GameRowItem
           game={createMockGame({ id: "123" })}
-          isAdmin={true}
+          canManage={true}
           onSelect={onSelect}
         />
       );
@@ -133,7 +133,7 @@ describe("GameRowItem", () => {
     });
 
     it("should show dropdown menu trigger", () => {
-      render(<GameRowItem game={createMockGame()} isAdmin={true} />);
+      render(<GameRowItem game={createMockGame()} canManage={true} />);
       expect(screen.getByRole("button", { name: /open menu/i })).toBeInTheDocument();
     });
   });
@@ -143,7 +143,7 @@ describe("GameRowItem", () => {
       render(
         <GameRowItem
           game={createMockGame()}
-          isAdmin={true}
+          canManage={true}
           isSelected={true}
           onSelect={vi.fn()}
         />
@@ -157,7 +157,7 @@ describe("GameRowItem", () => {
       render(
         <GameRowItem
           game={createMockGame()}
-          isAdmin={true}
+          canManage={true}
           isSelected={false}
           onSelect={vi.fn()}
         />
@@ -177,13 +177,13 @@ describe("GameRowItem", () => {
     });
 
     it("should not show status badge when not admin", () => {
-      render(<GameRowItem game={createMockGame()} isAdmin={false} />);
+      render(<GameRowItem game={createMockGame()} canManage={false} />);
       expect(screen.queryByText("Visible")).not.toBeInTheDocument();
       expect(screen.queryByText("Hidden")).not.toBeInTheDocument();
     });
 
     it("should not show dropdown menu when not admin", () => {
-      render(<GameRowItem game={createMockGame()} isAdmin={false} />);
+      render(<GameRowItem game={createMockGame()} canManage={false} />);
       expect(screen.queryByRole("button", { name: /open menu/i })).not.toBeInTheDocument();
     });
   });
@@ -213,7 +213,7 @@ describe("GameRowItem", () => {
 
   it("gives admins a link to the game that does not toggle selection", () => {
     const onSelect = vi.fn();
-    render(<GameRowItem game={createMockGame({ id: "123" })} isAdmin onSelect={onSelect} />);
+    render(<GameRowItem game={createMockGame({ id: "123" })} canManage onSelect={onSelect} />);
     const link = screen.getByRole("link");
     expect(link).toHaveAttribute("href", "/game/123");
     fireEvent.click(link);

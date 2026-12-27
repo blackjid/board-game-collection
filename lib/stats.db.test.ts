@@ -50,7 +50,7 @@ describe("lib/stats against a real database", () => {
         await prisma.game.create({
           data: { id, name: id, isExpansion, lastScraped: scraped ? new Date() : null },
         });
-        if (owned) await prisma.collectionGame.create({ data: { collectionId: home.id, gameId: id } });
+        if (owned) await prisma.collectionGame.create({ data: { collectionId: home.id, gameId: id, addedBy: "sync" } });
       }
 
       // Two different people called Ana

@@ -145,14 +145,14 @@ describe("GameTable", () => {
   describe("admin features", () => {
     it("should hide In Collection column by default", () => {
       const games = [createMockGame()];
-      render(<GameTable games={games} isAdmin={true} />);
+      render(<GameTable games={games} canManage={true} />);
 
       expect(screen.queryByRole("button", { name: /in collection/i })).not.toBeInTheDocument();
     });
 
     it("should show In Collection column when enabled", () => {
       const games = [createMockGame({ isInPrimaryCollection: true })];
-      render(<GameTable games={games} isAdmin={true} showInCollectionColumn={true} />);
+      render(<GameTable games={games} canManage={true} showInCollectionColumn={true} />);
 
       expect(screen.getByRole("button", { name: /in collection/i })).toBeInTheDocument();
       expect(screen.getByText("Yes")).toBeInTheDocument();
@@ -160,14 +160,14 @@ describe("GameTable", () => {
 
     it("should show Yes for games in primary collection", () => {
       const games = [createMockGame({ isInPrimaryCollection: true })];
-      render(<GameTable games={games} isAdmin={true} showInCollectionColumn={true} />);
+      render(<GameTable games={games} canManage={true} showInCollectionColumn={true} />);
 
       expect(screen.getByText("Yes")).toBeInTheDocument();
     });
 
     it("should show No for games not in primary collection", () => {
       const games = [createMockGame({ isInPrimaryCollection: false })];
-      render(<GameTable games={games} isAdmin={true} showInCollectionColumn={true} />);
+      render(<GameTable games={games} canManage={true} showInCollectionColumn={true} />);
 
       expect(screen.getByText("No")).toBeInTheDocument();
     });
@@ -175,7 +175,7 @@ describe("GameTable", () => {
     it("should show checkbox when onSelectGame provided", () => {
       const onSelectGame = vi.fn();
       const games = [createMockGame()];
-      render(<GameTable games={games} isAdmin={true} onSelectGame={onSelectGame} />);
+      render(<GameTable games={games} canManage={true} onSelectGame={onSelectGame} />);
 
       const checkbox = screen.getByRole("checkbox", { name: /select test game/i });
       expect(checkbox).toBeInTheDocument();
@@ -184,7 +184,7 @@ describe("GameTable", () => {
     it("should call onSelectGame when checkbox clicked", () => {
       const onSelectGame = vi.fn();
       const games = [createMockGame({ id: "123" })];
-      render(<GameTable games={games} isAdmin={true} onSelectGame={onSelectGame} />);
+      render(<GameTable games={games} canManage={true} onSelectGame={onSelectGame} />);
 
       const checkbox = screen.getByRole("checkbox", { name: /select test game/i });
       fireEvent.click(checkbox);
@@ -193,7 +193,7 @@ describe("GameTable", () => {
 
     it("should show dropdown menu trigger for admins", () => {
       const games = [createMockGame()];
-      render(<GameTable games={games} isAdmin={true} />);
+      render(<GameTable games={games} canManage={true} />);
 
       expect(screen.getByRole("button", { name: /open menu/i })).toBeInTheDocument();
     });
@@ -206,7 +206,7 @@ describe("GameTable", () => {
       render(
         <GameTable
           games={games}
-          isAdmin={true}
+          canManage={true}
           selectedIds={selectedIds}
           onSelectGame={vi.fn()}
         />
@@ -220,7 +220,7 @@ describe("GameTable", () => {
   describe("links", () => {
     it("should navigate to game page when row clicked", () => {
       const games = [createMockGame({ id: "123" })];
-      render(<GameTable games={games} isAdmin={false} />);
+      render(<GameTable games={games} canManage={false} />);
 
       const row = screen.getByText("Test Game").closest("tr");
       fireEvent.click(row!);

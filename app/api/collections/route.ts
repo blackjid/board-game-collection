@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { OWNED } from "@/lib/ownership";
 import { generateUniqueSlug } from "@/lib/slug";
-import { denyUnlessAdmin } from "@/lib/api-auth";
+import { denyUnlessCollectionManager } from "@/lib/api-auth";
+import { canShareCollection } from "@/lib/roles";
 import { getCurrentUser } from "@/lib/auth";
 import { canViewCollection } from "@/lib/visibility";
 import { smartListResolver, storedRule } from "@/lib/smart-lists";
@@ -58,7 +59,7 @@ export const GET = apiRoute(
       type: collection.type,
       isPrimary: collection.isPrimary,
       isPublic: collection.isPublic,
-      shareToken: user?.role === "admin" ? collection.shareToken : undefined,
+      shareToken: canShareCollection(user, collection) ? collection.shareToken : undefined,
       gameCount: collection.type === "automatic" ? games.length : collection._count.games,
       createdAt: user ? collection.createdAt : undefined,
       updatedAt: user ? collection.updatedAt : undefined,
@@ -81,7 +82,7 @@ export const GET = apiRoute(
 export const POST = apiRoute(
   "Failed to create collection",
   async (request: NextRequest) => {
-    const denied = await denyUnlessAdmin();
+    const denied = await denyUnlessCollectionManager();
     if (denied) return denied;
 
     const body = await readJson(request);

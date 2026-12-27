@@ -76,6 +76,8 @@ interface GameSelectorDialogProps {
   existingGameIds?: Set<string>;
   /** Single mode: found by the filter only, and badged */
   previousGames?: GameOption[];
+  /** Only search BoardGameGeek: adding to the collection itself */
+  bggOnly?: boolean;
   /** Selection to start from when the dialog opens (multi mode) */
   initialSelected?: SelectedGame[];
 }
@@ -95,8 +97,9 @@ export function GameSelectorDialog({
   existingGameIds = new Set(),
   initialSelected,
   previousGames = [],
+  bggOnly = false,
 }: GameSelectorDialogProps) {
-  const [activeTab, setActiveTab] = useState<"collection" | "bgg">("collection");
+  const [activeTab, setActiveTab] = useState<"collection" | "bgg">(bggOnly ? "bgg" : "collection");
 
   // Collection tab state
   const [fetchedGames, setFetchedGames] = useState<GameOption[]>([]);
@@ -115,16 +118,18 @@ export function GameSelectorDialog({
   const [searchError, setSearchError] = useState<unknown>(null);
   const [addError, setAddError] = useState<unknown>(null);
 
+  const needsGames = !providedGames && !bggOnly;
+
   // Reset on open only: a parent re-render must not wipe the selection
   useResetOnOpen(open, null, () => {
-    setActiveTab("collection");
+    setActiveTab(bggOnly ? "bgg" : "collection");
     setSelected(new Map((initialSelected ?? []).map((g) => [g.id, g])));
     setCollectionFilter("");
     setBggQuery("");
     setBggResults([]);
     setSearchError(null);
     setAddError(null);
-    if (!providedGames) {
+    if (needsGames) {
       setCollectionLoading(true);
       setCollectionError(null);
     }
@@ -141,7 +146,6 @@ export function GameSelectorDialog({
   );
 
   // Fetch games on open if not provided
-  const needsGames = !providedGames;
   useEffect(() => {
     if (open && needsGames) fetchCollectionGames();
   }, [open, needsGames, fetchCollectionGames]);
@@ -271,14 +275,16 @@ export function GameSelectorDialog({
           onValueChange={(v) => setActiveTab(v as "collection" | "bgg")}
           className="flex-1 flex flex-col min-h-0"
         >
-          <TabsList className="w-full">
-            <TabsTrigger value="collection" className="flex-1">
-              From Collection
-            </TabsTrigger>
-            <TabsTrigger value="bgg" className="flex-1">
-              Search BGG
-            </TabsTrigger>
-          </TabsList>
+          {!bggOnly && (
+            <TabsList className="w-full">
+              <TabsTrigger value="collection" className="flex-1">
+                From Collection
+              </TabsTrigger>
+              <TabsTrigger value="bgg" className="flex-1">
+                Search BGG
+              </TabsTrigger>
+            </TabsList>
+          )}
           <ErrorNote error={addError} fallback="Failed to add game" className="mt-2" />
 
           {/* From Collection Tab */}

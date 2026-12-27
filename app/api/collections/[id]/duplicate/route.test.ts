@@ -6,7 +6,7 @@ import { NextRequest } from "next/server";
 // Authorization is covered in app/api/authorization.test.ts
 vi.mock("@/lib/auth", () => ({
   requireAuth: vi.fn(),
-  requireAdmin: vi.fn(),
+  requireCollectionManager: vi.fn(),
 }));
 
 vi.mock("@/lib/prisma", () => ({

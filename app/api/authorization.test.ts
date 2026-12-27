@@ -40,7 +40,7 @@ vi.mock("@/lib/prisma", () => ({
               }
               return async () => {
                 calls.push(`${model}.${method}`);
-                return model === "session" && method === "deleteMany" ? { count: 0 } : null;
+                return /^(update|delete)Many$/.test(method) ? { count: 0 } : null;
               };
             },
           }
@@ -53,6 +53,31 @@ type Handler = (request: NextRequest, context: never) => Promise<Response>;
 type Entry = [route: string, method: string];
 
 const adminOnly: Entry[] = [
+  ["games/rescrape-expansions", "POST"],
+  ["games/rescrape-expansions", "GET"],
+  ["settings", "GET"],
+  ["collection/import", "GET"],
+  ["games/scrape-active", "POST"],
+  ["settings", "PATCH"],
+  ["collection/import", "POST"],
+  ["scrape-status", "DELETE"],
+  ["players/[id]", "PATCH"],
+  ["players/[id]", "DELETE"],
+  ["players/[id]/merge", "POST"],
+  ["auth/users", "GET"],
+  ["auth/users", "POST"],
+  ["auth/users/[id]", "PATCH"],
+  ["auth/users/[id]", "DELETE"],
+  ["pick/sessions/admin", "GET"],
+  ["pick/sessions/admin", "DELETE"],
+  ["pick/sessions", "GET"],
+  ["locations/[id]", "PATCH"],
+  ["locations/[id]", "DELETE"],
+  ["export/backup", "POST"],
+];
+
+// Admins and collection managers
+const managerOnly: Entry[] = [
   ["collections", "POST"],
   ["collections/[id]", "PATCH"],
   ["collections/[id]", "DELETE"],
@@ -69,29 +94,9 @@ const adminOnly: Entry[] = [
   ["games/[id]/preferences", "GET"],
   ["games/[id]/scrape", "POST"],
   ["games/[id]/ownership", "PATCH"],
-  ["games/rescrape-expansions", "POST"],
-  ["games/rescrape-expansions", "GET"],
-  ["settings", "GET"],
-  ["collection/import", "GET"],
-  ["games/scrape-active", "POST"],
-  ["settings", "PATCH"],
-  ["collection/import", "POST"],
+  ["games/[id]/ownership", "DELETE"],
   ["scrape-status", "GET"],
   ["scrape-status", "POST"],
-  ["scrape-status", "DELETE"],
-  ["players/[id]", "PATCH"],
-  ["players/[id]", "DELETE"],
-  ["players/[id]/merge", "POST"],
-  ["auth/users", "GET"],
-  ["auth/users", "POST"],
-  ["auth/users/[id]", "PATCH"],
-  ["auth/users/[id]", "DELETE"],
-  ["pick/sessions/admin", "GET"],
-  ["pick/sessions/admin", "DELETE"],
-  ["pick/sessions", "GET"],
-  ["locations/[id]", "PATCH"],
-  ["locations/[id]", "DELETE"],
-  ["export/backup", "POST"],
 ];
 
 const loggedIn: Entry[] = [
@@ -116,7 +121,7 @@ const loggedIn: Entry[] = [
   ["plays/[id]", "DELETE"],
 ];
 
-// Every handler of every app/api/**/route.ts belongs to one of these three lists:
+// Every handler of every app/api/**/route.ts belongs to one of these lists:
 // a new one fails "classifies every handler" until it is added.
 // Public on purpose. GET handlers marked "filtered" apply lib/visibility
 // (covered in app/visibility.db.test.tsx). The pick-session flow is for guests.
@@ -189,7 +194,7 @@ describe("API authorization", () => {
 
   it("classifies every handler, and lists none that is gone", async () => {
     const classified = [
-      ...[...adminOnly, ...loggedIn].map(([route, method]) => `${route} ${method}`),
+      ...[...adminOnly, ...managerOnly, ...loggedIn].map(([route, method]) => `${route} ${method}`),
       ...publicHandlers,
     ];
 
@@ -197,7 +202,7 @@ describe("API authorization", () => {
     expect((await exportedHandlers()).sort()).toEqual(classified.sort());
   }, 30_000);
 
-  describe.each([...adminOnly, ...loggedIn])("%s %s", (...entry) => {
+  describe.each([...adminOnly, ...managerOnly, ...loggedIn])("%s %s", (...entry) => {
     it("returns 401 for a bogus session cookie", async () => {
       sessionFindUnique.mockResolvedValue(null);
 
@@ -217,14 +222,29 @@ describe("API authorization", () => {
     });
   });
 
-  describe.each(adminOnly)("%s %s", (...entry) => {
-    it("returns 403 for a non-admin user", async () => {
-      sessionFindUnique.mockResolvedValue(sessionFor("user"));
+  describe.each([
+    ...adminOnly.flatMap((entry) => [[...entry, "user"], [...entry, "manager"]] as const),
+    ...managerOnly.map((entry) => [...entry, "user"] as const),
+  ])("%s %s", (route, method, role) => {
+    const entry: Entry = [route, method];
+    it(`returns 403 for a ${role}`, async () => {
+      sessionFindUnique.mockResolvedValue(sessionFor(role));
 
       const response = await call(entry);
 
       expect(response.status).toBe(403);
       expect(calls).toEqual([]);
+    });
+  });
+
+  describe.each(managerOnly)("%s %s", (...entry) => {
+    it("lets a collection manager past the guard", async () => {
+      sessionFindUnique.mockResolvedValue(sessionFor("manager"));
+      vi.spyOn(console, "error").mockImplementation(() => {});
+
+      const response = await call(entry);
+
+      expect([401, 403]).not.toContain(response.status);
     });
   });
 

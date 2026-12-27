@@ -15,7 +15,7 @@ vi.mock("@/lib/prisma", () => ({
 
 // Mock auth
 vi.mock("@/lib/auth", () => ({
-  requireAdmin: vi.fn(),
+  requireCollectionManager: vi.fn(),
 }));
 
 // Mock scrape-queue (now uses async DB-backed queue)
@@ -23,7 +23,7 @@ vi.mock("@/lib/scrape-queue", () => ({
   enqueueScrape: vi.fn(),
 }));
 
-import { requireAdmin } from "@/lib/auth";
+import { requireCollectionManager } from "@/lib/auth";
 import { enqueueScrape } from "@/lib/scrape-queue";
 import { dbGame, scrapeJob } from "@/test/factories";
 
@@ -42,7 +42,7 @@ describe("Game Scrape API Route", () => {
 
   describe("POST /api/games/[id]/scrape", () => {
     it("should return 403 when not admin", async () => {
-      vi.mocked(requireAdmin).mockRejectedValue(new AuthError("Forbidden"));
+      vi.mocked(requireCollectionManager).mockRejectedValue(new AuthError("Forbidden"));
 
       const request = new NextRequest("http://localhost:3000/api/games/123/scrape", {
         method: "POST",
@@ -56,7 +56,7 @@ describe("Game Scrape API Route", () => {
     });
 
     it("should return 404 when game not found", async () => {
-      vi.mocked(requireAdmin).mockResolvedValue({
+      vi.mocked(requireCollectionManager).mockResolvedValue({
         id: "admin-1",
         email: "admin@example.com",
         name: "Admin",
@@ -82,7 +82,7 @@ describe("Game Scrape API Route", () => {
       const mockGame = dbGame({ id: "123", name: "Wingspan", yearPublished: 2019 });
       const mockJob = scrapeJob({ gameId: "123", gameName: "Wingspan", status: "pending" });
 
-      vi.mocked(requireAdmin).mockResolvedValue({
+      vi.mocked(requireCollectionManager).mockResolvedValue({
         id: "admin-1",
         email: "admin@example.com",
         name: "Admin",
@@ -121,7 +121,7 @@ describe("Game Scrape API Route", () => {
         startedAt: new Date(),
       });
 
-      vi.mocked(requireAdmin).mockResolvedValue({
+      vi.mocked(requireCollectionManager).mockResolvedValue({
         id: "admin-1",
         email: "admin@example.com",
         name: "Admin",

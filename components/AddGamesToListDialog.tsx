@@ -42,6 +42,8 @@ interface AddGamesToListDialogProps {
   existingGameIds: Set<string>;
   /** Whether to show contributor selection (for manual lists only) */
   showContributor?: boolean;
+  /** The list is the main collection: offer BoardGameGeek only */
+  isPrimary?: boolean;
   onGamesAdded?: () => void;
 }
 
@@ -58,6 +60,7 @@ export function AddGamesToListDialog({
   listName,
   existingGameIds,
   showContributor = false,
+  isPrimary = false,
   onGamesAdded,
 }: AddGamesToListDialogProps) {
   const router = useRouter();
@@ -243,7 +246,12 @@ export function AddGamesToListDialog({
       onOpenChange={handleGameSelectorOpenChange}
       mode="multi"
       title={`Add Games to "${listName}"`}
-      description="Select games from your collection or search BoardGameGeek."
+      description={
+        isPrimary
+          ? "Find the games you own on BoardGameGeek."
+          : "Select games from your collection or search BoardGameGeek."
+      }
+      bggOnly={isPrimary}
       existingGameIds={existingGameIds}
       initialSelected={selectedGames}
       onSelect={handleGamesSelected}

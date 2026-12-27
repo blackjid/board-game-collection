@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { roleLabel } from "@/lib/roles";
 import { useRouter } from "next/navigation";
 import { ChevronsUpDown, LogIn, LogOut, UserRound } from "lucide-react";
 
@@ -106,7 +107,7 @@ export function NavUser({ user }: NavUserProps) {
                   </span>
                 </div>
                 <span className="px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide bg-primary/20 text-warning rounded">
-                  {user.role}
+                  {roleLabel(user.role)}
                 </span>
               </div>
             </DropdownMenuLabel>

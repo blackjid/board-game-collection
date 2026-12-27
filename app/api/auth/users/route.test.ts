@@ -220,6 +220,21 @@ describe("Users API Route", () => {
       expect(data.error).toBe("Email already in use");
     });
 
+    it("creates a collection manager", async () => {
+      vi.mocked(prisma.user.findUnique).mockResolvedValue(null);
+      vi.mocked(prisma.user.create).mockResolvedValue({ id: "new", role: "manager" } as never);
+
+      const response = await POST(
+        new NextRequest("http://localhost:3000/api/auth/users", {
+          method: "POST",
+          body: JSON.stringify({ email: "m@example.com", password: "password123", role: "manager" }),
+        })
+      );
+
+      expect(response.status).toBe(200);
+      expect(vi.mocked(prisma.user.create).mock.calls[0][0].data.role).toBe("manager");
+    });
+
     it("should create user with default role 'user'", async () => {
       vi.mocked(requireAdmin).mockResolvedValue({
         id: "admin-1",
