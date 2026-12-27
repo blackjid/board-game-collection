@@ -1,7 +1,6 @@
-import { describe, it, expect, vi, beforeAll, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { CreateListDialog, EditListDialog, ShareListDialog } from "./ListDialogs";
-import { pickOption } from "@/test/pick-option";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
 
@@ -23,64 +22,102 @@ const list = {
 
 const warning = () => screen.queryByRole("note");
 
-beforeAll(() => {
-  // Select needs these, which jsdom lacks
-  Element.prototype.hasPointerCapture = () => false;
-  Element.prototype.scrollIntoView = () => {};
-});
+const answer = (body: unknown, ok = true) => ({ ok, status: ok ? 200 : 500, json: async () => body });
+const preview = (count: number) => ({ count, games: [] });
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mockFetch.mockResolvedValue({
-    ok: true,
-    json: async () => ({ count: 3, collection: { ...list, slug: "quick" } }),
-  });
+  mockFetch.mockResolvedValue(answer({ ...preview(3), collection: { ...list, slug: "quick" } }));
 });
 
-async function choose(rule: string) {
-  fireEvent.click(screen.getByRole("combobox", { name: "Games" }));
-  pickOption(await screen.findByRole("option", { name: rule }));
+const radio = (name: string) => screen.getByRole("radio", { name });
+
+function choose(rule: string) {
+  if (!screen.queryByRole("radio", { name: rule })) fireEvent.click(radio("A rule chooses"));
+  fireEvent.click(radio(rule));
 }
 
 describe("smart list dialogs", () => {
   it("creates a list with a rule, showing how many games match", async () => {
     render(<CreateListDialog open onOpenChange={vi.fn()} />);
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Short" } });
-    await choose("Quick games");
+    choose("Quick games");
 
-    expect(await screen.findByText("Matches 3 games now")).toBeInTheDocument();
+    expect(await screen.findByText("3 games match now")).toBeInTheDocument();
     const minutes = screen.getByLabelText("Longest play time (minutes)");
-    fireEvent.change(minutes, { target: { value: "2" } });
-    expect(screen.getByRole("button", { name: "Create" })).toBeDisabled();
+    const create = screen.getByRole("button", { name: "Create list" });
+    for (const bad of ["2", ""]) {
+      fireEvent.change(minutes, { target: { value: bad } });
+      expect(create).toBeDisabled();
+      expect(screen.getByRole("alert")).toHaveTextContent("a whole number from 5 to 600");
+      // The count of another number is gone at once
+      expect(screen.queryByText("3 games match now")).not.toBeInTheDocument();
+    }
     fireEvent.change(minutes, { target: { value: "45" } });
-    fireEvent.click(screen.getByRole("button", { name: "Create" }));
+    const more = screen.getByRole("button", { name: "More: Longest play time (minutes)" });
+    fireEvent.click(more);
+    expect(minutes).toHaveValue(50);
+    fireEvent.click(create);
 
     await waitFor(() =>
       expect(bodies("/api/collections")).toEqual([
-        { name: "Short", description: null, isPublic: false, rule: { type: "quick", config: { minutes: 45 } } },
+        { name: "Short", description: null, isPublic: false, rule: { type: "quick", config: { minutes: 50 } } },
       ])
     );
   });
 
-  it("warns when a rule about plays is made public", async () => {
+  it("drops a late answer and offers a retry after a failure", async () => {
+    let late: (answer: unknown) => void = () => {};
+    mockFetch.mockImplementationOnce(() => new Promise((resolve) => (late = resolve)));
     render(<CreateListDialog open onOpenChange={vi.fn()} />);
-    await choose("Never played");
+    choose("Most played");
+    await waitFor(() => expect(mockFetch).toHaveBeenCalledTimes(1));
+
+    mockFetch.mockResolvedValueOnce(answer({ error: "Database is busy" }, false));
+    choose("Never played");
+    late(answer(preview(9)));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Database is busy");
+    expect(screen.queryByText("9 games match now")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByText("3 games match now")).toBeInTheDocument();
+  });
+
+  it("keeps the rule and number through a change of mind", () => {
+    render(<CreateListDialog open onOpenChange={vi.fn()} />);
+    choose("Quick games");
+    const minutes = () => screen.getByLabelText("Longest play time (minutes)");
+    fireEvent.change(minutes(), { target: { value: "600" } });
+    const more = screen.getByRole("button", { name: "More: Longest play time (minutes)" });
+    expect(more).toHaveAttribute("aria-disabled", "true");
+    expect(more).toBeEnabled();
+    fireEvent.click(radio("I choose them"));
+    fireEvent.click(radio("A rule chooses"));
+    expect(radio("Quick games")).toBeChecked();
+    expect(minutes()).toHaveValue(600);
+  });
+
+  it("warns when a rule about plays is made public", () => {
+    render(<CreateListDialog open onOpenChange={vi.fn()} />);
+    choose("Never played");
     expect(warning()).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("switch", { name: "Public" }));
     expect(warning()).toHaveTextContent("play history");
-    await choose("Recently added");
+    choose("Recently added");
     expect(warning()).not.toBeInTheDocument();
   });
 
   it("saves only a changed rule when editing", async () => {
     render(<EditListDialog open onOpenChange={vi.fn()} list={{ ...list, isPublic: true }} />);
     expect(screen.getByLabelText("Longest play time (minutes)")).toHaveValue(30);
+    expect(screen.queryByRole("radio", { name: "I choose them" })).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Fast" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(bodies("/api/collections/s")).toEqual([{ name: "Fast" }]));
 
-    await choose("Never played");
+    choose("Never played");
     expect(warning()).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Save" })).toBeEnabled());
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() =>
       expect(bodies("/api/collections/s")[1].rule).toEqual({ type: "never_played", config: {} })

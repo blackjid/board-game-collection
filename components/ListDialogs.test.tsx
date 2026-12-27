@@ -39,8 +39,8 @@ describe("ListDialogs", () => {
         <CreateListDialog open={true} onOpenChange={vi.fn()} />
       );
 
-      expect(screen.getByText("Create New List")).toBeInTheDocument();
-      expect(screen.getByText("Create a curated list of games for a specific purpose.")).toBeInTheDocument();
+      expect(screen.getByText("New list")).toBeInTheDocument();
+      expect(screen.getByRole("radio", { name: "I choose them" })).toBeChecked();
     });
 
     it("should not render when closed", () => {
@@ -48,7 +48,7 @@ describe("ListDialogs", () => {
         <CreateListDialog open={false} onOpenChange={vi.fn()} />
       );
 
-      expect(screen.queryByText("Create New List")).not.toBeInTheDocument();
+      expect(screen.queryByText("New list")).not.toBeInTheDocument();
     });
 
     it("should have name and description inputs", () => {
@@ -65,7 +65,7 @@ describe("ListDialogs", () => {
         <CreateListDialog open={true} onOpenChange={vi.fn()} />
       );
 
-      const createButton = screen.getByRole("button", { name: "Create" });
+      const createButton = screen.getByRole("button", { name: "Create list" });
       expect(createButton).toBeDisabled();
     });
 
@@ -77,7 +77,7 @@ describe("ListDialogs", () => {
       const nameInput = screen.getByLabelText("Name");
       fireEvent.change(nameInput, { target: { value: "My List" } });
 
-      const createButton = screen.getByRole("button", { name: "Create" });
+      const createButton = screen.getByRole("button", { name: "Create list" });
       expect(createButton).not.toBeDisabled();
     });
 
@@ -95,7 +95,7 @@ describe("ListDialogs", () => {
       const nameInput = screen.getByLabelText("Name");
       fireEvent.change(nameInput, { target: { value: "My List" } });
 
-      const createButton = screen.getByRole("button", { name: "Create" });
+      const createButton = screen.getByRole("button", { name: "Create list" });
       fireEvent.click(createButton);
 
       await waitFor(() => {
@@ -137,7 +137,7 @@ describe("ListDialogs", () => {
       const nameInput = screen.getByLabelText("Name");
       fireEvent.change(nameInput, { target: { value: "New List" } });
 
-      const createButton = screen.getByRole("button", { name: "Create" });
+      const createButton = screen.getByRole("button", { name: "Create list" });
       fireEvent.click(createButton);
 
       await waitFor(() => {
@@ -159,7 +159,7 @@ describe("ListDialogs", () => {
       const nameInput = screen.getByLabelText("Name");
       fireEvent.change(nameInput, { target: { value: "New List" } });
 
-      const createButton = screen.getByRole("button", { name: "Create" });
+      const createButton = screen.getByRole("button", { name: "Create list" });
       fireEvent.click(createButton);
 
       await waitFor(() => {
@@ -205,7 +205,7 @@ describe("ListDialogs", () => {
         <EditListDialog open={true} onOpenChange={vi.fn()} list={mockList} />
       );
 
-      expect(screen.getByText("Edit List")).toBeInTheDocument();
+      expect(screen.getByText("Edit list")).toBeInTheDocument();
     });
 
     it("should populate form with list data", () => {
@@ -302,7 +302,7 @@ describe("ListDialogs", () => {
         <DeleteListDialog open={true} onOpenChange={vi.fn()} list={mockList} />
       );
 
-      expect(screen.getByText("Delete List")).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "Delete list" })).toBeInTheDocument();
     });
 
     it("should show list name in confirmation message", () => {
@@ -321,7 +321,7 @@ describe("ListDialogs", () => {
         <DeleteListDialog open={true} onOpenChange={onOpenChange} list={mockList} />
       );
 
-      const deleteButton = screen.getByRole("button", { name: "Delete" });
+      const deleteButton = screen.getByRole("button", { name: "Delete list" });
       fireEvent.click(deleteButton);
 
       await waitFor(() => {
@@ -348,7 +348,7 @@ describe("ListDialogs", () => {
         />
       );
 
-      const deleteButton = screen.getByRole("button", { name: "Delete" });
+      const deleteButton = screen.getByRole("button", { name: "Delete list" });
       fireEvent.click(deleteButton);
 
       await waitFor(() => {
@@ -364,7 +364,7 @@ describe("ListDialogs", () => {
         <DeleteListDialog open={true} onOpenChange={vi.fn()} list={mockList} />
       );
 
-      const deleteButton = screen.getByRole("button", { name: "Delete" });
+      const deleteButton = screen.getByRole("button", { name: "Delete list" });
       fireEvent.click(deleteButton);
 
       await waitFor(() => {
@@ -390,7 +390,7 @@ describe("ListDialogs", () => {
         <DeleteListDialog open={true} onOpenChange={vi.fn()} list={null} />
       );
 
-      const deleteButton = screen.getByRole("button", { name: "Delete" });
+      const deleteButton = screen.getByRole("button", { name: "Delete list" });
       fireEvent.click(deleteButton);
 
       // Give it a moment to potentially call fetch
@@ -425,7 +425,7 @@ describe("ListDialogs re-renders and partial updates", () => {
 
   it.each([
     ["Edit", EditListDialog, "Name"],
-    ["Duplicate", DuplicateListDialog, "New List Name"],
+    ["Duplicate", DuplicateListDialog, "New list name"],
   ])("%s keeps typed text when the parent re-renders", (_, Component, label) => {
     const { rerender } = render(
       <Component open onOpenChange={vi.fn()} list={list()} />
@@ -471,7 +471,8 @@ describe("ListDialogs re-renders and partial updates", () => {
     const { rerender } = render(
       <ShareListDialog open onOpenChange={vi.fn()} list={list()} />
     );
-    fireEvent.click(screen.getByRole("button", { name: /generate share link/i }));
+    fireEvent.click(screen.getByRole("radio", { name: "With the link" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await screen.findByDisplayValue(/\/lists\/my-list\?token=tok$/);
     rerender(<ShareListDialog open onOpenChange={vi.fn()} list={list()} />);
     expect(screen.getByDisplayValue(/token=tok$/)).toBeInTheDocument();
@@ -491,7 +492,7 @@ describe("ListDialogs re-renders and partial updates", () => {
 
     expect(screen.getByDisplayValue(/token=tok$/)).toBeInTheDocument();
     expect(
-      screen.queryByRole("button", { name: /generate share link/i })
-    ).not.toBeInTheDocument();
+      screen.getByRole("radio", { name: "With the link" })
+    ).toBeChecked();
   });
 });

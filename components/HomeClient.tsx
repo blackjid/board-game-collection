@@ -2,7 +2,7 @@
 
 import { useState, useMemo, useCallback, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { Plus } from "lucide-react";
+import { Plus, Zap } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -83,6 +83,8 @@ interface HomeClientProps {
   isSharedView?: boolean;
   /** Why the visitor was sent here */
   notice?: string;
+  /** A smart list's rule in plain words */
+  ruleText?: string;
 }
 
 // ============================================================================
@@ -101,6 +103,7 @@ export function HomeClient({
   initialCardSize = 6,
   isSharedView = false,
   notice,
+  ruleText,
 }: HomeClientProps) {
   const router = useRouter();
 
@@ -535,6 +538,22 @@ export function HomeClient({
       )}
 
       {canManage && <QueueBanner queue={queue.store} onStop={handleStopQueue} />}
+
+      {ruleText && (
+        <div className={cn(pageWidth(), "flex flex-wrap items-center gap-x-2 pb-2 text-muted-foreground print:hidden")}>
+          <Zap className="size-4 shrink-0" aria-hidden />
+          <p className="min-w-0 flex-1 sm:flex-none">{ruleText}. Updates by itself.</p>
+          {canManage && !isSharedView && (
+            <Button
+              variant="ghost"
+              className="h-10 text-foreground md:h-9"
+              onClick={() => setListDialog("edit")}
+            >
+              Edit rule
+            </Button>
+          )}
+        </div>
+      )}
 
       {selectedCollection?.description && (
         <p className={cn(pageWidth(), "pb-2 text-sm text-muted-foreground print:hidden")}>

@@ -149,7 +149,8 @@ describe("smart list rules", () => {
     const one = await (await app.one.GET(req(undefined, "PUT"), params(list.id))).json();
     expect(one.collection.games.map((g: { id: string }) => g.id)).toEqual(expected);
     const preview = await (await app.preview.POST(req({ rule: { type, config } }))).json();
-    expect(preview).toEqual({ count: expected.length });
+    expect(preview.count).toBe(expected.length);
+    expect(preview.games.map((g: { id: string }) => g.id)).toEqual(expected.slice(0, 7));
   });
 
   it("shows anonymous visitors the home page games of a public list, and no others", async () => {
