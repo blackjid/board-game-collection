@@ -31,17 +31,20 @@ vi.mock("@/lib/prisma", () => ({
     {},
     {
       get: (_, model: string) =>
-        model === "session"
-          ? { findUnique: sessionFindUnique }
-          : new Proxy(
-              {},
-              {
-                get: (_, method: string) => async () => {
-                  calls.push(`${model}.${method}`);
-                  return null;
-                },
+        new Proxy(
+          {},
+          {
+            get: (_, method: string) => {
+              if (model === "session" && method === "findUnique") {
+                return sessionFindUnique;
               }
-            ),
+              return async () => {
+                calls.push(`${model}.${method}`);
+                return model === "session" && method === "deleteMany" ? { count: 0 } : null;
+              };
+            },
+          }
+        ),
     }
   ),
 }));
@@ -91,6 +94,9 @@ const adminOnly: Entry[] = [
 ];
 
 const loggedIn: Entry[] = [
+  ["auth/profile", "PATCH"],
+  ["auth/profile/password", "POST"],
+  ["auth/profile/sessions", "DELETE"],
   ["export/plays", "GET"],
   ["export/collection", "GET"],
   ["games", "POST"],

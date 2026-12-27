@@ -508,6 +508,10 @@ const user = await requireAuth();
 const admin = await requireAdmin();
 ```
 
+### Checking a Password
+
+Anything that verifies a typed password (login, password change) goes through `checkPassword()` in `lib/password-check.ts`, which rate limits and gates it. A wrong *current* password answers 400: clients read 401 as an expired session.
+
 ### Middleware Protection
 
 **The proxy (`proxy.ts`) is NOT authentication.** It only checks that a

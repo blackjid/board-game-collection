@@ -13,7 +13,7 @@ Object.defineProperty(window, "matchMedia", {
 });
 
 describe("NavUser", () => {
-  it("offers no link to the missing profile page", async () => {
+  it("links to the profile page", async () => {
     render(
       <SidebarProvider>
         <NavUser user={{ id: "u", name: "Ann", email: "a@b.c", role: "admin" }} />
@@ -21,6 +21,6 @@ describe("NavUser", () => {
     );
     fireEvent.keyDown(screen.getByRole("button", { name: /ann/i }), { key: "Enter" });
     expect(await screen.findByRole("menuitem", { name: "Log out" })).toBeInTheDocument();
-    expect(screen.queryByRole("menuitem", { name: "Profile" })).not.toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Profile" })).toHaveAttribute("href", "/profile");
   });
 });
