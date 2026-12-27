@@ -1,6 +1,6 @@
 "use client";
 
-import { Info, Package, GitCommit, Github, ExternalLink } from "lucide-react";
+import { Info, Package, GitCommit, FolderGit2, ExternalLink } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import {
@@ -78,7 +78,7 @@ export function AboutSection() {
             {/* Repository */}
             <div className="bg-muted/40 rounded-lg p-3">
               <div className="flex items-center gap-2 mb-1">
-                <Github className="size-3.5 text-muted-foreground" />
+                <FolderGit2 className="size-3.5 text-muted-foreground" />
                 <span className="text-muted-foreground text-xs">Repository</span>
               </div>
               <a
