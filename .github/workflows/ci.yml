@@ -6,9 +6,12 @@ on:
   pull_request:
 
 # A new push to a pull request cancels its older run. Runs on main finish, so an
-# image publish is never cut off halfway.
+# image publish is never cut off halfway. Only one run can wait in a group, so a
+# release gets its own: a later push must not replace it and lose its image.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: >-
+    ${{ github.workflow }}-${{ github.ref }}${{
+    startsWith(github.event.head_commit.message, 'chore(main): release') && format('-{0}', github.sha) || '' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -24,6 +27,7 @@ jobs:
       pull-requests: write
     outputs:
       version: ${{ steps.version.outputs.version }}
+      release: ${{ steps.version.outputs.release }}
 
     steps:
       - name: Checkout repository
@@ -31,10 +35,19 @@ jobs:
         with:
           fetch-depth: 0 # tags, for the version
 
-      # v1.2.0 on a tag, v1.2.0-3-gabc1234 after it, the short SHA with no tags
+      # v1.2.0 on a release, v1.2.0-3-gabc1234 after it, the short SHA with no tags.
+      # release.yml tags the release commit while this runs, so its version is read
+      # from the manifest, which only a release commit changes.
       - name: Version
         id: version
-        run: echo "version=$(git describe --tags --match 'v*' --always)" >> "$GITHUB_OUTPUT"
+        run: |
+          if git diff --quiet HEAD^ HEAD -- .release-please-manifest.json; then
+            version=$(git describe --tags --match 'v*' --always)
+          else
+            version=v$(jq -er '."."' .release-please-manifest.json)
+            echo "release=$version" >> "$GITHUB_OUTPUT"
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -192,7 +205,7 @@ jobs:
   # Merge platform-specific images into a multi-arch manifest
   merge:
     name: Merge Multi-Arch Manifest
-    needs: [build-amd64, build-arm64]
+    needs: [test, build-amd64, build-arm64]
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
@@ -222,6 +235,8 @@ jobs:
           tags: |
             type=raw,value=latest
             type=sha,prefix=
+            type=semver,pattern={{version}},value=${{ needs.test.outputs.release }},enable=${{ needs.test.outputs.release != '' }}
+            type=semver,pattern={{major}}.{{minor}},value=${{ needs.test.outputs.release }},enable=${{ needs.test.outputs.release != '' }}
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1

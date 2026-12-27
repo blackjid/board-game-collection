@@ -1188,7 +1188,7 @@ feat: add light/dark theme support with next-themes
 ### Releases
 
 - PRs are squash-merged, so the **PR title is the commit on `main`** and must be a conventional commit. `feat:`, `fix:`, `perf:`, `refactor:` and `docs:` show in the changelog; `chore:`, `ci:`, `build:` and `test:` do not
-- release-please keeps a release PR open. Merging it tags `vX.Y.Z` and publishes that image. Never edit `CHANGELOG.md`, `.release-please-manifest.json` or the version in `package.json` by hand
+- release-please keeps a release PR open. Merging it tags `vX.Y.Z`; `ci.yml` builds that commit once and pushes the same image as `latest`, SHA and version. Never edit `CHANGELOG.md`, `.release-please-manifest.json` or the version in `package.json` by hand
 - Image tags: `latest` and the short SHA are the newest `main`; `X.Y.Z` and `X.Y` are releases
 
 ---
