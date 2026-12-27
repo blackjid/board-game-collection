@@ -1,26 +1,10 @@
 "use client";
 
-import { useState, useCallback } from "react";
-import Link from "next/link";
-import Image from "next/image";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { Dices, Download, Plus } from "lucide-react";
 import { usePagedPlays } from "@/lib/use-paged-plays";
 import { LoadMore } from "@/components/LoadMore";
-import { format } from "date-fns";
-import {
-  MapPin,
-  Clock,
-  MessageSquare,
-  Pencil,
-  Trash2,
-  Users,
-  Calendar,
-  Plus,
-  Dice6,
-  Package,
-  RotateCcw,
-  Download,
-} from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -31,13 +15,17 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { downloadFile, exportUrl } from "@/lib/download";
-import { SiteHeader } from "@/components/SiteHeader";
+import { PageHeader } from "@/components/PageHeader";
 import { EditPlayDialog } from "@/components/EditPlayDialog";
 import { LogPlayDialog } from "@/components/LogPlayDialog";
 import { useExpansions } from "@/lib/use-expansions";
 import { playAgain } from "@/lib/play-prefill";
-import { PlayPlayers } from "@/components/PlayPlayers";
+import { pageWidth } from "@/lib/page-width";
+import { cn } from "@/lib/utils";
 import { GameSelectorDialog, type SelectedGame } from "@/components/GameSelectorDialog";
+import { PlayCalendar } from "./PlayCalendar";
+import { PlayFilter, useSetPlayFilters, type PlayPageFilters } from "./PlayFilter";
+import { dayId, PlayList, type PlayActions } from "./PlayList";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -51,7 +39,13 @@ import {
 import { ErrorNote } from "@/components/ErrorNote";
 import { apiFetch } from "@/lib/api-client";
 import { toastError } from "@/lib/toast-error";
-import type { GamePlayData, GamePlayPage, PlayPrefill } from "@/types/play";
+import type {
+  GamePlayData,
+  GamePlayPage,
+  PlayFilterOptions,
+  PlayPrefill,
+  PlaySummary,
+} from "@/types/play";
 
 // ============================================================================
 // Types
@@ -73,147 +67,44 @@ interface GameOption {
 
 interface PlaysClientProps {
   plays: GamePlayPage;
+  summary: PlaySummary;
+  filters?: PlayPageFilters;
+  filterOptions: PlayFilterOptions;
   games: GameOption[];
   /** Offered when searching for a game to log */
   previousGames?: GameOption[];
   currentUser: CurrentUser;
 }
 
-// ============================================================================
-// Play Card Component
-// ============================================================================
-
-function PlayCard({
-  play,
-  currentUser,
-  onPlayAgain,
-  onEdit,
-  onDelete,
-}: {
-  play: GamePlayData;
-  currentUser: CurrentUser;
-  onPlayAgain: () => void;
-  onEdit: () => void;
-  onDelete: () => void;
-}) {
-  const canModify = currentUser.id === play.loggedById || currentUser.role === "admin";
-
-  return (
-    <div className="flex gap-4 p-4 rounded-lg border border-border bg-card hover:bg-card/80 transition-colors">
-      {/* Game Thumbnail */}
-      <Link href={`/game/${play.gameId}`} className="shrink-0" aria-label={play.game?.name || "Game"}>
-        <div className="relative w-16 h-16 rounded-md overflow-hidden bg-muted">
-          {play.game?.thumbnail ? (
-            <Image
-              src={play.game.thumbnail}
-              alt={play.game?.name || "Game"}
-              fill
-              className="object-cover"
-            />
-          ) : (
-            <div className="w-full h-full flex items-center justify-center text-muted-foreground">
-              <Users className="size-6" />
-            </div>
-          )}
-        </div>
-      </Link>
-
-      {/* Content */}
-      <div className="flex-1 min-w-0">
-        <div className="flex items-start justify-between gap-2">
-          <div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <Link
-                href={`/game/${play.gameId}`}
-                className="font-semibold text-foreground hover:text-primary transition-colors"
-              >
-                {play.game?.name || "Unknown Game"}
-              </Link>
-              {play.expansionsUsed && play.expansionsUsed.length > 0 && (
-                <span className="inline-flex items-center gap-1 text-xs text-muted-foreground bg-muted px-1.5 py-0.5 rounded" title={play.expansionsUsed.map(e => e.name).join(", ")}>
-                  <Package className="size-3" />
-                  +{play.expansionsUsed.length} expansion{play.expansionsUsed.length !== 1 ? "s" : ""}
-                </span>
-              )}
-            </div>
-            <div className="flex items-center gap-3 text-sm text-muted-foreground mt-1">
-              <span className="flex items-center gap-1">
-                <Calendar className="size-3.5" />
-                {format(new Date(play.playedAt), "MMM d, yyyy")}
-              </span>
-              {play.location && (
-                <span className="flex items-center gap-1">
-                  <MapPin className="size-3.5" />
-                  {play.location}
-                </span>
-              )}
-              {play.duration && (
-                <span className="flex items-center gap-1">
-                  <Clock className="size-3.5" />
-                  {play.duration}m
-                </span>
-              )}
-            </div>
-          </div>
-
-          {/* Actions */}
-          {canModify && (
-            <div className="flex items-center gap-1">
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={onEdit}
-                aria-label={`Edit play of ${play.game?.name || "this game"}`}
-                className="h-8 w-8 p-0"
-              >
-                <Pencil className="size-4" />
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={onDelete}
-                aria-label={`Delete play of ${play.game?.name || "this game"}`}
-                className="h-8 w-8 p-0 text-destructive hover:text-destructive"
-              >
-                <Trash2 className="size-4" />
-              </Button>
-            </div>
-          )}
-        </div>
-
-        <PlayPlayers outcome={play.outcome} players={play.players} />
-
-        {/* Notes */}
-        {play.notes && (
-          <div className="mt-2 flex items-start gap-1.5 text-sm text-muted-foreground">
-            <MessageSquare className="size-3.5 mt-0.5 shrink-0" />
-            <span className="line-clamp-2">{play.notes}</span>
-          </div>
-        )}
-
-        {/* Logged by */}
-        <div className="mt-2 flex items-center justify-between gap-2">
-          <span className="text-xs text-muted-foreground">
-            Logged by {play.loggedById ? play.loggedBy?.name || "Unknown" : "Deleted user"}
-          </span>
-          <Button variant="outline" size="sm" onClick={onPlayAgain} className="h-8">
-            <RotateCcw className="size-3.5" />
-            Play again
-          </Button>
-        </div>
-      </div>
-    </div>
-  );
+/** Scroll to a day's first play, if it is loaded */
+function showDay(day: string): boolean {
+  const row = document.getElementById(dayId(day));
+  if (!row) return false;
+  const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  row.focus({ preventScroll: true });
+  row.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" });
+  return true;
 }
 
 // ============================================================================
 // Plays Client Component
 // ============================================================================
 
-export function PlaysClient({ plays: initialPlays, games, previousGames, currentUser }: PlaysClientProps) {
+export function PlaysClient({
+  plays: initialPlays,
+  summary,
+  filters = {},
+  filterOptions,
+  games,
+  previousGames,
+  currentUser,
+}: PlaysClientProps) {
   const router = useRouter();
-  const { plays, total, hasMore, loading, error, loadMore, remove } =
-    usePagedPlays(initialPlays, 100);
+  const setFilters = useSetPlayFilters();
+  const { plays, total, hasMore, loading, error, loadMore, loadTo, remove } =
+    usePagedPlays(initialPlays, 100, filters.gameId, filters.playerId);
+  /** A day picked in the calendar whose plays are still loading */
+  const jumpTo = useRef<string | null>(null);
   const [editingPlay, setEditingPlay] = useState<GamePlayData | null>(null);
   const [deletingPlay, setDeletingPlay] = useState<GamePlayData | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -239,6 +130,22 @@ export function PlaysClient({ plays: initialPlays, games, previousGames, current
       setShowLogPlayDialog(true);
     }
   }, []);
+
+  useEffect(() => {
+    if (jumpTo.current && showDay(jumpTo.current)) jumpTo.current = null;
+  }, [plays]);
+
+  const handleDay = (day: string) => {
+    jumpTo.current = null;
+    if (showDay(day)) return;
+    jumpTo.current = day;
+    // Everything down to the end of that day
+    loadTo(
+      Object.entries(summary.days)
+        .filter(([key]) => key >= day)
+        .reduce((sum, [, { count }]) => sum + count, 0)
+    );
+  };
 
   const handlePlayAgain = (play: GamePlayData) => {
     setPrefill(playAgain(play));
@@ -276,88 +183,91 @@ export function PlaysClient({ plays: initialPlays, games, previousGames, current
   const download = (name: "plays" | "collection", format: "csv" | "json") =>
     downloadFile(exportUrl(name, format)).catch((error) => toastError(error, "Export failed"));
 
-  // Header actions
-  const headerActions = (
-    <>
-      {/* The collection too: members cannot open Settings */}
-      <DropdownMenu>
-        <DropdownMenuTrigger render={<Button variant="outline" size="sm" className="gap-2" />}>
-            <Download className="size-4" />
-            <span className="sr-only sm:not-sr-only">Export</span>
-          </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          {total > 0 && (
-            <>
-              <DropdownMenuItem onClick={() => download("plays", "csv")}>Plays as CSV</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => download("plays", "json")}>Plays as JSON</DropdownMenuItem>
-              <DropdownMenuSeparator />
-            </>
-          )}
-          <DropdownMenuItem onClick={() => download("collection", "csv")}>Collection as CSV</DropdownMenuItem>
-          <DropdownMenuItem onClick={() => download("collection", "json")}>Collection as JSON</DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-      <Button
-        onClick={() => setShowGameSelector(true)}
-        className="gap-2"
-        size="sm"
-      >
-        <Plus className="size-4" />
-        <span className="sr-only sm:not-sr-only">Log Play</span>
-      </Button>
-    </>
-  );
+  const actions: PlayActions = {
+    canModify: (play) => currentUser.id === play.loggedById || currentUser.role === "admin",
+    onPlayAgain: handlePlayAgain,
+    onEdit: setEditingPlay,
+    onDelete: setDeletingPlay,
+  };
+  const filtered = !!(filters.gameId || filters.playerId);
+  const width = "capped";
 
   return (
-    <div className="flex-1 min-h-screen bg-background">
-      <SiteHeader breadcrumbs={[{ label: "Plays" }]} actions={headerActions} />
+    <div className="min-h-screen flex-1 bg-background">
+      <PageHeader title="Plays" count={total} width={width}>
+        {(total > 0 || filtered) && <PlayFilter filters={filters} options={filterOptions} />}
+        {/* The collection too: members cannot open Settings */}
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={<Button variant="ghost" size="sm" className="max-lg:min-w-10 max-md:h-10" />}
+          >
+            <Download className="size-4 lg:hidden" aria-hidden />
+            <span className="max-lg:sr-only">Export</span>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            {(total > 0 || filtered) && (
+              <>
+                <DropdownMenuItem onClick={() => download("plays", "csv")}>Plays as CSV</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => download("plays", "json")}>Plays as JSON</DropdownMenuItem>
+                <DropdownMenuSeparator />
+              </>
+            )}
+            <DropdownMenuItem onClick={() => download("collection", "csv")}>Collection as CSV</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => download("collection", "json")}>Collection as JSON</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+        <Button size="sm" onClick={() => setShowGameSelector(true)} className="max-md:size-10">
+          <Plus className="size-4 md:hidden" aria-hidden />
+          <span className="max-md:sr-only">Log a play</span>
+        </Button>
+      </PageHeader>
 
-      <main className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="mb-8">
-          <h1 className="text-3xl font-bold text-foreground">Play History</h1>
-          <p className="text-muted-foreground mt-1">
-            All your logged game sessions
-          </p>
-        </div>
-
+      <div className={cn(pageWidth(width), "pt-2 pb-14")}>
         {total === 0 ? (
-          <div className="text-center py-16">
-            <Dice6 className="size-12 mx-auto text-muted-foreground/50 mb-4" />
-            <h2 className="text-xl font-semibold text-foreground mb-2">
-              No plays logged yet
+          <div className="py-16 text-center">
+            <Dices className="mx-auto mb-4 size-12 text-muted-foreground/50" aria-hidden />
+            <h2 className="mb-2 text-xl font-semibold">
+              {filtered ? "No plays match these filters" : "No plays logged yet"}
             </h2>
-            <p className="text-muted-foreground mb-6">
-              Start tracking your game sessions by logging your first play!
+            <p className="mb-6 text-muted-foreground">
+              {filtered
+                ? "Try another game or player."
+                : "Start tracking your game sessions by logging your first play!"}
             </p>
-            <Button onClick={() => setShowGameSelector(true)}>
-              <Plus className="size-4 mr-2" />
-              Log Your First Play
-            </Button>
+            {filtered ? (
+              <Button variant="outline" onClick={() => setFilters({})}>
+                Clear filters
+              </Button>
+            ) : (
+              <Button onClick={() => setShowGameSelector(true)}>
+                <Plus className="size-4" />
+                Log Your First Play
+              </Button>
+            )}
           </div>
         ) : (
-          <div className="space-y-4">
-            {plays.map((play) => (
-              <PlayCard
-                key={play.id}
-                play={play}
-                currentUser={currentUser}
-                onPlayAgain={() => handlePlayAgain(play)}
-                onEdit={() => setEditingPlay(play)}
-                onDelete={() => setDeletingPlay(play)}
+          <div className="flex items-start gap-10">
+            <div className="min-w-0 flex-1">
+              <PlayList plays={plays} days={summary.days} actions={actions} />
+              <LoadMore
+                shown={plays.length}
+                total={total}
+                noun="plays"
+                hasMore={hasMore}
+                loading={loading}
+                error={error}
+                onLoadMore={loadMore}
               />
-            ))}
-            <LoadMore
-              shown={plays.length}
-              total={total}
-              noun="plays"
-              hasMore={hasMore}
-              loading={loading}
-              error={error}
-              onLoadMore={loadMore}
-            />
+            </div>
+            <aside
+              aria-label="Calendar"
+              className="sticky top-20 hidden w-[308px] shrink-0 pt-1 text-sm lg:block print:hidden"
+            >
+              <PlayCalendar summary={summary} onDay={handleDay} />
+            </aside>
           </div>
         )}
-      </main>
+      </div>
 
       {/* Edit Play Dialog */}
       {editingPlay && (

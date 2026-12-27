@@ -11,6 +11,7 @@ vi.mock("@/lib/games", () => ({
   getActiveGames: vi.fn(async () => []),
   getPreviouslyOwnedGames: vi.fn(async () => []),
 }));
+vi.mock("@/lib/play-calendar", () => ({ getPlaySummary: vi.fn(), getPlayFilterOptions: vi.fn() }));
 vi.mock("@/lib/stats", () => ({ getStats: vi.fn(), getPlayerStats: vi.fn() }));
 vi.mock("@/components/StatsView", () => ({ StatsView: () => null }));
 vi.mock("@/components/PlayerStatsView", () => ({ PlayerStatsView: () => null }));
@@ -38,14 +39,14 @@ describe("server page guards", () => {
   it("sends anonymous visitors of /plays to login without reading plays", async () => {
     as(null);
 
-    await expect(PlaysPage()).rejects.toThrow("REDIRECT /login");
+    await expect(PlaysPage({ searchParams: Promise.resolve({}) })).rejects.toThrow("REDIRECT /login");
     expect(getGamePlaysPage).not.toHaveBeenCalled();
   });
 
   it("shows /plays to a user", async () => {
     as("user");
 
-    await expect(PlaysPage()).resolves.toBeTruthy();
+    await expect(PlaysPage({ searchParams: Promise.resolve({}) })).resolves.toBeTruthy();
   });
 
   it("sends anonymous visitors of the statistics pages to login without reading them", async () => {

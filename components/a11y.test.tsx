@@ -4,6 +4,8 @@ import QRCodeModal from "./QRCodeModal";
 import { GameTable } from "./GameTable";
 import { SkipLink } from "./SkipLink";
 import { PlaysClient } from "@/app/(main)/plays/PlaysClient";
+import { SidebarProvider } from "./ui/sidebar";
+import { playsPageProps } from "@/test/factories";
 import { Checkbox } from "./ui/checkbox";
 import type { GameListData } from "@/lib/game-data";
 import type { GamePlayData } from "@/types/play";
@@ -62,18 +64,22 @@ describe("accessible names and roles", () => {
       expansionsUsed: [],
     } as unknown as GamePlayData;
     render(
+      <SidebarProvider>
       <PlaysClient
+        {...playsPageProps}
         plays={{ items: [play], nextCursor: null, total: 1 }}
         games={[]}
         currentUser={{ id: "u1", role: "user" } as never}
       />
+      </SidebarProvider>
     );
 
-    expect(screen.getByRole("button", { name: "Edit play of Catan" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Delete play of Catan" })).toBeInTheDocument();
     // The thumbnail and the title both link to the game
     for (const link of screen.getAllByRole("link", { name: "Catan" })) {
       expect(link).toHaveAttribute("href", "/game/13");
     }
+    fireEvent.click(screen.getByRole("button", { name: "Actions for play of Catan" }));
+    expect(screen.getByRole("menuitem", { name: "Edit play" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Delete play" })).toBeInTheDocument();
   });
 });

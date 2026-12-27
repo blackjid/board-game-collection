@@ -11,11 +11,18 @@ import type { GamePlayPage } from "@/types/play";
  * demand. Unlike useSyncedState, new server data (router.refresh()) does not
  * throw away loaded pages: as many plays as were on screen are fetched again.
  */
-export function usePagedPlays(first: GamePlayPage, pageSize: number, gameId?: string) {
+export function usePagedPlays(
+  first: GamePlayPage,
+  pageSize: number,
+  gameId?: string,
+  playerId?: string
+) {
   const [page, setPage] = useState(first);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const seen = useRef(first);
+  const filter = `${gameId}/${playerId}`;
+  const seenFilter = useRef(filter);
   const shown = useRef(first.items.length);
   // Only the latest load may write; a refresh supersedes one in flight
   const generation = useRef(0);
@@ -25,6 +32,7 @@ export function usePagedPlays(first: GamePlayPage, pageSize: number, gameId?: st
     async (cursor: string, limit: number): Promise<GamePlayPage> => {
       const params = new URLSearchParams({ cursor, limit: String(limit) });
       if (gameId) params.set("gameId", gameId);
+      if (playerId) params.set("playerId", playerId);
       const data = await apiFetch<{
         plays: GamePlayPage["items"];
         nextCursor: string | null;
@@ -32,7 +40,7 @@ export function usePagedPlays(first: GamePlayPage, pageSize: number, gameId?: st
       }>(`/api/plays?${params}`);
       return { items: data.plays, nextCursor: data.nextCursor, total: data.total };
     },
-    [gameId]
+    [gameId, playerId]
   );
 
   const load = useCallback(
@@ -66,6 +74,11 @@ export function usePagedPlays(first: GamePlayPage, pageSize: number, gameId?: st
   useEffect(() => {
     if (seen.current === first) return;
     seen.current = first;
+    // Another filter is another list: none of the loaded pages belong to it
+    if (seenFilter.current !== filter) {
+      seenFilter.current = filter;
+      shown.current = first.items.length;
+    }
     void load(
       async () => {
         try {
@@ -79,7 +92,7 @@ export function usePagedPlays(first: GamePlayPage, pageSize: number, gameId?: st
       first,
       setError
     );
-  }, [first, fetchPage, load]);
+  }, [first, filter, fetchPage, load]);
 
   const loadMore = () => {
     if (!page.nextCursor) return;
@@ -88,6 +101,12 @@ export function usePagedPlays(first: GamePlayPage, pageSize: number, gameId?: st
       page,
       setError
     );
+  };
+
+  /** Load until this many are on screen, for a jump further down the list */
+  const loadTo = (count: number) => {
+    if (!page.nextCursor || page.items.length >= count) return;
+    void load(() => loadUpTo(page, count, 100, fetchPage), page, setError);
   };
 
   /** Drop a play the server has deleted */
@@ -108,6 +127,7 @@ export function usePagedPlays(first: GamePlayPage, pageSize: number, gameId?: st
     loading,
     error,
     loadMore,
+    loadTo,
     remove,
   };
 }

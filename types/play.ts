@@ -112,6 +112,21 @@ export interface GamePlayPage {
   total: number; // all matching plays, not just this page
 }
 
+/** About all matching plays, not only the loaded pages */
+export interface PlaySummary {
+  /** By day ("2026-12-27"), with the game of its latest play */
+  days: Record<string, { count: number; game: NonNullable<GamePlayData["game"]> }>;
+  /** Tracked players who won, by name. `color` stays with the player */
+  winners: { id: string; name: string; wins: number; color: number }[];
+  /** By month ("2026-12"): who alone won most, co-op aside */
+  leaders: Record<string, { name: string; wins: number }>;
+}
+
+export interface PlayFilterOptions {
+  games: { id: string; name: string }[];
+  players: { id: string; name: string }[];
+}
+
 export interface GamePlayPlayerInput {
   name: string;
   playerId?: string;

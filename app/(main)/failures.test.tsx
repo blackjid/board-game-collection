@@ -7,7 +7,7 @@ import PickPage from "./pick/page";
 import JoinPage from "./pick/join/page";
 import ListPickerPage from "./pick/lists/[slug]/page";
 import { SidebarProvider } from "@/components/ui/sidebar";
-import { gameData } from "@/test/factories";
+import { gameData, playsPageProps } from "@/test/factories";
 import { failure, response, stubBrowser, stubFetch } from "@/test/http";
 import type { GamePlayData } from "@/types/play";
 
@@ -43,21 +43,16 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-const deleteFirstPlay = (container: HTMLElement) => {
-  // The game page keeps it in the play's menu, the plays page on an icon button
-  const menu = screen.queryAllByRole("button", { name: /^Actions for play/ })[0];
-  if (menu) {
-    fireEvent.click(menu);
-    fireEvent.click(screen.getByRole("menuitem", { name: "Delete play" }));
-  } else {
-    fireEvent.click(container.querySelector("svg.lucide-trash-2")!.closest("button")!);
-  }
+// Both pages keep a play's actions in its menu
+const deleteFirstPlay = () => {
+  fireEvent.click(screen.getAllByRole("button", { name: /^Actions for play/ })[0]);
+  fireEvent.click(screen.getByRole("menuitem", { name: "Delete play" }));
   fireEvent.click(screen.getByRole("button", { name: "Delete" }));
 };
 
 describe("deleting a play", () => {
   it.each([
-    ["plays page", <PlaysClient key="p" plays={page(play)} games={[]} currentUser={user} />],
+    ["plays page", <PlaysClient key="p" {...playsPageProps} plays={page(play)} games={[]} currentUser={user} />],
     [
       "game page",
       <GameDetailClient
@@ -70,9 +65,9 @@ describe("deleting a play", () => {
     ],
   ])("on the %s refreshes the server data", async (_name, element) => {
     stubFetch({ "DELETE /api/plays/play1": response({}) });
-    const { container } = render(<SidebarProvider>{element}</SidebarProvider>);
+    render(<SidebarProvider>{element}</SidebarProvider>);
 
-    deleteFirstPlay(container);
+    deleteFirstPlay();
 
     await waitFor(() => expect(refresh).toHaveBeenCalled());
   });
@@ -86,16 +81,16 @@ describe("deleting a play", () => {
     });
     const client = (plays: Parameters<typeof PlaysClient>[0]["plays"]) => (
       <SidebarProvider>
-        <PlaysClient plays={plays} games={[]} currentUser={user} />
+        <PlaysClient {...playsPageProps} plays={plays} games={[]} currentUser={user} />
       </SidebarProvider>
     );
-    const { container, rerender } = render(
+    const { rerender } = render(
       client({ items: [one, two], nextCursor: "c", total: 3 })
     );
     fireEvent.click(screen.getByRole("button", { name: /load more/i }));
     await screen.findByText("Third");
 
-    deleteFirstPlay(container);
+    deleteFirstPlay();
     await waitFor(() => expect(refresh).toHaveBeenCalled());
     // What the server sends then: its first page only
     rerender(client({ items: [two], nextCursor: "c", total: 2 }));
@@ -106,7 +101,7 @@ describe("deleting a play", () => {
   });
 
   it.each([
-    ["plays page", <PlaysClient key="p" plays={page(play)} games={[]} currentUser={user} />],
+    ["plays page", <PlaysClient key="p" {...playsPageProps} plays={page(play)} games={[]} currentUser={user} />],
     [
       "game page",
       <GameDetailClient
@@ -119,9 +114,9 @@ describe("deleting a play", () => {
     ],
   ])("on the %s keeps the dialog and the play when it fails", async (_name, element) => {
     stubFetch({ "DELETE /api/plays/play1": failure("Not yours", 403) });
-    const { container } = render(<SidebarProvider>{element}</SidebarProvider>);
+    render(<SidebarProvider>{element}</SidebarProvider>);
 
-    deleteFirstPlay(container);
+    deleteFirstPlay();
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Not yours");
     expect(screen.getByRole("alertdialog")).toBeInTheDocument();
