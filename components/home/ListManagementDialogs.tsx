@@ -19,6 +19,9 @@ interface ListManagementDialogsProps {
     description: string | null;
     isPublic?: boolean;
     shareToken?: string | null;
+    type: string;
+    autoRuleType?: string | null;
+    autoRuleConfig?: string | null;
   };
   open: ListDialog | null;
   onClose: () => void;
@@ -40,6 +43,11 @@ export function ListManagementDialogs({
     name: list.name,
     slug: list.slug ?? null,
     description: list.description,
+    type: list.type,
+    isPublic: list.isPublic,
+    shareToken: list.shareToken,
+    autoRuleType: list.autoRuleType,
+    autoRuleConfig: list.autoRuleConfig,
   };
   const dialog = (name: ListDialog) => ({
     open: open === name,
@@ -54,7 +62,7 @@ export function ListManagementDialogs({
       <DuplicateListDialog {...dialog("duplicate")} list={info} />
       <ShareListDialog
         {...dialog("share")}
-        list={{ ...info, isPublic: list.isPublic, shareToken: list.shareToken }}
+        list={info}
         onUpdated={() => router.refresh()}
       />
       <DeleteListDialog {...dialog("delete")} list={info} />

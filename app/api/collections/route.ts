@@ -5,6 +5,8 @@ import { generateUniqueSlug } from "@/lib/slug";
 import { denyUnlessAdmin } from "@/lib/api-auth";
 import { getCurrentUser } from "@/lib/auth";
 import { canViewCollection } from "@/lib/visibility";
+import { smartListResolver, storedRule } from "@/lib/smart-lists";
+import { parseRule, ruleColumns } from "@/lib/smart-list-rules";
 import { apiRoute, check, checkLength, isOptionalText, readJson } from "@/lib/api-route";
 
 /**
@@ -43,7 +45,12 @@ export const GET = apiRoute(
     const visible = collections.filter((c) => canViewCollection(c, user));
 
     // Transform to include game count and preview images
-    const result = visible.map((collection) => ({
+    const resolve = smartListResolver();
+    const result = await Promise.all(visible.map(async (collection) => {
+      const games = collection.type === "automatic"
+        ? await resolve(storedRule(collection))
+        : collection.games.map((cg) => cg.game);
+      return {
       id: collection.id,
       name: collection.name,
       slug: collection.slug,
@@ -52,14 +59,15 @@ export const GET = apiRoute(
       isPrimary: collection.isPrimary,
       isPublic: collection.isPublic,
       shareToken: user?.role === "admin" ? collection.shareToken : undefined,
-      gameCount: collection._count.games,
+      gameCount: collection.type === "automatic" ? games.length : collection._count.games,
       createdAt: user ? collection.createdAt : undefined,
       updatedAt: user ? collection.updatedAt : undefined,
       // Preview: first 4 game thumbnails
-      previewImages: collection.games
+      previewImages: games
         .slice(0, 4)
-        .map((cg) => cg.game.selectedThumbnail || cg.game.thumbnail || cg.game.image)
+        .map((game) => game.selectedThumbnail || game.thumbnail || game.image)
         .filter(Boolean),
+      };
     }));
 
     return NextResponse.json({ collections: result });
@@ -68,7 +76,7 @@ export const GET = apiRoute(
 
 /**
  * POST /api/collections
- * Create a new custom collection
+ * Create a new custom collection; with `rule: { type, config }`, a smart list
  */
 export const POST = apiRoute(
   "Failed to create collection",
@@ -89,6 +97,9 @@ export const POST = apiRoute(
 
     check(isOptionalText(description, 2000), "Description must be at most 2000 characters");
 
+    // Without a rule the list's games are chosen by hand
+    const rule = body.rule == null ? null : parseRule(body.rule);
+
     // Generate a unique slug from the name
     const slug = await generateUniqueSlug(name.trim());
 
@@ -98,6 +109,7 @@ export const POST = apiRoute(
         slug,
         description: description?.trim() || null,
         isPublic: isPublic === true,
+        ...(rule && { type: "automatic", ...ruleColumns(rule) }),
       },
     });
 
@@ -109,7 +121,7 @@ export const POST = apiRoute(
         description: collection.description,
         isPublic: collection.isPublic,
         shareToken: collection.shareToken,
-        gameCount: 0,
+        gameCount: (await smartListResolver()(rule)).length,
         createdAt: collection.createdAt,
         updatedAt: collection.updatedAt,
         previewImages: [],

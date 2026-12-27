@@ -355,7 +355,7 @@ All game lists (BGG-synced collections, manual curated lists) use a single `Coll
 
 **Key concepts:**
 
-- **Collection types**: `bgg_sync` (synced from BGG), `manual` (user-curated) or `automatic` (rule-based list)
+- **Collection types**: `bgg_sync` (synced from BGG), `manual` (user-curated) or `automatic` (a "smart list", below)
 - **Primary collection**: At most one collection has `isPrimary: true`. It is displayed by default
 - **Game membership**: Games belong to collections via `CollectionGame` junction table
 - **Active games**: A game is "active" (visible) if a collection holds it now
@@ -368,6 +368,19 @@ All game lists (BGG-synced collections, manual curated lists) use a single `Coll
 - Removing by hand from the primary collection keeps a link that has a date or notes, as previously owned
 - Notes, acquisition date and the "Previously owned" filter are for signed-in viewers only
 - Anonymous relation lists use `visibility.ownedIds`; `gameIds` only decides whether a game page opens
+
+**Smart lists** (`type: "automatic"`) store no games: one rule per list, in
+`autoRuleType` / `autoRuleConfig`, selects from the home page's games
+(`homeGamesWhere`), so a public one never shows more games than the home page.
+
+- To add a rule: its label and setting in `SMART_RULES`
+  (`lib/smart-list-rules.ts`, client-safe), its selection in `SELECT`
+  (`lib/smart-lists.ts`). Set `usesPlays` if it reads play history (the dialogs
+  warn before such a list is shared).
+- Get games and counts only through `lib/smart-lists.ts`. An unknown or broken
+  stored rule selects nothing.
+- Single games can't be added or removed: routes that write links call
+  `assertChosenByHand()`.
 
 **Querying active games:**
 

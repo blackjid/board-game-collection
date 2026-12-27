@@ -12,6 +12,7 @@ import {
 import { ShareTokenProvider } from "@/components/ShareTokenProvider";
 import { toListGames } from "@/lib/game-data";
 import { getPlaySummaries } from "@/lib/play-summary";
+import { readRule } from "@/lib/smart-list-rules";
 
 export const dynamic = "force-dynamic";
 
@@ -52,6 +53,10 @@ export default async function ListPage({ params, searchParams }: PageProps) {
   const viewToken =
     !currentUser && token && isShareTokenValid(collection, token) ? token : null;
   const isSharedView = viewToken !== null;
+  const isAdmin = currentUser?.role === "admin";
+  const brokenRule =
+    collection.type === "automatic" &&
+    !readRule(collection.autoRuleType, collection.autoRuleConfig);
 
   return (
     <ShareTokenProvider token={viewToken}>
@@ -83,13 +88,20 @@ export default async function ListPage({ params, searchParams }: PageProps) {
           type: collection.type,
           isPrimary: collection.isPrimary,
           isPublic: collection.isPublic,
-          shareToken: currentUser?.role === "admin" ? collection.shareToken : null,
+          shareToken: isAdmin ? collection.shareToken : null,
+          autoRuleType: collection.autoRuleType,
+          autoRuleConfig: isAdmin ? collection.autoRuleConfig : null,
           bggUsername: null,
           gameCount: collection.gameCount,
         }}
         initialViewMode={uiPrefs.viewMode}
         initialCardSize={uiPrefs.cardSize}
         isSharedView={isSharedView}
+        notice={
+          isAdmin && brokenRule
+            ? "This smart list's rule cannot be read, so it is empty. Edit the list to choose a new one."
+            : undefined
+        }
       />
     </ShareTokenProvider>
   );

@@ -4,7 +4,8 @@ import { chunk } from "./chunk";
 import { transformGame, type GameData } from "./game-data";
 import { populateGameRelationships } from "./game-relationships";
 import { prismaCode } from "./http-error";
-import { NOT_PREVIOUSLY_OWNED, OWNED } from "./ownership";
+import { OWNED } from "./ownership";
+import { getSmartListGames, smartListResolver, storedRule } from "./smart-lists";
 import type { Visibility } from "./visibility";
 
 /** Read the primary collection, optionally selecting fields or including relations. */
@@ -31,106 +32,6 @@ export async function getOrCreatePrimaryCollection(data: Omit<Prisma.CollectionC
   }
 }
 
-// ============================================================================
-// Automatic Collection Rule Engine
-// ============================================================================
-
-interface AutoRuleConfig {
-  limit?: number;
-}
-
-function parseAutoRuleConfig(config: string | null): AutoRuleConfig {
-  if (!config) return {};
-  try {
-    return JSON.parse(config);
-  } catch {
-    return {};
-  }
-}
-
-/**
- * Get games for an automatic collection based on its rule type
- * Automatic collections compute their games dynamically rather than storing them
- */
-export async function getAutomaticCollectionGames(
-  autoRuleType: string,
-  autoRuleConfig: string | null
-): Promise<GameData[]> {
-  const config = parseAutoRuleConfig(autoRuleConfig);
-
-  switch (autoRuleType) {
-    case "top_played":
-      return getTopPlayedGames(config.limit ?? 10);
-    default:
-      console.warn(`Unknown automatic rule type: ${autoRuleType}`);
-      return [];
-  }
-}
-
-/**
- * Get count of games for an automatic collection (for preview without loading all games)
- */
-async function getAutomaticCollectionGameCount(
-  autoRuleType: string,
-  autoRuleConfig: string | null
-): Promise<number> {
-  const config = parseAutoRuleConfig(autoRuleConfig);
-
-  switch (autoRuleType) {
-    case "top_played": {
-      // Count distinct games that have at least one play
-      const count = await prisma.gamePlay.groupBy({
-        by: ["gameId"],
-        where: { game: NOT_PREVIOUSLY_OWNED },
-        _count: { gameId: true },
-      });
-      // Return the lesser of actual games with plays or the configured limit
-      return Math.min(count.length, config.limit ?? 10);
-    }
-    default:
-      return 0;
-  }
-}
-
-/**
- * Rule: top_played
- * Returns the most played games based on GamePlay count
- */
-async function getTopPlayedGames(limit: number): Promise<GameData[]> {
-  // Group plays by gameId and count, ordered by count descending
-  const topPlayed = await prisma.gamePlay.groupBy({
-    by: ["gameId"],
-    where: { game: NOT_PREVIOUSLY_OWNED },
-    _count: { gameId: true },
-    orderBy: { _count: { gameId: "desc" } },
-    take: limit,
-  });
-
-  if (topPlayed.length === 0) {
-    return [];
-  }
-
-  // Get the full game data for these games
-  const gameIds = topPlayed.map((p) => p.gameId);
-  const games = await prisma.game.findMany({
-    where: {
-      id: { in: gameIds },
-      lastScraped: { not: null }, // Only include scraped games
-    },
-  });
-
-  // Create a map for quick lookup and maintain play count order
-  const gameMap = new Map(games.map((g) => [g.id, g]));
-
-  // Return games in order of play count (most played first)
-  return topPlayed
-    .map((p) => {
-      const game = gameMap.get(p.gameId);
-      return game ? transformGame(game) : null;
-    })
-    .filter((g): g is GameData => g !== null);
-}
-
 export interface CollectionSummary {
   id: string;
   name: string;
@@ -144,7 +45,8 @@ export interface CollectionSummary {
   lastSyncedAt: Date | null;
   syncSchedule: string;
   autoScrapeNewGames: boolean;
-  autoRuleType?: string | null; // For automatic collections: "top_played", etc.
+  autoRuleType?: string | null; // For automatic collections: see lib/smart-list-rules.ts
+  autoRuleConfig?: string | null;
   gameCount: number;
   previewImages: string[];
 }
@@ -161,6 +63,7 @@ export type SidebarCollection = Pick<
   | "isPublic"
   | "shareToken"
   | "autoRuleType"
+  | "autoRuleConfig"
   | "gameCount"
 >;
 
@@ -235,6 +138,7 @@ function collectionSummary(
     syncSchedule: collection.syncSchedule,
     autoScrapeNewGames: collection.autoScrapeNewGames,
     autoRuleType: collection.autoRuleType,
+    autoRuleConfig: collection.autoRuleConfig,
     gameCount,
     previewImages: images,
   };
@@ -259,21 +163,18 @@ export async function getCollections(): Promise<CollectionSummary[]> {
     orderBy: [{ isPrimary: "desc" }, { type: "asc" }, { updatedAt: "desc" }],
   });
 
-  const summaries: CollectionSummary[] = [];
-  for (const collection of collections) {
-    if (collection.type === "automatic" && collection.autoRuleType) {
-      const [gameCount, games] = await Promise.all([
-        getAutomaticCollectionGameCount(collection.autoRuleType, collection.autoRuleConfig),
-        getAutomaticCollectionGames(collection.autoRuleType, collection.autoRuleConfig),
-      ]);
-      summaries.push(collectionSummary(collection, gameCount, previewImages(games)));
-    } else {
-      summaries.push(collectionSummary(
+  const resolve = smartListResolver();
+  return Promise.all(
+    collections.map(async (collection) => {
+      if (collection.type === "automatic") {
+        const games = await resolve(storedRule(collection));
+        return collectionSummary(collection, games.length, previewImages(games));
+      }
+      return collectionSummary(
         collection, collection._count.games, previewImages(collection.games.map(({ game }) => game))
-      ));
-    }
-  }
-  return summaries;
+      );
+    })
+  );
 }
 
 /**
@@ -349,12 +250,12 @@ async function findCollectionWithGames(
   if (!collection) return null;
 
   const primary = await getPrimaryCollection({ select: { id: true, name: true, type: true } });
-  if (collection.type === "automatic" && collection.autoRuleType) {
-    const games = await getAutomaticCollectionGames(collection.autoRuleType, collection.autoRuleConfig);
-    const ownedIds = await getPrimaryMemberships(primary?.id, games.map((game) => game.id));
-    for (const game of games) {
-      game.collections = primary && ownedIds.has(game.id) ? [primary] : [];
-    }
+  if (collection.type === "automatic") {
+    // All of them are on the home page, so in the primary collection
+    const games = (await getSmartListGames(collection)).map((game) => ({
+      ...transformGame(game),
+      collections: primary ? [primary] : [],
+    }));
     await populateGameRelationships(games, visibility);
     return { ...collectionSummary(collection, games.length, previewImages(games)), games };
   }

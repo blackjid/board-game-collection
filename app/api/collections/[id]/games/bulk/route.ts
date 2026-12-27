@@ -5,6 +5,7 @@ import { enqueueScrapeMany } from "@/lib/scrape-queue";
 import { denyUnlessAdmin } from "@/lib/api-auth";
 import { apiRoute, check, isObject, isOptionalText, isText, readJson } from "@/lib/api-route";
 import { isBggId } from "@/lib/game-id";
+import { assertChosenByHand } from "@/lib/smart-lists";
 import { chunk } from "@/lib/chunk";
 import { BULK_GAME_LIMIT_MESSAGE, MAX_BULK_GAMES, type BulkGame } from "@/lib/collection-requests";
 
@@ -45,6 +46,7 @@ export const POST = apiRoute(
     const result = await prisma.$transaction(async (tx) => {
       const collection = await tx.collection.findUnique({ where: { id: collectionId } });
       if (!collection) return null;
+      assertChosenByHand(collection);
 
       const links = [];
       for (const part of chunk(ids)) {

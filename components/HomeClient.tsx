@@ -79,6 +79,8 @@ interface SelectedCollection {
   isPrimary: boolean;
   isPublic?: boolean;
   shareToken?: string | null;
+  autoRuleType?: string | null;
+  autoRuleConfig?: string | null;
   bggUsername: string | null;
   gameCount: number;
 }
@@ -191,6 +193,8 @@ export function HomeClient({
   const queuedIds = useMemo(() => new Set(queue.queued.split(",")), [queue.queued]);
   const pendingIds = useMemo(() => new Set(queue.pending.split(",")), [queue.pending]);
   const isViewingList = selectedCollection && !selectedCollection.isPrimary && selectedCollection.type === "manual";
+  // Its games come from a rule, but it is edited, shared and deleted alike
+  const canManageList = !!isViewingList || isAutomaticList;
 
   // Manual collections only (for add to list)
   const manualCollections = collections.filter((c) => c.type === "manual");
@@ -539,7 +543,7 @@ export function HomeClient({
       {pickGameButton}
 
       {/* List Actions Menu - Admin only when viewing a list */}
-      {isAdmin && isViewingList && (
+      {isAdmin && canManageList && (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" size="icon" className="size-9" aria-label="List actions">
@@ -555,10 +559,12 @@ export function HomeClient({
               <Share2 className="size-4" />
               Share List
             </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => setListDialog("duplicate")}>
-              <FolderPlus className="size-4" />
-              Duplicate List
-            </DropdownMenuItem>
+            {isViewingList && (
+              <DropdownMenuItem onClick={() => setListDialog("duplicate")}>
+                <FolderPlus className="size-4" />
+                Duplicate List
+              </DropdownMenuItem>
+            )}
             <DropdownMenuSeparator />
             <DropdownMenuItem
               onClick={() => setListDialog("delete")}
@@ -812,7 +818,9 @@ export function HomeClient({
             <div className="text-5xl mb-4">📦</div>
             <h2 className="text-xl font-bold text-foreground mb-2">This list is empty</h2>
             <p className="text-muted-foreground mb-4">
-              Add games to &quot;{selectedCollection.name}&quot; to get started.
+              {isAutomaticList
+                ? "No game matches this list's rule right now."
+                : <>Add games to &quot;{selectedCollection.name}&quot; to get started.</>}
             </p>
             {isAdmin && isViewingList && (
               <Button onClick={() => setListDialog("addGames")} className="gap-2">

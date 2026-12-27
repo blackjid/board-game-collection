@@ -5,6 +5,7 @@ import { enqueueScrape } from "@/lib/scrape-queue";
 import { denyUnlessAdmin } from "@/lib/api-auth";
 import { apiRoute, check, isOptionalText, isText, readJson } from "@/lib/api-route";
 import { isBggId } from "@/lib/game-id";
+import { assertChosenByHand } from "@/lib/smart-lists";
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -58,6 +59,7 @@ export const POST = apiRoute(
         { status: 404 }
       );
     }
+    assertChosenByHand(collection);
 
     // Check if game already in this collection
     const existingLink = await prisma.collectionGame.findUnique({
@@ -188,6 +190,7 @@ export const PATCH = apiRoute(
         { status: 404 }
       );
     }
+    assertChosenByHand(collection);
 
     // Check if game is in this collection
     const existingLink = await prisma.collectionGame.findUnique({
@@ -271,6 +274,7 @@ export const DELETE = apiRoute(
         { status: 404 }
       );
     }
+    assertChosenByHand(collection);
 
     // Check if game is in this collection
     const existingLink = await prisma.collectionGame.findUnique({

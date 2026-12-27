@@ -5,6 +5,7 @@ import { OWNED } from "@/lib/ownership";
 import { generateUniqueSlug } from "@/lib/slug";
 import { denyUnlessAdmin } from "@/lib/api-auth";
 import { apiRoute, checkLength, readJson } from "@/lib/api-route";
+import { assertChosenByHand } from "@/lib/smart-lists";
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -53,6 +54,9 @@ export const POST = apiRoute(
         { status: 404 }
       );
     }
+
+    // Its games are computed: there are none to copy
+    assertChosenByHand(sourceCollection);
 
     // Get primary collection
     const primaryCollection = await getPrimaryCollection({

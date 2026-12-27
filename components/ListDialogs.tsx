@@ -27,6 +27,14 @@ import { ErrorNote } from "@/components/ErrorNote";
 import { apiFetch } from "@/lib/api-client";
 import { useResetOnOpen } from "@/lib/hooks";
 import { onFormSubmit } from "@/lib/utils";
+import {
+  BY_HAND_DRAFT,
+  PlayHistoryWarning,
+  SmartRuleFields,
+  draftRule,
+  ruleDraft,
+} from "@/components/SmartRuleFields";
+import { usesPlays } from "@/lib/smart-list-rules";
 
 // ============================================================================
 // Types
@@ -39,6 +47,10 @@ export interface ListData {
   description: string | null;
   isPublic?: boolean;
   shareToken?: string | null;
+  /** "automatic" for a smart list */
+  type?: string;
+  autoRuleType?: string | null;
+  autoRuleConfig?: string | null;
 }
 
 // ============================================================================
@@ -60,19 +72,23 @@ export function CreateListDialog({
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [isPublic, setIsPublic] = useState(false);
+  const [draft, setDraft] = useState(BY_HAND_DRAFT);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<unknown>(null);
+  const rule = draftRule(draft);
+  const incomplete = draft.type !== BY_HAND_DRAFT.type && !rule;
 
   // Reset form when dialog opens
   useResetOnOpen(open, null, () => {
     setName("");
     setDescription("");
     setIsPublic(false);
+    setDraft(BY_HAND_DRAFT);
     setError(null);
   });
 
   const handleCreate = async () => {
-    if (!name.trim()) return;
+    if (!name.trim() || incomplete) return;
     setSaving(true);
     setError(null);
     try {
@@ -82,6 +98,7 @@ export function CreateListDialog({
           name: name.trim(),
           description: description.trim() || null,
           isPublic,
+          ...(rule && { rule }),
         },
       });
       onOpenChange(false);
@@ -130,6 +147,7 @@ export function CreateListDialog({
                 placeholder="What is this list for?"
               />
             </div>
+            <SmartRuleFields draft={draft} onChange={setDraft} allowByHand />
             <div className="flex items-center justify-between space-x-2">
               <div className="space-y-0.5">
                 <Label htmlFor="create-public">Public</Label>
@@ -143,13 +161,14 @@ export function CreateListDialog({
                 onCheckedChange={setIsPublic}
               />
             </div>
+            {isPublic && usesPlays(draft.type) && <PlayHistoryWarning />}
           </div>
           <ErrorNote error={error} fallback="Failed to create list" />
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
-            <Button type="submit" disabled={!name.trim() || saving}>
+            <Button type="submit" disabled={!name.trim() || incomplete || saving}>
               {saving ? <Loader2 className="size-4 animate-spin" /> : "Create"}
             </Button>
           </DialogFooter>
@@ -179,28 +198,36 @@ export function EditListDialog({
   const router = useRouter();
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
+  const [draft, setDraft] = useState(BY_HAND_DRAFT);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<unknown>(null);
   // What the form showed on open, so only fields the user changed are saved
-  const [initial, setInitial] = useState({ name: "", description: "" });
+  const [initial, setInitial] = useState({ name: "", description: "", rule: "null" });
+  const isSmart = list?.type === "automatic";
+  const rule = isSmart ? draftRule(draft) : null;
+  // A rule that was picked has to be complete; a broken one may stay as it is
+  const incomplete = isSmart && draft.type !== "" && !rule;
 
   // By id: parents rebuild `list` on every render
   useResetOnOpen(open && !!list, list?.id, () => {
+    const stored = ruleDraft(list!.autoRuleType, list!.autoRuleConfig);
     const values = { name: list!.name, description: list!.description || "" };
-    setInitial(values);
+    setInitial({ ...values, rule: JSON.stringify(draftRule(stored)) });
+    setDraft(stored);
     setName(values.name);
     setDescription(values.description);
     setError(null);
   });
 
   const handleSave = async () => {
-    if (!list || !name.trim()) return;
+    if (!list || !name.trim() || incomplete) return;
 
-    const changes: { name?: string; description?: string | null } = {};
+    const changes: { name?: string; description?: string | null; rule?: object } = {};
     if (name.trim() !== initial.name) changes.name = name.trim();
     if (description.trim() !== initial.description) {
       changes.description = description.trim() || null;
     }
+    if (rule && JSON.stringify(rule) !== initial.rule) changes.rule = rule;
     if (Object.keys(changes).length === 0) {
       onOpenChange(false);
       return;
@@ -258,13 +285,17 @@ export function EditListDialog({
                 onChange={(e) => setDescription(e.target.value)}
               />
             </div>
+            {isSmart && <SmartRuleFields draft={draft} onChange={setDraft} />}
+            {(list?.isPublic || list?.shareToken) && isSmart && usesPlays(draft.type) && (
+              <PlayHistoryWarning />
+            )}
           </div>
           <ErrorNote error={error} fallback="Failed to update list" />
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
-            <Button type="submit" disabled={!name.trim() || saving}>
+            <Button type="submit" disabled={!name.trim() || incomplete || saving}>
               {saving ? <Loader2 className="size-4 animate-spin" /> : "Save"}
             </Button>
           </DialogFooter>
@@ -696,6 +727,8 @@ export function ShareListDialog({
             </div>
           )}
         </div>
+
+        {usesPlays(list?.autoRuleType) && <PlayHistoryWarning />}
 
         <ErrorNote error={error} fallback="Failed to update sharing" />
 
