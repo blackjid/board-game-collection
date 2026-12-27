@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.5.0](https://github.com/blackjid/board-game-collection/compare/v0.4.0...v0.5.0) (2026-12-27)
+
+
+### Features
+
+* scores, co-op and team results on plays ([#78](https://github.com/blackjid/board-game-collection/issues/78)) ([5959e2e](https://github.com/blackjid/board-game-collection/commit/5959e2ee4def5e4049326879310eb6ab47d7e93f))
+* smart lists with rules ([#77](https://github.com/blackjid/board-game-collection/issues/77)) ([056ebb1](https://github.com/blackjid/board-game-collection/commit/056ebb109811acbfe119864c4635d26f5cb12a60))
+
 ## [0.4.0](https://github.com/blackjid/board-game-collection/compare/v0.3.0...v0.4.0) (2026-12-27)
 
 
