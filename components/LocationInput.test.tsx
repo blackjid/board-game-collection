@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { useState } from "react";
 import { render, screen, fireEvent, act } from "@testing-library/react";
 import { LocationInput } from "./LocationInput";
 import { EditPlayDialog } from "./EditPlayDialog";
@@ -108,5 +109,57 @@ describe("LocationInput auto-detect", () => {
     await settle();
     await arrive(); // the pin request from before the reopen
     expect(screen.queryByText("Home")).not.toBeInTheDocument();
+  });
+});
+
+describe("LocationInput search", () => {
+  it("filters saved locations by what is typed, not by the value it opens with", async () => {
+    const cafe = { ...home, id: "cafe", name: "Café Meeple" };
+    global.fetch = vi.fn(async () => ({
+      ok: true,
+      json: async () => ({ locations: [home, cafe] }),
+    })) as unknown as typeof fetch;
+    render(<LocationInput value="Home" onChange={vi.fn()} />);
+    await settle();
+
+    fireEvent.click(screen.getByRole("combobox"));
+    expect(screen.getByRole("option", { name: "Café Meeple" })).toBeInTheDocument();
+
+    const input = screen.getByPlaceholderText("Enter location name...");
+    fireEvent.change(input, { target: { value: "cafe" } });
+    expect(screen.getByRole("option", { name: "Café Meeple" })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: "Home" })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["home", ["Home", "loc"]], // the exact name, not "Ana's Home" listed before it
+    ["Home 2", ["Home 2", null]], // a new name stays as typed
+  ])("takes the right location on Enter after typing %j", async (typed, expected) => {
+    const other = { ...home, id: "ana", name: "Ana's Home" };
+    global.fetch = vi.fn(async () => ({
+      ok: true,
+      json: async () => ({ locations: [other, home] }),
+    })) as unknown as typeof fetch;
+    const onChange = vi.fn();
+    function Form() {
+      const [value, setValue] = useState("");
+      return (
+        <LocationInput
+          value={value}
+          onChange={(name, id) => {
+            setValue(name);
+            onChange(name, id);
+          }}
+        />
+      );
+    }
+    render(<Form />);
+    await settle();
+
+    fireEvent.click(screen.getByRole("combobox"));
+    const input = screen.getByPlaceholderText("Enter location name...");
+    fireEvent.change(input, { target: { value: typed } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(onChange).toHaveBeenLastCalledWith(...expected);
   });
 });

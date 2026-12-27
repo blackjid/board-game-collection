@@ -308,6 +308,15 @@ export async function getManualLists(): Promise<ManualListSummary[]> {
   }));
 }
 
+/** The list a share token opens, for a link back to it */
+export async function getSharedList(token: string): Promise<{ name: string; slug: string } | null> {
+  const list = await prisma.collection.findUnique({
+    where: { shareToken: token },
+    select: { name: true, slug: true },
+  });
+  return list?.slug ? { name: list.name, slug: list.slug } : null;
+}
+
 export function getCollectionWithGames(
   collectionId: string,
   visibility: Visibility | null = null

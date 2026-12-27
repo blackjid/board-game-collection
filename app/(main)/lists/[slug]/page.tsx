@@ -1,15 +1,11 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { cache } from "react";
-import { getBaseUrl } from "@/lib/base-url";
-import { getCollectionBySlug } from "@/lib/collections";
-import { getCurrentUser } from "@/lib/auth";
+import { loadList } from "@/lib/load-list";
+import { pageMetadata } from "@/lib/page-metadata";
 import { getServerUIPreferences } from "@/lib/cookies.server";
 import { HomeClient } from "@/components/HomeClient";
 import {
-  canViewCollection,
   contributorAccess,
-  getVisibility,
   isShareTokenValid,
   redactContributors,
 } from "@/lib/visibility";
@@ -24,40 +20,19 @@ interface PageProps {
   searchParams: Promise<{ token?: string }>;
 }
 
-// Metadata and page need the same list: load it once per request
-const loadList = cache(async (slug: string, token?: string) => {
-  const currentUser = await getCurrentUser();
-  const collection = await getCollectionBySlug(slug, await getVisibility(currentUser, token));
-  return { currentUser, collection };
-});
-
-// Generate metadata with canonical URL
 export async function generateMetadata({ params, searchParams }: PageProps): Promise<Metadata> {
   const { slug } = await params;
   const { token } = await searchParams;
-  const { collection, currentUser } = await loadList(slug, token);
+  const { collection } = await loadList(slug, token);
 
-  if (!collection || !canViewCollection(collection, currentUser, token)) {
-    return {
-      title: "List Not Found",
-    };
-  }
+  if (!collection) return { title: "List Not Found" };
 
-  const canonicalUrl = `${getBaseUrl()}/lists/${slug}`;
-
-  return {
-    title: `${collection.name} | Board Game Collection`,
+  return pageMetadata({
+    title: collection.name,
     description: collection.description || `${collection.gameCount} games in ${collection.name}`,
-    alternates: {
-      canonical: canonicalUrl,
-    },
-    openGraph: {
-      title: collection.name,
-      description: collection.description || `${collection.gameCount} games`,
-      url: canonicalUrl,
-      type: "website",
-    },
-  };
+    // A list opened by token may not be readable at its plain address
+    path: token ? undefined : `/lists/${slug}`,
+  });
 }
 
 export default async function ListPage({ params, searchParams }: PageProps) {
@@ -69,7 +44,7 @@ export default async function ListPage({ params, searchParams }: PageProps) {
     getServerUIPreferences(),
   ]);
 
-  if (!collection || !canViewCollection(collection, currentUser, token)) {
+  if (!collection) {
     notFound();
   }
 

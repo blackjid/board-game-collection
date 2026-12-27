@@ -133,9 +133,11 @@ describe("proxy gatekeeping", () => {
   });
 
   it("redirects admin pages without a cookie to login", async () => {
-    const response = await proxy(request("/settings", { session: null }));
+    const response = await proxy(request("/settings?tab=users", { session: null }));
 
-    expect(response.headers.get("location")).toContain("/login?redirect=%2Fsettings");
+    expect(response.headers.get("location")).toMatch(
+      /\/login\?redirect=%2Fsettings%3Ftab%3Dusers$/
+    );
   });
 
   it("does not redirect /login, so a dead cookie cannot loop", async () => {

@@ -13,7 +13,12 @@ import { getPlaySummaries } from "@/lib/play-summary";
 
 export const dynamic = "force-dynamic";
 
-export default async function Home() {
+export default async function Home({
+  searchParams,
+}: {
+  searchParams?: Promise<{ error?: string }>;
+} = {}) {
+  const error = (await searchParams)?.error;
   const currentUser = await getCurrentUser();
   const visibility = await getVisibility(currentUser);
 
@@ -35,6 +40,7 @@ export default async function Home() {
       games={toListGames(games, plays)}
       previousGames={toListGames(previous, plays)}
       totalGames={counts.active}
+      notice={error === "unauthorized" ? "You need an admin account to open that page." : undefined}
       collectionName={settings.collectionName}
       bggUsername={currentUser ? settings.bggUsername : null}
       lastSyncedAt={(currentUser && lastSync.syncedAt?.toISOString()) || null}

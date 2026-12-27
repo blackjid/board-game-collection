@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import { getStats } from "@/lib/stats";
@@ -6,14 +7,19 @@ import { StatsView } from "@/components/StatsView";
 
 export const dynamic = "force-dynamic";
 
+export const metadata: Metadata = { title: "Statistics" };
+
 export default async function StatsPage({
   searchParams,
 }: {
   searchParams: Promise<{ year?: string }>;
 }) {
-  if (!(await getCurrentUser())) redirect("/login");
-
   const { year } = await searchParams;
+  if (!(await getCurrentUser())) {
+    const target = year ? `/stats?year=${encodeURIComponent(year)}` : "/stats";
+    redirect(`/login?redirect=${encodeURIComponent(target)}`);
+  }
+
   const stats = await getStats(Number(year) || undefined);
 
   return (

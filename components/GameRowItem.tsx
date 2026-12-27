@@ -3,14 +3,11 @@
 import { memo } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Dice6, MoreVertical, CheckCircle, AlertTriangle, User, Library } from "lucide-react";
+import { Dice6, CheckCircle, AlertTriangle, User, Library } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/components/ui/context-menu";
-import { GameMenuItems, type GameMenuProps } from "@/components/GameMenuItems";
+import { GameContextMenu, GameKebab, type GameMenuProps } from "@/components/GameMenuItems";
 import { cn, getRatingColor } from "@/lib/utils";
 import { useGameHref } from "@/components/ShareTokenProvider";
 
@@ -171,24 +168,7 @@ export const GameRowItem = memo(function GameRowItem({
         )}
 
         {/* Actions dropdown - admin only */}
-        {isAdmin && (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-8 w-8 p-0"
-                onClick={(e) => e.stopPropagation()}
-              >
-                <MoreVertical className="size-4" />
-                <span className="sr-only">Open menu</span>
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-48">
-              <GameMenuItems {...menu} />
-            </DropdownMenuContent>
-          </DropdownMenu>
-        )}
+        {isAdmin && <GameKebab {...menu} />}
       </div>
     </div>
   );
@@ -196,14 +176,9 @@ export const GameRowItem = memo(function GameRowItem({
   // Wrap with context menu for admin, link for non-admin
   if (isAdmin) {
     return (
-      <ContextMenu>
-        <ContextMenuTrigger asChild>
-          <div className="cursor-default">{rowContent}</div>
-        </ContextMenuTrigger>
-        <ContextMenuContent className="w-48">
-          <GameMenuItems {...menu} asContext />
-        </ContextMenuContent>
-      </ContextMenu>
+      <GameContextMenu {...menu}>
+        <div className="cursor-default">{rowContent}</div>
+      </GameContextMenu>
     );
   }
 

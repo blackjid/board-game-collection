@@ -1,6 +1,7 @@
 import { getGameCount } from "@/lib/games";
 import { getCollections } from "@/lib/collections";
 import { getCurrentUser } from "@/lib/auth";
+import { getSidebarOpen } from "@/lib/cookies.server";
 import { MainLayoutClient } from "@/components/MainLayoutClient";
 import { canViewCollection, getVisibility } from "@/lib/visibility";
 
@@ -37,6 +38,7 @@ export default async function MainLayout({
 
   return (
     <MainLayoutClient
+      sidebarOpen={await getSidebarOpen()}
       collections={visibleCollections}
       allGamesCount={counts.active}
       user={

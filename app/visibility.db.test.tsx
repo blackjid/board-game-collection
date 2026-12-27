@@ -17,7 +17,10 @@ vi.mock("@/lib/auth", () => ({
   requireAuth: vi.fn(),
   requireAdmin: vi.fn(),
 }));
-vi.mock("@/lib/cookies.server", () => ({ getServerUIPreferences: async () => ({}) }));
+vi.mock("@/lib/cookies.server", () => ({
+  getSidebarOpen: async () => true,
+  getServerUIPreferences: async () => ({}),
+}));
 vi.mock("@/components/HomeClient", () => ({ HomeClient: () => null }));
 vi.mock("@/components/MainLayoutClient", () => ({ MainLayoutClient: () => null }));
 vi.mock("./(main)/game/[id]/GameDetailClient", () => ({ GameDetailClient: () => null }));
@@ -132,13 +135,15 @@ type Game = {
 const ids = (refs: Ref[]) => refs.map((r) => r.id).sort();
 
 describe("game page", () => {
-  async function render(id: string, token?: string) {
+  // Next passes a repeated ?token= as an array
+  async function render(id: string, token?: string | string[]) {
     try {
       const element = (await app.gamePage({
         params: Promise.resolve({ id }),
-        searchParams: Promise.resolve({ token }),
-      })) as ReactElement<{ children: ReactElement<{ game: Game }> }>;
-      return element.props.children.props.game;
+        searchParams: Promise.resolve({ token: token as string }),
+      })) as ReactElement<{ children: ReactElement<{ game: Game; parent?: object }> }>;
+      const { game, parent } = element.props.children.props;
+      return { ...game, parent };
     } catch (error) {
       // A 404: the page has nothing to show this viewer
       if ((error as Error).message === "NOT_FOUND") return null;
@@ -177,6 +182,18 @@ describe("game page", () => {
   it("shows share-token visitors their game", async () => {
     expect((await render("gift", "tok"))?.name).toBe("gift");
     expect(await render("gift", "nope")).toBeNull();
+  });
+
+  it("leads back to the shared list only with its token", async () => {
+    const parent = { label: "name-shared", href: "/lists/shared?token=tok" };
+    expect((await render("gift", "tok"))?.parent).toEqual(parent);
+    expect((await render("open", "nope"))?.parent).toBeUndefined();
+    expect((await render("open"))?.parent).toBeUndefined();
+  });
+
+  it("opens nothing with a repeated token, without failing", async () => {
+    expect((await render("open", ["tok", "tok"]))?.parent).toBeUndefined();
+    expect(await render("gift", ["tok", "tok"])).toBeNull();
   });
 
   it("shows users every relative", async () => {

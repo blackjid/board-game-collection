@@ -1,9 +1,22 @@
 "use client";
 
-import { Eye, ExternalLink, FolderPlus, ImageIcon, RefreshCw, Trash2, User } from "lucide-react";
+import { Eye, ExternalLink, FolderPlus, ImageIcon, MoreVertical, RefreshCw, Trash2, User } from "lucide-react";
 
-import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
-import { ContextMenuItem, ContextMenuSeparator } from "@/components/ui/context-menu";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuTrigger,
+} from "@/components/ui/context-menu";
 import { cn } from "@/lib/utils";
 import type { GameListData } from "@/lib/game-data";
 
@@ -106,5 +119,43 @@ export function GameMenuItems({
         View on BGG
       </Item>
     </>
+  );
+}
+
+/** The kebab button with a game's actions */
+export function GameKebab({
+  className,
+  variant = "ghost",
+  ...menu
+}: GameMenuProps & { className?: string; variant?: "ghost" | "secondary" }) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant={variant}
+          size="sm"
+          className={cn("h-8 w-8 p-0", className)}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <MoreVertical className="size-4" />
+          <span className="sr-only">Open menu</span>
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-48">
+        <GameMenuItems {...menu} />
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/** The same actions on right-click or long press of `children`, one element */
+export function GameContextMenu({ children, ...menu }: GameMenuProps & { children: React.ReactNode }) {
+  return (
+    <ContextMenu>
+      <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
+      <ContextMenuContent className="w-48">
+        <GameMenuItems {...menu} asContext />
+      </ContextMenuContent>
+    </ContextMenu>
   );
 }

@@ -328,7 +328,7 @@ export function PlaysClient({ plays: initialPlays, games, previousGames, current
 
   return (
     <div className="flex-1 min-h-screen bg-background">
-      <SiteHeader actions={headerActions} />
+      <SiteHeader breadcrumbs={[{ label: "Plays" }]} actions={headerActions} />
 
       <main className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="mb-8">

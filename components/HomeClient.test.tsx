@@ -373,6 +373,36 @@ describe("HomeClient", () => {
     });
   });
 
+  describe("card menu", () => {
+    const view = (role: string | null) => (
+      <HomeClient
+        games={[toListGame(createMockGame({ id: "1", name: "Catan" }))]}
+        totalGames={1}
+        collectionName="Mine"
+        bggUsername={null}
+        selectedCollection={null}
+        lastSyncedAt={null}
+        currentUser={role ? { id: "u", name: null, email: "u@example.test", role } : null}
+      />
+    );
+
+    it("gives admins a menu outside the card's link, and on right-click", async () => {
+      renderWithSidebar(view("admin"));
+      const kebab = screen.getByRole("button", { name: "Open menu" });
+      expect(kebab.closest("a")).toBeNull();
+
+      fireEvent.contextMenu(screen.getByRole("link", { name: /Catan/ }));
+      expect(await screen.findByRole("menuitem", { name: "Scrape Details" })).toBeInTheDocument();
+    });
+
+    it.each([null, "user"])("gives %s none", (role) => {
+      renderWithSidebar(view(role));
+      expect(screen.queryByRole("button", { name: "Open menu" })).not.toBeInTheDocument();
+      fireEvent.contextMenu(screen.getByRole("link", { name: /Catan/ }));
+      expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    });
+  });
+
   describe("card size slider", () => {
     it("should render card size slider when in card view", () => {
       renderWithSidebar(<HomeClient {...defaultProps} />);

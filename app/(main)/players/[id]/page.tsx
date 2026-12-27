@@ -1,3 +1,5 @@
+import type { Metadata } from "next";
+import { cache } from "react";
 import { notFound, redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import { getPlayerStats } from "@/lib/stats";
@@ -6,11 +8,25 @@ import { PlayerStatsView } from "@/components/PlayerStatsView";
 
 export const dynamic = "force-dynamic";
 
-export default async function PlayerPage({ params }: { params: Promise<{ id: string }> }) {
-  if (!(await getCurrentUser())) redirect("/login");
+// Metadata and page need the same numbers: count once per request
+const loadStats = cache(getPlayerStats);
 
+type PageProps = { params: Promise<{ id: string }> };
+
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+  // Names are for signed-in users only
+  if (!(await getCurrentUser())) return { title: "Player" };
+  const stats = await loadStats((await params).id);
+  return { title: stats ? stats.name : "Player Not Found" };
+}
+
+export default async function PlayerPage({ params }: PageProps) {
   const { id } = await params;
-  const stats = await getPlayerStats(id);
+  if (!(await getCurrentUser())) {
+    redirect(`/login?redirect=${encodeURIComponent(`/players/${id}`)}`);
+  }
+
+  const stats = await loadStats(id);
   if (!stats) notFound();
 
   return (

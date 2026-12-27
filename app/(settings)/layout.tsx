@@ -1,4 +1,5 @@
 import { getCurrentUser } from "@/lib/auth";
+import { getSidebarOpen } from "@/lib/cookies.server";
 import { SettingsLayoutClient } from "@/components/SettingsLayoutClient";
 import { redirect } from "next/navigation";
 
@@ -23,7 +24,7 @@ export default async function SettingsLayout({
   }
 
   return (
-    <SettingsLayoutClient>
+    <SettingsLayoutClient sidebarOpen={await getSidebarOpen()}>
       {children}
     </SettingsLayoutClient>
   );
