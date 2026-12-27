@@ -101,6 +101,9 @@ npm run lint
 
 # Type checking (generates route types, then tsc)
 npm run typecheck
+
+# End-to-end smoke tests: production build, throwaway database, no BGG
+npm run test:e2e
 ```
 
 ---
@@ -699,6 +702,27 @@ const createMockGame = (overrides = {}): GameData => ({
   ...overrides,
 });
 ```
+
+### New API Handlers Must Be Classified
+
+`app/api/authorization.test.ts` lists every exported route handler as admin,
+signed-in or public, and fails when one is missing from the lists (or a listed
+one is gone). Decide who may call a new handler, then add it.
+
+### Real Database Tests
+
+Behaviour that lives in the database (cascades, constraints, transactions, who
+sees what) is tested in `*.db.test.ts` with `createTestDb()` from `test/db.ts`
+and `vi.unmock("@/lib/prisma")`.
+
+### End-to-End Tests (e2e/)
+
+Playwright smoke flows (`*.spec.ts`; vitest only runs `*.test.ts`). Locally they
+drive the installed Google Chrome; CI installs Chromium and runs them on pull
+requests. Port 3424 (`E2E_PORT` to change). `e2e/seed.ts` fills a temporary
+database with invented games without images; a test fails if the browser asks
+another host for anything. Keep this to a few main flows: details belong in
+vitest.
 
 ### Global Mocks (vitest.setup.ts)
 

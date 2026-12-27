@@ -22,6 +22,10 @@ out
 **/*.spec.tsx
 vitest.config.ts
 vitest.setup.ts
+e2e
+playwright.config.ts
+test-results
+playwright-report
 test
 coverage
 

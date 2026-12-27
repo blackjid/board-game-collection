@@ -46,3 +46,7 @@ prisma/dev.db-journal
 next-env.d.ts
 
 /app/generated/prisma
+
+# e2e
+/test-results/
+/playwright-report/

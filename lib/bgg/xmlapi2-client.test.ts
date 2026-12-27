@@ -124,7 +124,11 @@ describe("lib/bgg/xmlapi2-client", () => {
         .mockResolvedValueOnce(createMockResponse(202, "Queued"))
         .mockResolvedValueOnce(createMockResponse(200, xmlResponse));
 
-      const result = await client.getGameDetails("1");
+      vi.useFakeTimers();
+      const request = client.getGameDetails("1");
+      await vi.runAllTimersAsync();
+      const result = await request;
+      vi.useRealTimers();
 
       expect(global.fetch).toHaveBeenCalledTimes(2);
       expect(result).not.toBeNull();

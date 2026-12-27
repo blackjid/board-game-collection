@@ -10,6 +10,8 @@ export default defineConfig({
     setupFiles: ["./vitest.setup.ts"],
     include: ["**/*.test.{ts,tsx}"],
     coverage: {
+      // Files no test imports count too
+      include: ["{app,components,hooks,lib}/**/*.{ts,tsx}", "{server,proxy,instrumentation}.ts"],
       reporter: ["text", "json", "json-summary", "html"],
       exclude: ["node_modules/", "*.config.*", "out/", ".next/"],
     },

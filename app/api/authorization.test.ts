@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { NextRequest } from "next/server";
-import { readdirSync, readFileSync } from "fs";
+import { readdirSync } from "fs";
 import path from "path";
 
 /**
@@ -46,100 +46,70 @@ vi.mock("@/lib/prisma", () => ({
   ),
 }));
 
-import * as collections from "./collections/route";
-import * as collection from "./collections/[id]/route";
-import * as collectionGames from "./collections/[id]/games/route";
-import * as duplicate from "./collections/[id]/duplicate/route";
-import * as share from "./collections/[id]/share/route";
-import * as games from "./games/route";
-import * as game from "./games/[id]/route";
-import * as preferences from "./games/[id]/preferences/route";
-import * as scrape from "./games/[id]/scrape/route";
-import * as ownership from "./games/[id]/ownership/route";
-import * as rescrape from "./games/rescrape-expansions/route";
-import * as scrapeActive from "./games/scrape-active/route";
-import * as settings from "./settings/route";
-import * as collectionImport from "./collection/import/route";
-import * as scrapeStatus from "./scrape-status/route";
-import * as players from "./players/route";
-import * as player from "./players/[id]/route";
-import * as playerMerge from "./players/[id]/merge/route";
-import * as locations from "./locations/route";
-import * as location from "./locations/[id]/route";
-import * as plays from "./plays/route";
-import * as play from "./plays/[id]/route";
-import * as playDefaults from "./plays/defaults/route";
-import * as users from "./auth/users/route";
-import * as user from "./auth/users/[id]/route";
-import * as sessionsAdmin from "./pick/sessions/admin/route";
-import * as sessions from "./pick/sessions/route";
-import * as bggSearch from "./bgg/search/route";
-import * as exportPlays from "./export/plays/route";
-import * as exportCollection from "./export/collection/route";
-import * as backup from "./export/backup/route";
-
 type Handler = (request: NextRequest, context: never) => Promise<Response>;
-type Entry = [route: string, method: string, module: object];
+type Entry = [route: string, method: string];
 
 const adminOnly: Entry[] = [
-  ["collections", "POST", collections],
-  ["collections/[id]", "PATCH", collection],
-  ["collections/[id]", "DELETE", collection],
-  ["collections/[id]/games", "POST", collectionGames],
-  ["collections/[id]/games", "PATCH", collectionGames],
-  ["collections/[id]/games", "DELETE", collectionGames],
-  ["collections/[id]/duplicate", "POST", duplicate],
-  ["collections/[id]/share", "POST", share],
-  ["collections/[id]/share", "DELETE", share],
-  ["games/[id]", "PATCH", game],
-  ["games/[id]/preferences", "PATCH", preferences],
-  ["games/[id]/preferences", "GET", preferences],
-  ["games/[id]/scrape", "POST", scrape],
-  ["games/[id]/ownership", "PATCH", ownership],
-  ["games/rescrape-expansions", "POST", rescrape],
-  ["games/rescrape-expansions", "GET", rescrape],
-  ["settings", "GET", settings],
-  ["collection/import", "GET", collectionImport],
-  ["games/scrape-active", "POST", scrapeActive],
-  ["settings", "PATCH", settings],
-  ["collection/import", "POST", collectionImport],
-  ["scrape-status", "GET", scrapeStatus],
-  ["scrape-status", "POST", scrapeStatus],
-  ["scrape-status", "DELETE", scrapeStatus],
-  ["players/[id]", "PATCH", player],
-  ["players/[id]", "DELETE", player],
-  ["players/[id]/merge", "POST", playerMerge],
-  ["auth/users", "GET", users],
-  ["auth/users", "POST", users],
-  ["auth/users/[id]", "PATCH", user],
-  ["auth/users/[id]", "DELETE", user],
-  ["pick/sessions/admin", "GET", sessionsAdmin],
-  ["pick/sessions/admin", "DELETE", sessionsAdmin],
-  ["pick/sessions", "GET", sessions],
-  ["locations/[id]", "PATCH", location],
-  ["locations/[id]", "DELETE", location],
-  ["export/backup", "POST", backup],
+  ["collections", "POST"],
+  ["collections/[id]", "PATCH"],
+  ["collections/[id]", "DELETE"],
+  ["collections/[id]/games", "POST"],
+  ["collections/[id]/games", "PATCH"],
+  ["collections/[id]/games", "DELETE"],
+  ["collections/[id]/duplicate", "POST"],
+  ["collections/[id]/share", "POST"],
+  ["collections/[id]/share", "DELETE"],
+  ["games/[id]", "PATCH"],
+  ["games/[id]/preferences", "PATCH"],
+  ["games/[id]/preferences", "GET"],
+  ["games/[id]/scrape", "POST"],
+  ["games/[id]/ownership", "PATCH"],
+  ["games/rescrape-expansions", "POST"],
+  ["games/rescrape-expansions", "GET"],
+  ["settings", "GET"],
+  ["collection/import", "GET"],
+  ["games/scrape-active", "POST"],
+  ["settings", "PATCH"],
+  ["collection/import", "POST"],
+  ["scrape-status", "GET"],
+  ["scrape-status", "POST"],
+  ["scrape-status", "DELETE"],
+  ["players/[id]", "PATCH"],
+  ["players/[id]", "DELETE"],
+  ["players/[id]/merge", "POST"],
+  ["auth/users", "GET"],
+  ["auth/users", "POST"],
+  ["auth/users/[id]", "PATCH"],
+  ["auth/users/[id]", "DELETE"],
+  ["pick/sessions/admin", "GET"],
+  ["pick/sessions/admin", "DELETE"],
+  ["pick/sessions", "GET"],
+  ["locations/[id]", "PATCH"],
+  ["locations/[id]", "DELETE"],
+  ["export/backup", "POST"],
 ];
 
 const loggedIn: Entry[] = [
-  ["export/plays", "GET", exportPlays],
-  ["export/collection", "GET", exportCollection],
-  ["games", "POST", games],
-  ["bgg/search", "GET", bggSearch],
-  ["locations", "GET", locations],
-  ["locations/[id]", "GET", location],
-  ["players", "GET", players],
-  ["players/[id]", "GET", player],
-  ["plays", "GET", plays],
-  ["plays/[id]", "GET", play],
-  ["plays/defaults", "GET", playDefaults],
-  ["players", "POST", players],
-  ["locations", "POST", locations],
-  ["plays", "POST", plays],
-  ["plays/[id]", "PATCH", play],
-  ["plays/[id]", "DELETE", play],
+  ["export/plays", "GET"],
+  ["export/collection", "GET"],
+  ["games", "POST"],
+  ["bgg/search", "GET"],
+  ["locations", "GET"],
+  ["locations/[id]", "GET"],
+  ["players", "GET"],
+  ["players/[id]", "GET"],
+  ["plays", "GET"],
+  ["plays/[id]", "GET"],
+  ["plays/defaults", "GET"],
+  ["players", "POST"],
+  ["locations", "POST"],
+  ["plays", "POST"],
+  ["plays/[id]", "PATCH"],
+  ["plays/[id]", "DELETE"],
 ];
 
+// Every handler of every app/api/**/route.ts belongs to one of these three lists:
+// a new one fails "classifies every handler" until it is added.
 // Public on purpose. GET handlers marked "filtered" apply lib/visibility
 // (covered in app/visibility.db.test.tsx). The pick-session flow is for guests.
 const publicHandlers = [
@@ -166,8 +136,11 @@ const publicHandlers = [
   "pick/sessions/[code]/vote POST",
 ];
 
-function call([route, method, module]: Entry) {
-  const handler = (module as Record<string, Handler>)[method];
+const loadRoute = (route: string): Promise<Record<string, Handler>> =>
+  import(/* @vite-ignore */ path.join(__dirname, route, "route.ts"));
+
+async function call([route, method]: Entry) {
+  const handler = (await loadRoute(route))[method];
   const request = new NextRequest(`http://localhost/api/${route}`, {
     method,
     ...(method !== "GET" && { body: "{}" }),
@@ -183,20 +156,20 @@ function sessionFor(role: string) {
   };
 }
 
-function routeHandlers(dir: string, prefix = ""): string[] {
-  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    if (entry.isDirectory()) {
-      return routeHandlers(
-        path.join(dir, entry.name),
-        prefix ? `${prefix}/${entry.name}` : entry.name
-      );
-    }
-    if (entry.name !== "route.ts") return [];
-    const source = readFileSync(path.join(dir, entry.name), "utf8");
-    return [
-      ...source.matchAll(/export (?:async )?(?:function|const) (GET|HEAD|POST|PUT|PATCH|DELETE)\b/g),
-    ].map((match) => `${prefix} ${match[1]}`);
-  });
+/** "route METHOD" for every handler the route modules actually export */
+async function exportedHandlers(): Promise<string[]> {
+  const routes = readdirSync(__dirname, { recursive: true, encoding: "utf8" })
+    .filter((file) => path.basename(file) === "route.ts")
+    .map((file) => path.dirname(file).split(path.sep).join("/"));
+
+  const handlers = await Promise.all(
+    routes.map(async (route) =>
+      Object.keys(await loadRoute(route))
+        .filter((name) => /^(GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS)$/.test(name))
+        .map((method) => `${route} ${method}`)
+    )
+  );
+  return handlers.flat();
 }
 
 describe("API authorization", () => {
@@ -206,16 +179,15 @@ describe("API authorization", () => {
     cookie.value = "s";
   });
 
-  it("classifies every handler", () => {
-    const known = [
+  it("classifies every handler, and lists none that is gone", async () => {
+    const classified = [
       ...[...adminOnly, ...loggedIn].map(([route, method]) => `${route} ${method}`),
       ...publicHandlers,
     ];
-    const unknown = routeHandlers(path.resolve(__dirname)).filter(
-      (handler) => !known.includes(handler)
-    );
-    expect(unknown).toEqual([]);
-  });
+
+    // A handler missing here is new: decide who may call it, then list it
+    expect((await exportedHandlers()).sort()).toEqual(classified.sort());
+  }, 30_000);
 
   describe.each([...adminOnly, ...loggedIn])("%s %s", (...entry) => {
     it("returns 401 for a bogus session cookie", async () => {

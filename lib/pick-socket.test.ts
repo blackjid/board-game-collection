@@ -112,6 +112,25 @@ describe("pick sockets", () => {
     expect(io.sockets.adapter.rooms.get("AUTH01")).toBeUndefined();
   });
 
+  it("sends updates to that session's players only", async () => {
+    const one = await session("ROOM01");
+    const two = await session("ROOM02");
+    const ann = client("ROOM01", one.ann);
+    const other = client("ROOM02", two.ann);
+    await vi.waitFor(() => expect(ann.seen.last).toBeDefined());
+    await vi.waitFor(() => expect(other.seen.last).toBeDefined());
+    const updates: string[] = [];
+    ann.socket.on("session-update", () => updates.push("ROOM01"));
+    other.socket.on("session-update", () => updates.push("ROOM02"));
+
+    await pick.broadcastSession("ROOM01");
+    await vi.waitFor(() => expect(updates).toContain("ROOM01"));
+    // Anything sent to ROOM02 would have arrived before this round trip ends
+    await pick.broadcastSession("ROOM02");
+    await vi.waitFor(() => expect(updates).toContain("ROOM02"));
+    expect(updates).toEqual(["ROOM01", "ROOM02"]);
+  });
+
   it("flags a transient join failure so the client retries", async () => {
     const { ann } = await session("RETRY1");
     vi.mocked(pick.findMember).mockRejectedValueOnce(new Error("busy"));
