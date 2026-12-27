@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.5.1](https://github.com/blackjid/board-game-collection/compare/v0.5.0...v0.5.1) (2026-12-27)
+
+
+### Fixes
+
+* clicks and focus around open menus and selects ([#83](https://github.com/blackjid/board-game-collection/issues/83)) ([3021009](https://github.com/blackjid/board-game-collection/commit/3021009631eed91e5de5232be31401b2cd541b03))
+
+
+### Changes
+
+* move UI primitives from Radix to Base UI ([#80](https://github.com/blackjid/board-game-collection/issues/80)) ([3610db3](https://github.com/blackjid/board-game-collection/commit/3610db32c0c3710f0dde071e6172ceecd014b378))
+
 ## [0.5.0](https://github.com/blackjid/board-game-collection/compare/v0.4.0...v0.5.0) (2026-12-27)
 
 
