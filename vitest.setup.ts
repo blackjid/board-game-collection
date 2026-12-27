@@ -2,6 +2,13 @@ import { vi } from "vitest";
 import "@testing-library/dom";
 import "@testing-library/jest-dom/vitest";
 
+// jsdom has none; Radix switches and checkboxes inside a form measure themselves
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
+
 // Mock Next.js modules that aren't available in test environment
 vi.mock("next/navigation", () => ({
   useRouter: () => ({

@@ -76,7 +76,7 @@ export function ImageEditorDialog({ game, onClose, onSave }: ImageEditorProps) {
 
   return (
     <Dialog open onOpenChange={onClose}>
-      <DialogContent className="max-w-5xl max-h-[90vh] overflow-hidden flex flex-col">
+      <DialogContent className="sm:max-w-5xl max-h-[90vh] overflow-hidden flex flex-col">
         <DialogHeader>
           <DialogTitle>{game.name}</DialogTitle>
           <DialogDescription>

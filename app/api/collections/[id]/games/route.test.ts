@@ -229,9 +229,9 @@ describe("/api/collections/[id]/games", () => {
 
       vi.mocked(prisma.collection.findUnique).mockResolvedValue(dbCollection({ id: listId, name: "Trip to Mountains", slug: "trip-to-mountains" }));
 
-      vi.mocked(prisma.collectionGame.findUnique).mockResolvedValue(dbCollectionGame({ collectionId: listId, gameId: gameId }));
+      vi.mocked(prisma.collectionGame.findUnique).mockResolvedValue(dbCollectionGame({ id: "cg-1", collectionId: listId, gameId: gameId }));
 
-      vi.mocked(prisma.collectionGame.delete).mockResolvedValue(dbCollectionGame({ collectionId: listId, gameId: gameId }));
+      vi.mocked(prisma.collectionGame.deleteMany).mockResolvedValue({ count: 1 });
       vi.mocked(prisma.collection.update).mockResolvedValue(dbCollection({ id: listId, name: "Trip to Mountains", slug: "trip-to-mountains" }));
 
       const request = new NextRequest("http://localhost:3000/api/collections/list-1/games", {
@@ -245,11 +245,9 @@ describe("/api/collections/[id]/games", () => {
       expect(response.status).toBe(200);
       expect(data.success).toBe(true);
 
-      // Verify delete was called with correct params (only for this collection)
-      expect(prisma.collectionGame.delete).toHaveBeenCalledWith({
-        where: {
-          collectionId_gameId: { collectionId: listId, gameId },
-        },
+      // Only this collection's link is deleted
+      expect(prisma.collectionGame.deleteMany).toHaveBeenCalledWith({
+        where: { id: { in: ["cg-1"] } },
       });
     });
   });

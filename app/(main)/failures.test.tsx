@@ -125,7 +125,7 @@ describe("deleting a play", () => {
 
 describe("game page lists", () => {
   it("leaves a list unchecked when adding fails", async () => {
-    stubFetch({ "POST /api/collections/l1/games": failure("List is gone", 404) });
+    stubFetch({ "POST /api/collections/l1/games/bulk": failure("List is gone", 404) });
     render(
       <SidebarProvider>
         <GameDetailClient

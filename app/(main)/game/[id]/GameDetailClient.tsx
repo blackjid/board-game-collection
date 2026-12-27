@@ -59,7 +59,7 @@ import {
 import { toast } from "sonner";
 import { ErrorNote } from "@/components/ErrorNote";
 import { apiFetch } from "@/lib/api-client";
-import { addToCollection, removeFromCollection } from "@/lib/collection-requests";
+import { updateListGames } from "@/lib/collection-requests";
 import { toastError } from "@/lib/toast-error";
 import { useGameHref, useShareToken } from "@/components/ShareTokenProvider";
 import { formatPlayerCounts } from "@/lib/player-count";
@@ -163,9 +163,9 @@ export function GameDetailClient({ game, currentUser, lists, plays: initialPlays
 
     try {
       if (currentlyInList) {
-        await removeFromCollection(listId, game.id);
+        await updateListGames(listId, "remove", [game.id]);
       } else {
-        await addToCollection(listId, gameBody);
+        await updateListGames(listId, "add", [gameBody]);
       }
       setLocalListMembership((prev) => new Map(prev).set(listId, !currentlyInList));
     } catch (error) {
@@ -201,7 +201,7 @@ export function GameDetailClient({ game, currentUser, lists, plays: initialPlays
   const handleListCreated = async (newList: { id: string; name: string }) => {
     // Add the game to the newly created list
     try {
-      await addToCollection(newList.id, gameBody);
+      await updateListGames(newList.id, "add", [gameBody]);
       // Update local state
       setLocalListMembership((prev) => new Map(prev).set(newList.id, true));
     } catch (error) {

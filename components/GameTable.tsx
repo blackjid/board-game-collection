@@ -6,17 +6,10 @@ import { useRouter } from "next/navigation";
 import {
   Dice6,
   MoreVertical,
-  Eye,
-  RefreshCw,
-  ImageIcon,
-  FolderPlus,
-  Trash2,
-  ExternalLink,
   ArrowUpDown,
   ArrowUp,
   ArrowDown,
   AlertTriangle,
-  UserPen,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -30,20 +23,9 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import {
-  ContextMenu,
-  ContextMenuContent,
-  ContextMenuItem,
-  ContextMenuSeparator,
-  ContextMenuTrigger,
-} from "@/components/ui/context-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/components/ui/context-menu";
+import { GameMenuItems } from "@/components/GameMenuItems";
 import { cn, getRatingColor } from "@/lib/utils";
 import type { GameListData } from "@/lib/game-data";
 import { useGameHref } from "@/components/ShareTokenProvider";
@@ -134,160 +116,6 @@ export function GameTable({
 }: GameTableProps) {
   const router = useRouter();
   const gameHref = useGameHref();
-
-  // Render dropdown menu items
-  const renderDropdownItems = (game: GameListData) => {
-    const isVisible = game.collections && game.collections.length > 0;
-    const isScraping = scrapingIds.has(game.id);
-    const isQueued = queuedIds.has(game.id);
-
-    return (
-      <>
-        {onToggleVisibility && !isVisible && (
-          <DropdownMenuItem onClick={() => onToggleVisibility(game)} className="gap-2">
-            <Eye className="size-4" />
-            Show in Collection
-          </DropdownMenuItem>
-        )}
-
-        {onScrape && (
-          <DropdownMenuItem
-            onClick={() => onScrape(game.id)}
-            disabled={isScraping || isQueued}
-            className="gap-2"
-          >
-            <RefreshCw className={cn("size-4", isScraping && "animate-spin")} />
-            {isScraping ? "Scraping..." : isQueued ? "Queued" : "Scrape Details"}
-          </DropdownMenuItem>
-        )}
-
-        {onEditImages && (
-          <DropdownMenuItem
-            onClick={() => onEditImages(game)}
-            disabled={!game.lastScraped}
-            className="gap-2"
-          >
-            <ImageIcon className="size-4" />
-            Edit Images
-          </DropdownMenuItem>
-        )}
-
-        {hasManualLists && onAddToList && (
-          <DropdownMenuItem onClick={() => onAddToList(game.id)} className="gap-2">
-            <FolderPlus className="size-4" />
-            Add to List
-          </DropdownMenuItem>
-        )}
-
-        {showContributorEdit && onEditContributor && (
-          <DropdownMenuItem onClick={() => onEditContributor(game)} className="gap-2">
-            <UserPen className="size-4" />
-            Change Contributor
-          </DropdownMenuItem>
-        )}
-
-        {showRemoveFromList && onRemoveFromList && (
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              onClick={() => onRemoveFromList(game.id)}
-              className="gap-2 text-destructive focus:text-destructive"
-            >
-              <Trash2 className="size-4" />
-              Remove from List
-            </DropdownMenuItem>
-          </>
-        )}
-
-        <DropdownMenuSeparator />
-
-        <DropdownMenuItem
-          onClick={() => window.open(`https://boardgamegeek.com/boardgame/${game.id}`, "_blank")}
-          className="gap-2"
-        >
-          <ExternalLink className="size-4" />
-          View on BGG
-        </DropdownMenuItem>
-      </>
-    );
-  };
-
-  // Render context menu items
-  const renderContextItems = (game: GameListData) => {
-    const isVisible = game.collections && game.collections.length > 0;
-    const isScraping = scrapingIds.has(game.id);
-    const isQueued = queuedIds.has(game.id);
-
-    return (
-      <>
-        {onToggleVisibility && !isVisible && (
-          <ContextMenuItem onClick={() => onToggleVisibility(game)} className="gap-2">
-            <Eye className="size-4" />
-            Show in Collection
-          </ContextMenuItem>
-        )}
-
-        {onScrape && (
-          <ContextMenuItem
-            onClick={() => onScrape(game.id)}
-            disabled={isScraping || isQueued}
-            className="gap-2"
-          >
-            <RefreshCw className={cn("size-4", isScraping && "animate-spin")} />
-            {isScraping ? "Scraping..." : isQueued ? "Queued" : "Scrape Details"}
-          </ContextMenuItem>
-        )}
-
-        {onEditImages && (
-          <ContextMenuItem
-            onClick={() => onEditImages(game)}
-            disabled={!game.lastScraped}
-            className="gap-2"
-          >
-            <ImageIcon className="size-4" />
-            Edit Images
-          </ContextMenuItem>
-        )}
-
-        {hasManualLists && onAddToList && (
-          <ContextMenuItem onClick={() => onAddToList(game.id)} className="gap-2">
-            <FolderPlus className="size-4" />
-            Add to List
-          </ContextMenuItem>
-        )}
-
-        {showContributorEdit && onEditContributor && (
-          <ContextMenuItem onClick={() => onEditContributor(game)} className="gap-2">
-            <UserPen className="size-4" />
-            Change Contributor
-          </ContextMenuItem>
-        )}
-
-        {showRemoveFromList && onRemoveFromList && (
-          <>
-            <ContextMenuSeparator />
-            <ContextMenuItem
-              onClick={() => onRemoveFromList(game.id)}
-              className="gap-2 text-destructive focus:text-destructive"
-            >
-              <Trash2 className="size-4" />
-              Remove from List
-            </ContextMenuItem>
-          </>
-        )}
-
-        <ContextMenuSeparator />
-
-        <ContextMenuItem
-          onClick={() => window.open(`https://boardgamegeek.com/boardgame/${game.id}`, "_blank")}
-          className="gap-2"
-        >
-          <ExternalLink className="size-4" />
-          View on BGG
-        </ContextMenuItem>
-      </>
-    );
-  };
 
   const ariaSort = (field: SortField) =>
     sortField === field ? (sortDirection === "asc" ? "ascending" : "descending") : undefined;
@@ -411,6 +239,22 @@ export function GameTable({
                 : `${game.minPlaytime}-${game.maxPlaytime}`
               : null;
 
+          const menu = {
+            game,
+            onToggleVisibility,
+            onScrape,
+            onEditImages,
+            onAddToList,
+            onRemoveFromList,
+            onEditContributor,
+            isScraping: scrapingIds.has(game.id),
+            isInQueue: queuedIds.has(game.id),
+            isPending: queuedIds.has(game.id),
+            showRemoveFromList,
+            hasManualLists,
+            showContributorEdit,
+          };
+
           const rowContent = (
             <TableRow
               key={game.id}
@@ -452,11 +296,12 @@ export function GameTable({
                 </div>
               </TableCell>
               <TableCell className="px-2 py-1">
-                <div className="flex items-center gap-1.5 min-w-0">
+                <div className="flex items-center gap-1.5 min-w-0 max-w-[14rem] sm:max-w-[20rem] 2xl:max-w-[28rem]">
                   <Link
                     href={gameHref(game.id)}
                     // A viewport of prefetches for every row is not worth it
                     prefetch={false}
+                    title={game.name}
                     className="text-sm font-medium text-foreground truncate hover:underline"
                   >
                     {game.name}
@@ -547,7 +392,7 @@ export function GameTable({
                       </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="w-48">
-                      {renderDropdownItems(game)}
+                      <GameMenuItems {...menu} />
                     </DropdownMenuContent>
                   </DropdownMenu>
                 </TableCell>
@@ -561,7 +406,7 @@ export function GameTable({
               <ContextMenu key={game.id}>
                 <ContextMenuTrigger asChild>{rowContent}</ContextMenuTrigger>
                 <ContextMenuContent className="w-48">
-                  {renderContextItems(game)}
+                  <GameMenuItems {...menu} asContext />
                 </ContextMenuContent>
               </ContextMenu>
             );

@@ -482,8 +482,8 @@ describe("HomeClient remove from list", () => {
     fireEvent.keyDown(screen.getByRole("button", { name: "Open menu" }), {
       key: "Enter",
     });
-  const deletes = () =>
-    mockFetch.mock.calls.filter(([, init]) => init?.method === "DELETE");
+  const removals = () =>
+    mockFetch.mock.calls.filter(([url]) => url === "/api/collections/l1/games/bulk");
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -496,15 +496,15 @@ describe("HomeClient remove from list", () => {
     openRowMenu();
     expect(screen.queryByText("Hide from Collection")).not.toBeInTheDocument();
     fireEvent.click(await screen.findByRole("menuitem", { name: "Remove from List" }));
-    expect(deletes()).toHaveLength(0);
+    expect(removals()).toHaveLength(0);
 
     fireEvent.click(screen.getByRole("button", { name: "Remove" }));
     // The request follows the confirm promise
-    await waitFor(() =>
-      expect(deletes()).toEqual([
-        ["/api/collections/l1/games", expect.objectContaining({ method: "DELETE" })],
-      ])
-    );
+    await waitFor(() => expect(removals()).toHaveLength(1));
+    expect(JSON.parse(String(removals()[0][1].body))).toEqual({
+      action: "remove",
+      games: [{ gameId: "1" }],
+    });
   });
 
   it("offers no removal on the home page", () => {
@@ -751,9 +751,9 @@ describe("HomeClient bulk actions under a filter", () => {
     fireEvent.keyDown(screen.getByRole("button", { name: /Actions \(1\)/ }), { key: "Enter" });
     fireEvent.click(await screen.findByRole("menuitem", { name }));
   };
-  const sent = (method: string) =>
+  const sent = () =>
     mockFetch.mock.calls
-      .filter(([, init]) => init?.method === method)
+      .filter(([, init]) => init?.method === "POST")
       .map(([url, init]) => [url, JSON.parse(String(init.body))]);
 
   beforeEach(() => {
@@ -780,7 +780,9 @@ describe("HomeClient bulk actions under a filter", () => {
     await waitFor(() =>
       expect(screen.getByText("2 selected, hidden by filters")).toBeInTheDocument()
     );
-    expect(sent("DELETE")).toEqual([["/api/collections/l1/games", { gameId: "Azul" }]]);
+    expect(sent()).toEqual([
+      ["/api/collections/l1/games/bulk", { action: "remove", games: [{ gameId: "Azul" }] }],
+    ]);
   });
 
   it("changes the contributor of what is on screen only", async () => {
@@ -792,10 +794,10 @@ describe("HomeClient bulk actions under a filter", () => {
     expect(dialog).toHaveTextContent("for 1 selected game.");
     fireEvent.click(within(dialog).getByRole("button", { name: /save|update|apply/i }));
 
-    await waitFor(() => expect(sent("PATCH")).toHaveLength(1));
-    expect(sent("PATCH")[0]).toEqual([
-      "/api/collections/l1/games",
-      expect.objectContaining({ gameId: "Azul" }),
+    await waitFor(() => expect(sent()).toHaveLength(1));
+    expect(sent()[0]).toEqual([
+      "/api/collections/l1/games/bulk",
+      { action: "contributor", games: [{ gameId: "Azul" }], contributorId: null },
     ]);
   });
 
@@ -808,10 +810,10 @@ describe("HomeClient bulk actions under a filter", () => {
     expect(dialog).toHaveTextContent("Add 1 game to a list");
     fireEvent.click(within(dialog).getByRole("button", { name: /Other/ }));
 
-    await waitFor(() => expect(sent("POST")).toHaveLength(1));
-    expect(sent("POST")[0]).toEqual([
-      "/api/collections/l2/games",
-      expect.objectContaining({ gameId: "Azul" }),
+    await waitFor(() => expect(sent()).toHaveLength(1));
+    expect(sent()[0]).toEqual([
+      "/api/collections/l2/games/bulk",
+      { action: "add", games: [{ gameId: "Azul" }] },
     ]);
   });
 

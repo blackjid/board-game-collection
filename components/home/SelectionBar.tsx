@@ -1,6 +1,7 @@
 import { ChevronDown, FolderPlus, Loader2, RefreshCw, Trash2, User } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { BULK_GAME_LIMIT_MESSAGE, MAX_BULK_GAMES } from "@/lib/collection-requests";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -36,6 +37,8 @@ export function SelectionBar({
   onRemove,
   onClear,
 }: SelectionBarProps) {
+  const overListLimit = count > MAX_BULK_GAMES;
+
   return (
     <>
       <div className="h-4 w-px bg-border" />
@@ -44,6 +47,11 @@ export function SelectionBar({
           {count > 0
             ? `${hidden} more selected but hidden by filters: not affected`
             : `${hidden} selected, hidden by filters`}
+        </span>
+      )}
+      {overListLimit && (hasManualLists || isViewingList) && (
+        <span role="status" className="text-xs text-warning">
+          {BULK_GAME_LIMIT_MESSAGE} for list changes. Filter or deselect games.
         </span>
       )}
       {count > 0 && (
@@ -60,7 +68,7 @@ export function SelectionBar({
               Scrape Selected
             </DropdownMenuItem>
             {hasManualLists && (
-              <DropdownMenuItem onClick={onAddToList}>
+              <DropdownMenuItem onClick={onAddToList} disabled={overListLimit}>
                 <FolderPlus className="size-4" />
                 Add to List
               </DropdownMenuItem>
@@ -68,13 +76,13 @@ export function SelectionBar({
             {isViewingList && (
               <>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={onChangeContributor}>
+                <DropdownMenuItem onClick={onChangeContributor} disabled={overListLimit}>
                   <User className="size-4" />
                   Change Contributor
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   onClick={onRemove}
-                  disabled={running}
+                  disabled={running || overListLimit}
                   className="text-destructive focus:text-destructive"
                 >
                   {running ? (

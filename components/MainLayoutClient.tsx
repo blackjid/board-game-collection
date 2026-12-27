@@ -31,7 +31,7 @@ export function MainLayoutClient({
       {!fullscreen && (
         <AppSidebar collections={collections} allGamesCount={allGamesCount} user={user} />
       )}
-      <SidebarInset id="content" tabIndex={-1}>
+      <SidebarInset id="content" tabIndex={-1} className="min-w-0">
         <SignedInContext.Provider value={!!user}>{children}</SignedInContext.Provider>
       </SidebarInset>
     </SidebarProvider>

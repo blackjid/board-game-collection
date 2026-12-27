@@ -3,228 +3,36 @@
 import { memo } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import {
-  Dice6,
-  MoreVertical,
-  Eye,
-  RefreshCw,
-  ImageIcon,
-  FolderPlus,
-  Trash2,
-  ExternalLink,
-  CheckCircle,
-  AlertTriangle,
-  User,
-  Library,
-} from "lucide-react";
+import { Dice6, MoreVertical, CheckCircle, AlertTriangle, User, Library } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import {
-  ContextMenu,
-  ContextMenuContent,
-  ContextMenuItem,
-  ContextMenuSeparator,
-  ContextMenuTrigger,
-} from "@/components/ui/context-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/components/ui/context-menu";
+import { GameMenuItems, type GameMenuProps } from "@/components/GameMenuItems";
 import { cn, getRatingColor } from "@/lib/utils";
-import type { GameListData } from "@/lib/game-data";
 import { useGameHref } from "@/components/ShareTokenProvider";
 
-export interface GameRowItemProps {
-  game: GameListData;
+export interface GameRowItemProps extends GameMenuProps {
   isAdmin?: boolean;
   isSelected?: boolean;
   onSelect?: (gameId: string) => void;
-  onToggleVisibility?: (game: GameListData) => void;
-  onScrape?: (gameId: string) => void;
-  onEditImages?: (game: GameListData) => void;
-  onAddToList?: (gameId: string) => void;
-  onRemoveFromList?: (gameId: string) => void;
-  onEditContributor?: (game: GameListData) => void;
-  isScraping?: boolean;
-  isInQueue?: boolean;
-  isPending?: boolean;
-  showRemoveFromList?: boolean;
-  hasManualLists?: boolean;
-  /** Whether to show contributor editing option (for manual lists only) */
-  showContributorEdit?: boolean;
 }
 
 export const GameRowItem = memo(function GameRowItem({
-  game,
   isAdmin = false,
   isSelected = false,
   onSelect,
-  onToggleVisibility,
-  onScrape,
-  onEditImages,
-  onAddToList,
-  onRemoveFromList,
-  onEditContributor,
-  isScraping = false,
-  isInQueue = false,
-  isPending = false,
-  showRemoveFromList = false,
-  hasManualLists = false,
-  showContributorEdit = false,
+  ...menu
 }: GameRowItemProps) {
+  const { game } = menu;
   const gameHref = useGameHref();
   const imageUrl = game.selectedThumbnail || game.thumbnail || game.image || null;
   const ratingColor = game.rating ? getRatingColor(game.rating) : undefined;
 
   // Check if game is visible (in a collection)
   const isVisible = game.collections && game.collections.length > 0;
-
-  // Render dropdown menu items
-  const renderDropdownItems = () => (
-    <>
-      {onToggleVisibility && !isVisible && (
-        <DropdownMenuItem onClick={() => onToggleVisibility(game)} className="gap-2">
-          <Eye className="size-4" />
-          Show in Collection
-        </DropdownMenuItem>
-      )}
-
-      {onScrape && (
-        <DropdownMenuItem
-          onClick={() => onScrape(game.id)}
-          disabled={isScraping || isInQueue}
-          className="gap-2"
-        >
-          <RefreshCw className={cn("size-4", isScraping && "animate-spin")} />
-          {isScraping ? "Scraping..." : isPending ? "Queued" : "Scrape Details"}
-        </DropdownMenuItem>
-      )}
-
-      {onEditImages && (
-        <DropdownMenuItem
-          onClick={() => onEditImages(game)}
-          disabled={!game.lastScraped}
-          className="gap-2"
-        >
-          <ImageIcon className="size-4" />
-          Edit Images
-        </DropdownMenuItem>
-      )}
-
-      {hasManualLists && onAddToList && (
-        <DropdownMenuItem onClick={() => onAddToList(game.id)} className="gap-2">
-          <FolderPlus className="size-4" />
-          Add to List
-        </DropdownMenuItem>
-      )}
-
-      {showContributorEdit && onEditContributor && (
-        <DropdownMenuItem onClick={() => onEditContributor(game)} className="gap-2">
-          <User className="size-4" />
-          Change Contributor
-        </DropdownMenuItem>
-      )}
-
-      {showRemoveFromList && onRemoveFromList && (
-        <>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem
-            onClick={() => onRemoveFromList(game.id)}
-            className="gap-2 text-destructive focus:text-destructive"
-          >
-            <Trash2 className="size-4" />
-            Remove from List
-          </DropdownMenuItem>
-        </>
-      )}
-
-      <DropdownMenuSeparator />
-
-      <DropdownMenuItem
-        onClick={() => window.open(`https://boardgamegeek.com/boardgame/${game.id}`, "_blank")}
-        className="gap-2"
-      >
-        <ExternalLink className="size-4" />
-        View on BGG
-      </DropdownMenuItem>
-    </>
-  );
-
-  // Render context menu items
-  const renderContextItems = () => (
-    <>
-      {onToggleVisibility && !isVisible && (
-        <ContextMenuItem onClick={() => onToggleVisibility(game)} className="gap-2">
-          <Eye className="size-4" />
-          Show in Collection
-        </ContextMenuItem>
-      )}
-
-      {onScrape && (
-        <ContextMenuItem
-          onClick={() => onScrape(game.id)}
-          disabled={isScraping || isInQueue}
-          className="gap-2"
-        >
-          <RefreshCw className={cn("size-4", isScraping && "animate-spin")} />
-          {isScraping ? "Scraping..." : isPending ? "Queued" : "Scrape Details"}
-        </ContextMenuItem>
-      )}
-
-      {onEditImages && (
-        <ContextMenuItem
-          onClick={() => onEditImages(game)}
-          disabled={!game.lastScraped}
-          className="gap-2"
-        >
-          <ImageIcon className="size-4" />
-          Edit Images
-        </ContextMenuItem>
-      )}
-
-      {hasManualLists && onAddToList && (
-        <ContextMenuItem onClick={() => onAddToList(game.id)} className="gap-2">
-          <FolderPlus className="size-4" />
-          Add to List
-        </ContextMenuItem>
-      )}
-
-      {showContributorEdit && onEditContributor && (
-        <ContextMenuItem onClick={() => onEditContributor(game)} className="gap-2">
-          <User className="size-4" />
-          Change Contributor
-        </ContextMenuItem>
-      )}
-
-      {showRemoveFromList && onRemoveFromList && (
-        <>
-          <ContextMenuSeparator />
-          <ContextMenuItem
-            onClick={() => onRemoveFromList(game.id)}
-            className="gap-2 text-destructive focus:text-destructive"
-          >
-            <Trash2 className="size-4" />
-            Remove from List
-          </ContextMenuItem>
-        </>
-      )}
-
-      <ContextMenuSeparator />
-
-      <ContextMenuItem
-        onClick={() => window.open(`https://boardgamegeek.com/boardgame/${game.id}`, "_blank")}
-        className="gap-2"
-      >
-        <ExternalLink className="size-4" />
-        View on BGG
-      </ContextMenuItem>
-    </>
-  );
 
   const rowContent = (
     <div
@@ -377,7 +185,7 @@ export const GameRowItem = memo(function GameRowItem({
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-48">
-              {renderDropdownItems()}
+              <GameMenuItems {...menu} />
             </DropdownMenuContent>
           </DropdownMenu>
         )}
@@ -393,7 +201,7 @@ export const GameRowItem = memo(function GameRowItem({
           <div className="cursor-default">{rowContent}</div>
         </ContextMenuTrigger>
         <ContextMenuContent className="w-48">
-          {renderContextItems()}
+          <GameMenuItems {...menu} asContext />
         </ContextMenuContent>
       </ContextMenu>
     );

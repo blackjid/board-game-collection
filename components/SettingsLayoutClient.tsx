@@ -15,7 +15,7 @@ export function SettingsLayoutClient({
     <SidebarProvider defaultOpen={true}>
       <SkipLink />
       <SettingsSidebar />
-      <SidebarInset id="content" tabIndex={-1}>{children}</SidebarInset>
+      <SidebarInset id="content" tabIndex={-1} className="min-w-0">{children}</SidebarInset>
     </SidebarProvider>
   );
 }

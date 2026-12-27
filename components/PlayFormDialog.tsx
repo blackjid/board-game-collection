@@ -248,7 +248,7 @@ export function PlayFormDialog({
       // Closing mid-save would lose the outcome and write into the next form
       onOpenChange={(next) => !saving && onOpenChange(next)}
     >
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>

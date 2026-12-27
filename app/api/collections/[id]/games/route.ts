@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
-import { hasHistory } from "@/lib/ownership";
+import { removeLinks, REVIVED } from "@/lib/ownership";
 import { enqueueScrape } from "@/lib/scrape-queue";
 import { denyUnlessAdmin } from "@/lib/api-auth";
 import { apiRoute, check, isOptionalText, isText, readJson } from "@/lib/api-route";
@@ -108,14 +108,12 @@ export const POST = apiRoute(
       }
     }
 
-    // Add game to collection. Put back by hand, it is "manual" from now on, so
-    // the sync does not mark it again
+    // Add game to collection
     const collectionGame = await prisma.collectionGame.upsert({
       where: { collectionId_gameId: { collectionId, gameId } },
       create: { collectionId, gameId, contributorId: contributorId ?? null },
       update: {
-        removedAt: null,
-        addedBy: "manual",
+        ...REVIVED,
         ...(contributorId !== undefined && { contributorId }),
       },
       include: {
@@ -287,17 +285,7 @@ export const DELETE = apiRoute(
       );
     }
 
-    // Remove the link. The primary collection's is kept, as previously owned,
-    // when it has a date or notes
-    const where = { collectionId_gameId: { collectionId, gameId } };
-    if (collection.isPrimary && hasHistory(existingLink)) {
-      await prisma.collectionGame.update({
-        where,
-        data: { removedAt: existingLink.removedAt ?? new Date() },
-      });
-    } else {
-      await prisma.collectionGame.delete({ where });
-    }
+    await removeLinks(prisma, collection.isPrimary, [existingLink]);
 
     // Update collection's updatedAt
     await prisma.collection.update({

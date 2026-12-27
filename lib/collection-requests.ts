@@ -1,17 +1,34 @@
-import { apiFetch, type ApiError } from "@/lib/api-client";
+import { ApiError, apiFetch } from "@/lib/api-client";
 
-// Client-safe. A request whose outcome already holds counts as done.
+// Client-safe.
 
-const unless = (done: string) => (error: ApiError) => {
-  if (error.message !== done) throw error;
+export const MAX_BULK_GAMES = 1000;
+export const BULK_GAME_LIMIT_MESSAGE = `At most ${MAX_BULK_GAMES} games at a time`;
+
+export interface BulkGame {
+  gameId: string;
+  name?: string;
+  yearPublished?: number | null;
+  isExpansion?: boolean;
+}
+
+/**
+ * Add, remove or assign games in a list, all or none. The count is the number
+ * of games changed.
+ */
+export const updateListGames = async (
+  collectionId: string,
+  action: "add" | "remove" | "contributor",
+  games: (string | BulkGame)[],
+  contributorId?: string | null
+) => {
+  if (games.length > MAX_BULK_GAMES) throw new ApiError(BULK_GAME_LIMIT_MESSAGE, 400);
+  return apiFetch<{ count: number }>(`/api/collections/${collectionId}/games/bulk`, {
+    method: "POST",
+    body: {
+      action,
+      games: games.map((game) => (typeof game === "string" ? { gameId: game } : game)),
+      contributorId,
+    },
+  });
 };
-
-export const addToCollection = (collectionId: string, body: object): Promise<unknown> =>
-  apiFetch(`/api/collections/${collectionId}/games`, { method: "POST", body }).catch(
-    unless("Game is already in this collection")
-  );
-
-export const removeFromCollection = (collectionId: string, gameId: string): Promise<unknown> =>
-  apiFetch(`/api/collections/${collectionId}/games`, { method: "DELETE", body: { gameId } }).catch(
-    unless("Game is not in this collection")
-  );

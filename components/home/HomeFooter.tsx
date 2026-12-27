@@ -48,7 +48,7 @@ export function HomeFooter({
                 View on BGG
                 <ExternalLink className="size-3" />
               </a>
-              <span>•</span>
+              {printLabel && <span>•</span>}
             </>
           )}
           {printLabel && (
