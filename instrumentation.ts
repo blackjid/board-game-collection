@@ -1,6 +1,14 @@
 export async function register() {
   // Only run on the server
   if (process.env.NEXT_RUNTIME === "nodejs") {
+    // A backup copy holds password hashes: don't leave one behind after a crash
+    try {
+      const { removeStaleCopies } = await import("@/lib/backup");
+      await removeStaleCopies();
+    } catch (error) {
+      console.error("[Backup] Error removing old copies:", error);
+    }
+
     // For local servers: no scheduled syncs, no resumed scrape jobs
     // (starting a scrape by hand still works through all pending jobs)
     const disable = (process.env.DISABLE_SCHEDULER ?? "").trim().toLowerCase();

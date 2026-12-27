@@ -11,6 +11,7 @@ import {
   Info,
   UsersRound,
   MapPin,
+  Database,
   X,
 } from "lucide-react";
 
@@ -37,6 +38,7 @@ const SETTINGS_SECTIONS = [
   { id: "users", label: "Users", Icon: Users, href: "/settings?section=users" },
   { id: "players", label: "Players", Icon: UsersRound, href: "/settings?section=players" },
   { id: "locations", label: "Locations", Icon: MapPin, href: "/settings?section=locations" },
+  { id: "data", label: "Data", Icon: Database, href: "/settings?section=data" },
   { id: "about", label: "About", Icon: Info, href: "/settings?section=about" },
 ] as const;
 

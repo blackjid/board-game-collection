@@ -7,6 +7,7 @@ import { Server } from "socket.io";
 import prisma from "./lib/prisma";
 import { attachPickSockets, type PickServer } from "./lib/pick-socket";
 import { stopQueue } from "./lib/scrape-queue";
+import { declareDownloadLength } from "./lib/content-length";
 
 const dev = process.env.NODE_ENV !== "production";
 const hostname = "localhost";
@@ -101,6 +102,7 @@ process.on("SIGINT", () => gracefulShutdown("SIGINT"));
 
 app.prepare().then(() => {
   httpServer = createServer((req, res) => {
+    declareDownloadLength(res);
     const parsedUrl = parse(req.url!, true);
     handle(req, res, parsedUrl);
   });

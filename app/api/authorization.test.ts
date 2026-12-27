@@ -74,6 +74,9 @@ import * as user from "./auth/users/[id]/route";
 import * as sessionsAdmin from "./pick/sessions/admin/route";
 import * as sessions from "./pick/sessions/route";
 import * as bggSearch from "./bgg/search/route";
+import * as exportPlays from "./export/plays/route";
+import * as exportCollection from "./export/collection/route";
+import * as backup from "./export/backup/route";
 
 type Handler = (request: NextRequest, context: never) => Promise<Response>;
 type Entry = [route: string, method: string, module: object];
@@ -115,9 +118,12 @@ const adminOnly: Entry[] = [
   ["pick/sessions", "GET", sessions],
   ["locations/[id]", "PATCH", location],
   ["locations/[id]", "DELETE", location],
+  ["export/backup", "POST", backup],
 ];
 
 const loggedIn: Entry[] = [
+  ["export/plays", "GET", exportPlays],
+  ["export/collection", "GET", exportCollection],
   ["games", "POST", games],
   ["bgg/search", "GET", bggSearch],
   ["locations", "GET", locations],
