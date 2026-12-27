@@ -13,6 +13,7 @@ A Next.js application for managing your BoardGameGeek collection with collaborat
 
 ## Requirements
 
+- Node 24
 - **BGG_TOKEN**: A BoardGameGeek API token is required. Register an application at BoardGameGeek to obtain one.
 
 ## Setup
@@ -30,11 +31,14 @@ A Next.js application for managing your BoardGameGeek collection with collaborat
    # Edit .env.local and add your BGG_TOKEN
    ```
 
-3. Set up the database:
+3. Generate the Prisma client and set up the database:
 
    ```bash
+   npx prisma generate
    npx prisma migrate dev
    ```
+
+   Run `npx prisma generate` again after the schema changes.
 
 ## Usage
 
@@ -219,21 +223,14 @@ The BGG username is configured via the Settings page in the app. Navigate to `/s
 ## Project Structure
 
 ```text
-├── app/
-│   ├── page.tsx          # Main collection grid page
-│   ├── layout.tsx         # Root layout with metadata
-│   └── globals.css        # Styles including print CSS
-├── components/
-│   └── GameCard.tsx       # Individual game card component
-├── lib/
-│   ├── bgg/              # BGG API client (XML API v2)
-│   ├── games.ts          # Game data access layer
-│   ├── sync.ts           # BGG collection sync logic
-│   └── prisma.ts         # Database client
-├── prisma/
-│   └── schema.prisma     # Database schema
-└── types/
-    └── game.ts            # TypeScript interfaces
+├── app/           # Pages ((main), (settings), login) and API routes (api/)
+├── components/    # React components (ui/ holds shadcn/ui)
+├── lib/           # Business logic and data access (bgg/ is the BGG client)
+├── prisma/        # Database schema and migrations
+├── types/         # Shared TypeScript types
+├── e2e/           # Playwright smoke tests
+├── server.ts      # Custom server: Next.js and Socket.IO
+└── proxy.ts       # Session cookie check and renewal
 ```
 
 ## Tech Stack
