@@ -153,6 +153,12 @@ function Autocomplete({
         <AutocompletePrimitive.List
           data-slot="autocomplete-list"
           aria-label="Suggestions"
+          // A button in the list (Retry) goes away when used: keep the typing
+          onClick={(event) => {
+            if ((event.target as Element).closest("button")) {
+              root.current?.querySelector("input")?.focus()
+            }
+          }}
           className="max-h-[300px] scroll-py-1 overflow-x-hidden overflow-y-auto"
         >
           {rows.map((row, index) =>
