@@ -172,6 +172,20 @@ describe("picker keyboard", () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
+  it("goes back to the search box when Retry is used", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ ok: false, status: 500, json: async () => ({}) }))
+    );
+    render(<Player onChange={vi.fn()} />);
+    const input = open();
+    type(input, "Ana");
+    const retry = await screen.findByRole("button", { name: "Retry" });
+    retry.focus();
+    fireEvent.click(retry);
+    expect(input).toHaveFocus();
+  });
+
   it("does not take a result of older typing on Enter", async () => {
     stubPlayers();
     const onChange = vi.fn();
@@ -274,6 +288,37 @@ describe("picker keyboard", () => {
     expect(onOpenChange).not.toHaveBeenCalled();
     expect(trigger).toHaveTextContent("Zed");
     await waitFor(() => expect(trigger).toHaveFocus());
+  });
+
+  it("closes only the search on the first press on a dialog's overlay", async () => {
+    stubPlayers();
+    const onOpenChange = vi.fn();
+    render(
+      <Dialog open onOpenChange={onOpenChange}>
+        <DialogContent>
+          <DialogTitle>Play</DialogTitle>
+          <DialogDescription>Players</DialogDescription>
+          <Player onChange={vi.fn()} />
+        </DialogContent>
+      </Dialog>
+    );
+    const overlay = document.querySelector("[data-slot=dialog-overlay]")!;
+    const pressOverlay = () => {
+      fireEvent.pointerDown(overlay, { pointerType: "mouse" });
+      fireEvent.mouseDown(overlay);
+      fireEvent.pointerUp(overlay, { pointerType: "mouse" });
+      fireEvent.mouseUp(overlay);
+      fireEvent.click(overlay, { detail: 1 });
+    };
+    open();
+    await act(async () => {});
+    pressOverlay();
+
+    await waitFor(() => expect(screen.queryByRole("listbox")).not.toBeInTheDocument());
+    expect(onOpenChange).not.toHaveBeenCalled();
+
+    pressOverlay();
+    expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything());
   });
 
   it("does not submit a surrounding form", async () => {

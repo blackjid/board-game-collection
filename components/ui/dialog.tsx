@@ -7,8 +7,23 @@ import { XIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { useInitialFocus } from "@/components/ui/initial-focus"
 
-function Dialog({ ...props }: DialogPrimitive.Root.Props) {
-  return <DialogPrimitive.Root {...props} />
+// Was a picker open when the overlay was pressed? Read then: a touch press has
+// closed it before the click that would close the dialog
+let pickerUnderPress = false
+
+function Dialog({ onOpenChange, ...props }: DialogPrimitive.Root.Props) {
+  return (
+    <DialogPrimitive.Root
+      {...props}
+      onOpenChange={(open, details) => {
+        // That press only closes the picker, and keeps the form
+        if (details.reason === "outside-press" && pickerUnderPress) {
+          return details.cancel()
+        }
+        onOpenChange?.(open, details)
+      }}
+    />
+  )
 }
 
 function DialogTrigger({
@@ -38,6 +53,11 @@ function DialogOverlay({
       data-slot="dialog-overlay"
       // Also dim for a dialog opened from a dialog
       forceRender
+      onPointerDown={() => {
+        pickerUnderPress = !!document.querySelector(
+          "[data-slot=popover-content][data-open]"
+        )
+      }}
       className={cn(
         "data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0 fixed inset-0 z-50 bg-black/50",
         className
