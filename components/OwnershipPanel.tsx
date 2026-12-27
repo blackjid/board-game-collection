@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { MoreVertical, Pencil, Plus, Trash2, Undo2 } from "lucide-react";
+import { Archive, MoreVertical, Pencil, Plus, Trash2, Undo2 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -24,10 +24,11 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ErrorNote } from "@/components/ErrorNote";
-import { RemoveFromCollectionDialog } from "@/components/RemoveFromCollectionDialog";
+import { DeleteGameDialog } from "@/components/DeleteGameDialog";
 import { apiFetch } from "@/lib/api-client";
 import { formatDay } from "@/lib/format-day";
 import { useResetOnOpen } from "@/lib/hooks";
+import { removeFromCollection } from "@/lib/remove-from-collection";
 import { toastError } from "@/lib/toast-error";
 import { onFormSubmit } from "@/lib/utils";
 import type { Ownership } from "@/lib/ownership";
@@ -189,11 +190,17 @@ function EditOwnershipDialog({
 }
 
 /** The "..." in the game page's header: what can be done with the collection's copy */
-export function OwnershipMenu({ game, ownership }: { game: GameRef; ownership: Ownership }) {
+export function OwnershipMenu({
+  game,
+  ownership,
+}: {
+  game: GameRef;
+  /** Null when the game was never in the collection */
+  ownership: Ownership | null;
+}) {
   const router = useRouter();
   const { saving, change } = useChange();
-  const [dialog, setDialog] = useState<"edit" | "remove" | null>(null);
-  const close = (open: boolean) => !open && setDialog(null);
+  const [dialog, setDialog] = useState<"edit" | "delete" | null>(null);
 
   return (
     <>
@@ -206,44 +213,55 @@ export function OwnershipMenu({ game, ownership }: { game: GameRef; ownership: O
           <MoreVertical className="size-5" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          <DropdownMenuItem onClick={() => setDialog("edit")}>
-            <Pencil className="size-4" />
-            Edit Collection Details
-          </DropdownMenuItem>
-          {ownership.previouslyOwned ? (
-            <DropdownMenuItem
-              disabled={saving}
-              onClick={() => void change(`/api/games/${game.id}/ownership`, { owned: true })}
-            >
-              <Undo2 className="size-4" />
-              I Own This Again
-            </DropdownMenuItem>
-          ) : (
+          {ownership && (
             <>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                onClick={() => setDialog("remove")}
-                className="text-destructive focus:text-destructive"
-              >
-                <Trash2 className="size-4" />
-                Remove from Collection
+              <DropdownMenuItem onClick={() => setDialog("edit")}>
+                <Pencil className="size-4" />
+                Edit Collection Details
               </DropdownMenuItem>
+              {ownership.previouslyOwned ? (
+                <DropdownMenuItem
+                  disabled={saving}
+                  onClick={() => void change(`/api/games/${game.id}/ownership`, { owned: true })}
+                >
+                  <Undo2 className="size-4" />
+                  I Own This Again
+                </DropdownMenuItem>
+              ) : (
+                <DropdownMenuItem onClick={() => void removeFromCollection(game, () => router.refresh())}>
+                  <Archive className="size-4" />
+                  Remove from Collection
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuSeparator />
             </>
           )}
+          <DropdownMenuItem
+            onClick={() => setDialog("delete")}
+            className="text-destructive focus:text-destructive"
+          >
+            <Trash2 className="size-4" />
+            Delete Game
+          </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-      <EditOwnershipDialog
-        open={dialog === "edit"}
-        onOpenChange={close}
-        game={game}
-        ownership={ownership}
-      />
-      <RemoveFromCollectionDialog
-        open={dialog === "remove"}
-        onOpenChange={close}
-        game={game}
-        onRemoved={() => router.refresh()}
-      />
+      {ownership && (
+        <EditOwnershipDialog
+          open={dialog === "edit"}
+          onOpenChange={(open) => !open && setDialog(null)}
+          game={game}
+          ownership={ownership}
+        />
+      )}
+      {dialog === "delete" && (
+        <DeleteGameDialog
+          game={game}
+          owned={!!ownership && !ownership.previouslyOwned}
+          onClose={() => setDialog(null)}
+          // This page is gone: Back must not return to it
+          onDeleted={() => router.replace("/")}
+        />
+      )}
     </>
   );
 }

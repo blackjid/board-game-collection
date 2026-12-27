@@ -55,24 +55,3 @@ export const PATCH = apiRoute(
     return NextResponse.json({ ownership: await getOwnership(id) });
   }
 );
-
-/**
- * DELETE /api/games/[id]/ownership
- * The game was added by mistake: forget it was ever in the primary collection,
- * date and notes included. The game itself, its plays and lists stay
- */
-export const DELETE = apiRoute(
-  "Failed to remove game",
-  async (_request: NextRequest, { params }: RouteParams) => {
-    const denied = await denyUnlessCollectionManager();
-    if (denied) return denied;
-
-    const { id } = await params;
-    const link = await findPrimaryLink(id);
-    if (!link) {
-      return NextResponse.json({ error: "Game is not in your collection" }, { status: 404 });
-    }
-    await prisma.collectionGame.delete({ where: { id: link.id } });
-    return NextResponse.json({ success: true });
-  }
-);

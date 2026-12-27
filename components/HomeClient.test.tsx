@@ -475,12 +475,11 @@ describe("HomeClient remove from list", () => {
     });
   });
 
-  it("asks why on the home page", async () => {
+  it("removes at once on the home page", async () => {
     renderWithSidebar(view(false));
     openRowMenu();
     expect(screen.queryByRole("menuitem", { name: "Remove from List" })).not.toBeInTheDocument();
     fireEvent.click(await screen.findByRole("menuitem", { name: "Remove from Collection" }));
-    fireEvent.click(await screen.findByRole("button", { name: /No longer own it/ }));
 
     await waitFor(() =>
       expect(mockFetch).toHaveBeenCalledWith(

@@ -48,6 +48,7 @@ export interface GameTableProps {
   onRemoveFromList?: (gameId: string) => void;
   onEditContributor?: (game: GameListData) => void;
   onRemoveFromCollection?: (game: GameListData) => void;
+  onDeleteGame?: (game: GameListData) => void;
   scrapingIds?: Set<string>;
   queuedIds?: Set<string>;
   showRemoveFromList?: boolean;
@@ -109,6 +110,7 @@ export function GameTable({
   onRemoveFromList,
   onEditContributor,
   onRemoveFromCollection,
+  onDeleteGame,
   scrapingIds = new Set(),
   queuedIds = new Set(),
   showRemoveFromList = false,
@@ -249,7 +251,8 @@ export function GameTable({
             onAddToList,
             onRemoveFromList,
             onEditContributor,
-  onRemoveFromCollection,
+            onRemoveFromCollection,
+            onDeleteGame,
             isScraping: scrapingIds.has(game.id),
             isInQueue: queuedIds.has(game.id),
             isPending: queuedIds.has(game.id),

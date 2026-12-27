@@ -5,7 +5,6 @@ import { usePathname, useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
   Settings,
-  Download,
   Users,
   Gamepad2,
   Info,
@@ -15,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 
+import { BggIcon } from "@/components/BggIcon";
 import {
   Sidebar,
   SidebarContent,
@@ -33,7 +33,7 @@ import {
 
 const SETTINGS_SECTIONS = [
   { id: "general", label: "General", Icon: Settings, href: "/settings" },
-  { id: "boardgamegeek", label: "BoardGameGeek", Icon: Download, href: "/settings?section=boardgamegeek" },
+  { id: "boardgamegeek", label: "BoardGameGeek", Icon: BggIcon, href: "/settings?section=boardgamegeek" },
   { id: "sessions", label: "Sessions", Icon: Gamepad2, href: "/settings?section=sessions" },
   { id: "users", label: "Users", Icon: Users, href: "/settings?section=users" },
   { id: "players", label: "Players", Icon: UsersRound, href: "/settings?section=players" },

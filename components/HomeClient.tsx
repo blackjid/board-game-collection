@@ -46,7 +46,8 @@ import { apiFetch, settleEach } from "@/lib/api-client";
 import { toastError } from "@/lib/toast-error";
 import { updateListGames } from "@/lib/collection-requests";
 import { AddGamesToListDialog } from "@/components/AddGamesToListDialog";
-import { RemoveFromCollectionDialog } from "@/components/RemoveFromCollectionDialog";
+import { DeleteGameDialog } from "@/components/DeleteGameDialog";
+import { removeFromCollection } from "@/lib/remove-from-collection";
 import { canManageCollection } from "@/lib/roles";
 import { AddToListDialog } from "@/components/home/AddToListDialog";
 import { HomeFooter } from "@/components/home/HomeFooter";
@@ -147,7 +148,7 @@ export function HomeClient({
 
   // Admin list management state
   const [listDialog, setListDialog] = useState<ListDialog | null>(null);
-  const [removing, setRemoving] = useState<GameListData | null>(null);
+  const [deletingGame, setDeletingGame] = useState<GameListData | null>(null);
   // Whose contributor is being changed: one game, or the selected ones
   const [contributorFor, setContributorFor] = useState<GameListData | "selection" | null>(null);
 
@@ -441,6 +442,10 @@ export function HomeClient({
     await fetchCollections();
   };
 
+  const handleRemoveFromCollection = useStableCallback((game: GameListData) =>
+    void removeFromCollection(game, () => router.refresh())
+  );
+
   // Rows are memoized: their callbacks must keep their identity
   const rowProps: SharedRowProps = {
     canManage,
@@ -454,7 +459,8 @@ export function HomeClient({
     showRemoveFromList: !!isViewingList,
     hasManualLists,
     showContributorEdit: !!isViewingList,
-    onRemoveFromCollection: selectedCollection ? undefined : setRemoving,
+    onRemoveFromCollection: selectedCollection ? undefined : handleRemoveFromCollection,
+    onDeleteGame: selectedCollection ? undefined : setDeletingGame,
   };
 
   // Selection state derived values
@@ -837,6 +843,7 @@ export function HomeClient({
               showInCollectionColumn={!!selectedCollection && !selectedCollection.isPrimary && !isAutomaticList}
               showContributorEdit={!!isViewingList}
               onRemoveFromCollection={rowProps.onRemoveFromCollection}
+              onDeleteGame={rowProps.onDeleteGame}
             />
         )}
       </main>
@@ -869,12 +876,12 @@ export function HomeClient({
         />
       )}
 
-      {removing && (
-        <RemoveFromCollectionDialog
-          open
-          onOpenChange={(open) => !open && setRemoving(null)}
-          game={removing}
-          onRemoved={() => router.refresh()}
+      {deletingGame && (
+        <DeleteGameDialog
+          game={deletingGame}
+          owned={!deletingGame.previouslyOwned}
+          onClose={() => setDeletingGame(null)}
+          onDeleted={() => router.refresh()}
         />
       )}
 

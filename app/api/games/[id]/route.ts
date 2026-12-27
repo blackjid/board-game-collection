@@ -4,8 +4,9 @@ import { getPrimaryCollection } from "@/lib/collections";
 import { parseGameArrays } from "@/lib/game-data";
 import { enqueueScrape } from "@/lib/scrape-queue";
 import { denyUnlessCollectionManager } from "@/lib/api-auth";
-import { apiRoute, readJson } from "@/lib/api-route";
-import { getCurrentUser } from "@/lib/auth";
+import { apiRoute, check, readJson } from "@/lib/api-route";
+import { getCurrentUser, requireCollectionManager } from "@/lib/auth";
+import { deleteGame } from "@/lib/delete-game";
 import { getVisibility } from "@/lib/visibility";
 import { OWNED, removeLinks } from "@/lib/ownership";
 
@@ -191,3 +192,20 @@ async function updateGame(request: NextRequest, { params }: RouteParams) {
 
   return NextResponse.json({ game: updatedGame });
 }
+
+/**
+ * DELETE /api/games/[id]
+ * Erase a game with its plays, for good. The body's `plays` is how many the user
+ * was told would go: see GET /api/games/[id]/deletion
+ */
+export const DELETE = apiRoute(
+  "Failed to delete game",
+  async (request: NextRequest, { params }: RouteParams) => {
+    const user = await requireCollectionManager();
+    const { plays } = await readJson(request);
+    check(Number.isInteger(plays), "The number of plays is required");
+    await deleteGame((await params).id, user, plays as number);
+    return NextResponse.json({ success: true });
+  },
+  "Game not found"
+);

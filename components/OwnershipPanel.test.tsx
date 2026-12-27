@@ -1,7 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { toast } from "sonner";
 import { OwnershipMenu, OwnershipPanel } from "./OwnershipPanel";
 import type { Ownership } from "@/lib/ownership";
+
+const router = vi.hoisted(() => ({ refresh: vi.fn(), replace: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => router }));
+vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { error: vi.fn() }) }));
 
 const game = { id: "1", name: "Azul" };
 const record: Ownership = {
@@ -97,25 +102,71 @@ describe("OwnershipMenu", () => {
     expect(await request()).toEqual(["PATCH", "/api/games/1/ownership", { owned: true }]);
   });
 
-  it.each([
-    [/No longer own it/, "PATCH", { owned: false }],
-    [/Added by mistake/, "DELETE", undefined],
-  ])("removes an owned game: %s", async (option, method, body) => {
+  it("removes at once, with an undo", async () => {
     open(owned);
     await choose("Remove from Collection");
-    const reason = await screen.findByRole("button", { name: option });
-    expect(fetchMock).not.toHaveBeenCalled();
-    fireEvent.click(reason);
-    expect(await request()).toEqual([method, "/api/games/1/ownership", body]);
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(await request()).toEqual(["PATCH", "/api/games/1/ownership", { owned: false }]);
+    await waitFor(() => expect(vi.mocked(toast)).toHaveBeenCalled());
+
+    const { action } = vi.mocked(toast).mock.calls[0][1] as unknown as { action: { onClick: () => void } };
+    fetchMock.mockClear();
+    action.onClick();
+    expect(await request()).toEqual(["PATCH", "/api/games/1/ownership", { owned: true }]);
   });
 
-  it("stays open with the reason when removing fails", async () => {
-    fetchMock.mockResolvedValue({ ok: false, status: 409, json: async () => ({ error: "Not now" }) });
-    open(owned);
-    await choose("Remove from Collection");
-    fireEvent.click(await screen.findByRole("button", { name: /Added by mistake/ }));
-    expect(await screen.findByText("Not now")).toBeInTheDocument();
-    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  describe("deleting", () => {
+    const deletion = { plays: 0, asExpansion: 0, lists: 0, hasNotes: false, blockedBy: 0 };
+    const answer = (found: object, remove: object = { ok: true, json: async () => ({}) }) =>
+      fetchMock.mockImplementation(async (_url, init) =>
+        init?.method === "DELETE"
+          ? remove
+          : { ok: true, json: async () => ({ deletion: { ...deletion, ...found } }) }
+      );
+    const deletes = () => fetchMock.mock.calls.filter(([, init]) => init?.method === "DELETE");
+
+    it("says what goes, then deletes and leaves the page", async () => {
+      answer({ plays: 12, lists: 1, hasNotes: true });
+      open(owned);
+      await choose("Delete Game");
+      const button = await screen.findByRole("button", { name: "Delete Game and 12 Plays" });
+      expect(screen.getByText("12 plays, with players and scores")).toBeInTheDocument();
+      expect(screen.getByText("Its place in 1 list")).toBeInTheDocument();
+      expect(screen.getByText(/cannot be undone/)).toBeInTheDocument();
+      expect(deletes()).toEqual([]);
+
+      fireEvent.click(button);
+      await waitFor(() => expect(deletes()).toHaveLength(1));
+      const [url, init] = deletes()[0];
+      expect([url, JSON.parse(init.body)]).toEqual(["/api/games/1", { plays: 12 }]);
+      await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    });
+
+    it("is offered for a game that was never in the collection", async () => {
+      answer({});
+      render(<OwnershipMenu game={game} ownership={null} />);
+      click("Collection actions");
+      expect(await screen.findAllByRole("menuitem")).toHaveLength(1);
+      await choose("Delete Game");
+      expect(await screen.findByText(/no plays or notes/)).toBeInTheDocument();
+    });
+
+    it("cannot go on over plays someone else logged", async () => {
+      answer({ plays: 3, blockedBy: 2 });
+      open(owned);
+      await choose("Delete Game");
+      expect(await screen.findByText(/someone else logged 2 plays/)).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /Delete/ })).not.toBeInTheDocument();
+    });
+
+    it("stays open with the reason when it fails", async () => {
+      answer({}, { ok: false, status: 409, json: async () => ({ error: "Not now" }) });
+      open(owned);
+      await choose("Delete Game");
+      await waitFor(() => expect(screen.getByRole("button", { name: "Delete Game" })).toBeEnabled());
+      click("Delete Game");
+      expect(await screen.findByText("Not now")).toBeInTheDocument();
+      expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+    });
   });
 });

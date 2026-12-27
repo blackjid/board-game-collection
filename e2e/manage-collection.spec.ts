@@ -52,16 +52,15 @@ test("a collection manager adds, retires and removes games", async ({ page, newP
   // Sold, then bought again
   await card.click();
   await collectionAction(kim, "Remove from Collection");
-  await kim.getByRole("button", { name: /No longer own it/ }).click();
   await expect(kim.getByText("Previously owned", { exact: true })).toBeVisible();
   await collectionAction(kim, "I Own This Again");
   await expect(kim.getByText("Previously owned", { exact: true })).toHaveCount(0);
 
   // A mistake after all
-  await collectionAction(kim, "Remove from Collection");
-  await kim.getByRole("button", { name: /Added by mistake/ }).click();
-  await expect(kim.getByText("Not in your collection")).toBeVisible();
-  await kim.goto("/");
+  await collectionAction(kim, "Delete Game");
+  await expect(kim.getByText(/cannot be undone/)).toBeVisible();
+  await kim.getByRole("button", { name: "Delete Game" }).click();
+  await expect(kim).toHaveURL("/");
   await expect(kim.getByText("Lantern Harbor").first()).toBeVisible();
   await expect(kim.getByText(NEW_GAME.name)).toHaveCount(0);
 });

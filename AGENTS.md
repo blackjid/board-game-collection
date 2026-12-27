@@ -368,7 +368,7 @@ All game lists use a single `Collection` model. **The app owns what the collecti
 
 - Every query of what a collection holds now must use `OWNED` (or `NOT_PREVIOUSLY_OWNED` for lists not built from links) from `lib/ownership.ts`
 - Removing by hand from the primary collection keeps a link that has a date or notes, as previously owned
-- The UI asks why (`RemoveFromCollectionDialog`): "No longer own it" always keeps the link, "Added by mistake" deletes it (`DELETE /api/games/[id]/ownership`)
+- Two separate actions, never one dialog with a choice: "Remove from Collection" is reversible, so it happens at once with an Undo toast (`lib/remove-from-collection.ts`); "Delete Game" is red, lists what is erased and cannot be undone (`DeleteGameDialog`, `lib/delete-game.ts`). A collection manager cannot delete a game with plays someone else logged
 - The home page shows every game of the primary collection, with details or not (`homeGamesWhere`)
 - On the game page, `OwnershipPanel` only shows the record; its actions are in the header's "..." (`OwnershipMenu`)
 - Notes, acquisition date and the "Previously owned" filter are for signed-in viewers only

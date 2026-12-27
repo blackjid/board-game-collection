@@ -94,7 +94,8 @@ const managerOnly: Entry[] = [
   ["games/[id]/preferences", "GET"],
   ["games/[id]/scrape", "POST"],
   ["games/[id]/ownership", "PATCH"],
-  ["games/[id]/ownership", "DELETE"],
+  ["games/[id]", "DELETE"],
+  ["games/[id]/deletion", "GET"],
   ["scrape-status", "GET"],
   ["scrape-status", "POST"],
 ];

@@ -375,21 +375,6 @@ describe("listings", () => {
       expect(await removedIds()).toEqual(["1", "2", "3"]);
     });
 
-    it("forgets a game added by mistake, but not the game or its plays", async () => {
-      const forget = async (id: string) =>
-        (
-          await app.ownershipRoute.DELETE(
-            req(`/api/games/${id}/ownership`, "DELETE"),
-            params({ id })
-          )
-        ).status;
-      await patch("1", { notes: "gift" });
-      expect(await forget("1")).toBe(200);
-      expect(await app.ownership.getOwnership("1")).toBeNull();
-      expect(await app.prisma.gamePlay.count({ where: { gameId: "1" } })).toBe(1);
-      expect(await forget("1")).toBe(404);
-    });
-
     it("shows a game before it has details, however it was added", async () => {
       await app.prisma.game.updateMany({ data: { lastScraped: null } });
       // As older versions stored what they imported
