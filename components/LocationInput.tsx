@@ -7,14 +7,7 @@ import { cn, normalizeForSearch, onFormSubmit } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from "@/components/ui/command";
+import { Autocomplete } from "@/components/ui/autocomplete";
 import {
   Popover,
   PopoverContent,
@@ -369,42 +362,40 @@ export function LocationInput({
               <ChevronsUpDown className="ml-2 size-4 shrink-0 opacity-50" />
             </PopoverTrigger>
           <PopoverContent className="w-[300px] p-0" align="start">
-            <Command shouldFilter={false}>
-              <CommandInput
-                placeholder="Enter location name..."
-                maxLength={200}
-                value={value}
-                onValueChange={handleManualInput}
-              />
-              <CommandList>
-                {loading && (
+            <Autocomplete
+              value={value}
+              onValueChange={handleManualInput}
+              placeholder="Enter location name..."
+              maxLength={200}
+              rows={[
+                loading && (
                   <div className="py-6 text-center text-sm text-muted-foreground">
                     Loading locations...
                   </div>
-                )}
+                ),
                 <ErrorNote
+                  key="load-error"
                   error={loadError}
                   fallback="Failed to load locations"
                   onRetry={() => void loadLocations()}
                   className="m-2"
-                />
-                {!loading && !loadError && locations.length === 0 && (
-                  <CommandEmpty>
+                />,
+                !loading && !loadError && locations.length === 0 && !(value && !query) && (
+                  <div className="py-6 text-center text-sm">
                     No saved locations yet.
                     <br />
                     <span className="text-muted-foreground">
                       Tap the pin icon to save your current location.
                     </span>
-                  </CommandEmpty>
-                )}
-                {!loading && matches.length > 0 && (
-                  <CommandGroup heading="Saved Locations">
-                    {matches.map((location) => (
-                      <CommandItem
-                        key={location.id}
-                        value={location.id}
-                        onSelect={() => handleSelectLocation(location)}
-                      >
+                  </div>
+                ),
+                !loading && matches.length > 0 && {
+                  heading: "Saved Locations",
+                  actions: matches.map((location) => ({
+                    id: location.id,
+                    onSelect: () => handleSelectLocation(location),
+                    content: (
+                      <>
                         <Check
                           className={cn(
                             "mr-2 size-4",
@@ -413,20 +404,26 @@ export function LocationInput({
                         />
                         <MapPin className="mr-2 size-4 text-muted-foreground" />
                         <span>{location.name}</span>
-                      </CommandItem>
-                    ))}
-                  </CommandGroup>
-                )}
-                {value && !query && (
-                  <CommandGroup heading="">
-                    <CommandItem onSelect={handleClear}>
-                      <X className="mr-2 size-4" />
-                      Clear location
-                    </CommandItem>
-                  </CommandGroup>
-                )}
-              </CommandList>
-            </Command>
+                      </>
+                    ),
+                  })),
+                },
+                value && !query && {
+                  actions: [
+                    {
+                      id: "clear",
+                      onSelect: handleClear,
+                      content: (
+                        <>
+                          <X className="mr-2 size-4" />
+                          Clear location
+                        </>
+                      ),
+                    },
+                  ],
+                },
+              ]}
+            />
           </PopoverContent>
         </Popover>
 

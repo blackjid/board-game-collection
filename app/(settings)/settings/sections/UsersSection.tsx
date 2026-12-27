@@ -45,12 +45,12 @@ import {
   ContextMenuTrigger,
   ContextMenuSeparator,
 } from "@/components/ui/context-menu";
-import { useRowSelection } from "@/components/ui/multi-select";
 import { cn, onFormSubmit } from "@/lib/utils";
 import { ErrorNote } from "@/components/ErrorNote";
 import { useConfirm } from "@/components/useConfirm";
 import { apiFetch, settleEach } from "@/lib/api-client";
 import { toastError } from "@/lib/toast-error";
+import { useRowSelection } from "@/lib/hooks";
 
 interface UserData {
   id: string;

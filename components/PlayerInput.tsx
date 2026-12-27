@@ -5,15 +5,7 @@ import { Check, ChevronsUpDown, Plus, UserX } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-  CommandSeparator,
-} from "@/components/ui/command";
+import { Autocomplete } from "@/components/ui/autocomplete";
 import {
   Popover,
   PopoverContent,
@@ -181,36 +173,32 @@ export function PlayerInput({
           <ChevronsUpDown className="ml-2 size-4 shrink-0 opacity-50" />
         </PopoverTrigger>
       <PopoverContent className="w-[300px] p-0" align="start">
-        <Command shouldFilter={false}>
-          <CommandInput
-            placeholder="Search players..."
-            maxLength={100}
-            value={value}
-            onValueChange={(newValue) => onChange(newValue, null, false)}
-          />
-          <CommandList>
-            {loading && (
+        <Autocomplete
+          value={value}
+          onValueChange={(newValue) => onChange(newValue, null, false)}
+          placeholder="Search players..."
+          maxLength={100}
+          rows={[
+            loading && (
               <div className="py-6 text-center text-sm text-muted-foreground">
                 Searching...
               </div>
-            )}
-            {!loading && !searchError && players.length === 0 && value.trim() && (
-              <CommandEmpty>No players found.</CommandEmpty>
-            )}
+            ),
             <ErrorNote
+              key="search-error"
               error={searchError}
               fallback="Failed to search players"
               onRetry={() => void searchPlayers(value)}
               className="m-2"
-            />
-            {!loading && players.length > 0 && (
-              <CommandGroup heading="Existing Players">
-                {players.map((player) => (
-                  <CommandItem
-                    key={player.id}
-                    value={player.id}
-                    onSelect={() => handleSelectPlayer(player)}
-                  >
+            />,
+            !loading && players.length > 0 && {
+              heading: "Existing Players",
+              actions: players.map((player) => ({
+                id: player.id,
+                stale: searched !== value,
+                onSelect: () => handleSelectPlayer(player),
+                content: (
+                  <>
                     <Check
                       className={cn(
                         "mr-2 size-4",
@@ -218,29 +206,41 @@ export function PlayerInput({
                       )}
                     />
                     {formatPlayerDisplay(player)}
-                  </CommandItem>
-                ))}
-              </CommandGroup>
-            )}
-            {value.trim() && (
-              <>
-                {players.length > 0 && <CommandSeparator />}
-                <CommandGroup heading="Add Player">
-                  {canCreate && (
-                    <CommandItem onSelect={handleCreateNew}>
-                      <Plus className="mr-2 size-4" />
-                      Create &quot;{value}&quot; as tracked player
-                    </CommandItem>
-                  )}
-                  <CommandItem onSelect={handleAddAsGuest}>
-                    <UserX className="mr-2 size-4" />
-                    Add &quot;{value}&quot; as guest
-                  </CommandItem>
-                </CommandGroup>
-              </>
-            )}
-          </CommandList>
-        </Command>
+                  </>
+                ),
+              })),
+            },
+            !!value.trim() && {
+              heading: "Add Player",
+              actions: [
+                ...(canCreate
+                  ? [
+                      {
+                        id: "create",
+                        onSelect: handleCreateNew,
+                        content: (
+                          <>
+                            <Plus className="mr-2 size-4" />
+                            Create &quot;{value}&quot; as tracked player
+                          </>
+                        ),
+                      },
+                    ]
+                  : []),
+                {
+                  id: "guest",
+                  onSelect: handleAddAsGuest,
+                  content: (
+                    <>
+                      <UserX className="mr-2 size-4" />
+                      Add &quot;{value}&quot; as guest
+                    </>
+                  ),
+                },
+              ],
+            },
+          ]}
+        />
       </PopoverContent>
     </Popover>
   );

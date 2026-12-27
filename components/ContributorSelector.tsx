@@ -5,15 +5,7 @@ import { Check, ChevronsUpDown, Plus, User } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-  CommandSeparator,
-} from "@/components/ui/command";
+import { Autocomplete } from "@/components/ui/autocomplete";
 import {
   Popover,
   PopoverContent,
@@ -165,53 +157,54 @@ export function ContributorSelector({
           <ChevronsUpDown className="ml-2 size-4 shrink-0 opacity-50" />
         </PopoverTrigger>
       <PopoverContent className="w-[300px] p-0" align="start">
-        <Command shouldFilter={false}>
-          <CommandInput
-            placeholder="Search players..."
-            value={searchValue}
-            maxLength={100}
-            onValueChange={setSearchValue}
-          />
-          <CommandList>
-            {/* "Not specified" option - always visible */}
-            <CommandGroup>
-              <CommandItem onSelect={handleSelectNotSpecified}>
-                <Check
-                  className={cn(
-                    "mr-2 size-4",
-                    value === null ? "opacity-100" : "opacity-0"
-                  )}
-                />
-                <User className="mr-2 size-4" />
-                Not specified
-              </CommandItem>
-            </CommandGroup>
-
-            <CommandSeparator />
-
-            {loading && (
+        <Autocomplete
+          value={searchValue}
+          onValueChange={setSearchValue}
+          placeholder="Search players..."
+          maxLength={100}
+          rows={[
+            // "Not specified" option - always visible
+            {
+              actions: [
+                {
+                  id: "none",
+                  onSelect: handleSelectNotSpecified,
+                  content: (
+                    <>
+                      <Check
+                        className={cn(
+                          "mr-2 size-4",
+                          value === null ? "opacity-100" : "opacity-0"
+                        )}
+                      />
+                      <User className="mr-2 size-4" />
+                      Not specified
+                    </>
+                  ),
+                },
+              ],
+            },
+            !searchValue && <div role="separator" className="bg-border -mx-1 h-px" />,
+            loading && (
               <div className="py-6 text-center text-sm text-muted-foreground">
                 Searching...
               </div>
-            )}
-            {!loading && !searchError && players.length === 0 && searchValue.trim() && (
-              <CommandEmpty>No players found.</CommandEmpty>
-            )}
+            ),
             <ErrorNote
+              key="search-error"
               error={searchError}
               fallback="Failed to search players"
               onRetry={() => void searchPlayers(searchValue)}
               className="m-2"
-            />
-            <ErrorNote error={createError} fallback="Failed to create player" className="m-2" />
-            {!loading && players.length > 0 && (
-              <CommandGroup heading="Players">
-                {players.map((player) => (
-                  <CommandItem
-                    key={player.id}
-                    value={player.id}
-                    onSelect={() => handleSelectPlayer(player)}
-                  >
+            />,
+            <ErrorNote key="create-error" error={createError} fallback="Failed to create player" className="m-2" />,
+            !loading && players.length > 0 && {
+              heading: "Players",
+              actions: players.map((player) => ({
+                id: player.id,
+                onSelect: () => handleSelectPlayer(player),
+                content: (
+                  <>
                     <Check
                       className={cn(
                         "mr-2 size-4",
@@ -219,23 +212,27 @@ export function ContributorSelector({
                       )}
                     />
                     {formatPlayerDisplay(player)}
-                  </CommandItem>
-                ))}
-              </CommandGroup>
-            )}
-            {searchValue.trim() && (
-              <>
-                {players.length > 0 && <CommandSeparator />}
-                <CommandGroup heading="Create New">
-                  <CommandItem onSelect={handleCreateNew}>
-                    <Plus className="mr-2 size-4" />
-                    Create &quot;{searchValue}&quot;
-                  </CommandItem>
-                </CommandGroup>
-              </>
-            )}
-          </CommandList>
-        </Command>
+                  </>
+                ),
+              })),
+            },
+            !!searchValue.trim() && {
+              heading: "Create New",
+              actions: [
+                {
+                  id: "create",
+                  onSelect: handleCreateNew,
+                  content: (
+                    <>
+                      <Plus className="mr-2 size-4" />
+                      Create &quot;{searchValue}&quot;
+                    </>
+                  ),
+                },
+              ],
+            },
+          ]}
+        />
       </PopoverContent>
     </Popover>
   );

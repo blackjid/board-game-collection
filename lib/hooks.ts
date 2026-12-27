@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback, useLayoutEffect, useRef } from "react";
+import { useState, useCallback, useMemo, useLayoutEffect, useRef } from "react";
 
 /**
  * A hook that syncs local state with a prop value while still allowing local mutations.
@@ -125,4 +125,69 @@ export function useStableCallback<A extends unknown[], R>(fn: (...args: A) => R)
     latest.current = fn;
   });
   return useCallback((...args: A) => latest.current(...args), []);
+}
+
+// Simpler checkbox-based row selection for tables/lists
+interface UseRowSelectionOptions<T> {
+  items: T[]
+  getItemId: (item: T) => string
+}
+
+export function useRowSelection<T>({ items, getItemId }: UseRowSelectionOptions<T>) {
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
+
+  const toggleItem = useCallback((id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) {
+        next.delete(id)
+      } else {
+        next.add(id)
+      }
+      return next
+    })
+  }, [])
+
+  const toggleAll = useCallback(() => {
+    setSelectedIds((prev) => {
+      if (prev.size === items.length) {
+        return new Set()
+      }
+      return new Set(items.map(getItemId))
+    })
+  }, [items, getItemId])
+
+  const clearSelection = useCallback(() => {
+    setSelectedIds(new Set())
+  }, [])
+
+  const setSelection = useCallback((ids: string[]) => {
+    setSelectedIds(new Set(ids))
+  }, [])
+
+  const isSelected = useCallback(
+    (id: string) => selectedIds.has(id),
+    [selectedIds]
+  )
+
+  const selectedItems = useMemo(
+    () => items.filter((item) => selectedIds.has(getItemId(item))),
+    [items, selectedIds, getItemId]
+  )
+
+  const allSelected = items.length > 0 && selectedIds.size === items.length
+  const someSelected = selectedIds.size > 0 && selectedIds.size < items.length
+
+  return {
+    selectedIds,
+    selectedItems,
+    selectedCount: selectedIds.size,
+    toggleItem,
+    toggleAll,
+    clearSelection,
+    setSelection,
+    isSelected,
+    allSelected,
+    someSelected,
+  }
 }
