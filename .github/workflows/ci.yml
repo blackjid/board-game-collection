@@ -187,7 +187,7 @@ jobs:
   build-arm64:
     name: Build (arm64)
     needs: test
-    runs-on: ubuntu-24.04-arm
+    runs-on: ubuntu-26.04-arm
     permissions:
       contents: read
       packages: write
