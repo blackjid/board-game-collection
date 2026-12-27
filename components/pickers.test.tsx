@@ -10,12 +10,14 @@ const players = [
   { id: "b", displayName: "Andy", firstName: null, lastName: null },
 ];
 
-function stubPlayers() {
+function stubPlayers(found: typeof players = players) {
   const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => ({
     ok: true,
     status: 200,
     json: async () =>
-      init?.method === "POST" ? { player: { id: "n", displayName: "Zed" } } : { players },
+      init?.method === "POST"
+        ? { player: { id: "n", displayName: "Zed" } }
+        : { players: found },
   }));
   vi.stubGlobal("fetch", fetchMock);
   return fetchMock;
@@ -44,6 +46,8 @@ const type = (input: HTMLInputElement, value: string) =>
 const press = (input: HTMLInputElement, key: string) => fireEvent.keyDown(input, { key });
 const highlighted = () =>
   document.querySelector("[role=option][data-highlighted]")?.textContent ?? null;
+const highlightCount = () =>
+  document.querySelectorAll("[role=option][data-highlighted]").length;
 const answered = () => screen.findByRole("option", { name: "Ana" });
 
 afterEach(() => vi.unstubAllGlobals());
@@ -57,8 +61,8 @@ describe("picker keyboard", () => {
     type(input, "An");
     expect(highlighted()).toBe('Add "An" as guest');
     await answered();
-    // The answer arrives: the first item takes the highlight
-    expect(highlighted()).toBe("Ana");
+    // The answer arrives: the highlight stays on its item
+    expect(highlighted()).toBe('Add "An" as guest');
     type(input, "And");
     expect(highlighted()).toBe("Ana");
     // Offered only once "And" has been answered
@@ -68,10 +72,98 @@ describe("picker keyboard", () => {
     expect(highlighted()).toBe("Ana");
     press(input, "ArrowDown");
     expect(highlighted()).toBe("Andy");
+    expect(highlightCount()).toBe(1);
     press(input, "Enter");
 
     expect(onChange).toHaveBeenLastCalledWith("Andy", "b", false);
     expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["Zara", []],
+    ["An", players],
+  ])("still adds %j as a guest on Enter once the answer is in", async (name, found) => {
+    stubPlayers(found);
+    const onChange = vi.fn();
+    render(<Player onChange={onChange} />);
+    const input = open();
+    type(input, name);
+    await screen.findByRole("option", { name: /as tracked player/ });
+    expect(highlighted()).toBe(`Add "${name}" as guest`);
+    expect(highlightCount()).toBe(1);
+    press(input, "Enter");
+    expect(onChange).toHaveBeenLastCalledWith(name, null, true);
+  });
+
+  it("keeps an arrowed-to item when results arrive, and takes the hovered one", async () => {
+    stubPlayers();
+    const onChange = vi.fn();
+    render(<Player onChange={onChange} />);
+    const input = open();
+    type(input, "An");
+    await answered();
+    const andy = screen.getByRole("option", { name: "Andy" });
+    fireEvent.pointerMove(andy);
+    fireEvent.mouseMove(andy);
+    expect(highlighted()).toBe("Andy");
+    expect(input).toHaveAttribute(
+      "aria-activedescendant",
+      screen.getByRole("option", { name: "Andy" }).id
+    );
+    press(input, "ArrowUp");
+    expect(highlighted()).toBe("Ana");
+    expect(highlightCount()).toBe(1);
+    // Picking by pointer: the box's own value must not overwrite the choice
+    fireEvent.click(andy);
+    expect(onChange).toHaveBeenLastCalledWith("Andy", "b", false);
+  });
+
+  it("leaves Enter to an IME that is composing", () => {
+    stubPlayers();
+    const onChange = vi.fn();
+    render(<Player onChange={onChange} />);
+    const input = open();
+    type(input, "Zed");
+    onChange.mockClear();
+    fireEvent.keyDown(input, { key: "Enter", keyCode: 229 });
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("goes back to the first item when the highlighted one is the last to go", async () => {
+    const fetchMock = stubPlayers([players[0]]);
+    const onChange = vi.fn();
+    render(<Player onChange={onChange} />);
+    const input = open();
+    type(input, "An");
+    await answered();
+    // The next search stays in flight
+    fetchMock.mockImplementation(() => new Promise<never>(() => {}));
+    type(input, "Anx");
+    expect(highlighted()).toBe("Ana");
+    // The reload hides the only result
+    await screen.findByText("Searching...");
+    await waitFor(() => expect(highlighted()).toBe('Add "Anx" as guest'));
+  });
+
+  it("retries a failed search with Enter on the button", async () => {
+    const fetchMock = vi.fn(async () => ({
+      ok: false,
+      status: 500,
+      json: async () => ({ error: "Search down" }),
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+    const onChange = vi.fn();
+    render(<Player onChange={onChange} />);
+    type(open(), "Ana");
+    const retry = await screen.findByRole("button", { name: "Retry" });
+    onChange.mockClear();
+    // Also after a row was arrowed to or hovered
+    const input = screen.getByPlaceholderText("Search players...") as HTMLInputElement;
+    press(input, "ArrowDown");
+    fireEvent.mouseMove(screen.getByRole("option", { name: /as guest/ }));
+    // Not prevented: the browser clicks the button
+    expect(fireEvent.keyDown(retry, { key: "Enter" })).toBe(true);
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   it("does not take a result of older typing on Enter", async () => {
@@ -156,8 +248,8 @@ describe("picker keyboard", () => {
     await waitFor(() => expect(trigger).toHaveFocus());
   });
 
-  it("does not submit a surrounding form on Enter", async () => {
-    stubPlayers();
+  it("does not submit a surrounding form", async () => {
+    stubPlayers([]);
     const onSubmit = vi.fn((event: React.FormEvent) => event.preventDefault());
     render(
       <form onSubmit={onSubmit}>
@@ -165,10 +257,12 @@ describe("picker keyboard", () => {
       </form>
     );
     const input = open();
-    // In a portal, so a browser finds no form to submit
+    // In a portal, so outside the form's DOM
     expect(input.form).toBeNull();
+    // And prevented, so it submits nothing wherever the box is, result or not
+    expect(press(input, "Enter")).toBe(false);
     type(input, "Zed");
-    press(input, "Enter");
+    expect(press(input, "Enter")).toBe(false);
     expect(onSubmit).not.toHaveBeenCalled();
   });
 });

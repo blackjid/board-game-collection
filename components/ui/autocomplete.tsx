@@ -8,7 +8,7 @@ interface Action {
   id: string
   content: React.ReactNode
   onSelect: () => void
-  /** A search result that does not answer what is typed now: Enter skips it */
+  /** A search result that does not answer what is typed now: Enter ignores it */
   stale?: boolean
 }
 
@@ -19,6 +19,26 @@ interface ActionGroup {
 
 const isGroup = (row: unknown): row is ActionGroup =>
   !!row && typeof row === "object" && "actions" in row
+
+interface Highlight {
+  value: string
+  ids: string[]
+  active: string | null
+  byPointer?: boolean
+}
+
+/**
+ * Typing goes to the first item. Otherwise the highlight stays on its item
+ * wherever that moves, also while it is hidden for a reload. It falls back to
+ * the first one if its item was the only, or the last, one to go.
+ */
+function nextHighlight(prev: Highlight, value: string, ids: string[]) {
+  if (prev.value === value && prev.active !== null) {
+    const gone = prev.ids.filter((id) => !ids.includes(id))
+    if (gone.at(-1) !== prev.active) return prev.active
+  }
+  return ids[0] ?? null
+}
 
 /**
  * A search box over a list of actions, for use inside a PopoverContent. The
@@ -32,31 +52,83 @@ function Autocomplete({
   ...inputProps
 }: {
   value: string
-  /** Only what the user types: never the item they pick, nor a reset */
   onValueChange: (value: string) => void
   rows: (ActionGroup | React.ReactNode)[]
   placeholder: string
   maxLength: number
 }) {
-  // Base UI needs the values in order to keep the highlight right, and each
-  // item's index so it is right at once when the list reorders
-  const ids = rows.filter(isGroup).flatMap((group) => group.actions.map((a) => a.id))
+  const actions = rows.filter(isGroup).flatMap((group) => group.actions)
+  const ids = actions.map((action) => action.id)
+
+  // Base UI can only highlight by position, so the highlight is kept here
+  const [highlight, setHighlight] = React.useState<Highlight>(() => ({
+    value,
+    ids,
+    active: ids[0] ?? null,
+  }))
+  if (highlight.value !== value || highlight.ids.join() !== ids.join()) {
+    setHighlight({ value, ids, active: nextHighlight(highlight, value, ids) })
+  }
+  const { active, byPointer } = highlight
+  const moveTo = (id: string, byPointer = false) =>
+    setHighlight((prev) => ({ ...prev, active: id, byPointer }))
+
+  const root = React.useRef<HTMLDivElement>(null)
+  React.useLayoutEffect(() => {
+    const item = root.current?.querySelector("[role=option][data-highlighted]")
+    const input = root.current?.querySelector("input")
+    if (item) input?.setAttribute("aria-activedescendant", item.id)
+    else input?.removeAttribute("aria-activedescendant")
+    if (!item || byPointer) return
+    // The first item of a group brings its heading into view
+    const before = item.previousElementSibling
+    if (before?.getAttribute("role") !== "option") {
+      before?.scrollIntoView?.({ block: "nearest" })
+    }
+    item.scrollIntoView?.({ block: "nearest" })
+  }, [active, byPointer])
+
+  function handleKeyDown(
+    event: Parameters<
+      NonNullable<AutocompletePrimitive.Input.Props["onKeyDown"]>
+    >[0]
+  ) {
+    const { key } = event
+    // Base UI would take Space in an empty box, and prevent the typing of it
+    if (key === " " && !value) return event.preventBaseUIHandler()
+    if (!["ArrowDown", "ArrowUp", "Home", "End", "Enter"].includes(key)) return
+    event.preventBaseUIHandler()
+    // An IME is composing
+    if (event.nativeEvent.isComposing || event.keyCode === 229) return
+    // Also keeps Enter from submitting a form
+    event.preventDefault()
+    if (key === "Enter") {
+      const action = actions.find((a) => a.id === active)
+      if (action && !action.stale) action.onSelect()
+      return
+    }
+    const at = active === null ? -1 : ids.indexOf(active)
+    const next =
+      ids[
+        key === "Home" ? 0
+        : key === "End" ? ids.length - 1
+        : at + (key === "ArrowDown" ? 1 : -1)
+      ]
+    if (next !== undefined) moveTo(next)
+  }
 
   return (
     <AutocompletePrimitive.Root
       inline
       open
-      mode="none"
-      items={ids}
-      autoHighlight="always"
-      keepHighlight
-      loopFocus={false}
+      // Base UI must never highlight by itself: its list would click that item
+      // on an Enter meant for a button in the list
+      highlightItemOnHover={false}
       value={value}
-      onValueChange={(next, { reason }) => {
-        if (reason === "input-change") onValueChange(next)
-      }}
+      onValueChange={onValueChange}
     >
       <div
+        ref={root}
         data-slot="autocomplete"
         className="bg-popover text-popover-foreground flex h-full w-full flex-col overflow-hidden rounded-md"
       >
@@ -70,17 +142,7 @@ function Autocomplete({
             autoCorrect="off"
             spellCheck={false}
             className="placeholder:text-muted-foreground flex h-10 w-full bg-transparent py-3 text-base md:text-sm outline-none focus-visible:outline-none focus:outline-none ring-0 focus-visible:ring-0 focus:ring-0"
-            onKeyDown={(event) => {
-              // Base UI would pick the highlighted item with Space in an empty box
-              const space = event.key === " " && !event.currentTarget.value
-              const stale =
-                event.key === "Enter" &&
-                !!event.currentTarget
-                  .closest("[data-slot=autocomplete]")
-                  ?.querySelector("[data-highlighted][data-stale]")
-              if (space || stale) event.preventBaseUIHandler()
-              if (stale) event.preventDefault()
-            }}
+            onKeyDown={handleKeyDown}
             {...inputProps}
           />
         </div>
@@ -108,10 +170,13 @@ function Autocomplete({
                   <AutocompletePrimitive.Item
                     key={action.id}
                     value={action.id}
-                    index={ids.indexOf(action.id)}
                     onClick={action.onSelect}
                     data-slot="autocomplete-item"
-                    data-stale={action.stale || undefined}
+                    data-highlighted={action.id === active ? "" : undefined}
+                    aria-selected={action.id === active}
+                    onPointerMove={() => {
+                      if (action.id !== active) moveTo(action.id, true)
+                    }}
                     className="data-highlighted:bg-accent data-highlighted:text-accent-foreground [&_svg:not([class*='text-'])]:text-muted-foreground relative flex cursor-default items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-hidden select-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
                   >
                     {action.content}
