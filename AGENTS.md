@@ -1188,8 +1188,9 @@ feat: add light/dark theme support with next-themes
 ### Releases
 
 - PRs are squash-merged, so the **PR title is the commit on `main`** and must be a conventional commit. `feat:`, `fix:`, `perf:`, `refactor:` and `docs:` show in the changelog; `chore:`, `ci:`, `build:` and `test:` do not
-- release-please keeps a release PR open. Merging it tags `vX.Y.Z`; `ci.yml` builds that commit once and pushes the same image as `latest`, SHA and version. Never edit `CHANGELOG.md`, `.release-please-manifest.json` or the version in `package.json` by hand
-- Image tags: `latest` and the short SHA are the newest `main`; `X.Y.Z` and `X.Y` are releases
+- release-please keeps a release PR open. Merging it publishes the image first (one build, tagged `X.Y.Z`, `X.Y`, `latest` and short SHA), and only then tags `vX.Y.Z` and creates the GitHub release. If that CI run fails there is no release: run it again. Never edit `CHANGELOG.md`, `.release-please-manifest.json` or the version in `package.json` by hand
+- Other merges push no image. To try `main` before a release, run the CI workflow by hand on `main`: it publishes `latest` and the short SHA
+- Pull requests only build the image (no push) if they change the Docker files or `ci.yml`, or are the release PR
 
 ---
 
@@ -1371,7 +1372,7 @@ node dist/server.js
 
 Probes: `/api/health` (liveness), `/api/ready` (readiness).
 
-CI runs the amd64 image of each pull request with `scripts/smoke-image.sh`
+CI runs the amd64 image of the release PR, and of PRs that change the Docker files, with `scripts/smoke-image.sh`
 (read-only root, uid 1000, empty volume and upgrade of an old database).
 
 ---
