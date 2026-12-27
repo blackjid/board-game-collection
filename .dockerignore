@@ -30,6 +30,7 @@ test
 coverage
 
 # Development files
+.env
 .env*.local
 .env.development
 prisma/dev.db

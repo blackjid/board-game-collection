@@ -33,7 +33,7 @@ When proposing AGENTS.md updates, add to the relevant section or create a new se
 | Framework | Next.js 16 (App Router) |
 | Language | TypeScript (strict mode) |
 | Runtime | Node 24 (Dockerfile, CI, `mise.toml`, `engines`, `@types/node` move together) |
-| Database | SQLite via Prisma ORM (libSQL adapter in production) |
+| Database | SQLite via Prisma ORM (libSQL adapter) |
 | Styling | Tailwind CSS v4 |
 | UI Components | shadcn/ui (New York style) |
 | Theming | next-themes (light/dark/system) |
@@ -112,15 +112,15 @@ npm run test:e2e
 
 ```
 app/
-├── page.tsx                    # Server Component (data fetching)
 ├── layout.tsx                  # Root layout
 ├── globals.css                 # Global styles + Tailwind
+├── (main)/page.tsx             # Home page (Server Component); route groups
+├── (settings)/settings/        #   (main) and (settings) add no URL segment
 ├── api/
 │   └── [resource]/
 │       ├── route.ts            # API handlers (GET, POST, PATCH, DELETE)
 │       └── route.test.ts       # Co-located test file
-├── [feature]/
-│   └── page.tsx                # Feature pages
+├── login/page.tsx              # Pages outside the groups
 │
 components/
 ├── [Name].tsx                  # React component (PascalCase)
@@ -130,6 +130,9 @@ lib/
 ├── [name].ts                   # Utility module (camelCase)
 ├── [name].test.ts              # Co-located test
 ├── prisma.ts                   # Singleton Prisma client
+│
+proxy.ts                        # Cookie check and renewal (Next.js Proxy)
+server.ts                       # Custom server (Next.js + Socket.IO)
 │
 types/
 └── [name].ts                   # TypeScript interfaces
@@ -156,30 +159,16 @@ prisma/
 
 ### Server/Client Component Split
 
-Server components fetch data; client components handle interactivity:
+Server components fetch data. Client components (`"use client"`) take it as props and handle interaction:
 
 ```tsx
-// app/page.tsx (Server Component)
-import { getActiveGames } from "@/lib/games";
-import { HomeClient } from "@/components/HomeClient";
-
+// app/(main)/page.tsx (Server Component, simplified)
 export const dynamic = "force-dynamic";
 
 export default async function Home() {
-  const games = await getActiveGames();
-  return <HomeClient games={games} />;
-}
-```
-
-```tsx
-// components/HomeClient.tsx (Client Component)
-"use client";
-
-import { useState } from "react";
-
-export function HomeClient({ games }: { games: GameData[] }) {
-  const [filter, setFilter] = useState("");
-  // Interactive logic here
+  const user = await getCurrentUser();
+  const games = await getActiveGames(await getVisibility(user));
+  return <HomeClient games={toListGames(games)} />;
 }
 ```
 
@@ -261,43 +250,22 @@ export function PlaysClient({ plays: initialPlays }: Props) {
 ```tsx
 // app/api/[resource]/route.ts
 import { NextRequest, NextResponse } from "next/server";
-import prisma from "@/lib/prisma";
+import { denyUnlessAdmin } from "@/lib/api-auth";
+import { apiRoute, check, isText, readJson } from "@/lib/api-route";
 
-export async function GET(request: NextRequest) {
-  const searchParams = request.nextUrl.searchParams;
-  const filter = searchParams.get("filter");
+export const POST = apiRoute("Failed to create thing", async (request: NextRequest) => {
+  const denied = await denyUnlessAdmin();
+  if (denied) return denied;
 
-  const data = await prisma.model.findMany({ where: { ... } });
-  return NextResponse.json({ data });
-}
+  const body = await readJson(request);
+  check(isText(body.name, 200), "Name is required");
 
-export async function POST(request: NextRequest) {
-  try {
-    const body = await request.json();
-
-    // Validation
-    if (!body.required) {
-      return NextResponse.json(
-        { error: "Field required" },
-        { status: 400 }
-      );
-    }
-
-    const result = await prisma.model.create({ data: body });
-    return NextResponse.json({ result });
-  } catch (error) {
-    console.error("Error:", error);
-    return NextResponse.json(
-      { error: "Operation failed" },
-      { status: 500 }
-    );
-  }
-}
+  const thing = await createThing(body.name); // business logic lives in lib/
+  return NextResponse.json({ thing });
+});
 ```
 
-### Route Errors and Input
-
-- Wrap handlers: `export const POST = apiRoute("Failed to ...", handler)` (`lib/api-route.ts`). It maps `HttpError`/`AuthError` to their status, Prisma not-found to 404, constraint errors to 400/409, and logs the rest as 500.
+- Wrap handlers in `apiRoute` (`lib/api-route.ts`). It maps `HttpError`/`AuthError` to their status, Prisma not-found to 404, constraint errors to 400/409, and logs the rest as 500.
 - Read bodies with `readJson(request)`, never `request.json()`; validate with `check()`, `checkLength()` and `isText()`.
 - Throw typed errors from `lib/http-error.ts` (`AuthError`, `HttpError`); don't match error message strings.
 
@@ -362,23 +330,7 @@ await apiFetch(`/api/x/${id}`, { method: "DELETE" }); // inside try/catch
 
 ### Prisma Schema Conventions
 
-```prisma
-model Game {
-  id          String   @id           // BGG game ID (not auto-generated)
-  name        String
-
-  // JSON arrays stored as strings (SQLite limitation)
-  categories  String?                // JSON: ["Strategy", "Family"]
-  mechanics   String?                // JSON: ["Dice Rolling", "Hand Management"]
-
-  // Timestamps
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-
-  // Indexes for common queries
-  @@index([status])
-}
-```
+`prisma/schema.prisma` is the source of truth. `Game.id` is the BGG id (not generated); other models use `cuid()`. JSON arrays are stored as strings (SQLite limitation). Index the common queries.
 
 ### JSON-in-SQLite Pattern
 
@@ -403,39 +355,10 @@ All game lists (BGG-synced collections, manual curated lists) use a single `Coll
 
 **Key concepts:**
 
-- **Collection types**: `bgg_sync` (automatically synced from BGG) or `manual` (user-curated)
+- **Collection types**: `bgg_sync` (synced from BGG), `manual` (user-curated) or `automatic` (rule-based list)
 - **Primary collection**: At most one collection has `isPrimary: true`. It is displayed by default
 - **Game membership**: Games belong to collections via `CollectionGame` junction table
-- **Active games**: A game is "active" (visible) if it belongs to at least one collection
-
-```prisma
-model Collection {
-  id                  String   @id @default(uuid())
-  name                String
-  type                String   @default("manual")  // "bgg_sync" | "manual"
-  isPrimary           Boolean  @default(false)
-
-  // BGG sync settings (only for type="bgg_sync")
-  bggUsername         String?
-  syncSchedule        String   @default("manual")
-  autoScrapeNewGames  Boolean  @default(true)
-  lastSyncedAt        DateTime?
-
-  games               CollectionGame[]
-}
-
-model CollectionGame {
-  collectionId String
-  gameId       String
-  addedBy      String   @default("manual")  // "sync" | "manual"
-  addedAt      DateTime @default(now())
-
-  collection   Collection @relation(...)
-  game         Game       @relation(...)
-
-  @@id([collectionId, gameId])
-}
-```
+- **Active games**: A game is "active" (visible) if a collection holds it now
 
 **Previously owned games:** a link with `removedAt` set is history, not membership.
 
@@ -457,27 +380,20 @@ const games = await prisma.collectionGame.findMany({
   where: { collectionId: primaryCollection.id, ...OWNED },
   include: { game: true },
 });
-
-// Check if a game is "active" (in any collection)
-const isActive = game.collections.length > 0;
 ```
 
 **Adding/removing from collections:**
 
 ```tsx
-// Add game to collection
+// Add: also revives a previously owned link (REVIVED, lib/ownership.ts)
 await prisma.collectionGame.upsert({
-  where: {
-    collectionId_gameId: { collectionId, gameId },
-  },
-  create: { collectionId, gameId, addedBy: "manual" },
-  update: {},
+  where: { collectionId_gameId: { collectionId, gameId } },
+  create: { collectionId, gameId },
+  update: { ...REVIVED },
 });
 
-// Remove game from collection
-await prisma.collectionGame.deleteMany({
-  where: { collectionId, gameId },
-});
+// Remove: use removeLinks(), it keeps history on the primary collection
+await removeLinks(tx, collection.isPrimary, links);
 ```
 
 ---
@@ -490,7 +406,7 @@ await prisma.collectionGame.deleteMany({
 2. Server puts a random token in the `session_id` cookie; `Session.id` stores only
    its SHA-256 (`hashSessionToken`). A password change deletes the user's other
    sessions
-3. Middleware checks cookie for protected routes
+3. `proxy.ts` checks that the cookie exists on protected routes
 4. API routes validate session and check admin role
 
 ### Auth Utility Functions (lib/auth.ts)
@@ -512,7 +428,7 @@ const admin = await requireAdmin();
 
 Anything that verifies a typed password (login, password change) goes through `checkPassword()` in `lib/password-check.ts`, which rate limits and gates it. A wrong *current* password answers 400: clients read 401 as an expired session.
 
-### Middleware Protection
+### Proxy (proxy.ts)
 
 **The proxy (`proxy.ts`) is NOT authentication.** It only checks that a
 `session_id` cookie exists; any value passes. Every protected route handler
@@ -531,15 +447,10 @@ export async function DELETE() {
 `requireAuth()` throws `Unauthorized`; `requireAdmin()` throws `Unauthorized`
 without a valid session and `Forbidden` for non-admins.
 
-```tsx
-// proxy.ts
-const ADMIN_PAGES = ["/settings"];
-const PROTECTED_API_PREFIXES = ["/api/games", "/api/collection", "/api/settings"];
-
-// Admin pages redirect to /login
-// Protected APIs return 401 for mutating methods (POST, PATCH, DELETE)
-// GET requests are public (collection viewing)
-```
+For requests without the cookie, `proxy.ts` redirects `ADMIN_PAGES` to `/login`
+and answers 401 to `POST`/`PATCH`/`DELETE` under `PROTECTED_API_PREFIXES`. It
+also renews the session cookie on page loads (`RENEWABLE_PAGES`: add new dynamic
+pages there).
 
 ### Visibility (lib/visibility.ts)
 
@@ -715,28 +626,11 @@ npx shadcn@latest add dialog dropdown-menu tabs
 
 ### Available Components
 
-Currently installed components in `components/ui/`:
-- `button.tsx` - Buttons with variants (default, destructive, outline, secondary, ghost, link)
-- `input.tsx` - Text inputs
-- `label.tsx` - Form labels
-- `card.tsx` - Card containers (Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter)
-- `dialog.tsx` - Modal dialogs
-- `select.tsx` - Dropdown selects
-- `switch.tsx` - Toggle switches
-- `badge.tsx` - Status badges
-- `checkbox.tsx` - Checkboxes
-- `separator.tsx` - Visual separators
-- `avatar.tsx` - User avatars
-- `dropdown-menu.tsx` - Dropdown menus
-- `context-menu.tsx` - Right-click context menus
-- `command.tsx` - Command palette / combobox
-- `popover.tsx` - Popovers
-- `scroll-area.tsx` - Scrollable areas
-- `sheet.tsx` - Slide-out panels/drawers (mobile navigation)
-- `breadcrumb.tsx` - Breadcrumb navigation
-- `tabs.tsx` - Tab navigation
-- `sonner.tsx` - Toasts (mounted once in `app/layout.tsx`)
-- `multi-select.tsx` - Custom multi-select component (uses Command + Popover)
+The installed components are the files in `components/ui/`: alert-dialog, avatar,
+badge, breadcrumb, button, card, checkbox, collapsible, command, context-menu,
+dialog, dropdown-menu, input, label, popover, scroll-area, select, separator,
+sheet, sidebar, skeleton, sonner (toasts, mounted once in `app/layout.tsx`),
+switch, table, tabs, tooltip. `multi-select` is custom (Command + Popover).
 
 ### Custom Components
 
@@ -875,36 +769,6 @@ import { cn } from "@/lib/utils";
 )} />
 ```
 
-### Theming
-
-CSS variables are defined in `app/globals.css`. The project uses a dark theme by default with stone colors and amber accents:
-
-```css
-:root {
-  --background: #0c0a09;        /* Stone-950 */
-  --foreground: #fafaf9;        /* Stone-50 */
-  --card: #1c1917;              /* Stone-900 */
-  --primary: #d97706;           /* Amber-600 */
-  --destructive: #dc2626;       /* Red-600 */
-  --muted: #292524;             /* Stone-800 */
-  /* ... more variables */
-}
-```
-
-Use semantic color classes from shadcn instead of raw Tailwind colors:
-
-```tsx
-// Good - semantic colors
-<div className="bg-card text-card-foreground" />
-<span className="text-muted-foreground" />
-<Button className="bg-primary" />
-
-// Also acceptable - raw Tailwind for custom needs
-<div className="bg-stone-900 text-stone-400" />
-```
-
----
-
 ## UI & Styling Guidelines
 
 ### Theming System
@@ -934,24 +798,11 @@ The app supports light, dark, and system themes via `next-themes`. Theme prefere
 
 ### Color System
 
-The app uses a stone color palette with amber accents. Colors are defined as CSS variables that change between themes.
+Stone palette with amber accents. The values are CSS variables in `app/globals.css`: light in `:root`, dark in `.dark`. The default theme is dark.
 
-Status text uses `text-success`, `text-warning`, `text-info` or `text-destructive`, never palette shades 200-500. `app/contrast.test.ts` checks the contrast of the CSS variables in both themes. The values are in `app/globals.css`; the list below is only a guide.
-
-**Light theme (`:root`):**
-- Background: stone-50 (`#fafaf9`)
-- Cards: white (`#ffffff`)
-- Borders: stone-200 (`#e7e5e4`)
-
-**Dark theme (`.dark`):**
-- Background: stone-950 (`#0c0a09`)
-- Cards: stone-900 (`#1c1917`)
-- Borders: stone-800 (`#292524`)
-
-**Shared accents:**
-- Primary: amber, darker in light theme; dark text on it in dark theme
-- Destructive: red-600 (`#dc2626`)
-- Ring/focus: amber-500 (`#f59e0b`)
+- Use semantic classes (`bg-card`, `text-muted-foreground`, `bg-primary`), not palette colors.
+- Status text uses `text-success`, `text-warning`, `text-info` or `text-destructive`, never palette shades 200-500.
+- `app/contrast.test.ts` checks the contrast of the variables in both themes.
 
 ### Responsive Pattern
 
@@ -967,31 +818,7 @@ Mobile-first with Tailwind breakpoints:
 
 ### Print Styles
 
-Include print-optimized styles:
-
-```tsx
-<div className="
-  bg-stone-900 print:bg-white
-  text-white print:text-black
-  print:hidden           /* Hide from print */
-">
-```
-
-### Button Patterns
-
-```tsx
-// Primary action
-<button className="px-4 py-2 bg-amber-600 hover:bg-amber-500 text-white font-medium rounded-lg transition-colors">
-
-// Secondary action
-<button className="px-4 py-2 bg-stone-700 hover:bg-stone-600 text-white rounded-lg transition-colors">
-
-// Danger/destructive
-<button className="px-4 py-2 bg-red-600 hover:bg-red-500 text-white rounded-lg transition-colors">
-
-// Disabled state
-<button disabled className="... disabled:opacity-50 disabled:cursor-not-allowed">
-```
+Printing always uses the light theme (`app/globals.css`). Hide screen-only controls with `print:hidden`.
 
 ### Game Thumbnail Pattern
 
@@ -1099,7 +926,7 @@ import { getBggClient } from "@/lib/bgg";
 const client = getBggClient();
 
 // Use the client interface
-const games = await client.getCollection("username");
+const { games, complete } = await client.getCollection("username");
 const details = await client.getGameDetails("174430");
 const searchResults = await client.search("Gloomhaven");
 ```
@@ -1113,7 +940,7 @@ interface BggClient {
   clientType: "xmlapi2";
   getGameDetails(gameId: string): Promise<BggGameDetails | null>;
   getGamesDetails(gameIds: string[], options?: GameDetailsOptions): Promise<BggGameDetails[]>;
-  getCollection(username: string): Promise<BggCollectionItem[]>;
+  getCollection(username: string): Promise<BggCollection>; // { games, complete }
   urgentRequest<T>(task: () => Promise<T>, maxWaitMs: number): Promise<T>;  // BGG calls made elsewhere
   search(query: string, limit?: number): Promise<BggSearchResult[]>;
   getHotGames(): Promise<BggHotItem[]>;
@@ -1142,19 +969,14 @@ interface BggClient {
 BGG_TOKEN=your-bearer-token-here
 ```
 
-### Benefits of XML API v2
-
-- **Official support**: Stable API, less likely to break unexpectedly
-- **Rate limiting handled**: Requests are queued, 500ms apart
-- **Smaller Docker image**: No Playwright/Chromium dependencies
-- **Structured data**: No HTML scraping required
-
 ### File Structure
 
 ```
 lib/bgg/
 ├── types.ts           # BggClient interface and shared types
 ├── client.ts          # getBggClient() factory function
+├── request-queue.ts   # Rate limiting and priorities
+├── errors.ts          # BggError
 ├── xmlapi2-client.ts  # Official XML API v2 implementation
 └── index.ts           # Public exports
 ```
@@ -1258,7 +1080,7 @@ Before committing any code changes:
    // Bad (in route.ts)
    const categories = JSON.parse(game.categories);
 
-   // Good (in lib/games.ts)
+   // Good (in lib/game-data.ts)
    function transformGame(game) {
      return { ...game, categories: parseJsonArray(game.categories) };
    }
@@ -1301,30 +1123,9 @@ Before committing any code changes:
 
 13. **Don't create documentation files proactively** - Only create documentation (README, API docs, guides, etc.) when explicitly requested by the user
 
-14. **Don't use Prisma in middleware** - Middleware runs in Edge Runtime which doesn't support Prisma
-   ```tsx
-   // Bad - middleware.ts
-   import prisma from "@/lib/prisma";
+14. **Don't query the database in `proxy.ts`** - It runs on the Node.js runtime, but Next.js means it for quick checks only, not data fetching or session validation. Do that in route handlers and pages
 
-   export async function middleware(request: NextRequest) {
-     const data = await prisma.collection.findUnique(...); // ❌ Won't work in Edge Runtime
-   }
-
-   // Good - move database logic to API routes
-   // middleware.ts - only handle routing/cookies
-   export async function middleware(request: NextRequest) {
-     const sessionId = request.cookies.get("session_id")?.value;
-     // Simple checks only, no database queries
-   }
-
-   // route.ts - handle database queries
-   export async function GET(request: NextRequest) {
-     const collection = await prisma.collection.findUnique(...); // ✅ Works in Node.js runtime
-     // Check permissions here
-   }
-   ```
-
-14. **Don't use useState for data that should sync after router.refresh()** - Use `useSyncedState` from `@/lib/hooks`
+15. **Don't use useState for data that should sync after router.refresh()** - Use `useSyncedState` from `@/lib/hooks`
    ```tsx
    // Bad - local state won't update after dialog actions call router.refresh()
    const [plays, setPlays] = useState(initialPlays);
@@ -1340,8 +1141,8 @@ Before committing any code changes:
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `DATABASE_URL` | `file:./dev.db` | SQLite database path |
-| `DATA_PATH` | `/data` | Data directory (Docker) |
+| `DATABASE_URL` | from `DATA_PATH`, else `prisma/dev.db` | SQLite database URL (`file:...`) |
+| `DATA_PATH` | (unset; `/data` in Docker) | Data directory |
 | `PORT` | `3000` | Server port |
 | `BASE_URL` | (auto) | Public URL for QR codes/join links, read at runtime via `getBaseUrl()` (server only; `NEXT_PUBLIC_BASE_URL` is the old name) |
 | `DISABLE_SCHEDULER` | (off) | `1`/`true`/`yes`/`on`: no scheduled syncs, game refresh or resumed scrape jobs (use for local servers with a token; a scrape started by hand still drains pending jobs) |
@@ -1351,6 +1152,8 @@ Before committing any code changes:
 | `TRUST_PROXY` | `0` | Reverse proxies in front of the app (e.g. `1` behind one ingress). The client IP is then read from `X-Forwarded-For`. `0` ignores the header, so there is no per-IP login limit. Set it only if the app is reachable through those proxies alone and they append the header. |
 | `SETUP_TOKEN` | (generated) | Secret required to create the first admin in production. Unset or under 20 characters: generated and printed to the server log. Ignored once a user exists. |
 | `SESSION_EXPIRY_DAYS` | `30` | Auth session lifetime in days. Uses sliding expiration. |
+| `PICK_HOST_GRACE_MS` | `60000` | Wait before a disconnected pick host's role passes on |
+| `NEXT_PUBLIC_REPO_URL` | this repository | Repository link in Settings → About (read at build time) |
 
 ---
 
@@ -1384,7 +1187,7 @@ CI runs the amd64 image of each pull request with `scripts/smoke-image.sh`
 2. Create co-located `route.test.ts`
 3. Export named functions: `GET`, `POST`, `PATCH`, `DELETE`
 4. Use `NextRequest`/`NextResponse`
-5. Add to middleware if protected
+5. Check access in the handler (`lib/api-auth.ts`); add a new prefix with protected writes to `proxy.ts`
 
 ### Adding a New Page
 
@@ -1411,11 +1214,3 @@ CI runs the amd64 image of each pull request with `scripts/smoke-image.sh`
 2. Mock Prisma/Next.js (already global in vitest.setup.ts)
 3. Use `vi.mocked()` for type-safe mock returns
 4. Follow describe/it structure with section comments
-
-### Adding shadcn/ui Components
-
-1. Run `npx shadcn@latest add [component-name]`
-2. Component is added to `components/ui/[component].tsx`
-3. Import and use: `import { Button } from "@/components/ui/button"`
-4. Customize styling via className or by editing the component file
-5. Use `cn()` utility from `@/lib/utils` for conditional classes
