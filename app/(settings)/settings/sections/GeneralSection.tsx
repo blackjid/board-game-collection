@@ -154,7 +154,7 @@ export function GeneralSection() {
     <SettingsPage title="General">
       <SettingGroup
         title="Collection name"
-        help="Shown in the sidebar and on the home page. Leave empty for “My Collection”."
+        help="What the app calls your collection. Leave empty for “My Collection”."
         control={
           <form onSubmit={onFormSubmit(saveSettings)} className="flex w-full gap-2">
             <Input

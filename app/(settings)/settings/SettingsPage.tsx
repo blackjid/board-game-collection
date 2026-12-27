@@ -59,8 +59,8 @@ export function SettingsPage({
         title={selected ? `${selected.count} selected` : title}
         count={selected ? undefined : count}
         className={selected && "bg-muted"}
-        // Its place is the X's: on a phone there is no room for both
         showSidebarTrigger={!selected}
+        sheetLabel={selected ? undefined : "Show settings sections"}
         leading={
           selected && (
             <Button

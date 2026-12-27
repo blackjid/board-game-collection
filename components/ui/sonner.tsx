@@ -10,6 +10,9 @@ function Toaster(props: ToasterProps) {
     <Sonner
       theme={theme as ToasterProps["theme"]}
       className="toaster group"
+      // Above the phone's tab bar, where there is one (globals.css)
+      offset={{ bottom: "calc(24px + var(--tab-bar, 0px))" }}
+      mobileOffset={{ bottom: "calc(16px + var(--tab-bar, 0px))" }}
       style={
         {
           "--normal-bg": "var(--popover)",

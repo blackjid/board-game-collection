@@ -11,8 +11,6 @@ import type { GameListData } from "@/lib/game-data";
 import type { GamePlayData } from "@/types/play";
 
 vi.mock("qrcode", () => ({ default: { toCanvas: vi.fn() } }));
-// Needs a sidebar around it
-vi.mock("./SiteHeader", () => ({ SiteHeader: () => null }));
 
 const game = {
   id: "13",

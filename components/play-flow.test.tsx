@@ -23,9 +23,6 @@ vi.mock("@/components/GameSelectorDialog", () => ({
   GameSelectorDialog: ({ open, onSelect }: { open: boolean; onSelect: (g: object[]) => void }) =>
     open ? <button onClick={() => onSelect([{ id: "o", name: "Other" }])}>Pick Other</button> : null,
 }));
-vi.mock("@/components/SiteHeader", () => ({
-  SiteHeader: ({ actions }: { actions: React.ReactNode }) => <header>{actions}</header>,
-}));
 
 const ann = { name: "Ann", playerId: "1", isGuest: false };
 const pili = {

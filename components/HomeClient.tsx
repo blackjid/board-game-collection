@@ -465,7 +465,11 @@ export function HomeClient({
                 ) : selectedCollection ? (
                   selectedCollection.name
                 ) : (
-                  "Games"
+                  // A phone has no sidebar to name the collection
+                  <>
+                    <span className="md:hidden">{collectionName || "Games"}</span>
+                    <span className="max-md:hidden">Games</span>
+                  </>
                 )}
               </span>
               <span className="hidden print:inline">{printTitle}</span>

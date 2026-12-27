@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
 import { SkipLink } from "@/components/SkipLink";
 import { AppSidebar, type CurrentUser } from "@/components/AppSidebar";
+import { TabBar } from "@/components/TabBar";
 import type { SidebarCollection } from "@/lib/collections";
 import { SignedInContext } from "@/lib/signed-in";
 
@@ -21,7 +22,8 @@ export function MainLayoutClient({
   children,
 }: MainLayoutClientProps) {
   // The solo picker and the join page are fullscreen: a sidebar under it could still be tabbed into
-  const fullscreen = /^\/pick(\/join|\/lists\/[^/]+)?$/.test(usePathname());
+  const pathname = usePathname();
+  const fullscreen = /^\/pick(\/join|\/lists\/[^/]+)?$/.test(pathname);
 
   return (
     <SidebarProvider defaultOpen={sidebarOpen}>
@@ -34,6 +36,8 @@ export function MainLayoutClient({
       <SidebarInset id="content" tabIndex={-1} className="min-w-0">
         <SignedInContext.Provider value={!!user}>{children}</SignedInContext.Provider>
       </SidebarInset>
+      {/* A list page has its own, see TabBar */}
+      {!pathname.startsWith("/lists/") && <TabBar signedIn={!!user} />}
     </SidebarProvider>
   );
 }

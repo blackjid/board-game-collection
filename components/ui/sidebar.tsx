@@ -12,8 +12,8 @@ import { Input } from "@/components/ui/input"
 import { Separator } from "@/components/ui/separator"
 import {
   Sheet,
+  SheetClose,
   SheetContent,
-  SheetDescription,
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet"
@@ -28,7 +28,6 @@ import {
 const SIDEBAR_COOKIE_NAME = "sidebar_state"
 const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 7
 const SIDEBAR_WIDTH = "14.5rem"
-const SIDEBAR_WIDTH_MOBILE = "18rem"
 const SIDEBAR_WIDTH_ICON = "3rem"
 const SIDEBAR_KEYBOARD_SHORTCUT = "b"
 
@@ -157,14 +156,18 @@ function Sidebar({
   collapsible = "offcanvas",
   className,
   children,
+  mobileTitle = "Sidebar",
   ...props
 }: React.ComponentProps<"div"> & {
+  /** Names the sheet it is on a phone */
+  mobileTitle?: string
   side?: "left" | "right"
   variant?: "sidebar" | "floating" | "inset"
   collapsible?: "offcanvas" | "icon" | "none"
 }) {
   const { isMobile, state, openMobile, setOpenMobile } = useSidebar()
   const ref = React.useRef<HTMLDivElement>(null)
+  const pullStart = React.useRef<number | null>(null)
   const previousState = React.useRef(state)
 
   // Collapsing or expanding hides one trigger: keyboard focus goes to the other
@@ -199,6 +202,7 @@ function Sidebar({
     )
   }
 
+  // A phone has it as a sheet from the bottom, opened by the page's title
   if (isMobile) {
     return (
       <Sheet open={openMobile} onOpenChange={setOpenMobile} {...props}>
@@ -206,41 +210,33 @@ function Sidebar({
           data-sidebar="sidebar"
           data-slot="sidebar"
           data-mobile="true"
-          className="bg-sidebar text-sidebar-foreground w-(--sidebar-width) p-0 [&>button]:hidden"
-          style={
-            {
-              "--sidebar-width": SIDEBAR_WIDTH_MOBILE,
-            } as React.CSSProperties
-          }
-          side={side}
-          onPointerDown={(e) => {
-            const target = e.currentTarget
-            const startX = e.clientX
-            let currentX = startX
-
-            const onPointerMove = (moveEvent: PointerEvent) => {
-              currentX = moveEvent.clientX
-            }
-
-            const onPointerUp = () => {
-              const deltaX = currentX - startX
-              // Close if swiped left more than 50px
-              if (deltaX < -50) {
-                setOpenMobile(false)
-              }
-              target.removeEventListener("pointermove", onPointerMove)
-              target.removeEventListener("pointerup", onPointerUp)
-            }
-
-            target.addEventListener("pointermove", onPointerMove)
-            target.addEventListener("pointerup", onPointerUp)
-          }}
+          className="bg-card text-card-foreground max-h-[85dvh] gap-0 rounded-t-[20px] p-0 [&>button:last-child]:hidden"
+          side="bottom"
         >
           <SheetHeader className="sr-only">
-            <SheetTitle>Sidebar</SheetTitle>
-            <SheetDescription>Displays the mobile sidebar.</SheetDescription>
+            <SheetTitle>{mobileTitle}</SheetTitle>
           </SheetHeader>
-          <div className="flex h-full w-full flex-col">{children}</div>
+          {/* Tap it or pull it down */}
+          <SheetClose
+            aria-label="Close"
+            className="flex h-10 w-full shrink-0 touch-none items-center justify-center rounded-t-[20px]"
+            onPointerDown={(e) => {
+              pullStart.current = e.clientY
+              // A mouse leaves the handle before it lets go
+              e.currentTarget.setPointerCapture?.(e.pointerId)
+            }}
+            onPointerUp={(e) => {
+              if (pullStart.current !== null && e.clientY - pullStart.current > 30) setOpenMobile(false)
+              pullStart.current = null
+            }}
+            onPointerCancel={() => (pullStart.current = null)}
+          >
+            <span className="bg-input h-1 w-9 rounded-full" />
+          </SheetClose>
+          {/* Held sideways there is no room to pin the foot: all of it scrolls */}
+          <div className="short:overflow-y-auto short:*:shrink-0 short:[&>[data-sidebar=content]]:overflow-visible flex min-h-0 w-full flex-col">
+            {children}
+          </div>
         </SheetContent>
       </Sheet>
     )

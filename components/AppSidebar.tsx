@@ -6,17 +6,14 @@ import Link from "next/link";
 import { canManageCollection } from "@/lib/roles";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  Library,
   FolderHeart,
   Plus,
   Settings,
-  History,
   Pencil,
   Trash2,
   Globe,
   Share2,
   Link as LinkIcon,
-  ChartColumn,
   Zap,
 } from "lucide-react";
 
@@ -41,6 +38,7 @@ import {
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
 import { NavUser } from "@/components/NavUser";
+import { navEntries } from "@/components/nav-entries";
 import {
   GROUP_LABEL,
   NAV_ITEM,
@@ -94,7 +92,8 @@ function SharedIcon({ list }: { list: SidebarCollection }) {
 export function AppSidebar({ collections, user }: AppSidebarProps) {
   const pathname = usePathname();
   const router = useRouter();
-  const { setOpenMobile } = useSidebar();
+  // On a phone this is the sheet of lists, under the title: the tab bar has the sections
+  const { isMobile, setOpenMobile } = useSidebar();
   const [showCreateDialog, setShowCreateDialog] = useState(false);
   const [showEditDialog, setShowEditDialog] = useState(false);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
@@ -115,10 +114,7 @@ export function AppSidebar({ collections, user }: AppSidebarProps) {
   const automaticLists = collections.filter((c) => c.type === "automatic");
 
   // Determine active states - check if we're viewing a list by slug
-  const isGamesActive = pathname === "/" || pathname.startsWith("/game/");
   const currentListSlug = pathname.startsWith("/lists/") ? pathname.split("/")[2] : null;
-  const isPlaysActive = pathname === "/plays";
-  const isStatsActive = pathname === "/stats" || pathname.startsWith("/players/");
 
   const handleItemClick = () => {
     setOpenMobile(false);
@@ -148,7 +144,15 @@ export function AppSidebar({ collections, user }: AppSidebarProps) {
     router.refresh();
   };
 
+  // A new list is opened: the phone's sheet must not stay over it
+  const handleListCreated = ({ slug }: { slug: string | null }) => {
+    setOpenMobile(false);
+    router.push(`/lists/${slug}`);
+    router.refresh();
+  };
+
   const handleListDeleted = () => {
+    setOpenMobile(false);
     router.push("/");
     router.refresh();
   };
@@ -236,9 +240,9 @@ export function AppSidebar({ collections, user }: AppSidebarProps) {
 
   return (
     <>
-      <Sidebar>
+      <Sidebar mobileTitle="Lists">
         {/* The collection's name */}
-        <SidebarHeader className="group/header flex-row items-center gap-1 px-3 pt-3.5 pb-2">
+        <SidebarHeader className="group/header flex-row items-center gap-1 px-3 pt-3.5 pb-2 max-md:hidden">
           <Link
             href="/"
             onClick={handleItemClick}
@@ -252,29 +256,19 @@ export function AppSidebar({ collections, user }: AppSidebarProps) {
         <SidebarContent className="gap-0">
           <SidebarGroup className="px-3 py-0">
             <SidebarMenu className="gap-0.5">
-              <SidebarMenuItem>
-                <SidebarMenuButton className={NAV_ITEM} isActive={isGamesActive} render={<Link href="/" onClick={handleItemClick} />}>
-                  <Library />
-                  <span>Games</span>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-              {/* Play data is for signed-in users */}
-              {user && (
-                <>
-                  <SidebarMenuItem>
-                    <SidebarMenuButton className={NAV_ITEM} isActive={isPlaysActive} render={<Link href="/plays" onClick={handleItemClick} />}>
-                      <History />
-                      <span>Plays</span>
+              {navEntries(!!user, pathname)
+                .slice(0, isMobile ? 1 : undefined)
+                .map(({ href, label, Icon, active }) => (
+                  <SidebarMenuItem key={href}>
+                    <SidebarMenuButton className={NAV_ITEM} isActive={active} render={<Link href={href} onClick={handleItemClick} />}>
+                      <Icon />
+                      <span className="flex-1">{isMobile ? "All games" : label}</span>
+                      {isMobile && primaryCollection && (
+                        <span className="text-[13px] font-normal tabular-nums">{primaryCollection.gameCount}</span>
+                      )}
                     </SidebarMenuButton>
                   </SidebarMenuItem>
-                  <SidebarMenuItem>
-                    <SidebarMenuButton className={NAV_ITEM} isActive={isStatsActive} render={<Link href="/stats" onClick={handleItemClick} />}>
-                      <ChartColumn />
-                      <span>Statistics</span>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                </>
-              )}
+                ))}
             </SidebarMenu>
           </SidebarGroup>
 
@@ -311,7 +305,7 @@ export function AppSidebar({ collections, user }: AppSidebarProps) {
           </SidebarGroup>
         </SidebarContent>
 
-        <SidebarFooter className="gap-0.5 px-3 pb-3.5">
+        <SidebarFooter className="gap-0.5 px-3 pb-3.5 max-md:border-t max-md:pb-[max(0.875rem,env(safe-area-inset-bottom))]">
           {isAdmin && (
             <SidebarMenu>
               <SidebarMenuItem>
@@ -335,6 +329,7 @@ export function AppSidebar({ collections, user }: AppSidebarProps) {
       <CreateListDialog
         open={showCreateDialog}
         onOpenChange={setShowCreateDialog}
+        onCreated={handleListCreated}
       />
       {dialogData && (
         <>
@@ -348,6 +343,7 @@ export function AppSidebar({ collections, user }: AppSidebarProps) {
             open={showDuplicateDialog}
             onOpenChange={setShowDuplicateDialog}
             list={dialogData}
+            onDuplicated={handleListCreated}
           />
           <DeleteListDialog
             open={showDeleteDialog}

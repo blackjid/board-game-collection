@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, ChevronDown } from "lucide-react";
 
 import { SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
 import { pageWidth, type PageWidth } from "@/lib/page-width";
@@ -16,6 +16,8 @@ interface PageHeaderProps {
   leading?: React.ReactNode;
   /** False where there is no way into the sidebar, as for share-link visitors */
   showSidebarTrigger?: boolean;
+  /** On a phone, a chevron by the title opens the sidebar's sheet; this names it */
+  sheetLabel?: string;
   /** See lib/page-width.ts: give the content the same */
   width?: PageWidth;
   className?: string;
@@ -30,11 +32,12 @@ export function PageHeader({
   back,
   leading,
   showSidebarTrigger = true,
+  sheetLabel,
   width,
   className,
   children,
 }: PageHeaderProps) {
-  const { state } = useSidebar();
+  const { state, openMobile, setOpenMobile } = useSidebar();
 
   return (
     // Printed pages keep the title (globals.css)
@@ -43,17 +46,17 @@ export function PageHeader({
       className={cn("sticky top-0 z-30 bg-background print:static", !title && "print:hidden", className)}
     >
       <div className={cn(pageWidth(width), "flex min-h-16 flex-wrap items-center gap-2 py-3")}>
-        {/* Where the sidebar is on screen, it has its own */}
+        {/* Where the sidebar is on screen, it has its own. Phones have the tab bar and the title */}
         {showSidebarTrigger && (
           <SidebarTrigger
-            className={cn("-ml-2 size-10 print:hidden", state === "expanded" && "md:hidden")}
+            className={cn("-ml-2 size-10 max-md:hidden print:hidden", state === "expanded" && "md:hidden")}
           />
         )}
         {back && (
           <Link
             href={back.href}
             className={cn(
-              "inline-flex h-10 min-w-10 items-center justify-center gap-2 rounded-lg px-2 text-sm font-medium hover:bg-muted print:hidden md:h-9 md:px-3",
+              "inline-flex h-10 min-w-10 items-center justify-center gap-2 rounded-lg px-2 text-sm font-medium hover:bg-muted print:hidden max-md:-ml-2 md:h-9 md:px-3",
               // Without the trigger before it, its arrow lines up with the content
               (state === "expanded" || !showSidebarTrigger) && "md:-ml-3"
             )}
@@ -66,7 +69,9 @@ export function PageHeader({
         {leading && <div className="flex shrink-0 items-center print:hidden">{leading}</div>}
         {title && (
           // A small basis: a long title is cut short before the controls wrap
-          <div className="flex min-w-24 flex-1 basis-24 items-baseline gap-3">
+          <div data-page-title className="flex min-w-24 flex-1 basis-24 items-baseline gap-3">
+            {/* The button is beside the h1: not in its name, nor cut off with it */}
+            <div className={sheetLabel ? "relative flex min-w-0 items-center md:contents" : "contents"}>
             <h1
               title={typeof title === "string" ? title : undefined}
               className={cn(
@@ -77,7 +82,21 @@ export function PageHeader({
             >
               {title}
             </h1>
-            {count !== undefined && <span className="text-sm text-muted-foreground">{count}</span>}
+            {sheetLabel && (
+              <button
+                type="button"
+                aria-label={sheetLabel}
+                aria-haspopup="dialog"
+                aria-expanded={openMobile}
+                onClick={() => setOpenMobile(true)}
+                // Stretched over the title: all of it opens the sheet
+                className="flex size-10 shrink-0 items-center justify-center rounded-lg after:absolute after:inset-0 md:hidden print:hidden"
+              >
+                <ChevronDown className="size-[18px]" aria-hidden />
+              </button>
+            )}
+            </div>
+            {count !== undefined && <span data-count className="text-sm text-muted-foreground">{count}</span>}
           </div>
         )}
         {children && (
