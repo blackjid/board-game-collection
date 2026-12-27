@@ -44,8 +44,14 @@ const open = () => {
 const type = (input: HTMLInputElement, value: string) =>
   fireEvent.input(input, { target: { value }, inputType: "insertText" });
 const press = (input: HTMLInputElement, key: string) => fireEvent.keyDown(input, { key });
-const highlighted = () =>
-  document.querySelector("[role=option][data-highlighted]")?.textContent ?? null;
+const highlighted = () => {
+  const item = document.querySelector("[role=option][data-highlighted]");
+  // Screen readers are told about the same item
+  expect(
+    screen.getByPlaceholderText("Search players...").getAttribute("aria-activedescendant")
+  ).toBe(item?.id ?? null);
+  return item?.textContent ?? null;
+};
 const highlightCount = () =>
   document.querySelectorAll("[role=option][data-highlighted]").length;
 const answered = () => screen.findByRole("option", { name: "Ana" });
@@ -213,6 +219,28 @@ describe("picker keyboard", () => {
       "/api/players",
       expect.objectContaining({ method: "POST" })
     );
+  });
+
+  it("scrolls the heading back into view on its first item", async () => {
+    stubPlayers();
+    const scrolled: (string | null)[] = [];
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function () {
+      scrolled.push(this.textContent);
+    };
+    try {
+      render(<Player onChange={vi.fn()} />);
+      const input = open();
+      type(input, "An");
+      await answered();
+      press(input, "Home");
+      press(input, "ArrowDown");
+      scrolled.length = 0;
+      press(input, "ArrowUp");
+      expect(scrolled).toEqual(["Existing Players", "Ana"]);
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
   });
 
   it("types a space in an empty box instead of choosing", () => {

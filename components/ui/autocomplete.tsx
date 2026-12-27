@@ -73,12 +73,13 @@ function Autocomplete({
   const moveTo = (id: string, byPointer = false) =>
     setHighlight((prev) => ({ ...prev, active: id, byPointer }))
 
+  // Base UI's own item ids are positional, so they change as the list reloads
+  const listId = React.useId()
+  const itemId = (id: string) => `${listId}-${id}`
+
   const root = React.useRef<HTMLDivElement>(null)
   React.useLayoutEffect(() => {
     const item = root.current?.querySelector("[role=option][data-highlighted]")
-    const input = root.current?.querySelector("input")
-    if (item) input?.setAttribute("aria-activedescendant", item.id)
-    else input?.removeAttribute("aria-activedescendant")
     if (!item || byPointer) return
     // The first item of a group brings its heading into view
     const before = item.previousElementSibling
@@ -139,6 +140,9 @@ function Autocomplete({
           <SearchIcon className="size-4 shrink-0 opacity-50" />
           <AutocompletePrimitive.Input
             data-slot="autocomplete-input"
+            aria-activedescendant={
+              active !== null && ids.includes(active) ? itemId(active) : undefined
+            }
             autoCorrect="off"
             spellCheck={false}
             className="placeholder:text-muted-foreground flex h-10 w-full bg-transparent py-3 text-base md:text-sm outline-none focus-visible:outline-none focus:outline-none ring-0 focus-visible:ring-0 focus:ring-0"
@@ -169,6 +173,7 @@ function Autocomplete({
                 {row.actions.map((action) => (
                   <AutocompletePrimitive.Item
                     key={action.id}
+                    render={<div id={itemId(action.id)} />}
                     value={action.id}
                     onClick={action.onSelect}
                     data-slot="autocomplete-item"
