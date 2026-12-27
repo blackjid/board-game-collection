@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import { ErrorNote } from "@/components/ErrorNote";
-import { SiteHeader } from "@/components/SiteHeader";
+import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -13,7 +13,9 @@ import { Label } from "@/components/ui/label";
 import { apiFetch } from "@/lib/api-client";
 import { useSyncedState } from "@/lib/hooks";
 import { MIN_PASSWORD_LENGTH } from "@/lib/password-policy";
+import { pageWidth } from "@/lib/page-width";
 import { toastError } from "@/lib/toast-error";
+import { cn } from "@/lib/utils";
 
 interface ProfileClientProps {
   name: string | null;
@@ -24,9 +26,8 @@ interface ProfileClientProps {
 export function ProfileClient({ name, email, otherSessions }: ProfileClientProps) {
   return (
     <>
-      <SiteHeader breadcrumbs={[{ label: "Profile" }]} />
-      <main className="w-full max-w-2xl mx-auto px-4 sm:px-6 py-8 space-y-6">
-        <h1 className="text-3xl font-bold text-foreground">Profile</h1>
+      <PageHeader title="Profile" width="narrow" />
+      <main className={cn(pageWidth("narrow"), "space-y-6 pt-2 pb-8")}>
         <NameForm name={name} email={email} />
         <PasswordForm email={email} />
         <OtherDevices count={otherSessions} />

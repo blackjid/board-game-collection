@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { canManageCollection } from "@/lib/roles";
 import { usePathname, useRouter } from "next/navigation";
@@ -8,18 +9,15 @@ import {
   Library,
   FolderHeart,
   Plus,
-  Star,
   Settings,
-  X,
   History,
   Pencil,
   Trash2,
   Globe,
   Share2,
   Link as LinkIcon,
-  TrendingUp,
-  Sparkles,
   ChartColumn,
+  Zap,
 } from "lucide-react";
 
 import {
@@ -27,12 +25,10 @@ import {
   SidebarContent,
   SidebarFooter,
   SidebarGroup,
-  SidebarGroupAction,
   SidebarGroupContent,
   SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
-  SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
   useSidebar,
@@ -45,6 +41,7 @@ import {
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
 import { NavUser } from "@/components/NavUser";
+import { SidebarHeaderButtons } from "@/components/SidebarHeaderButtons";
 import { ThemeSwitcher } from "@/components/ThemeSwitcher";
 import {
   CreateListDialog,
@@ -68,15 +65,35 @@ export interface CurrentUser {
 
 export interface AppSidebarProps {
   collections: SidebarCollection[];
-  allGamesCount: number;
   user: CurrentUser | null;
+}
+
+// 40px high on phones, for the finger
+const NAV_ITEM =
+  "h-10 gap-2.5 rounded-lg px-2.5 font-medium text-muted-foreground md:h-[34px]";
+const GROUP_LABEL =
+  "h-auto px-2.5 pt-[18px] pb-1.5 text-[13px] font-normal text-muted-foreground";
+
+/** How a list is shared, as an icon after its name */
+function SharedIcon({ list }: { list: SidebarCollection }) {
+  const [Icon, label] = list.isPublic
+    ? [Globe, "Public list"]
+    : list.shareToken
+      ? [LinkIcon, "Share link enabled"]
+      : [null, ""];
+  if (!Icon) return null;
+  return (
+    <span role="img" aria-label={label} title={label}>
+      <Icon className="size-[13px]" />
+    </span>
+  );
 }
 
 // ============================================================================
 // Main AppSidebar Component
 // ============================================================================
 
-export function AppSidebar({ collections, allGamesCount, user }: AppSidebarProps) {
+export function AppSidebar({ collections, user }: AppSidebarProps) {
   const pathname = usePathname();
   const router = useRouter();
   const { setOpenMobile } = useSidebar();
@@ -100,7 +117,7 @@ export function AppSidebar({ collections, allGamesCount, user }: AppSidebarProps
   const automaticLists = collections.filter((c) => c.type === "automatic");
 
   // Determine active states - check if we're viewing a list by slug
-  const isHomeActive = pathname === "/";
+  const isGamesActive = pathname === "/" || pathname.startsWith("/game/");
   const currentListSlug = pathname.startsWith("/lists/") ? pathname.split("/")[2] : null;
   const isPlaysActive = pathname === "/plays";
   const isStatsActive = pathname === "/stats" || pathname.startsWith("/players/");
@@ -152,22 +169,32 @@ export function AppSidebar({ collections, allGamesCount, user }: AppSidebarProps
   };
 
   /** A list's sidebar entry, with its menu for those who may edit it */
-  const listItem = (collection: SidebarCollection, Icon: typeof FolderHeart) => {
+  const listItem = (collection: SidebarCollection) => {
     const link = (
-      <SidebarMenuButton isActive={currentListSlug === collection.slug} tooltip={collection.name} render={<Link href={`/lists/${collection.slug}`} onClick={handleItemClick} />}>
-          <Icon className="size-4" />
-          <span>{collection.name}</span>
-          {collection.isPublic ? (
-            <span title="Public list">
-              <Globe className="size-3 text-success" />
-            </span>
-          ) : collection.shareToken ? (
-            <span title="Share link enabled">
-              <LinkIcon className="size-3 text-muted-foreground" />
-            </span>
-          ) : null}
-          <SidebarMenuBadge>{collection.gameCount}</SidebarMenuBadge>
-        </SidebarMenuButton>
+      <SidebarMenuButton
+        className={NAV_ITEM}
+        isActive={currentListSlug === collection.slug}
+        render={<Link href={`/lists/${collection.slug}`} onClick={handleItemClick} />}
+      >
+        {collection.type === "automatic" ? (
+          <Zap aria-hidden />
+        ) : collection.cover ? (
+          <Image
+            src={collection.cover}
+            alt=""
+            width={18}
+            height={18}
+            className="size-[18px] shrink-0 rounded-[3px] object-contain"
+          />
+        ) : (
+          <span className="size-[18px] shrink-0 rounded-[3px] bg-foreground/15" aria-hidden />
+        )}
+        <span className="flex min-w-0 flex-1 items-center gap-1.5">
+          <span className="truncate" title={collection.name}>{collection.name}</span>
+          <SharedIcon list={collection} />
+        </span>
+        <span className="text-[13px] font-normal tabular-nums">{collection.gameCount}</span>
+      </SidebarMenuButton>
     );
     return (
       <SidebarMenuItem key={collection.id}>
@@ -212,124 +239,97 @@ export function AppSidebar({ collections, allGamesCount, user }: AppSidebarProps
   return (
     <>
       <Sidebar>
-        {/* Header - Primary Collection */}
-        <SidebarHeader className="border-b border-sidebar-border relative pr-10 md:pr-2">
-          {/* Mobile close button */}
-          <button
-            onClick={() => setOpenMobile(false)}
-            className="absolute top-1/2 right-2 -translate-y-1/2 flex size-7 items-center justify-center rounded-md text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-foreground transition-colors md:hidden"
-            aria-label="Close sidebar"
+        {/* The collection's name */}
+        <SidebarHeader className="group/header flex-row items-center gap-1 px-3 pt-3.5 pb-2">
+          <Link
+            href="/"
+            onClick={handleItemClick}
+            className="min-w-0 flex-1 truncate rounded-lg px-2.5 py-1.5 text-base font-semibold tracking-tight"
           >
-            <X className="size-4" />
-          </button>
-          <SidebarMenu>
-            <SidebarMenuItem>
-              <SidebarMenuButton isActive={isHomeActive} size="lg" tooltip="My Collection" render={<Link href="/" onClick={handleItemClick} />}>
-                  <div className="relative flex-shrink-0">
-                    <Library className="size-4" />
-                    <Star className="size-2 absolute -top-1 -right-1 text-warning fill-amber-500" />
-                  </div>
-                  <span className="font-semibold">
-                    {primaryCollection?.name || "My Collection"}
-                  </span>
-                  <SidebarMenuBadge>{allGamesCount}</SidebarMenuBadge>
-                </SidebarMenuButton>
-            </SidebarMenuItem>
-          </SidebarMenu>
+            {primaryCollection?.name || "My Collection"}
+          </Link>
+          <SidebarHeaderButtons />
         </SidebarHeader>
 
-        <SidebarContent>
-          {/* Play History - visible to logged in users */}
-          {user && (
-            <SidebarGroup>
-              <SidebarGroupContent>
-                <SidebarMenu>
+        <SidebarContent className="gap-0">
+          <SidebarGroup className="px-3 py-0">
+            <SidebarMenu className="gap-0.5">
+              <SidebarMenuItem>
+                <SidebarMenuButton className={NAV_ITEM} isActive={isGamesActive} render={<Link href="/" onClick={handleItemClick} />}>
+                  <Library />
+                  <span>Games</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              {/* Play data is for signed-in users */}
+              {user && (
+                <>
                   <SidebarMenuItem>
-                    <SidebarMenuButton isActive={isPlaysActive} tooltip="Play History" render={<Link href="/plays" onClick={handleItemClick} />}>
-                        <History className="size-4" />
-                        <span>Play History</span>
-                      </SidebarMenuButton>
+                    <SidebarMenuButton className={NAV_ITEM} isActive={isPlaysActive} render={<Link href="/plays" onClick={handleItemClick} />}>
+                      <History />
+                      <span>Plays</span>
+                    </SidebarMenuButton>
                   </SidebarMenuItem>
                   <SidebarMenuItem>
-                    <SidebarMenuButton isActive={isStatsActive} tooltip="Statistics" render={<Link href="/stats" onClick={handleItemClick} />}>
-                        <ChartColumn className="size-4" />
-                        <span>Statistics</span>
-                      </SidebarMenuButton>
+                    <SidebarMenuButton className={NAV_ITEM} isActive={isStatsActive} render={<Link href="/stats" onClick={handleItemClick} />}>
+                      <ChartColumn />
+                      <span>Statistics</span>
+                    </SidebarMenuButton>
                   </SidebarMenuItem>
-                </SidebarMenu>
-              </SidebarGroupContent>
-            </SidebarGroup>
-          )}
+                </>
+              )}
+            </SidebarMenu>
+          </SidebarGroup>
 
-          {/* Smart Lists - Automatic/dynamic lists */}
           {automaticLists.length > 0 && (
-            <SidebarGroup>
-              <SidebarGroupLabel>
-                <Sparkles className="size-3 mr-1" />
-                Smart Lists
-              </SidebarGroupLabel>
+            <SidebarGroup className="px-3 py-0">
+              <SidebarGroupLabel className={GROUP_LABEL}>Smart lists</SidebarGroupLabel>
               <SidebarGroupContent>
-                <SidebarMenu>
-                  {automaticLists
-                    .filter((collection) => collection.slug)
-                    .map((collection) =>
-                      listItem(
-                        collection,
-                        collection.autoRuleType === "top_played" ? TrendingUp : Sparkles
-                      )
-                    )}
+                <SidebarMenu className="gap-0.5">
+                  {automaticLists.filter((collection) => collection.slug).map(listItem)}
                 </SidebarMenu>
               </SidebarGroupContent>
             </SidebarGroup>
           )}
 
-          {/* Lists Group */}
-          <SidebarGroup>
-            <SidebarGroupLabel>Lists</SidebarGroupLabel>
-            {canManage && (
-              <SidebarGroupAction
-                onClick={() => setShowCreateDialog(true)}
-                title="Create new list"
-              >
-                <Plus />
-                <span className="sr-only">Create new list</span>
-              </SidebarGroupAction>
-            )}
+          <SidebarGroup className="px-3 py-0">
+            <SidebarGroupLabel className={GROUP_LABEL}>Lists</SidebarGroupLabel>
             <SidebarGroupContent>
-              <SidebarMenu>
-                {manualLists.length === 0 ? (
-                  <div className="px-2 py-4 text-sm text-sidebar-foreground/70 text-center">
-                    No lists yet
-                  </div>
+              <SidebarMenu className="gap-0.5">
+                {manualLists.filter((collection) => collection.slug).map(listItem)}
+                {canManage ? (
+                  <SidebarMenuItem>
+                    <SidebarMenuButton className={NAV_ITEM} onClick={() => setShowCreateDialog(true)}>
+                      <Plus />
+                      <span>New list</span>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
                 ) : (
-                  manualLists
-                    .filter((collection) => collection.slug)
-                    .map((collection) => listItem(collection, FolderHeart))
+                  manualLists.length === 0 && (
+                    <li className="px-2.5 py-2 text-muted-foreground">No lists yet</li>
+                  )
                 )}
               </SidebarMenu>
             </SidebarGroupContent>
           </SidebarGroup>
-
         </SidebarContent>
 
-        {/* Footer - Settings/Theme and User Profile */}
-        <SidebarFooter>
-          <SidebarMenu>
-            <SidebarMenuItem>
-              <div className="flex items-center justify-between w-full">
-                {isAdmin && (
-                  <SidebarMenuButton tooltip="Settings" className="flex-1" render={<Link href="/settings" onClick={handleItemClick} />}>
-                      <Settings className="size-4" />
-                      <span>Settings</span>
-                    </SidebarMenuButton>
-                )}
-                <div className={isAdmin ? "ml-auto" : "ml-auto w-full flex justify-end"}>
-                  <ThemeSwitcher />
-                </div>
-              </div>
-            </SidebarMenuItem>
-          </SidebarMenu>
-          <NavUser user={user} />
+        <SidebarFooter className="gap-0.5 px-3 pb-3.5">
+          {isAdmin && (
+            <SidebarMenu>
+              <SidebarMenuItem>
+                <SidebarMenuButton className={NAV_ITEM} render={<Link href="/settings" onClick={handleItemClick} />}>
+                  <Settings />
+                  <span>Settings</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            </SidebarMenu>
+          )}
+          <div className="flex items-center gap-1 [&>button]:size-10 md:[&>button]:size-9">
+            <div className="min-w-0 flex-1">
+              <NavUser user={user} />
+            </div>
+            <ThemeSwitcher />
+          </div>
         </SidebarFooter>
       </Sidebar>
 

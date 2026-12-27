@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { AppSidebar } from "./AppSidebar";
 import { SidebarProvider } from "@/components/ui/sidebar";
-import type { CollectionSummary } from "@/lib/collections";
+import type { SidebarCollection } from "@/lib/collections";
 
 vi.mock("./ThemeSwitcher", () => ({ ThemeSwitcher: () => null }));
 
@@ -29,9 +29,8 @@ describe("AppSidebar", () => {
             isPrimary: false,
             gameCount: 0,
             shareToken,
-          } as CollectionSummary,
+          } as SidebarCollection,
         ]}
-        allGamesCount={0}
         user={{ id: "u", name: "A", email: "a@b.c", role: "admin" }}
       />
     </SidebarProvider>
@@ -55,5 +54,27 @@ describe("AppSidebar", () => {
     rerender(view("tok"));
 
     expect(screen.getByDisplayValue(/token=tok$/)).toBeInTheDocument();
+  });
+
+  const links = () => screen.getAllByRole("link").map((link) => link.getAttribute("href"));
+  const sidebar = (user: React.ComponentProps<typeof AppSidebar>["user"]) =>
+    render(
+      <SidebarProvider>
+        <AppSidebar collections={[]} user={user} />
+      </SidebarProvider>
+    );
+
+  it("gives a visitor the games and a way to sign in", () => {
+    sidebar(null);
+
+    expect(links()).toEqual(["/", "/", "/login"]);
+    expect(screen.queryByRole("button", { name: "New list" })).not.toBeInTheDocument();
+  });
+
+  it("gives an admin plays, statistics, a new list and the settings", () => {
+    sidebar({ id: "u", name: "A", email: "a@b.c", role: "admin" });
+
+    expect(links()).toEqual(["/", "/", "/plays", "/stats", "/settings"]);
+    expect(screen.getByRole("button", { name: "New list" })).toBeInTheDocument();
   });
 });

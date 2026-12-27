@@ -9,7 +9,6 @@ import { SignedInContext } from "@/lib/signed-in";
 
 interface MainLayoutClientProps {
   collections: SidebarCollection[];
-  allGamesCount: number;
   user: CurrentUser | null;
   sidebarOpen?: boolean;
   children: React.ReactNode;
@@ -17,7 +16,6 @@ interface MainLayoutClientProps {
 
 export function MainLayoutClient({
   collections,
-  allGamesCount,
   user,
   sidebarOpen = true,
   children,
@@ -31,7 +29,7 @@ export function MainLayoutClient({
       {/* No Suspense around it: a boundary hydrates after the provider's effects,
           so on phones it would disagree with the server markup (React #418) */}
       {!fullscreen && (
-        <AppSidebar collections={collections} allGamesCount={allGamesCount} user={user} />
+        <AppSidebar collections={collections} user={user} />
       )}
       <SidebarInset id="content" tabIndex={-1} className="min-w-0">
         <SignedInContext.Provider value={!!user}>{children}</SignedInContext.Provider>

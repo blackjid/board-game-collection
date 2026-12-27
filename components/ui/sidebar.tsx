@@ -27,7 +27,7 @@ import {
 
 const SIDEBAR_COOKIE_NAME = "sidebar_state"
 const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 7
-const SIDEBAR_WIDTH = "16rem"
+const SIDEBAR_WIDTH = "14.5rem"
 const SIDEBAR_WIDTH_MOBILE = "18rem"
 const SIDEBAR_WIDTH_ICON = "3rem"
 const SIDEBAR_KEYBOARD_SHORTCUT = "b"
@@ -164,6 +164,25 @@ function Sidebar({
   collapsible?: "offcanvas" | "icon" | "none"
 }) {
   const { isMobile, state, openMobile, setOpenMobile } = useSidebar()
+  const ref = React.useRef<HTMLDivElement>(null)
+  const previousState = React.useRef(state)
+
+  // Collapsing or expanding hides one trigger: keyboard focus goes to the other
+  React.useLayoutEffect(() => {
+    if (previousState.current === state) return
+    previousState.current = state
+    const active = document.activeElement
+    const trigger = '[data-slot="sidebar-trigger"]'
+    if (state === "collapsed") {
+      if (ref.current?.contains(active)) {
+        document
+          .querySelector<HTMLElement>(`[data-slot="sidebar-inset"] ${trigger}`)
+          ?.focus()
+      }
+    } else if (active?.matches(`[data-slot="page-header"] ${trigger}`)) {
+      ref.current?.querySelector<HTMLElement>(trigger)?.focus({ preventScroll: true })
+    }
+  }, [state])
 
   if (collapsible === "none") {
     return (
@@ -229,6 +248,7 @@ function Sidebar({
 
   return (
     <div
+      ref={ref}
       className="group peer text-sidebar-foreground hidden md:block"
       data-state={state}
       data-collapsible={state === "collapsed" ? collapsible : ""}
@@ -250,6 +270,8 @@ function Sidebar({
       />
       <div
         data-slot="sidebar-container"
+        // Off screen, its links must not be reached with Tab
+        inert={state === "collapsed" && collapsible === "offcanvas"}
         className={cn(
           "fixed inset-y-0 z-10 hidden h-svh w-(--sidebar-width) transition-[left,right,width] duration-200 ease-linear md:flex",
           side === "left"

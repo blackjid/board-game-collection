@@ -120,6 +120,7 @@ export type GameListData = Pick<
   | "selectedThumbnail"
   | "minPlayers"
   | "maxPlayers"
+  | "playerCounts"
   | "minPlaytime"
   | "maxPlaytime"
   | "rating"
@@ -167,6 +168,7 @@ export function toListGame(game: GameData): GameListData {
     selectedThumbnail: game.selectedThumbnail,
     minPlayers: game.minPlayers,
     maxPlayers: game.maxPlayers,
+    playerCounts: game.playerCounts,
     minPlaytime: game.minPlaytime,
     maxPlaytime: game.maxPlaytime,
     rating: game.rating,

@@ -855,6 +855,23 @@ Mobile-first with Tailwind breakpoints:
 
 Printing always uses the light theme (`app/globals.css`). Hide screen-only controls with `print:hidden`.
 
+### Shared Page Parts
+
+- `PageHeader`: the one header of a page (`title` is the h1, `count`, `back`,
+  `leading` before the title; controls as children, the "..." menu last). One
+  row, no second toolbar: on phones the controls are icon buttons with an
+  `aria-label`. `SiteHeader` is for pages not migrated yet. Printing keeps only
+  the title.
+- Width: header and content take the same `width` (`PageHeader` prop,
+  `pageWidth()` in `lib/page-width.ts`). `capped` (1208px, centred): plays,
+  statistics, a game. `narrow` (776px): settings, profile. None: lists of games
+  use the full width. Never add columns to fill a wide window. Page contents
+  use `pageWidth()` too, so their edges line up with the header.
+- `PlayerTag`: a game's player counts (wording and rules: `playerTag()` in
+  `lib/player-count.ts`).
+- `Rating`: the number in one of five colours (`--rating-1..5`,
+  `lib/rating.ts`), no box. `getRatingColor` is for pages not migrated yet.
+
 ### Game Thumbnail Pattern
 
 **Always use the `GameThumbnail` component** for displaying game images/thumbnails, unless the specific use case requires different behavior (e.g., small list item thumbnails where cropping is acceptable).
