@@ -55,7 +55,10 @@ beforeEach(() => {
   stubBrowser();
   Element.prototype.scrollIntoView = vi.fn();
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  window.history.replaceState(null, "", "/plays");
+});
 
 describe("plays page", () => {
   it("groups plays by month and says who won", () => {
@@ -81,5 +84,43 @@ describe("plays page", () => {
     expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
       "/api/plays?cursor=cursor&limit=1",
     ]);
+  });
+
+  it("keeps the chosen view in the URL", () => {
+    window.history.replaceState(null, "", "/plays?player=1");
+    render(page(null));
+
+    fireEvent.click(screen.getByRole("button", { name: "Timeline" }));
+
+    expect(window.location.search).toBe("?player=1&view=timeline");
+  });
+
+  it("lists the timeline newest first and highlights a winner's plays", () => {
+    window.history.replaceState(null, "", "/plays?view=timeline");
+    const coop = { ...november, outcome: "coop_lost" as const, players: [] };
+    render(
+      <SidebarProvider>
+        <PlaysClient
+          {...playsPageProps}
+          summary={summary}
+          plays={{ items: [december, coop], nextCursor: null, total: 2 }}
+          games={[]}
+          currentUser={{ id: "u", name: null, email: "a@b.c", role: "user" }}
+        />
+      </SidebarProvider>
+    );
+
+    const spaces = within(screen.getByRole("list", { name: "Plays, newest first" })).getAllByRole("link");
+    expect(spaces[0]).toHaveTextContent("Catan");
+    expect(spaces[0]).toHaveTextContent("Dec 27, won by Ann");
+    expect(spaces[1]).toHaveTextContent("Nov 7, Co-op lost");
+
+    const ann = screen.getByRole("button", { name: "Ann 2 wins" });
+    fireEvent.click(ann);
+
+    expect(ann).toHaveAttribute("aria-pressed", "true");
+    expect(spaces[0]).not.toHaveAttribute("data-dimmed");
+    expect(spaces[1]).toHaveAttribute("data-dimmed");
+    expect(screen.getByRole("status")).toHaveTextContent("1 of the plays shown");
   });
 });

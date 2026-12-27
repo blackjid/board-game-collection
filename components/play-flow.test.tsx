@@ -14,7 +14,11 @@ import type { PickGame } from "@/lib/picker";
 import type { PlayDefaults } from "@/types/play";
 
 const router = vi.hoisted(() => ({ refresh: vi.fn(), push: vi.fn() }));
-vi.mock("next/navigation", () => ({ useRouter: () => router, usePathname: () => "/" }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => router,
+  usePathname: () => "/",
+  useSearchParams: () => new URLSearchParams(),
+}));
 vi.mock("@/components/GameSelectorDialog", () => ({
   GameSelectorDialog: ({ open, onSelect }: { open: boolean; onSelect: (g: object[]) => void }) =>
     open ? <button onClick={() => onSelect([{ id: "o", name: "Other" }])}>Pick Other</button> : null,

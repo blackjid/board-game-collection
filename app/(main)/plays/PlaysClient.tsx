@@ -1,8 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
-import { Dices, Download, Plus } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Dices, Download, List, Plus, Route } from "lucide-react";
 import { usePagedPlays } from "@/lib/use-paged-plays";
 import { LoadMore } from "@/components/LoadMore";
 
@@ -26,6 +26,7 @@ import { GameSelectorDialog, type SelectedGame } from "@/components/GameSelector
 import { PlayCalendar } from "./PlayCalendar";
 import { PlayFilter, useSetPlayFilters, type PlayPageFilters } from "./PlayFilter";
 import { dayId, PlayList, type PlayActions } from "./PlayList";
+import { PlayTimeline } from "./PlayTimeline";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -76,6 +77,55 @@ interface PlaysClientProps {
   currentUser: CurrentUser;
 }
 
+const VIEWS = [
+  { view: "list", label: "List", icon: List },
+  { view: "timeline", label: "Timeline", icon: Route },
+] as const;
+
+type View = (typeof VIEWS)[number]["view"];
+
+/** Only the URL changes: both views show the plays already here */
+function showView(view: View) {
+  const params = new URLSearchParams(window.location.search);
+  if (view === "timeline") params.set("view", view);
+  else params.delete("view");
+  const query = params.toString();
+  window.history.replaceState(null, "", query ? `?${query}` : window.location.pathname);
+}
+
+function ViewSwitch({ view }: { view: View }) {
+  const other = VIEWS.find((v) => v.view !== view)!;
+  return (
+    <>
+      {/* A phone has room for one button: the view it goes to */}
+      <Button
+        variant="ghost"
+        size="icon"
+        className="size-10 md:hidden"
+        aria-label={`Show as ${other.label.toLowerCase()}`}
+        onClick={() => showView(other.view)}
+      >
+        <other.icon className="size-4" />
+      </Button>
+      <div role="group" aria-label="View" className="mx-1 flex rounded-lg bg-muted p-0.5 max-md:hidden">
+        {VIEWS.map(({ view: value, label, icon: Icon }) => (
+          <Button
+            key={value}
+            variant="ghost"
+            size="sm"
+            aria-pressed={view === value}
+            onClick={() => showView(value)}
+            className="rounded-md text-muted-foreground aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-sm"
+          >
+            <Icon className="size-4" aria-hidden />
+            <span className="max-lg:sr-only">{label}</span>
+          </Button>
+        ))}
+      </div>
+    </>
+  );
+}
+
 /** Scroll to a day's first play, if it is loaded */
 function showDay(day: string): boolean {
   const row = document.getElementById(dayId(day));
@@ -100,6 +150,7 @@ export function PlaysClient({
   currentUser,
 }: PlaysClientProps) {
   const router = useRouter();
+  const view: View = useSearchParams().get("view") === "timeline" ? "timeline" : "list";
   const setFilters = useSetPlayFilters();
   const { plays, total, hasMore, loading, error, loadMore, loadTo, remove } =
     usePagedPlays(initialPlays, 100, filters.gameId, filters.playerId);
@@ -190,7 +241,8 @@ export function PlaysClient({
     onDelete: setDeletingPlay,
   };
   const filtered = !!(filters.gameId || filters.playerId);
-  const width = "capped";
+  // The timeline's track uses whatever width there is
+  const width = view === "list" ? "capped" : undefined;
 
   return (
     <div className="min-h-screen flex-1 bg-background">
@@ -216,6 +268,7 @@ export function PlaysClient({
             <DropdownMenuItem onClick={() => download("collection", "json")}>Collection as JSON</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
+        <ViewSwitch view={view} />
         <Button size="sm" onClick={() => setShowGameSelector(true)} className="max-md:size-10">
           <Plus className="size-4 md:hidden" aria-hidden />
           <span className="max-md:sr-only">Log a play</span>
@@ -248,7 +301,11 @@ export function PlaysClient({
         ) : (
           <div className="flex items-start gap-10">
             <div className="min-w-0 flex-1">
-              <PlayList plays={plays} days={summary.days} actions={actions} />
+              {view === "list" ? (
+                <PlayList plays={plays} days={summary.days} actions={actions} />
+              ) : (
+                <PlayTimeline plays={plays} winners={summary.winners} />
+              )}
               <LoadMore
                 shown={plays.length}
                 total={total}
@@ -259,12 +316,14 @@ export function PlaysClient({
                 onLoadMore={loadMore}
               />
             </div>
-            <aside
-              aria-label="Calendar"
-              className="sticky top-20 hidden w-[308px] shrink-0 pt-1 text-sm lg:block print:hidden"
-            >
-              <PlayCalendar summary={summary} onDay={handleDay} />
-            </aside>
+            {view === "list" && (
+              <aside
+                aria-label="Calendar"
+                className="sticky top-20 hidden w-[308px] shrink-0 pt-1 text-sm lg:block print:hidden"
+              >
+                <PlayCalendar summary={summary} onDay={handleDay} />
+              </aside>
+            )}
           </div>
         )}
       </div>
