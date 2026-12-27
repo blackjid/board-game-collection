@@ -12,6 +12,12 @@
   lockFileMaintenance: {
     enabled: true,
   },
+  // The npm that ships with Node 24. npm 12 cannot rebuild our lock file: it refuses
+  // the packages bundled in @tailwindcss/oxide-wasm32-wasi (EALLOWREMOTE). Remove when
+  // https://github.com/npm/cli/pull/9819 is released
+  constraints: {
+    npm: "^11",
+  },
   packageRules: [
     {
       description: "One PR per ecosystem; major versions still get their own",
