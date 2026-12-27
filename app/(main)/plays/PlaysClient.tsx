@@ -281,12 +281,10 @@ export function PlaysClient({ plays: initialPlays, games, previousGames, current
     <>
       {/* The collection too: members cannot open Settings */}
       <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button variant="outline" size="sm" className="gap-2">
+        <DropdownMenuTrigger render={<Button variant="outline" size="sm" className="gap-2" />}>
             <Download className="size-4" />
             <span className="sr-only sm:not-sr-only">Export</span>
-          </Button>
-        </DropdownMenuTrigger>
+          </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           {total > 0 && (
             <>
@@ -398,11 +396,7 @@ export function PlaysClient({ plays: initialPlays, games, previousGames, current
           <AlertDialogFooter>
             <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
             <AlertDialogAction
-              onClick={(e) => {
-                // Stay open until the server has answered
-                e.preventDefault();
-                handleDelete();
-              }}
+              onClick={handleDelete}
               disabled={deleting}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >

@@ -35,7 +35,7 @@ When proposing AGENTS.md updates, add to the relevant section or create a new se
 | Runtime | Node 24 (Dockerfile, CI, `mise.toml`, `engines`, `@types/node` move together) |
 | Database | SQLite via Prisma ORM (libSQL adapter) |
 | Styling | Tailwind CSS v4 |
-| UI Components | shadcn/ui (New York style) |
+| UI Components | shadcn/ui (New York style) on Base UI (`@base-ui/react`) |
 | Theming | next-themes (light/dark/system) |
 | Testing | Vitest + Testing Library |
 | Real-time | Socket.IO |
@@ -624,6 +624,18 @@ Prisma and Next.js navigation are mocked globally. Don't re-mock unless you need
 
 This project uses [shadcn/ui](https://ui.shadcn.com/) for UI components. Components are installed in `components/ui/` and can be customized.
 
+### Base UI, not Radix
+
+The primitives are hand-ported to Base UI; don't add `@radix-ui/*` packages.
+
+- Render another element with `render={<Link href="/x" />}` (children go on the outer part); there is no `asChild`. A button-like Base UI part that renders a non-button needs `nativeButton={false}`. A link in a menu is `DropdownMenuLinkItem`.
+- `Select` needs `items`, or the trigger shows the raw value. Its `onValueChange` value can be `null`.
+- `Checkbox` takes `indeterminate` as its own prop.
+- `AlertDialogAction` does not close the dialog; close it through `open`.
+- `components/ui/context-menu.tsx`, `initial-focus.ts`, `alert-dialog.tsx` and the end of `globals.css` hold fixes for focus, long press and `space-y` margins; keep them when porting.
+- State attributes are `data-open`, `data-closed`, `data-popup-open`, `data-checked`, `data-active`; popup CSS variables are `--anchor-width`, `--available-height`, `--transform-origin`.
+- In tests, open menus and selects with `fireEvent.click`, choose an option with `pickOption` (`test/pick-option.ts`).
+
 ### Configuration
 
 The project is configured with:
@@ -635,6 +647,8 @@ The project is configured with:
 Configuration file: `components.json`
 
 ### Adding New Components
+
+`npx shadcn add` writes Radix components under the `new-york` style: port what it adds to Base UI, keeping our classes and sizes. Don't regenerate with the `base-nova` style.
 
 ```bash
 # Add a single component
@@ -719,20 +733,18 @@ const ItemActions = ({ asContext = false }: { asContext?: boolean }) => {
 
 // Wrap each list item
 <ContextMenu>
-  <ContextMenuTrigger asChild>
-    <div className="flex items-center ...">
-      {/* Item content */}
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
-            <MoreVertical className="size-4" />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          <ItemActions />
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </div>
+  <ContextMenuTrigger className="flex items-center ...">
+    {/* Item content */}
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={<Button variant="ghost" size="sm" className="h-8 w-8 p-0" />}
+      >
+        <MoreVertical className="size-4" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <ItemActions />
+      </DropdownMenuContent>
+    </DropdownMenu>
   </ContextMenuTrigger>
   <ContextMenuContent>
     <ItemActions asContext />

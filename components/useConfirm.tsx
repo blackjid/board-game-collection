@@ -38,13 +38,13 @@ function openerOf(rightClicked: Element | null): Element | null {
   return trigger ?? rightClicked;
 }
 
-function restoreFocus(opener: Element | null) {
+function focusTarget(opener: Element | null): HTMLElement | boolean {
   const usable = opener?.isConnected && !opener.matches(":disabled");
   const target = usable ? opener : document.querySelector("main");
-  if (!(target instanceof HTMLElement)) return;
+  if (!(target instanceof HTMLElement)) return true;
   // Rows and <main> are not focusable by themselves
   if (!target.matches("a[href],button,input,select,textarea,[tabindex]")) target.tabIndex = -1;
-  target.focus();
+  return target;
 }
 
 export function useConfirm() {
@@ -89,10 +89,7 @@ export function useConfirm() {
   const dialog = (
     <AlertDialog open={open} onOpenChange={(next) => !next && settle(false)}>
       <AlertDialogContent
-        onCloseAutoFocus={(event) => {
-          event.preventDefault();
-          restoreFocus(openerRef.current);
-        }}
+        finalFocus={() => focusTarget(openerRef.current)}
       >
         <AlertDialogHeader>
           <AlertDialogTitle>{options?.title}</AlertDialogTitle>

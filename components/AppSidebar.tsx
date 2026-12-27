@@ -152,12 +152,7 @@ export function AppSidebar({ collections, allGamesCount, user }: AppSidebarProps
   /** A list's sidebar entry, with its menu for admins */
   const listItem = (collection: SidebarCollection, Icon: typeof FolderHeart) => {
     const link = (
-      <SidebarMenuButton
-        asChild
-        isActive={currentListSlug === collection.slug}
-        tooltip={collection.name}
-      >
-        <Link href={`/lists/${collection.slug}`} onClick={handleItemClick}>
+      <SidebarMenuButton isActive={currentListSlug === collection.slug} tooltip={collection.name} render={<Link href={`/lists/${collection.slug}`} onClick={handleItemClick} />}>
           <Icon className="size-4" />
           <span>{collection.name}</span>
           {collection.isPublic ? (
@@ -170,14 +165,13 @@ export function AppSidebar({ collections, allGamesCount, user }: AppSidebarProps
             </span>
           ) : null}
           <SidebarMenuBadge>{collection.gameCount}</SidebarMenuBadge>
-        </Link>
-      </SidebarMenuButton>
+        </SidebarMenuButton>
     );
     return (
       <SidebarMenuItem key={collection.id}>
         {isAdmin ? (
           <ContextMenu>
-            <ContextMenuTrigger asChild>{link}</ContextMenuTrigger>
+            <ContextMenuTrigger render={link} />
             <ContextMenuContent>
               <ContextMenuItem onClick={() => handleEdit(collection)}>
                 <Pencil className="size-4" />
@@ -228,13 +222,7 @@ export function AppSidebar({ collections, allGamesCount, user }: AppSidebarProps
           </button>
           <SidebarMenu>
             <SidebarMenuItem>
-              <SidebarMenuButton
-                asChild
-                isActive={isHomeActive}
-                size="lg"
-                tooltip="My Collection"
-              >
-                <Link href="/" onClick={handleItemClick}>
+              <SidebarMenuButton isActive={isHomeActive} size="lg" tooltip="My Collection" render={<Link href="/" onClick={handleItemClick} />}>
                   <div className="relative flex-shrink-0">
                     <Library className="size-4" />
                     <Star className="size-2 absolute -top-1 -right-1 text-warning fill-amber-500" />
@@ -243,8 +231,7 @@ export function AppSidebar({ collections, allGamesCount, user }: AppSidebarProps
                     {primaryCollection?.name || "My Collection"}
                   </span>
                   <SidebarMenuBadge>{allGamesCount}</SidebarMenuBadge>
-                </Link>
-              </SidebarMenuButton>
+                </SidebarMenuButton>
             </SidebarMenuItem>
           </SidebarMenu>
         </SidebarHeader>
@@ -256,24 +243,16 @@ export function AppSidebar({ collections, allGamesCount, user }: AppSidebarProps
               <SidebarGroupContent>
                 <SidebarMenu>
                   <SidebarMenuItem>
-                    <SidebarMenuButton
-                      asChild
-                      isActive={isPlaysActive}
-                      tooltip="Play History"
-                    >
-                      <Link href="/plays" onClick={handleItemClick}>
+                    <SidebarMenuButton isActive={isPlaysActive} tooltip="Play History" render={<Link href="/plays" onClick={handleItemClick} />}>
                         <History className="size-4" />
                         <span>Play History</span>
-                      </Link>
-                    </SidebarMenuButton>
+                      </SidebarMenuButton>
                   </SidebarMenuItem>
                   <SidebarMenuItem>
-                    <SidebarMenuButton asChild isActive={isStatsActive} tooltip="Statistics">
-                      <Link href="/stats" onClick={handleItemClick}>
+                    <SidebarMenuButton isActive={isStatsActive} tooltip="Statistics" render={<Link href="/stats" onClick={handleItemClick} />}>
                         <ChartColumn className="size-4" />
                         <span>Statistics</span>
-                      </Link>
-                    </SidebarMenuButton>
+                      </SidebarMenuButton>
                   </SidebarMenuItem>
                 </SidebarMenu>
               </SidebarGroupContent>
@@ -337,16 +316,10 @@ export function AppSidebar({ collections, allGamesCount, user }: AppSidebarProps
             <SidebarMenuItem>
               <div className="flex items-center justify-between w-full">
                 {isAdmin && (
-                  <SidebarMenuButton
-                    asChild
-                    tooltip="Settings"
-                    className="flex-1"
-                  >
-                    <Link href="/settings" onClick={handleItemClick}>
+                  <SidebarMenuButton tooltip="Settings" className="flex-1" render={<Link href="/settings" onClick={handleItemClick} />}>
                       <Settings className="size-4" />
                       <span>Settings</span>
-                    </Link>
-                  </SidebarMenuButton>
+                    </SidebarMenuButton>
                 )}
                 <div className={isAdmin ? "ml-auto" : "ml-auto w-full flex justify-end"}>
                   <ThemeSwitcher />

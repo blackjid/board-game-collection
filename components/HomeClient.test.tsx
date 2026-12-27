@@ -7,6 +7,7 @@ import { SidebarProvider } from "@/components/ui/sidebar";
 import { gameData } from "@/test/factories";
 import { toListGame } from "@/lib/game-data";
 import { visit } from "@/test/search-params";
+import { pickOption } from "@/test/pick-option";
 
 // Mock next/link
 vi.mock("next/link", () => ({
@@ -32,7 +33,7 @@ global.fetch = mockFetch;
 const mockPrint = vi.fn();
 Object.defineProperty(window, "print", { value: mockPrint });
 
-// Mock scrollIntoView for Radix UI Select (not available in JSDOM)
+// Mock scrollIntoView for Select (not available in JSDOM)
 Element.prototype.scrollIntoView = vi.fn();
 
 // Mock window.matchMedia (not available in JSDOM, needed for use-mobile hook)
@@ -272,13 +273,13 @@ describe("HomeClient", () => {
     it("should sort by year when selected (newest first)", async () => {
       renderWithSidebar(<HomeClient {...defaultProps} />);
 
-      // shadcn Select uses Radix UI - click to open, then click option
+      // Click to open, then click option
       const sortTrigger = screen.getByRole("combobox", { name: "Sort by" });
       fireEvent.click(sortTrigger);
 
       // Wait for dropdown to open and find the option
       const yearOption = await screen.findByRole("option", { name: "Year" });
-      fireEvent.click(yearOption);
+      pickOption(yearOption);
 
       const gameNames = screen.getAllByRole("heading", { level: 3 }).map(h => h.textContent);
       expect(gameNames).toEqual(["Wingspan", "Azul", "Catan"]); // 2019, 2017, 1995
@@ -287,13 +288,13 @@ describe("HomeClient", () => {
     it("should sort by rating when selected (highest first)", async () => {
       renderWithSidebar(<HomeClient {...defaultProps} />);
 
-      // shadcn Select uses Radix UI - click to open, then click option
+      // Click to open, then click option
       const sortTrigger = screen.getByRole("combobox", { name: "Sort by" });
       fireEvent.click(sortTrigger);
 
       // Wait for dropdown to open and find the option
       const ratingOption = await screen.findByRole("option", { name: "Rating" });
-      fireEvent.click(ratingOption);
+      pickOption(ratingOption);
 
       const gameNames = screen.getAllByRole("heading", { level: 3 }).map(h => h.textContent);
       expect(gameNames).toEqual(["Wingspan", "Azul", "Catan"]); // 8.1, 7.8, 7.2
@@ -464,7 +465,7 @@ describe("HomeClient list dialogs", () => {
 
     const header = screen.getByRole("banner");
     const buttons = within(header).getAllByRole("button");
-    fireEvent.keyDown(buttons[buttons.length - 1], { key: "Enter" });
+    fireEvent.click(buttons[buttons.length - 1]);
     fireEvent.click(await screen.findByRole("menuitem", { name: /share list/i }));
 
     expect(screen.getByDisplayValue(/\/lists\/party$/)).toBeInTheDocument();
@@ -509,9 +510,7 @@ describe("HomeClient remove from list", () => {
   );
 
   const openRowMenu = () =>
-    fireEvent.keyDown(screen.getByRole("button", { name: "Open menu" }), {
-      key: "Enter",
-    });
+    fireEvent.click(screen.getByRole("button", { name: "Open menu" }));
   const removals = () =>
     mockFetch.mock.calls.filter(([url]) => url === "/api/collections/l1/games/bulk");
 
@@ -601,7 +600,7 @@ describe("HomeClient image editor", () => {
       />
     );
 
-    fireEvent.keyDown(screen.getByRole("button", { name: "Open menu" }), { key: "Enter" });
+    fireEvent.click(screen.getByRole("button", { name: "Open menu" }));
     fireEvent.click(await screen.findByRole("menuitem", { name: "Edit Images" }));
 
     const dialog = await screen.findByRole("dialog");
@@ -700,7 +699,7 @@ describe("HomeClient filters", () => {
     expect(screen.getByRole("button", { name: /Actions \(1\)/ })).toBeInTheDocument();
     expect(screen.getByText(/2 more selected but hidden by filters/)).toBeInTheDocument();
 
-    fireEvent.keyDown(screen.getByRole("button", { name: /Actions/ }), { key: "Enter" });
+    fireEvent.click(screen.getByRole("button", { name: /Actions/ }));
     fireEvent.click(await screen.findByRole("menuitem", { name: "Scrape Selected" }));
     await waitFor(() =>
       expect(screen.getByText("2 selected, hidden by filters")).toBeInTheDocument()
@@ -778,7 +777,7 @@ describe("HomeClient bulk actions under a filter", () => {
     fireEvent.change(screen.getByPlaceholderText("Search games..."), { target: { value: "az" } });
   };
   const action = async (name: string) => {
-    fireEvent.keyDown(screen.getByRole("button", { name: /Actions \(1\)/ }), { key: "Enter" });
+    fireEvent.click(screen.getByRole("button", { name: /Actions \(1\)/ }));
     fireEvent.click(await screen.findByRole("menuitem", { name }));
   };
   const sent = () =>

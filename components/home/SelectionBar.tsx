@@ -56,12 +56,10 @@ export function SelectionBar({
       )}
       {count > 0 && (
         <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="outline" size="sm" className="gap-2" disabled={running}>
+          <DropdownMenuTrigger render={<Button variant="outline" size="sm" className="gap-2" disabled={running} />}>
               Actions ({count})
               <ChevronDown className="size-4" />
-            </Button>
-          </DropdownMenuTrigger>
+            </DropdownMenuTrigger>
           <DropdownMenuContent align="start">
             <DropdownMenuItem onClick={onScrape}>
               <RefreshCw className="size-4" />

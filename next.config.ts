@@ -4,7 +4,7 @@ import type { NextConfig } from "next";
 const isDev = process.env.NODE_ENV !== "production";
 
 // Report-Only: violations show up in the browser console, nothing is blocked.
-// Next and next-themes use inline scripts, React/Leaflet/Radix inline styles.
+// Next and next-themes use inline scripts, React/Leaflet/Base UI inline styles.
 const contentSecurityPolicy = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,

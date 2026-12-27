@@ -59,6 +59,18 @@ type SessionPage = Page<SessionData> & {
 
 const PAGE_SIZE = 50;
 
+const TYPE_OPTIONS = [
+  { value: "all", label: "All Types" },
+  { value: "solo", label: "Solo" },
+  { value: "collaborative", label: "Collaborative" },
+];
+const STATUS_OPTIONS = [
+  { value: "all", label: "All Status" },
+  { value: "completed", label: "Completed" },
+  { value: "active", label: "Active" },
+  { value: "cancelled", label: "Cancelled" },
+];
+
 export function SessionsSection() {
   const [page, setPage] = useState<SessionPage | null>(null);
   const sessions = page?.items ?? [];
@@ -266,8 +278,10 @@ export function SessionsSection() {
           <div className="flex flex-col sm:flex-row gap-4 sm:items-center sm:justify-between">
             <div className="flex flex-wrap gap-3">
               <Select
+                items={TYPE_OPTIONS}
                 value={typeFilter}
                 onValueChange={(value) => {
+                  if (value === null) return;
                   startLoading();
                   setTypeFilter(value);
                 }}
@@ -276,15 +290,17 @@ export function SessionsSection() {
                   <SelectValue placeholder="Type" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">All Types</SelectItem>
-                  <SelectItem value="solo">Solo</SelectItem>
-                  <SelectItem value="collaborative">Collaborative</SelectItem>
+                  {TYPE_OPTIONS.map((o) => (
+                    <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
 
               <Select
+                items={STATUS_OPTIONS}
                 value={statusFilter}
                 onValueChange={(value) => {
+                  if (value === null) return;
                   startLoading();
                   setStatusFilter(value);
                 }}
@@ -293,10 +309,9 @@ export function SessionsSection() {
                   <SelectValue placeholder="Status" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">All Status</SelectItem>
-                  <SelectItem value="completed">Completed</SelectItem>
-                  <SelectItem value="active">Active</SelectItem>
-                  <SelectItem value="cancelled">Cancelled</SelectItem>
+                  {STATUS_OPTIONS.map((o) => (
+                    <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
 
@@ -342,13 +357,8 @@ export function SessionsSection() {
               {/* Select all row */}
               <div className="flex items-center gap-3 py-3 px-2 border-b border-border">
                 <Checkbox
-                  checked={
-                    selectedIds.size === sessions.length && sessions.length > 0
-                      ? true
-                      : selectedIds.size > 0
-                        ? "indeterminate"
-                        : false
-                  }
+                  checked={selectedIds.size === sessions.length && sessions.length > 0}
+                  indeterminate={selectedIds.size > 0 && selectedIds.size < sessions.length}
                   onCheckedChange={toggleSelectAll}
                   aria-label="Select all sessions"
                 />

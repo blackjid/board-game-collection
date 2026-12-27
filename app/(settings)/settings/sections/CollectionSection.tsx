@@ -80,6 +80,13 @@ interface Settings {
   lastScheduledSync: string | null;
 }
 
+const SCHEDULE_OPTIONS = [
+  { value: "manual", label: "Off" },
+  { value: "daily", label: "Daily" },
+  { value: "weekly", label: "Weekly" },
+  { value: "monthly", label: "Monthly" },
+];
+
 export function CollectionSection() {
   const router = useRouter();
   const [syncStatus, setSyncStatus] = useState<SyncStatus | null>(null);
@@ -497,17 +504,17 @@ export function CollectionSection() {
                 </p>
               </div>
               <Select
+                items={SCHEDULE_OPTIONS}
                 value={settings.syncSchedule}
-                onValueChange={(value) => updateSetting({ syncSchedule: value })}
+                onValueChange={(value) => value !== null && updateSetting({ syncSchedule: value })}
               >
                 <SelectTrigger id="sync-schedule" className="w-28">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="manual">Off</SelectItem>
-                  <SelectItem value="daily">Daily</SelectItem>
-                  <SelectItem value="weekly">Weekly</SelectItem>
-                  <SelectItem value="monthly">Monthly</SelectItem>
+                  {SCHEDULE_OPTIONS.map((o) => (
+                    <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>
@@ -539,12 +546,10 @@ export function CollectionSection() {
           {/* Link to manage games */}
           {syncStatus && syncStatus.stats.total > 0 && (
             <div className="flex items-center gap-2 pt-2">
-              <Button asChild variant="outline" size="sm">
-                <Link href="/" className="gap-2">
+              <Button variant="outline" size="sm" render={<Link href="/" className="gap-2" />}>
                   <ExternalLink className="size-4" />
                   Manage Games in Collection
-                </Link>
-              </Button>
+                </Button>
             </div>
           )}
         </CardContent>

@@ -233,7 +233,7 @@ html {
     animation: none !important;
   }
 
-  /* Not "none": Radix waits for animationend before removing a closed dialog */
+  /* Not "none": a closed dialog is removed once its closing animation ends */
   .animate-in,
   [class*="animate-in"],
   [class*="animate-out"],
@@ -407,4 +407,13 @@ input[type="range"]::-moz-range-thumb {
   body {
     @apply bg-background text-foreground;
   }
+}
+
+/*
+ * Base UI puts hidden inputs and focus guards next to a control. The last real
+ * child of a `space-y-*` box must not get a margin because of them.
+ */
+[class*="space-y-"] > :has(~ :is(input[aria-hidden="true"], [data-base-ui-focus-guard])):not(:has(~ :not([aria-hidden="true"], [aria-owns]))),
+[class*="space-y-"] > :is([data-base-ui-focus-guard], [aria-owns]) {
+  margin-block-end: 0;
 }

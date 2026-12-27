@@ -18,7 +18,7 @@ export function stubFetch(routes: Record<string, Response> = {}) {
   return fetchMock;
 }
 
-/** What jsdom lacks and Radix or the sidebar need */
+/** What jsdom lacks and Base UI or the sidebar need */
 export function stubBrowser() {
   Element.prototype.scrollIntoView = vi.fn();
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });

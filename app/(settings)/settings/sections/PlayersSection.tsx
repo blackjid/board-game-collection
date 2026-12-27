@@ -191,6 +191,10 @@ export function PlayersSection() {
     return fullName ? `${player.displayName} (${fullName})` : player.displayName;
   };
 
+  const mergeOptions = players
+    .filter((p) => p.id !== mergeSource?.id)
+    .map((p) => ({ value: p.id, label: `${playerLabel(p)}, ${playsLabel(p.playCount)}` }));
+
   const handleMerge = async () => {
     const target = players.find((p) => p.id === mergeTargetId);
     if (!mergeSource || !target) return;
@@ -292,7 +296,8 @@ export function PlayersSection() {
               selectedCount > 0 ? "bg-primary/10" : "bg-muted/30"
             )}>
               <Checkbox
-                checked={someSelected ? "indeterminate" : allSelected}
+                checked={!someSelected && allSelected}
+                indeterminate={someSelected}
                 onCheckedChange={toggleAll}
                 disabled={bulkRunning}
                 aria-label="Select all"
@@ -305,12 +310,10 @@ export function PlayersSection() {
               {selectedCount > 0 && (
                 <div className="flex items-center gap-2">
                   <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button variant="outline" size="sm" disabled={bulkRunning}>
+                    <DropdownMenuTrigger render={<Button variant="outline" size="sm" disabled={bulkRunning} />}>
                         Actions
                         <ChevronDown className="size-4" />
-                      </Button>
-                    </DropdownMenuTrigger>
+                      </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
                       <DropdownMenuItem
                         className="text-destructive focus:text-destructive"
@@ -362,13 +365,10 @@ export function PlayersSection() {
 
               return (
                 <ContextMenu key={player.id}>
-                  <ContextMenuTrigger asChild>
-                    <div
-                      className={cn(
+                  <ContextMenuTrigger className={cn(
                         "p-3 sm:p-4 flex items-center gap-3 sm:gap-4 hover:bg-muted/50 transition-colors cursor-default",
                         isSelected(player.id) && "bg-primary/5"
-                      )}
-                    >
+                      )}>
                       {/* Checkbox */}
                       <Checkbox
                         checked={isSelected(player.id)}
@@ -420,18 +420,15 @@ export function PlayersSection() {
 
                       {/* Actions Menu */}
                       <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="sm" className="h-8 w-8 p-0 flex-shrink-0">
+                        <DropdownMenuTrigger render={<Button variant="ghost" size="sm" className="h-8 w-8 p-0 flex-shrink-0" />}>
                             <MoreVertical className="size-4" />
                             <span className="sr-only">Open menu</span>
-                          </Button>
-                        </DropdownMenuTrigger>
+                          </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
                           <PlayerActions />
                         </DropdownMenuContent>
                       </DropdownMenu>
-                    </div>
-                  </ContextMenuTrigger>
+                    </ContextMenuTrigger>
                   <ContextMenuContent>
                     <PlayerActions asContext />
                   </ContextMenuContent>
@@ -524,18 +521,20 @@ export function PlayersSection() {
 
           <div className="space-y-2">
             <Label htmlFor="mergeInto">Merge into</Label>
-            <Select value={mergeTargetId} onValueChange={setMergeTargetId}>
+            <Select
+              items={mergeOptions}
+              value={mergeTargetId || null}
+              onValueChange={(value) => setMergeTargetId(value ?? "")}
+            >
               <SelectTrigger id="mergeInto" className="w-full">
                 <SelectValue placeholder="Choose a player" />
               </SelectTrigger>
               <SelectContent>
-                {players
-                  .filter((p) => p.id !== mergeSource?.id)
-                  .map((p) => (
-                    <SelectItem key={p.id} value={p.id}>
-                      {playerLabel(p)}, {playsLabel(p.playCount)}
-                    </SelectItem>
-                  ))}
+                {mergeOptions.map((o) => (
+                  <SelectItem key={o.value} value={o.value}>
+                    {o.label}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
             <ErrorNote error={mergeError} fallback="Failed to merge players" />

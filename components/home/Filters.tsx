@@ -174,12 +174,10 @@ export function FilterSheet(props: FiltersProps) {
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
-      <SheetTrigger asChild>
-        <Button variant={count ? "default" : "outline"} size="sm" className="gap-1.5">
+      <SheetTrigger render={<Button variant={count ? "default" : "outline"} size="sm" className="gap-1.5" />}>
           <SlidersHorizontal className="size-4" />
           <span className="text-xs">Filters{count > 0 && ` (${count})`}</span>
-        </Button>
-      </SheetTrigger>
+        </SheetTrigger>
       <SheetContent className="overflow-y-auto">
         <SheetHeader>
           <SheetTitle>Filters</SheetTitle>
@@ -225,16 +223,10 @@ export function FilterSummary({
         {matches} of {total} game{total !== 1 ? "s" : ""}
       </span>
       {activeFilters(filters).map(({ key, label }) => (
-        <Badge key={key} variant="secondary" asChild>
-          <button
-            type="button"
-            aria-label={`Remove filter ${label}`}
-            onClick={() => onChange({ [key]: NO_FILTERS[key] })}
-          >
+        <Badge key={key} variant="secondary" render={<button type="button" aria-label={`Remove filter ${label}`} onClick={() => onChange({ [key]: NO_FILTERS[key] })} />}>
             {label}
             <X />
-          </button>
-        </Badge>
+          </Badge>
       ))}
       <Button variant="link" size="sm" className="h-auto px-1 text-xs" onClick={onClearAll}>
         Clear all

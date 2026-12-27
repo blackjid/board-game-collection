@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeAll, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { CreateListDialog, EditListDialog, ShareListDialog } from "./ListDialogs";
+import { pickOption } from "@/test/pick-option";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
 
@@ -23,7 +24,7 @@ const list = {
 const warning = () => screen.queryByRole("note");
 
 beforeAll(() => {
-  // Radix Select needs these, which jsdom lacks
+  // Select needs these, which jsdom lacks
   Element.prototype.hasPointerCapture = () => false;
   Element.prototype.scrollIntoView = () => {};
 });
@@ -37,8 +38,8 @@ beforeEach(() => {
 });
 
 async function choose(rule: string) {
-  fireEvent.keyDown(screen.getByRole("combobox", { name: "Games" }), { key: "ArrowDown" });
-  fireEvent.click(await screen.findByRole("option", { name: rule }));
+  fireEvent.click(screen.getByRole("combobox", { name: "Games" }));
+  pickOption(await screen.findByRole("option", { name: rule }));
 }
 
 describe("smart list dialogs", () => {

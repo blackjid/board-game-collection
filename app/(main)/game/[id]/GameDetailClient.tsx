@@ -219,12 +219,10 @@ export function GameDetailClient({ game, parent = { label: "Collection", href: "
       {/* Add to List Button - Admin only */}
       {isAdmin && (
         <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="outline" size="sm" className="gap-2">
+          <DropdownMenuTrigger render={<Button variant="outline" size="sm" className="gap-2" />}>
               <FolderPlus className="size-4" />
               <span className="sr-only sm:not-sr-only">Add to List</span>
-            </Button>
-          </DropdownMenuTrigger>
+            </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-56">
             {lists.length === 0 ? (
               <div className="px-2 py-3 text-sm text-muted-foreground text-center">
@@ -462,16 +460,12 @@ export function GameDetailClient({ game, parent = { label: "Collection", href: "
                   <div className="flex flex-wrap gap-1.5 sm:gap-2">
                     {game.designers.map((designer: string, i: number) => (
                       <Badge
-                        asChild={canFilterHome}
                         key={i}
                         variant="outline"
                         className="bg-primary/10 text-warning border-primary/30 text-xs sm:text-sm"
+                        render={canFilterHome ? <Link href={`/?designer=${encodeURIComponent(designer)}`} /> : undefined}
                       >
-                        {canFilterHome ? (
-                          <Link href={`/?designer=${encodeURIComponent(designer)}`}>{designer}</Link>
-                        ) : (
-                          designer
-                        )}
+                        {designer}
                       </Badge>
                     ))}
                   </div>
@@ -648,16 +642,12 @@ export function GameDetailClient({ game, parent = { label: "Collection", href: "
                   <div className="flex flex-wrap gap-1.5 sm:gap-2">
                     {game.categories.map((cat: string, i: number) => (
                       <Badge
-                        asChild={canFilterHome}
                         key={i}
                         variant="outline"
                         className="bg-info/10 text-info border-info/30 text-xs sm:text-sm"
+                        render={canFilterHome ? <Link href={`/?category=${encodeURIComponent(cat)}`} /> : undefined}
                       >
-                        {canFilterHome ? (
-                          <Link href={`/?category=${encodeURIComponent(cat)}`}>{cat}</Link>
-                        ) : (
-                          cat
-                        )}
+                        {cat}
                       </Badge>
                     ))}
                   </div>
@@ -671,16 +661,12 @@ export function GameDetailClient({ game, parent = { label: "Collection", href: "
                   <div className="flex flex-wrap gap-1.5 sm:gap-2">
                     {game.mechanics.map((mech: string, i: number) => (
                       <Badge
-                        asChild={canFilterHome}
                         key={i}
                         variant="outline"
                         className="bg-success/10 text-success border-emerald-500/30 text-xs sm:text-sm"
+                        render={canFilterHome ? <Link href={`/?mechanic=${encodeURIComponent(mech)}`} /> : undefined}
                       >
-                        {canFilterHome ? (
-                          <Link href={`/?mechanic=${encodeURIComponent(mech)}`}>{mech}</Link>
-                        ) : (
-                          mech
-                        )}
+                        {mech}
                       </Badge>
                     ))}
                   </div>
@@ -889,11 +875,7 @@ export function GameDetailClient({ game, parent = { label: "Collection", href: "
           <AlertDialogFooter>
             <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
             <AlertDialogAction
-              onClick={(e) => {
-                // Stay open until the server has answered
-                e.preventDefault();
-                handleDeletePlay();
-              }}
+              onClick={handleDeletePlay}
               disabled={deleting}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >

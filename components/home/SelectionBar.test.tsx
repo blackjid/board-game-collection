@@ -21,7 +21,7 @@ describe("SelectionBar", () => {
     );
 
     expect(screen.getByRole("status")).toHaveTextContent("At most 1000 games at a time");
-    fireEvent.keyDown(screen.getByRole("button", { name: "Actions (1001)" }), { key: "Enter" });
+    fireEvent.click(screen.getByRole("button", { name: "Actions (1001)" }));
 
     expect(await screen.findByRole("menuitem", { name: "Add to List" })).toHaveAttribute("aria-disabled", "true");
     expect(screen.getByRole("menuitem", { name: "Remove from List" })).toHaveAttribute("aria-disabled", "true");

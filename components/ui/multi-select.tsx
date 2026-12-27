@@ -77,18 +77,11 @@ export function MultiSelect({
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button
-          variant="outline"
-          role="combobox"
-          aria-expanded={open}
-          disabled={disabled}
-          className={cn(
+      <PopoverTrigger render={<Button variant="outline" role="combobox" aria-expanded={open} disabled={disabled} className={cn(
             "min-h-9 h-auto w-full justify-between px-3 py-2",
             selected.length > 0 && "h-auto",
             className
-          )}
-        >
+          )} />}>
           <div className="flex flex-wrap gap-1.5 flex-1">
             {selected.length === 0 ? (
               <span className="text-muted-foreground font-normal">
@@ -143,9 +136,8 @@ export function MultiSelect({
             )}
             <ChevronsUpDownIcon className="size-4 opacity-50" />
           </div>
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
+        </PopoverTrigger>
+      <PopoverContent className="w-(--anchor-width) p-0" align="start">
         <Command>
           <CommandInput placeholder={searchPlaceholder} />
           <CommandList>

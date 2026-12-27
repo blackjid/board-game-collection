@@ -76,10 +76,7 @@ export default function QRCodeModal({ sessionCode, onClose }: QRCodeModalProps) 
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent
         className="max-h-[calc(100dvh-2rem)] overflow-y-auto bg-card rounded-3xl p-8 sm:max-w-sm"
-        onCloseAutoFocus={(e) => {
-          e.preventDefault();
-          opener?.focus();
-        }}
+        finalFocus={() => opener ?? false}
       >
         <DialogHeader className="text-center sm:text-center">
           <DialogTitle className="text-2xl font-black">Invite Players</DialogTitle>

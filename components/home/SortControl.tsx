@@ -37,6 +37,7 @@ export function SortControl({
     <div className="flex items-center gap-1">
       <span className="text-muted-foreground text-xs hidden sm:inline">Sort:</span>
       <Select
+        items={SORT_LABELS}
         value={view.sort}
         onValueChange={(value) => {
           const sort = value as SortKey;

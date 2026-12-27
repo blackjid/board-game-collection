@@ -157,21 +157,13 @@ export function ContributorSelector({
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button
-          variant="outline"
-          role="combobox"
-          aria-expanded={open}
-          disabled={disabled}
-          className={cn("justify-between font-normal", className)}
-        >
+      <PopoverTrigger render={<Button variant="outline" role="combobox" aria-expanded={open} disabled={disabled} className={cn("justify-between font-normal", className)} />}>
           <span className="flex items-center gap-2">
             <User className="size-4 text-muted-foreground" />
             {displayText}
           </span>
           <ChevronsUpDown className="ml-2 size-4 shrink-0 opacity-50" />
-        </Button>
-      </PopoverTrigger>
+        </PopoverTrigger>
       <PopoverContent className="w-[300px] p-0" align="start">
         <Command shouldFilter={false}>
           <CommandInput

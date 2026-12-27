@@ -478,6 +478,19 @@ interface ShareListDialogProps {
   onUpdated?: () => void;
 }
 
+const VISIBILITY_OPTIONS = [
+  { value: "private", Icon: Lock, text: "Private - Only you and people with the link" },
+  { value: "public", Icon: Globe, text: "Public - Anyone can view" },
+].map(({ value, Icon, text }) => ({
+  value,
+  label: (
+    <div className="flex items-center gap-2">
+      <Icon className="size-4" />
+      <span>{text}</span>
+    </div>
+  ),
+}));
+
 export function ShareListDialog({
   open,
   onOpenChange,
@@ -597,26 +610,20 @@ export function ShareListDialog({
           <div className="space-y-2">
             <Label htmlFor="visibility">List Visibility</Label>
             <Select
+              items={VISIBILITY_OPTIONS}
               value={isPublic ? "public" : "private"}
-              onValueChange={(value) => updateVisibility(value === "public")}
+              onValueChange={(value) => value !== null && updateVisibility(value === "public")}
               disabled={updatingVisibility}
             >
               <SelectTrigger id="visibility" className="w-full min-w-0">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="private">
-                  <div className="flex items-center gap-2">
-                    <Lock className="size-4" />
-                    <span>Private - Only you and people with the link</span>
-                  </div>
-                </SelectItem>
-                <SelectItem value="public">
-                  <div className="flex items-center gap-2">
-                    <Globe className="size-4" />
-                    <span>Public - Anyone can view</span>
-                  </div>
-                </SelectItem>
+                {VISIBILITY_OPTIONS.map((o) => (
+                  <SelectItem key={o.value} value={o.value}>
+                    {o.label}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
           </div>

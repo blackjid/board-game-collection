@@ -46,7 +46,7 @@ describe("accessible names and roles", () => {
   });
 
   it("reports a partly checked box as mixed", () => {
-    render(<Checkbox checked="indeterminate" aria-label="Select all" />);
+    render(<Checkbox indeterminate aria-label="Select all" />);
 
     expect(screen.getByRole("checkbox", { name: "Select all" })).toHaveAttribute("aria-checked", "mixed");
   });

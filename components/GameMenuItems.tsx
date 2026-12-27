@@ -130,17 +130,10 @@ export function GameKebab({
 }: GameMenuProps & { className?: string; variant?: "ghost" | "secondary" }) {
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          variant={variant}
-          size="sm"
-          className={cn("h-8 w-8 p-0", className)}
-          onClick={(e) => e.stopPropagation()}
-        >
+      <DropdownMenuTrigger render={<Button variant={variant} size="sm" className={cn("h-8 w-8 p-0", className)} onClick={(e) => e.stopPropagation()} />}>
           <MoreVertical className="size-4" />
           <span className="sr-only">Open menu</span>
-        </Button>
-      </DropdownMenuTrigger>
+        </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-48">
         <GameMenuItems {...menu} />
       </DropdownMenuContent>
@@ -149,10 +142,10 @@ export function GameKebab({
 }
 
 /** The same actions on right-click or long press of `children`, one element */
-export function GameContextMenu({ children, ...menu }: GameMenuProps & { children: React.ReactNode }) {
+export function GameContextMenu({ children, ...menu }: GameMenuProps & { children: React.ReactElement }) {
   return (
     <ContextMenu>
-      <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
+      <ContextMenuTrigger render={children} />
       <ContextMenuContent className="w-48">
         <GameMenuItems {...menu} asContext />
       </ContextMenuContent>

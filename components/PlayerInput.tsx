@@ -165,18 +165,11 @@ export function PlayerInput({
         if (next && searchError) void searchPlayers(value);
       }}
     >
-      <PopoverTrigger asChild>
-        <Button
-          type="button"
-          variant="outline"
-          role="combobox"
-          aria-expanded={open}
-          className={cn(
+      <PopoverTrigger render={<Button type="button" variant="outline" role="combobox" aria-expanded={open} className={cn(
             "justify-between font-normal",
             open && "ring-0 focus-visible:ring-0",
             className
-          )}
-        >
+          )} />}>
           <span className={cn("flex items-center gap-2", !value && "text-muted-foreground")}>
             {(playerId && label) || value || placeholder}
             {typeLabel && (
@@ -186,8 +179,7 @@ export function PlayerInput({
             )}
           </span>
           <ChevronsUpDown className="ml-2 size-4 shrink-0 opacity-50" />
-        </Button>
-      </PopoverTrigger>
+        </PopoverTrigger>
       <PopoverContent className="w-[300px] p-0" align="start">
         <Command shouldFilter={false}>
           <CommandInput
