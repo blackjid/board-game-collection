@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import { getGamePlaysPage } from "@/lib/plays";
@@ -6,11 +7,13 @@ import { PlaysClient } from "./PlaysClient";
 
 export const dynamic = "force-dynamic";
 
+export const metadata: Metadata = { title: "Plays" };
+
 export default async function PlaysPage() {
   const currentUser = await getCurrentUser();
 
   if (!currentUser) {
-    redirect("/login");
+    redirect("/login?redirect=/plays");
   }
 
   const [plays, games, previous] = await Promise.all([

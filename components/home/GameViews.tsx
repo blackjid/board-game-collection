@@ -5,69 +5,91 @@ import { AlertTriangle, Puzzle } from "lucide-react";
 
 import { GameCard } from "@/components/GameCard";
 import { GameRowItem, type GameRowItemProps } from "@/components/GameRowItem";
+import { GameContextMenu, GameKebab } from "@/components/GameMenuItems";
 import { Checkbox } from "@/components/ui/checkbox";
 import type { GameGroup, GameListData } from "@/lib/game-data";
 
-interface SelectableCardProps {
-  game: GameListData;
-  sizes: string;
-  isAdmin: boolean;
-  isSelected: boolean;
-  onSelect: (gameId: string) => void;
-}
+/** What every row or card gets alike; the callbacks must be stable for them to stay memoized */
+export type SharedRowProps = Omit<
+  GameRowItemProps,
+  "game" | "isSelected" | "isScraping" | "isInQueue" | "isPending"
+>;
+
+type SelectableCardProps = GameRowItemProps & { sizes: string };
 
 const SelectableCard = memo(function SelectableCard({
-  game,
   sizes,
   isAdmin,
-  isSelected,
+  isSelected = false,
   onSelect,
+  ...menu
 }: SelectableCardProps) {
+  const { game } = menu;
+  if (!isAdmin) return <GameCard game={game} sizes={sizes} />;
+
   return (
-    <div className="relative">
-      {/* Selection checkbox for admin */}
-      {isAdmin && (
-        <div
-          className="absolute top-2 left-2 z-20"
-          onClick={(e) => e.stopPropagation()}
-          onMouseDown={(e) => e.stopPropagation()}
-        >
-          <Checkbox
-            checked={isSelected}
-            onCheckedChange={() => onSelect(game.id)}
-            aria-label={`Select ${game.name}`}
-            className="bg-background/80 backdrop-blur-sm"
+    <GameContextMenu {...menu}>
+      <div className="relative">
+        {onSelect && (
+          <div
+            className="absolute top-2 left-2 z-20 print:hidden"
+            onClick={(e) => e.stopPropagation()}
+            onMouseDown={(e) => e.stopPropagation()}
+          >
+            <Checkbox
+              checked={isSelected}
+              onCheckedChange={() => onSelect(game.id)}
+              aria-label={`Select ${game.name}`}
+              className="bg-background/80 backdrop-blur-sm"
+            />
+          </div>
+        )}
+        <GameCard game={game} sizes={sizes} />
+        {/* Over the cover's free corner, outside the card's link */}
+        <div className="pointer-events-none absolute inset-x-0 top-0 z-20 aspect-square print:hidden">
+          <GameKebab
+            {...menu}
+            variant="secondary"
+            className="pointer-events-auto absolute bottom-2 right-2 shadow-md"
           />
         </div>
-      )}
-      <GameCard game={game} sizes={sizes} />
-    </div>
+      </div>
+    </GameContextMenu>
   );
 });
 
 const GRID = "game-grid-custom grid gap-3 sm:gap-4 grid-cols-2 print:grid-cols-6 print:gap-2";
 
-interface CardGridProps {
+interface ViewProps {
   games: GameListData[];
   /** Base games with their expansions, or null for a flat grid */
   groups: GameGroup<GameListData>[] | null;
-  columns: number;
-  isAdmin: boolean;
+  rowProps: SharedRowProps;
   selectedIds: Set<string>;
-  onSelect: (gameId: string) => void;
+  scrapingIds: Set<string>;
+  queuedIds: Set<string>;
+  pendingIds: Set<string>;
 }
 
-export function CardGrid({ games, groups, columns, isAdmin, selectedIds, onSelect }: CardGridProps) {
+/** One game's own props, for a row or a card */
+function gameProps(
+  game: GameListData,
+  { rowProps, selectedIds, scrapingIds, queuedIds, pendingIds }: Omit<ViewProps, "games" | "groups">
+): GameRowItemProps {
+  return {
+    ...rowProps,
+    game,
+    isSelected: selectedIds.has(game.id),
+    isScraping: scrapingIds.has(game.id),
+    isInQueue: queuedIds.has(game.id),
+    isPending: pendingIds.has(game.id),
+  };
+}
+
+export function CardGrid({ games, groups, columns, ...state }: ViewProps & { columns: number }) {
   const sizes = `(max-width: 640px) 50vw, ${Math.ceil(100 / columns)}vw`;
   const card = (game: GameListData) => (
-    <SelectableCard
-      key={game.id}
-      game={game}
-      sizes={sizes}
-      isAdmin={isAdmin}
-      isSelected={selectedIds.has(game.id)}
-      onSelect={onSelect}
-    />
+    <SelectableCard key={game.id} {...gameProps(game, state)} sizes={sizes} />
   );
 
   return (
@@ -123,44 +145,10 @@ export function CardGrid({ games, groups, columns, isAdmin, selectedIds, onSelec
   );
 }
 
-/** What every row gets alike; the callbacks must be stable for rows to stay memoized */
-export type SharedRowProps = Omit<
-  GameRowItemProps,
-  "game" | "isSelected" | "isScraping" | "isInQueue" | "isPending"
->;
-
-interface RowListProps {
-  games: GameListData[];
-  groups: GameGroup<GameListData>[] | null;
-  rowProps: SharedRowProps;
-  selectedIds: Set<string>;
-  scrapingIds: Set<string>;
-  queuedIds: Set<string>;
-  pendingIds: Set<string>;
-}
-
 const ROWS = "divide-y divide-border rounded-lg border border-border overflow-hidden";
 
-export function RowList({
-  games,
-  groups,
-  rowProps,
-  selectedIds,
-  scrapingIds,
-  queuedIds,
-  pendingIds,
-}: RowListProps) {
-  const row = (game: GameListData) => (
-    <GameRowItem
-      key={game.id}
-      {...rowProps}
-      game={game}
-      isSelected={selectedIds.has(game.id)}
-      isScraping={scrapingIds.has(game.id)}
-      isInQueue={queuedIds.has(game.id)}
-      isPending={pendingIds.has(game.id)}
-    />
-  );
+export function RowList({ games, groups, ...state }: ViewProps) {
+  const row = (game: GameListData) => <GameRowItem key={game.id} {...gameProps(game, state)} />;
 
   if (!groups) return <div className={ROWS}>{games.map(row)}</div>;
 

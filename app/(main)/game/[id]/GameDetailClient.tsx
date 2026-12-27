@@ -41,7 +41,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn, getRatingColor } from "@/lib/utils";
-import { SiteHeader } from "@/components/SiteHeader";
+import { SiteHeader, type BreadcrumbItemData } from "@/components/SiteHeader";
 import { CreateListDialog } from "@/components/ListDialogs";
 import { PlayerName } from "@/components/PlayerName";
 import { LogPlayDialog } from "@/components/LogPlayDialog";
@@ -74,6 +74,8 @@ interface CurrentUser {
 
 interface GameDetailClientProps {
   game: GameData;
+  /** Breadcrumb back to where the game is listed */
+  parent?: BreadcrumbItemData;
   currentUser: CurrentUser | null;
   lists: ManualListSummary[];
   plays: GamePlayPage;
@@ -83,7 +85,7 @@ interface GameDetailClientProps {
   ownership?: React.ReactNode;
 }
 
-export function GameDetailClient({ game, currentUser, lists, plays: initialPlays, stats, ownership }: GameDetailClientProps) {
+export function GameDetailClient({ game, parent = { label: "Collection", href: "/" }, currentUser, lists, plays: initialPlays, stats, ownership }: GameDetailClientProps) {
   const router = useRouter();
   const gameHref = useGameHref();
   // Badges link to the filtered home page: not for share-link visitors, who
@@ -303,7 +305,7 @@ export function GameDetailClient({ game, currentUser, lists, plays: initialPlays
     <div className="min-h-screen bg-gradient-to-b from-card via-background to-background text-foreground">
       {/* Site Header with breadcrumbs */}
       <SiteHeader
-        breadcrumbs={[{ label: game.name }]}
+        breadcrumbs={[parent, { label: game.name }]}
         actions={headerActions}
       />
 

@@ -160,7 +160,12 @@ describe("pick pages", () => {
   it("shows a load error for a list that exists but failed", async () => {
     stubFetch({ "GET /api/lists/party/pick": failure("Down") });
     await act(async () => {
-      render(<ListPickerPage params={Promise.resolve({ slug: "party" })} />);
+      render(
+        await ListPickerPage({
+          params: Promise.resolve({ slug: "party" }),
+          searchParams: Promise.resolve({}),
+        })
+      );
     });
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Down");

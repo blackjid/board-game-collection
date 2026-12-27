@@ -15,6 +15,7 @@ vi.mock("@/lib/stats", () => ({ getStats: vi.fn(), getPlayerStats: vi.fn() }));
 vi.mock("@/components/StatsView", () => ({ StatsView: () => null }));
 vi.mock("@/components/PlayerStatsView", () => ({ PlayerStatsView: () => null }));
 vi.mock("./(main)/plays/PlaysClient", () => ({ PlaysClient: () => null }));
+vi.mock("@/lib/cookies.server", () => ({ getSidebarOpen: vi.fn(async () => true) }));
 vi.mock("@/components/SettingsLayoutClient", () => ({ SettingsLayoutClient: () => null }));
 
 import { getCurrentUser } from "@/lib/auth";

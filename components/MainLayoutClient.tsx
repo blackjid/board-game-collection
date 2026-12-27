@@ -11,6 +11,7 @@ interface MainLayoutClientProps {
   collections: SidebarCollection[];
   allGamesCount: number;
   user: CurrentUser | null;
+  sidebarOpen?: boolean;
   children: React.ReactNode;
 }
 
@@ -18,13 +19,14 @@ export function MainLayoutClient({
   collections,
   allGamesCount,
   user,
+  sidebarOpen = true,
   children,
 }: MainLayoutClientProps) {
   // The solo picker and the join page are fullscreen: a sidebar under it could still be tabbed into
   const fullscreen = /^\/pick(\/join|\/lists\/[^/]+)?$/.test(usePathname());
 
   return (
-    <SidebarProvider defaultOpen={true}>
+    <SidebarProvider defaultOpen={sidebarOpen}>
       <SkipLink />
       {/* No Suspense around it: a boundary hydrates after the provider's effects,
           so on phones it would disagree with the server markup (React #418) */}

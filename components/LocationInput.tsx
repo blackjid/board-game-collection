@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { Check, ChevronsUpDown, MapPin, Loader2, X } from "lucide-react";
 
-import { cn, onFormSubmit } from "@/lib/utils";
+import { cn, normalizeForSearch, onFormSubmit } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -119,6 +119,8 @@ export function LocationInput({
   className,
 }: LocationInputProps) {
   const [open, setOpen] = useState(false);
+  // What was typed since the list opened: the value it opens with filters nothing
+  const [query, setQuery] = useState("");
   const [locations, setLocations] = useState<SavedLocationData[]>([]);
   const [loading, setLoading] = useState(false);
   const [autoDetectAttempted, setAutoDetectAttempted] = useState(false);
@@ -240,6 +242,7 @@ export function LocationInput({
 
   // Handle manual text input (no saved location reference)
   const handleManualInput = (name: string) => {
+    setQuery(name);
     change(name, null);
   };
 
@@ -336,10 +339,19 @@ export function LocationInput({
     ? locations.find((l) => l.id === savedLocationId)
     : null;
 
+  const search = normalizeForSearch(query.trim());
+  const matches = locations.filter((l) => normalizeForSearch(l.name).includes(search));
+
   return (
     <>
       <div className={cn("flex gap-2", className)}>
-        <Popover open={open} onOpenChange={setOpen}>
+        <Popover
+          open={open}
+          onOpenChange={(next) => {
+            setOpen(next);
+            setQuery("");
+          }}
+        >
           <PopoverTrigger asChild>
             <Button
               type="button"
@@ -384,9 +396,9 @@ export function LocationInput({
                     </span>
                   </CommandEmpty>
                 )}
-                {!loading && locations.length > 0 && (
+                {!loading && matches.length > 0 && (
                   <CommandGroup heading="Saved Locations">
-                    {locations.map((location) => (
+                    {matches.map((location) => (
                       <CommandItem
                         key={location.id}
                         value={location.id}
@@ -404,7 +416,7 @@ export function LocationInput({
                     ))}
                   </CommandGroup>
                 )}
-                {value && (
+                {value && !query && (
                   <CommandGroup heading="">
                     <CommandItem onSelect={handleClear}>
                       <X className="mr-2 size-4" />

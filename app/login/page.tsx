@@ -18,7 +18,6 @@ function LoginContent() {
   );
 
   const [isFirstUser, setIsFirstUser] = useState<boolean | null>(null);
-  const [mode, setMode] = useState<"login" | "register">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
@@ -26,6 +25,8 @@ function LoginContent() {
   const [setupToken, setSetupToken] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  // Only the first user registers here: admins create the others
+  const mode = isFirstUser ? "register" : "login";
 
   // Check if this is the first user (show registration)
   useEffect(() => {
@@ -40,15 +41,8 @@ function LoginContent() {
           return;
         }
 
-        // Set mode based on whether this is the first user
-        if (data.isFirstUser) {
-          setIsFirstUser(true);
-          setSetupTokenRequired(Boolean(data.setupTokenRequired));
-          setMode("register");
-        } else {
-          setIsFirstUser(false);
-          setMode("login");
-        }
+        setSetupTokenRequired(Boolean(data.setupTokenRequired));
+        setIsFirstUser(Boolean(data.isFirstUser));
       } catch {
         // If we can't check, assume there are users
         setIsFirstUser(false);
@@ -239,38 +233,10 @@ function LoginContent() {
             </Button>
           </form>
 
-          {/* Toggle mode (only if not first user) */}
           {!isFirstUser && (
-            <div className="mt-6 text-center text-sm text-muted-foreground">
-              {mode === "login" ? (
-                <>
-                  First time?{" "}
-                  <button
-                    onClick={() => {
-                      setMode("register");
-                      setError("");
-                    }}
-                    className="text-primary underline-offset-4 hover:underline font-medium"
-                  >
-                    Contact an admin
-                  </button>{" "}
-                  to create your account
-                </>
-              ) : (
-                <>
-                  Already have an account?{" "}
-                  <button
-                    onClick={() => {
-                      setMode("login");
-                      setError("");
-                    }}
-                    className="text-primary underline-offset-4 hover:underline font-medium"
-                  >
-                    Sign in
-                  </button>
-                </>
-              )}
-            </div>
+            <p className="mt-6 text-center text-sm text-muted-foreground">
+              First time? Ask an admin to create your account.
+            </p>
           )}
         </div>
 

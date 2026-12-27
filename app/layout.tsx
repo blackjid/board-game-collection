@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { Toaster } from "@/components/ui/sonner";
+import { SITE_NAME } from "@/lib/page-metadata";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -22,12 +23,14 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "Board Game Collection",
+  title: { default: SITE_NAME, template: `%s | ${SITE_NAME}` },
   description: "A printable collection of board games from BoardGameGeek",
+  // Next fills og:title and og:description from each page's own
+  openGraph: { siteName: SITE_NAME, type: "website" },
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
-    title: "Game Picker",
+    title: "Board Games",
   },
 };
 

@@ -110,3 +110,23 @@ describe("LocationInput auto-detect", () => {
     expect(screen.queryByText("Home")).not.toBeInTheDocument();
   });
 });
+
+describe("LocationInput search", () => {
+  it("filters saved locations by what is typed, not by the value it opens with", async () => {
+    const cafe = { ...home, id: "cafe", name: "Café Meeple" };
+    global.fetch = vi.fn(async () => ({
+      ok: true,
+      json: async () => ({ locations: [home, cafe] }),
+    })) as unknown as typeof fetch;
+    render(<LocationInput value="Home" onChange={vi.fn()} />);
+    await settle();
+
+    fireEvent.click(screen.getByRole("combobox"));
+    expect(screen.getByRole("option", { name: "Café Meeple" })).toBeInTheDocument();
+
+    const input = screen.getByPlaceholderText("Enter location name...");
+    fireEvent.change(input, { target: { value: "cafe" } });
+    expect(screen.getByRole("option", { name: "Café Meeple" })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: "Home" })).not.toBeInTheDocument();
+  });
+});

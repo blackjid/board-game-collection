@@ -17,7 +17,10 @@ vi.mock("@/lib/auth", () => ({
   requireAuth: vi.fn(),
   requireAdmin: vi.fn(),
 }));
-vi.mock("@/lib/cookies.server", () => ({ getServerUIPreferences: async () => ({}) }));
+vi.mock("@/lib/cookies.server", () => ({
+  getSidebarOpen: async () => true,
+  getServerUIPreferences: async () => ({}),
+}));
 vi.mock("@/components/HomeClient", () => ({ HomeClient: () => null }));
 vi.mock("@/components/MainLayoutClient", () => ({ MainLayoutClient: () => null }));
 vi.mock("./(main)/game/[id]/GameDetailClient", () => ({ GameDetailClient: () => null }));

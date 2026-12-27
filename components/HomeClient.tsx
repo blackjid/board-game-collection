@@ -103,6 +103,8 @@ interface HomeClientProps {
   initialViewMode?: "card" | "list" | "table";
   initialCardSize?: number;
   isSharedView?: boolean;
+  /** Why the visitor was sent here */
+  notice?: string;
 }
 
 function formatRelativeTime(dateString: string | null): string {
@@ -138,6 +140,7 @@ export function HomeClient({
   initialViewMode = "card",
   initialCardSize = 6,
   isSharedView = false,
+  notice,
 }: HomeClientProps) {
   const router = useRouter();
 
@@ -579,6 +582,12 @@ export function HomeClient({
         showSidebarTrigger={!isSharedView}
       />
 
+      {notice && (
+        <p role="alert" className="border-b border-destructive/30 bg-destructive/10 px-4 sm:px-6 py-2 text-sm text-destructive print:hidden">
+          {notice}
+        </p>
+      )}
+
       {isAdmin && <QueueBanner queue={queue.store} onStop={handleStopQueue} />}
 
       {/* Content Header - Meta info and search */}
@@ -832,9 +841,11 @@ export function HomeClient({
             games={filteredAndSortedGames}
             groups={view.grouped ? groupedGames : null}
             columns={columns}
-            isAdmin={isAdmin}
+            rowProps={rowProps}
             selectedIds={selectedGameIds}
-            onSelect={toggleGameSelection}
+            scrapingIds={scrapingIds}
+            queuedIds={queuedIds}
+            pendingIds={pendingIds}
           />
         ) : viewMode === "list" ? (
           <RowList

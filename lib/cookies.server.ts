@@ -23,4 +23,7 @@ export async function getServerUIPreferences(): Promise<UIPreferences> {
   };
 }
 
-
+/** Whether the sidebar was left open: components/ui/sidebar.tsx saves it */
+export async function getSidebarOpen(): Promise<boolean> {
+  return (await cookies()).get("sidebar_state")?.value !== "false";
+}
