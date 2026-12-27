@@ -27,6 +27,10 @@ cleanup() {
 }
 trap cleanup EXIT
 
+# A picture to resize
+echo "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNoAAAAggCBd81ytgAAAABJRU5ErkJggg==" | base64 -d >"$WORK/smoke.png"
+chmod 644 "$WORK/smoke.png"
+
 fail() {
   echo "SMOKE FAILED: $*" >&2
   exit 1
@@ -35,7 +39,8 @@ fail() {
 start() { # <data dir>
   docker rm -f "$NAME" >/dev/null 2>&1 || true
   # shellcheck disable=SC2086 # options are meant to split
-  docker run -d --name "$NAME" $AS_DEPLOYED -v "$1:/data" -p "127.0.0.1:$PORT:3000" "$IMAGE" >/dev/null
+  docker run -d --name "$NAME" $AS_DEPLOYED -v "$1:/data" \
+    -v "$WORK/smoke.png:/app/public/smoke.png:ro" -p "127.0.0.1:$PORT:3000" "$IMAGE" >/dev/null
 }
 
 wait_ready() {
@@ -63,6 +68,11 @@ start "$WORK/new"
 wait_ready
 code=$(curl -s -m 30 -o /dev/null -w '%{http_code}' "$URL/login")
 [ "$code" = 200 ] || fail "/login answered $code"
+# A resized image must reach the cache: the second answer comes from it
+image="$URL/_next/image?url=%2Fsmoke.png&w=64&q=75"
+curl -fs -m 30 -o /dev/null "$image" || fail "the image optimizer does not answer"
+sleep 1
+curl -fs -m 30 -o /dev/null -D - "$image" | grep -qi '^x-nextjs-cache: HIT' || fail "resized images are not cached"
 docker restart -t 30 "$NAME" >/dev/null
 wait_ready
 stop_cleanly

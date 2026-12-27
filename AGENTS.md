@@ -1369,6 +1369,9 @@ npx prisma migrate deploy
 node dist/server.js
 ```
 
+The root filesystem may be read-only: write only to `DATA_PATH` and `/tmp`. Resized
+images are cached in `/tmp/next-cache` (`.next/cache` links there, 500 MB at most).
+
 Probes: `/api/health` (liveness), `/api/ready` (readiness).
 
 CI runs the amd64 image of each pull request with `scripts/smoke-image.sh`

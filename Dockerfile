@@ -84,6 +84,10 @@ COPY --from=builder /app/public ./public
 # Copy Next.js build output (not standalone - we use custom server)
 COPY --from=builder --chown=nextjs:nodejs /app/.next ./.next
 
+# Next.js stores resized images in .next/cache, but the root filesystem may be
+# read-only. The entrypoint creates the target.
+RUN rm -rf .next/cache && ln -s /tmp/next-cache .next/cache
+
 # Copy compiled custom server
 COPY --from=builder --chown=nextjs:nodejs /app/dist ./dist
 

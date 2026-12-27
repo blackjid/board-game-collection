@@ -43,6 +43,8 @@ const nextConfig: NextConfig = {
 
   // Allow BGG images
   images: {
+    // Resized images on disk. The default is half of the free disk space
+    maximumDiskCacheSize: 500 * 1024 * 1024,
     remotePatterns: [
       {
         protocol: "https",
