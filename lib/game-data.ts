@@ -227,7 +227,9 @@ export function toPickerGame(game: GameData) {
 export type PickerGame = ReturnType<typeof toPickerGame>;
 
 // Helper to get the display image (selectedThumbnail or fallback to image)
-export function getDisplayImage(game: GameListData): string | null {
+export function getDisplayImage(
+  game: Pick<GameListData, "selectedThumbnail" | "image" | "thumbnail">
+): string | null {
   return game.selectedThumbnail || game.image || game.thumbnail;
 }
 

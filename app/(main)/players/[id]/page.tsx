@@ -34,7 +34,7 @@ export default async function PlayerPage({ params }: PageProps) {
   return (
     <div className="flex-1 min-w-0 min-h-screen bg-background">
       <PageHeader title={stats.name} back={{ href: "/stats", label: "Statistics" }} width="capped" />
-      <main className={cn(pageWidth("capped"), "pt-2 pb-8")}>
+      <main className={cn(pageWidth("capped"), "pt-4 pb-14")}>
         <PlayerStatsView stats={stats} />
       </main>
     </div>

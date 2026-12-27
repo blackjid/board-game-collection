@@ -22,11 +22,8 @@ describe("lib/stats against a real database", () => {
     const result = await stats.getStats(2026);
 
     expect(result).toMatchObject({
-      totalPlays: 0,
       hIndex: 0,
-      mostPlayed: [],
-      players: [],
-      locations: [],
+      years: [],
       neverPlayed: [],
       recap: null,
     });
@@ -92,35 +89,36 @@ describe("lib/stats against a real database", () => {
     it("should count each play once and group by day, month and year in UTC", async () => {
       const result = await stats.getStats();
 
-      expect(result.totalPlays).toBe(5);
+      expect((await stats.getStats("all")).recap).toMatchObject({ year: "all", plays: 5 });
       expect(result.years).toEqual([2026, 2025]);
       expect(result.recap).toMatchObject({ year: 2026, plays: 4, days: 3, games: 2, newGames: 1 });
-      expect(result.recap!.months.slice(0, 3)).toEqual([2, 2, 0]);
-      expect((await stats.getStats(2025)).recap!.months[11]).toBe(1);
+      expect(result.recap!.timeline.slice(0, 3)).toEqual([2, 2, 0]);
+      expect((await stats.getStats(2025)).recap!.timeline[11]).toBe(1);
       expect((await stats.getStats(1999)).recap!.year).toBe(2026);
     });
 
     it("should keep namesakes apart and leave guests out of the ranking", async () => {
-      const result = await stats.getStats();
+      const { recap } = await stats.getStats("all");
 
-      expect(result.players).toEqual([
+      expect(recap!.players).toEqual([
         { id: "a1", name: "Ana Rojas", plays: 3, decided: 2, wins: 2 },
         { id: "bo", name: "Bo", plays: 3, decided: 3, wins: 1 },
         { id: "a2", name: "Ana Soto", plays: 2, decided: 1, wins: 1 },
       ]);
-      expect(result.guestPlays).toBe(1);
+      expect(recap!.guestPlays).toBe(1);
     });
 
     it("should rank games and places and find the unplayed base games", async () => {
-      const result = await stats.getStats();
+      const result = await stats.getStats("all");
+      const recap = result.recap!;
 
-      expect(result.mostPlayed.map((g) => [g.id, g.count])).toEqual([
+      expect(recap.mostPlayed.map((g) => [g.id, g.count])).toEqual([
         ["azul", 3],
         ["catan", 2],
       ]);
       expect(result.hIndex).toBe(2);
-      expect(result.locations).toEqual([{ id: "home", name: "home", count: 2 }]);
-      expect(result.noLocation).toBe(3);
+      expect(recap.locations).toEqual([{ id: "home", name: "home", count: 2 }]);
+      expect(recap.noLocation).toBe(3);
       expect(result.neverPlayed.map((g) => g.id)).toEqual(["unplayed", "unscraped"]);
     });
 
@@ -128,7 +126,9 @@ describe("lib/stats against a real database", () => {
       const result = await stats.getPlayerStats("a1");
 
       expect(result).toMatchObject({ name: "Ana Rojas", plays: 3, decided: 2, wins: 2 });
-      expect(result!.favouriteGames).toEqual([{ id: "azul", name: "azul", count: 3, wins: 2 }]);
+      expect(result!.favouriteGames).toEqual([
+        { id: "azul", name: "azul", count: 3, wins: 2, image: null },
+      ]);
       expect(result!.partners.map((p) => [p.name, p.count])).toEqual([
         ["Bo", 2],
         ["Ana Soto", 1],
@@ -217,6 +217,35 @@ describe("lib/stats against a real database", () => {
 
     const named = (items: { name: string }[]) => items.map((i) => i.name);
 
+    it("should show only the chosen year, and every year with gaps for all of them", async () => {
+      const year = (await stats.getStats(2023)).recap!;
+      expect(year.mostPlayed.map((g) => g.id)).toEqual(["beta", "zeta", "mid"]);
+      expect(year.players.map((p) => p.id)).toEqual(["cid", "yan", "dee"]);
+
+      // 2024 has no play
+      const all = (await stats.getStats("all")).recap!;
+      expect([all.firstYear, all.timeline]).toEqual([2021, [1, 1, 5, 0, 1, 4]]);
+      expect(all.newGames).toBe(all.games);
+    });
+
+    it("should keep the H-index over all time when a year is chosen", async () => {
+      // 2022 has a single play, so its own H-index would be 1
+      const { hIndex } = await stats.getStats("all");
+      expect(hIndex).toBeGreaterThan(1);
+      expect((await stats.getStats(2022)).hIndex).toBe(hIndex);
+    });
+
+    it("should show the chosen cover of a listed game first", async () => {
+      await db.prisma.game.update({
+        where: { id: "mid" },
+        data: { image: "https://x/box.jpg", thumbnail: "https://x/small.jpg", selectedThumbnail: "https://x/mine.jpg" },
+      });
+
+      const { recap } = await stats.getStats(2022);
+      expect(recap!.mostPlayed.map((g) => g.image)).toEqual(["https://x/mine.jpg"]);
+      expect((await stats.getPlayerStats("twin1"))!.recentPlays[0].image).toBe("https://x/mine.jpg");
+    });
+
     it("should list everyone tied at the top of a year, by name", async () => {
       const { recap } = await stats.getStats(2023);
 
@@ -238,11 +267,11 @@ describe("lib/stats against a real database", () => {
     });
 
     it("should use a saved location's name and number identical full names", async () => {
-      const result = await stats.getStats();
+      const recap = (await stats.getStats("all")).recap!;
 
-      expect(result.locations.map((l) => l.name)).toContain("Cabin");
-      expect(result.locations.map((l) => l.name)).not.toContain("old text");
-      const labels = result.players.filter((p) => p.id.startsWith("twin"));
+      expect(recap.locations.map((l) => l.name)).toContain("Cabin");
+      expect(recap.locations.map((l) => l.name)).not.toContain("old text");
+      const labels = recap.players.filter((p) => p.id.startsWith("twin"));
       expect(Object.fromEntries(labels.map((p) => [p.id, p.name]))).toEqual({
         twin1: "Sam Paz (1)",
         twin2: "Sam Paz (2)",
@@ -300,9 +329,24 @@ describe("lib/stats against a real database", () => {
         winners: [{ id: "fay", name: "fay", count: 1 }],
         guestWins: 0,
       });
-      const { recap, players } = await stats.getStats(2030);
+      const { recap } = await stats.getStats(2030);
       expect(recap).toMatchObject({ decided: 1, mostWins: [{ id: "fay", wins: 1 }] });
-      expect(players.find((p) => p.id === "eve")).toMatchObject({ wins: 2, decided: 4 });
+      expect(recap!.players.find((p) => p.id === "eve")).toMatchObject({ wins: 2, decided: 4 });
     });
+  });
+
+  // Very last: the mistyped year would change every all-time number above
+  it("should chart only the latest 20 years, whatever the oldest date", async () => {
+    await db.prisma.gamePlay.create({
+      data: { gameId: "coop", playedAt: new Date("0026-03-01T12:00:00Z") },
+    });
+
+    const { recap } = await stats.getStats("all");
+
+    expect(recap).toMatchObject({ firstYear: 2011, olderYears: true });
+    expect(recap!.timeline).toHaveLength(20);
+    // The old play still counts everywhere else
+    const charted = recap!.timeline.reduce((sum, n) => sum + n, 0);
+    expect(recap!.plays).toBe(charted + 1);
   });
 });

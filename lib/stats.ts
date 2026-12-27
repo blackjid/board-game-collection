@@ -19,12 +19,15 @@ import prisma from "./prisma";
 import { homeGamesWhere } from "./games";
 import { getPlayerLabels } from "./player-labels";
 import { isCoop } from "./play-result";
+import { getDisplayImage } from "./game-data";
 
 /** Fewer plays with a winner than this say nothing about a win rate */
 export const MIN_DECIDED_FOR_RATE = 5;
 
 const TOP = 10;
 const RECENT = 5;
+/** Columns of the all-time chart: a mistyped year (0026) must not draw thousands */
+const MAX_YEARS = 20;
 
 export interface Ranked {
   id: string;
@@ -94,6 +97,15 @@ function rank<T>(items: T[], entry: (item: T) => { id: string; name: string } | 
 const rankGames = (plays: Play[]) =>
   rank(plays, (p) => ({ id: p.gameId, name: p.game.name }));
 
+/** Covers of the listed games only, by id */
+async function coversOf(ids: string[]): Promise<Map<string, string | null>> {
+  const games = await prisma.game.findMany({
+    where: { id: { in: ids } },
+    select: { id: true, image: true, thumbnail: true, selectedThumbnail: true },
+  });
+  return new Map(games.map((game) => [game.id, getDisplayImage(game)]));
+}
+
 /** By plays, then competitive wins */
 function tallyPlayers(plays: Play[], labels: Map<string, string>): PlayerTally[] {
   const tallies = new Map<string, PlayerTally>();
@@ -138,35 +150,64 @@ async function neverPlayedGames(): Promise<{ id: string; name: string }[]> {
   return rows.map((row) => row.game);
 }
 
-function yearRecap(plays: Play[], year: number, labels: Map<string, string>) {
-  const inYear = plays.filter((p) => p.playedAt.getUTCFullYear() === year);
+/** The stretch of time shown: one year, or all of them */
+export type Period = number | "all";
+
+async function recapOf(plays: Play[], year: Period, labels: Map<string, string>) {
+  const scoped = year === "all" ? plays : plays.filter((p) => p.playedAt.getUTCFullYear() === year);
   const playedBefore = new Set(
-    plays.filter((p) => p.playedAt.getUTCFullYear() < year).map((p) => p.gameId)
+    year === "all"
+      ? []
+      : plays.filter((p) => p.playedAt.getUTCFullYear() < year).map((p) => p.gameId)
   );
-  const games = rankGames(inYear);
-  const players = tallyPlayers(inYear, labels);
+  const games = rankGames(scoped);
+  const players = tallyPlayers(scoped, labels);
   const mostPlays = players[0]?.plays ?? 0;
-  const ranked = tallyPlayers(competitive(inYear), labels);
+  const ranked = tallyPlayers(competitive(scoped), labels);
   const mostWins = Math.max(0, ...ranked.map((p) => p.wins));
-  const months = Array.from({ length: 12 }, () => 0);
-  for (const play of inYear) months[play.playedAt.getUTCMonth()]++;
+
+  // Plays per month of the year, or per year up to the latest (gaps included)
+  const oldest = plays[plays.length - 1].playedAt.getUTCFullYear();
+  const latest = plays[0].playedAt.getUTCFullYear();
+  const first = Math.max(oldest, latest - MAX_YEARS + 1);
+  const timeline = Array.from({ length: year === "all" ? latest - first + 1 : 12 }, () => 0);
+  for (const { playedAt } of scoped) {
+    const i = year === "all" ? playedAt.getUTCFullYear() - first : playedAt.getUTCMonth();
+    if (i >= 0) timeline[i]++;
+  }
+
+  // One entry per place, ignoring case
+  const locations = rank(scoped, (play) => {
+    const name = (play.savedLocation?.name ?? play.location)?.trim();
+    return name ? { id: name.toLowerCase(), name } : null;
+  });
+
+  const top = games.slice(0, TOP);
+  const covers = await coversOf(top.map((g) => g.id));
 
   return {
     year,
-    plays: inYear.length,
+    plays: scoped.length,
     games: games.length,
     newGames: games.filter((g) => !playedBefore.has(g.id)).length,
-    days: new Set(inYear.map((p) => dayOf(p.playedAt))).size,
-    decided: competitive(inYear).filter(hasWinner).length,
+    days: new Set(scoped.map((p) => dayOf(p.playedAt))).size,
+    decided: competitive(scoped).filter(hasWinner).length,
     topGames: games.filter((g) => g.count === games[0].count),
     mostActive: players.filter((p) => p.plays === mostPlays),
     mostWins: mostWins ? ranked.filter((p) => p.wins === mostWins) : [],
-    months,
+    firstYear: first,
+    olderYears: oldest < first,
+    timeline,
+    mostPlayed: top.map((g) => ({ ...g, image: covers.get(g.id) ?? null })),
+    players,
+    guestPlays: scoped.filter((p) => p.players.some((r) => !r.playerId)).length,
+    locations,
+    noLocation: scoped.length - locations.reduce((sum, l) => sum + l.count, 0),
   };
 }
 
-/** @param year of the recap; the latest year with plays if it has none */
-export async function getStats(year?: number) {
+/** @param year shown; the latest year with plays if it has none */
+export async function getStats(year?: Period) {
   const [plays, labels, neverPlayed] = await Promise.all([
     findPlays(),
     getPlayerLabels(),
@@ -174,28 +215,14 @@ export async function getStats(year?: number) {
   ]);
 
   const years = [...new Set(plays.map((p) => p.playedAt.getUTCFullYear()))].sort((a, b) => b - a);
-  const games = rankGames(plays);
-
-  // One entry per place, ignoring case
-  const locations = rank(plays, (play) => {
-    const name = (play.savedLocation?.name ?? play.location)?.trim();
-    return name ? { id: name.toLowerCase(), name } : null;
-  });
+  const shown = year === "all" || (year && years.includes(year)) ? year : years[0];
 
   return {
-    totalPlays: plays.length,
-    gamesPlayed: games.length,
-    hIndex: hIndex(games.map((g) => g.count)),
-    mostPlayed: games.slice(0, TOP),
+    // Over all plays, whichever year is shown
+    hIndex: hIndex(rankGames(plays).map((g) => g.count)),
     neverPlayed,
-    players: tallyPlayers(plays, labels),
-    guestPlays: plays.filter((p) => p.players.some((r) => !r.playerId)).length,
-    locations,
-    noLocation: plays.length - locations.reduce((sum, l) => sum + l.count, 0),
     years,
-    recap: years.length
-      ? yearRecap(plays, year && years.includes(year) ? year : years[0], labels)
-      : null,
+    recap: years.length ? await recapOf(plays, shown, labels) : null,
   };
 }
 
@@ -213,6 +240,9 @@ export async function getPlayerStats(playerId: string) {
   const tallies = tallyPlayers(plays, labels);
   const own = tallies.find((t) => t.id === playerId);
   const won = plays.filter((p) => trackedPlayers(p).get(playerId));
+  const favourites = rankGames(plays).slice(0, RECENT);
+  const recent = plays.slice(0, RECENT);
+  const covers = await coversOf([...favourites.map((g) => g.id), ...recent.map((p) => p.gameId)]);
 
   return {
     name: labels.get(playerId)!,
@@ -220,17 +250,20 @@ export async function getPlayerStats(playerId: string) {
     decided: own?.decided ?? 0,
     wins: own?.wins ?? 0,
     lastPlayed: plays[0]?.playedAt ?? null,
-    favouriteGames: rankGames(plays)
-      .slice(0, RECENT)
-      .map((game) => ({ ...game, wins: won.filter((p) => p.gameId === game.id).length })),
+    favouriteGames: favourites.map((game) => ({
+      ...game,
+      image: covers.get(game.id) ?? null,
+      wins: won.filter((p) => p.gameId === game.id).length,
+    })),
     partners: tallies
       .filter((t) => t.id !== playerId)
       .slice(0, RECENT)
       .map((t) => ({ id: t.id, name: t.name, count: t.plays })),
-    recentPlays: plays.slice(0, RECENT).map((play) => ({
+    recentPlays: recent.map((play) => ({
       id: play.id,
       gameId: play.gameId,
       gameName: play.game.name,
+      image: covers.get(play.gameId) ?? null,
       playedAt: play.playedAt,
       won: !!trackedPlayers(play).get(playerId),
       outcome: play.outcome,
