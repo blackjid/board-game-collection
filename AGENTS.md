@@ -327,6 +327,8 @@ await apiFetch(`/api/x/${id}`, { method: "DELETE" }); // inside try/catch
   id (never name), guests are never ranked, wins only from plays with a winner,
   dates in UTC. Show player names with `getPlayerLabels` / `PlayerName`, so
   namesakes are told apart. Play statistics are for logged-in users only.
+- `/stats` shows one year (the latest by default) or `?year=all`; the H-index
+  and "Never played" are always over all time.
 
 ---
 

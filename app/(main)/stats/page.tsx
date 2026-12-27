@@ -2,8 +2,11 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import { getStats } from "@/lib/stats";
-import { SiteHeader } from "@/components/SiteHeader";
+import { pageWidth } from "@/lib/page-width";
+import { cn } from "@/lib/utils";
+import { PageHeader } from "@/components/PageHeader";
 import { StatsView } from "@/components/StatsView";
+import { YearPicker } from "@/components/YearPicker";
 
 export const dynamic = "force-dynamic";
 
@@ -20,13 +23,14 @@ export default async function StatsPage({
     redirect(`/login?redirect=${encodeURIComponent(target)}`);
   }
 
-  const stats = await getStats(Number(year) || undefined);
+  const stats = await getStats(year === "all" ? "all" : Number(year) || undefined);
 
   return (
     <div className="flex-1 min-w-0 min-h-screen bg-background">
-      <SiteHeader />
-      <main className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <h1 className="mb-6 text-3xl font-bold text-foreground">Statistics</h1>
+      <PageHeader title="Statistics" width="capped">
+        {stats.recap && <YearPicker years={stats.years} selected={stats.recap.year} />}
+      </PageHeader>
+      <main className={cn(pageWidth("capped"), "pt-4 pb-14")}>
         <StatsView stats={stats} />
       </main>
     </div>

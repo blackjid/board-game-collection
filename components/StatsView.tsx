@@ -1,93 +1,161 @@
 import Link from "next/link";
 import { BarList } from "@/components/BarList";
-import { ColumnChart } from "@/components/ColumnChart";
-import { StatSection, StatTile } from "@/components/StatBlocks";
+import { ColumnChart, peaks, type Column } from "@/components/ColumnChart";
+import { GameLine, StatNumbers, StatSection } from "@/components/StatBlocks";
+import { MIN_DECIDED_FOR_RATE, type PlayerTally, type Stats } from "@/lib/stats";
 import { cn } from "@/lib/utils";
-import type { PlayerTally, Ranked, Stats } from "@/lib/stats";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-const names = (items: { name: string }[]) => items.map((i) => i.name).join(", ") || "None";
+const plural = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
 
-const gameItems = (games: Ranked[]) =>
-  games.map((g) => ({ key: g.id, label: g.name, value: g.count, href: `/game/${g.id}` }));
-
-const playerItems = (players: PlayerTally[]) =>
-  players.map((p) => ({
-    key: p.id,
-    label: p.name,
-    value: p.plays,
-    href: `/players/${p.id}`,
-    detail: p.decided ? `${p.wins} ${p.wins === 1 ? "win" : "wins"} of ${p.decided}` : undefined,
-  }));
+const names = (items: { name: string }[]) => items.map((i) => i.name).join(", ");
 
 /** A tie between many says nothing: name a few, count the rest */
 const leaders = (items: { name: string }[]) =>
   items.length > 3 ? `${items.length} tied` : names(items);
 
-function Recap({ recap, years }: { recap: NonNullable<Stats["recap"]>; years: number[] }) {
+type Recap = NonNullable<Stats["recap"]>;
+
+function columns({ year, firstYear, timeline }: Recap): Column[] {
+  return timeline.map((value, i) => {
+    if (year !== "all") return { label: MONTHS[i], value };
+    // Many years have no room for four digits each on a phone
+    const label = String(firstYear + i);
+    return { label, value, short: timeline.length > 8 ? `’${label.slice(-2)}` : undefined };
+  });
+}
+
+function Summary({ recap, hIndex }: { recap: Recap; hIndex: number }) {
+  const allTime = recap.year === "all";
+  const items = columns(recap);
+  const busiest = peaks(items);
+  // Says which years, so a printed page does too
+  const title = !allTime
+    ? `Plays per month in ${recap.year}`
+    : `Plays per year, ${recap.olderYears ? `latest ${items.length} years` : "all time"}`;
+
   return (
-    <StatSection title={`${recap.year} recap`}>
-      {years.length > 1 && (
-        <nav aria-label="Year" className="mb-3 flex flex-wrap gap-2">
-          {years.map((year) => (
-            <Link
-              key={year}
-              href={`/stats?year=${year}`}
-              scroll={false}
-              aria-current={year === recap.year ? "page" : undefined}
-              className={cn(
-                "rounded-md border border-border px-3 py-1 text-sm",
-                year === recap.year
-                  ? "bg-primary text-primary-foreground"
-                  : "text-muted-foreground hover:bg-muted"
-              )}
-            >
-              {year}
-            </Link>
-          ))}
-        </nav>
-      )}
-
-      <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <StatTile label="Plays" value={recap.plays} />
-        <StatTile label="Days with a play" value={recap.days} />
-        <StatTile label="Different games" value={recap.games} />
-        <StatTile label="Played for the first time" value={recap.newGames} />
-      </dl>
-      <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-        <dt className="text-muted-foreground">Top game</dt>
-        <dd>
-          {leaders(recap.topGames)} ({recap.topGames[0].count})
-        </dd>
-        <dt className="text-muted-foreground">Most active</dt>
-        <dd>{recap.mostActive.length ? leaders(recap.mostActive) : "No tracked players"}</dd>
-        <dt className="text-muted-foreground">Most wins</dt>
-        <dd>
-          {recap.mostWins.length
-            ? `${leaders(recap.mostWins)} (${recap.mostWins[0].wins})`
-            : recap.decided
-              ? "Only guests won"
-              : "No winner marked"}
-        </dd>
-      </dl>
-
-      <h3 className="mt-4 mb-2 text-sm font-semibold text-foreground">Plays per month</h3>
-      <ColumnChart
-        label={`Plays per month in ${recap.year}`}
-        unit="play"
-        items={recap.months.map((value, i) => ({ label: MONTHS[i], value }))}
+    <>
+      <StatNumbers
+        items={[
+          {
+            value: recap.plays,
+            label: `${recap.plays === 1 ? "play" : "plays"} on ${plural(recap.days, "day")}`,
+          },
+          {
+            value: recap.games,
+            label: recap.games === 1 ? "different game" : "different games",
+          },
+          // Over all time every game was once new
+          ...(allTime ? [] : [{ value: recap.newGames, label: "played for the first time" }]),
+          {
+            value: hIndex,
+            label: `H-index${allTime ? "" : ", all time"}: ${plural(hIndex, "game")} played ${plural(hIndex, "time")} or more`,
+          },
+        ]}
       />
-    </StatSection>
+
+      <dl className="mt-6 flex flex-wrap gap-x-8 gap-y-1 text-sm">
+        {[
+          ["Top game", `${leaders(recap.topGames)} (${recap.topGames[0].count})`],
+          ["Most active", recap.mostActive.length ? leaders(recap.mostActive) : "No tracked players"],
+          [
+            "Most wins",
+            recap.mostWins.length
+              ? `${leaders(recap.mostWins)} (${recap.mostWins[0].wins})`
+              : recap.decided
+                ? "Only guests won"
+                : "No competitive winner",
+          ],
+        ].map(([term, value]) => (
+          <div key={term} className="flex min-w-0 gap-2">
+            <dt className="shrink-0 text-muted-foreground">{term}</dt>
+            <dd className="min-w-0 break-words">{value}</dd>
+          </div>
+        ))}
+      </dl>
+
+      <StatSection
+        title={title}
+        aside={
+          busiest.length > 0 &&
+          (busiest.length > 1
+            ? `Busiest: ${busiest.map((c) => c.label).join(", ")} (${busiest[0].value})`
+            : `Busiest: ${busiest[0].label}, ${busiest[0].value}`)
+        }
+        className="mt-8 border-t border-border pt-7"
+      >
+        <ColumnChart label={title} unit="play" items={items} />
+      </StatSection>
+    </>
+  );
+}
+
+function PlayerTable({ players }: { players: PlayerTally[] }) {
+  const cell = "h-11 border-b border-border pl-3 text-right tabular-nums";
+
+  return (
+    <table className="w-full text-sm" aria-label="Players by plays">
+      <thead>
+        <tr className="text-[13px] text-muted-foreground">
+          <th scope="col" className={cn(cell, "w-full pl-0 text-left font-medium")}>
+            Player
+          </th>
+          <th scope="col" className={cn(cell, "font-medium")}>
+            Plays
+          </th>
+          <th scope="col" className={cn(cell, "font-medium")}>
+            Wins
+          </th>
+          <th scope="col" className={cn(cell, "whitespace-nowrap font-medium")}>
+            Win rate
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {players.map((p) => (
+          <tr key={p.id} className="hover:bg-muted/60">
+            {/* max-w-0 lets a long name wrap instead of widening the table */}
+            <th scope="row" className={cn(cell, "max-w-0 break-words pl-0 text-left font-medium")}>
+              <Link href={`/players/${p.id}`} className="block py-2.5 hover:underline">
+                {p.name}
+              </Link>
+            </th>
+            <td className={cell}>{p.plays}</td>
+            <td className={cn(cell, "whitespace-nowrap")}>
+              {p.wins}
+              {p.decided > 0 && <span className="text-muted-foreground"> of {p.decided}</span>}
+            </td>
+            <td className={cn(cell, "font-semibold")}>
+              {p.decided >= MIN_DECIDED_FOR_RATE ? (
+                `${Math.round((p.wins / p.decided) * 100)}%`
+              ) : (
+                <>
+                  <span aria-hidden="true" className="text-muted-foreground">
+                    –
+                  </span>
+                  <span className="sr-only">Too few results</span>
+                </>
+              )}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 
 export function StatsView({ stats }: { stats: Stats }) {
+  const { recap, neverPlayed } = stats;
+
   return (
-    <div className="space-y-4">
-      {!stats.recap ? (
-        <div className="rounded-lg border border-border bg-card p-8 text-center">
-          <h2 className="text-lg font-semibold text-foreground">No plays logged yet</h2>
+    <>
+      {recap ? (
+        <Summary recap={recap} hIndex={stats.hIndex} />
+      ) : (
+        <div className="py-6">
+          <h2 className="text-lg font-semibold">No plays logged yet</h2>
           <p className="mt-1 text-muted-foreground">
             Statistics appear after your first play.{" "}
             <Link href="/plays" className="text-primary underline">
@@ -95,79 +163,76 @@ export function StatsView({ stats }: { stats: Stats }) {
             </Link>
           </p>
         </div>
-      ) : (
-        <>
-          <dl className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-            <StatTile label="Total plays" value={stats.totalPlays} />
-            <StatTile label="Games played" value={stats.gamesPlayed} />
-            <StatTile
-              label="H-index"
-              value={stats.hIndex}
-              note={`The largest number h where h games have been played at least h times each.`}
-            />
-          </dl>
-
-          <Recap recap={stats.recap} years={stats.years} />
-
-          <StatSection title="Most played games" note="All time">
-            <BarList label="Most played games" unit="play" items={gameItems(stats.mostPlayed)} />
-          </StatSection>
-
-          <StatSection
-            title="Players by plays"
-            note="Wins are counted only in plays with a result (a winner marked, or a co-op loss): “2 wins of 3” means 3 such plays. Guests are not listed."
-          >
-            {stats.players.length ? (
-              <BarList label="Players by plays" unit="play" items={playerItems(stats.players)} />
-            ) : (
-              <p className="text-sm text-muted-foreground">No tracked players yet.</p>
-            )}
-            {stats.guestPlays > 0 && (
-              <p className="mt-3 text-xs text-muted-foreground">
-                Plays with guests: {stats.guestPlays}
-              </p>
-            )}
-          </StatSection>
-
-          <StatSection title="Locations">
-            {stats.locations.length ? (
-              <BarList
-                label="Plays by location"
-                unit="play"
-                items={stats.locations.map((l) => ({ key: l.id, label: l.name, value: l.count }))}
-              />
-            ) : (
-              <p className="text-sm text-muted-foreground">No locations recorded.</p>
-            )}
-            {stats.locations.length > 0 && stats.noLocation > 0 && (
-              <p className="mt-3 text-xs text-muted-foreground">
-                Plays without a location: {stats.noLocation}
-              </p>
-            )}
-          </StatSection>
-        </>
       )}
 
-      <StatSection title="Never played" note="Base games in the collection with no play">
-        {stats.neverPlayed.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No unplayed games.</p>
-        ) : (
-          <details>
-            <summary className="cursor-pointer text-sm text-foreground">
-              {stats.neverPlayed.length} {stats.neverPlayed.length === 1 ? "game" : "games"}
-            </summary>
-            <ul className="mt-2 grid gap-1 text-sm sm:grid-cols-2">
-              {stats.neverPlayed.map((game) => (
-                <li key={game.id}>
-                  <Link href={`/game/${game.id}`} className="hover:text-primary hover:underline">
-                    {game.name}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </details>
+      <div className="mt-9 grid items-start gap-x-16 gap-y-9 lg:grid-cols-2">
+        {recap && (
+          <>
+            <StatSection title="Most played">
+              <ul aria-label="Most played games">
+                {recap.mostPlayed.map((game) => (
+                  <GameLine key={game.id} {...game} meta={plural(game.count, "play")} />
+                ))}
+              </ul>
+            </StatSection>
+
+            <StatSection title="Players" aside="By plays">
+              {recap.players.length ? (
+                <PlayerTable players={recap.players} />
+              ) : (
+                <p className="text-sm text-muted-foreground">No tracked players.</p>
+              )}
+              <p className="mt-3 text-xs text-muted-foreground">
+                Wins and win rate count only plays with a result (a winner marked, or a co-op
+                loss); a rate needs {MIN_DECIDED_FOR_RATE} of them. “Most wins” leaves co-op out. Guests are
+                not listed.
+                {recap.guestPlays > 0 && ` Plays with guests: ${recap.guestPlays}.`}
+              </p>
+            </StatSection>
+
+            <StatSection title="Locations">
+              {recap.locations.length ? (
+                <BarList
+                  label="Plays by location"
+                  unit="play"
+                  items={recap.locations.map((l) => ({ key: l.id, label: l.name, value: l.count }))}
+                />
+              ) : (
+                <p className="text-sm text-muted-foreground">No locations recorded.</p>
+              )}
+              {recap.locations.length > 0 && recap.noLocation > 0 && (
+                <p className="mt-3 text-xs text-muted-foreground">
+                  Plays without a location: {recap.noLocation}
+                </p>
+              )}
+            </StatSection>
+          </>
         )}
-      </StatSection>
-    </div>
+
+        <StatSection title="Never played" aside="Base games in the collection, all time">
+          {neverPlayed.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No unplayed games.</p>
+          ) : (
+            <details>
+              <summary className="flex min-h-10 cursor-pointer items-center gap-2 text-sm before:content-['▸'] [details[open]>&]:before:content-['▾'] [&::-webkit-details-marker]:hidden">
+                {plural(neverPlayed.length, "game")}
+              </summary>
+              <ul className="mt-1 text-sm">
+                {neverPlayed.map((game) => (
+                  <li key={game.id}>
+                    <Link
+                      href={`/game/${game.id}`}
+                      className="block break-words py-2.5 hover:underline md:py-1"
+                    >
+                      {game.name}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </StatSection>
+      </div>
+    </>
   );
 }

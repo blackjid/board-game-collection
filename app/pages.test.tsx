@@ -57,6 +57,20 @@ describe("server page guards", () => {
     expect(getPlayerStats).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["all", "all"],
+    ["2025", 2025],
+    ["nonsense", undefined],
+    [undefined, undefined],
+  ])("reads ?year=%s as %s", async (year, shown) => {
+    as("user");
+    vi.mocked(getStats).mockResolvedValue({ recap: null, years: [] } as never);
+
+    await StatsPage({ searchParams: Promise.resolve({ year }) });
+
+    expect(getStats).toHaveBeenCalledWith(shown);
+  });
+
   it("sends anonymous visitors of /profile to login and back", async () => {
     as(null);
 
