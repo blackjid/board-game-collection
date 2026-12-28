@@ -1,5 +1,32 @@
 # Changelog
 
+## [0.6.0](https://github.com/blackjid/board-game-collection/compare/v0.5.1...v0.6.0) (2026-12-28)
+
+
+### Features
+
+* add phone navigation with a tab bar and a lists sheet ([#100](https://github.com/blackjid/board-game-collection/issues/100)) ([b11c71c](https://github.com/blackjid/board-game-collection/commit/b11c71c6da3f26a963a4e132029c27e1aa3c2a4e))
+* add the redesign's shared header, sidebar, player tag and rating colours ([#92](https://github.com/blackjid/board-game-collection/issues/92)) ([02cc5a1](https://github.com/blackjid/board-game-collection/commit/02cc5a15e1f66560e463c45b4923f41784b8f2b1))
+* collection manager role, add and remove games in the app ([#90](https://github.com/blackjid/board-game-collection/issues/90)) ([de52f2f](https://github.com/blackjid/board-game-collection/commit/de52f2fb586827ccd7b39f2640a71a1d3e19d5fa))
+* keep the collection in the app, import from BoardGameGeek on demand ([#91](https://github.com/blackjid/board-game-collection/issues/91)) ([dcd8da1](https://github.com/blackjid/board-game-collection/commit/dcd8da121dfb8ee4bfa8d990b6840b2658e7bf8f))
+* redesign smart lists and the list dialogs ([#99](https://github.com/blackjid/board-game-collection/issues/99)) ([ecc4d66](https://github.com/blackjid/board-game-collection/commit/ecc4d6683671f56f0a33a8f2854bbaa384ecf0aa))
+* redesign the collection page ([#97](https://github.com/blackjid/board-game-collection/issues/97)) ([c14618e](https://github.com/blackjid/board-game-collection/commit/c14618eaffff28cdf5e1aa10c97db60336bbda3e))
+* redesign the game page ([#93](https://github.com/blackjid/board-game-collection/issues/93)) ([c4dabf5](https://github.com/blackjid/board-game-collection/commit/c4dabf5b5798e2292a8599c1df9f82802ca737bd))
+* redesign the game picker, solo and shared ([#98](https://github.com/blackjid/board-game-collection/issues/98)) ([74172cd](https://github.com/blackjid/board-game-collection/commit/74172cd33d825f00f3ee6cd01081ba6d878b65a1))
+* redesign the plays page, add a calendar and a timeline ([#96](https://github.com/blackjid/board-game-collection/issues/96)) ([ab9b7ea](https://github.com/blackjid/board-game-collection/commit/ab9b7ea0fab40bfba809fc53f500c86ae87f95a8))
+* redesign the settings pages ([#94](https://github.com/blackjid/board-game-collection/issues/94)) ([2a00fa6](https://github.com/blackjid/board-game-collection/commit/2a00fa6c510ca107f0caa1db241271e48e4a703d))
+* redesign the statistics and player pages ([#95](https://github.com/blackjid/board-game-collection/issues/95)) ([c509c3d](https://github.com/blackjid/board-game-collection/commit/c509c3d2a1f1bd369566dbd5e8ea4d43b51d18c9))
+
+
+### Fixes
+
+* keep the form when clicking outside an open picker ([#89](https://github.com/blackjid/board-game-collection/issues/89)) ([600d401](https://github.com/blackjid/board-game-collection/commit/600d401dbb44721b431dbccdb9a810adfa1a9c29))
+
+
+### Changes
+
+* replace cmdk with Base UI ([#87](https://github.com/blackjid/board-game-collection/issues/87)) ([3654954](https://github.com/blackjid/board-game-collection/commit/36549544204e79067a25bbcf94a13724f6df6446))
+
 ## [0.5.1](https://github.com/blackjid/board-game-collection/compare/v0.5.0...v0.5.1) (2026-12-27)
 
 
