@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.6.1](https://github.com/blackjid/board-game-collection/compare/v0.6.0...v0.6.1) (2026-12-28)
+
+
+### Fixes
+
+* make back links return to the page you came from ([#104](https://github.com/blackjid/board-game-collection/issues/104)) ([51e7183](https://github.com/blackjid/board-game-collection/commit/51e71836576b9e8d41a647f32c75de958186f3e1))
+* page the game search, keep searches apart and accept a designer ([#103](https://github.com/blackjid/board-game-collection/issues/103)) ([985794e](https://github.com/blackjid/board-game-collection/commit/985794eb9314cf13f24d144643567ca2030d02ed))
+
+
+### Documentation
+
+* add the design rules for coding agents ([#101](https://github.com/blackjid/board-game-collection/issues/101)) ([792d544](https://github.com/blackjid/board-game-collection/commit/792d544861148720581d4d084484906708bf4cfb))
+
 ## [0.6.0](https://github.com/blackjid/board-game-collection/compare/v0.5.1...v0.6.0) (2026-12-28)
 
 
