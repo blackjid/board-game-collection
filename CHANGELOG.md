@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.7.0](https://github.com/blackjid/board-game-collection/compare/v0.6.1...v0.7.0) (2026-12-28)
+
+
+### Features
+
+* keep the whole collection on a device for offline use ([#110](https://github.com/blackjid/board-game-collection/issues/110)) ([bf9e0a1](https://github.com/blackjid/board-game-collection/commit/bf9e0a1668262032d9f4d858d2c9a749d3c3f9c8))
+* lock lists against adding or removing games by mistake ([#108](https://github.com/blackjid/board-game-collection/issues/108)) ([e566ce7](https://github.com/blackjid/board-game-collection/commit/e566ce7919c4dab9113afe43706e869d5984c3d4))
+* log plays without a connection ([#109](https://github.com/blackjid/board-game-collection/issues/109)) ([1e8e4ae](https://github.com/blackjid/board-game-collection/commit/1e8e4ae8d7a244ddd0ca7c13de4694d9054cdc79))
+* mark previously owned games in lists ([#106](https://github.com/blackjid/board-game-collection/issues/106)) ([a88179d](https://github.com/blackjid/board-game-collection/commit/a88179dd1ab75e8ca1a6a86d80dc07eaf344acdc))
+* open saved pages offline and install the app from the menu ([#105](https://github.com/blackjid/board-game-collection/issues/105)) ([d85fa55](https://github.com/blackjid/board-game-collection/commit/d85fa55ddc9b875fdadce4a1ddf32e70b88e0316))
+
+
+### Fixes
+
+* say when a device is full, leave nothing after switching the offline copy off ([#111](https://github.com/blackjid/board-game-collection/issues/111)) ([5c74463](https://github.com/blackjid/board-game-collection/commit/5c744636164946b36389fc4bc22d4ae67479d762))
+
 ## [0.6.1](https://github.com/blackjid/board-game-collection/compare/v0.6.0...v0.6.1) (2026-12-28)
 
 
