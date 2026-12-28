@@ -379,7 +379,8 @@ All game lists use a single `Collection` model. **The app owns what the collecti
 - Two separate actions, never one dialog with a choice: "Remove from Collection" is reversible, so it happens at once with an Undo toast (`lib/remove-from-collection.ts`); "Delete Game" is red, lists what is erased and cannot be undone (`DeleteGameDialog`, `lib/delete-game.ts`). A collection manager cannot delete a game with plays someone else logged
 - The home page shows every game of the primary collection, with details or not (`homeGamesWhere`)
 - On the game page, `OwnershipPanel` only shows the record; its actions are in the header's "..." (`OwnershipMenu`)
-- Notes, acquisition date and the "Previously owned" filter are for signed-in viewers only
+- Hand-made lists keep such a game (and count it): its cover alone is faded (`coverFade`, `components/GameFlags.tsx`), always with the words "Previously owned". A game never owned gets neither
+- Notes, acquisition date, the "Previously owned" filter and that mark (`previouslyOwned`) are for signed-in viewers only
 - Anonymous relation lists use `visibility.ownedIds`; `gameIds` only decides whether a game page opens
 
 **Importing from BoardGameGeek** (Settings → BoardGameGeek, admins): `compareWithBgg` (`lib/bgg-import.ts`) only lists what is missing here. The ticked games are added through the same bulk route as everywhere else. Never add, rename or remove a game because of what a BGG account lists.

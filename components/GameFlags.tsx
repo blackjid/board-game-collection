@@ -11,6 +11,10 @@ interface GameFlagsProps {
   className?: string;
 }
 
+/** A cover fades when its game is no longer owned; GameFlags or a column says so in words */
+export const coverFade = (game: Pick<GameListData, "previouslyOwned">) =>
+  game.previouslyOwned && "opacity-60 saturate-60 print:opacity-100 print:saturate-100";
+
 /** On list pages: this game is one of the collection's */
 export function InCollectionMark({ game }: { game: GameListData }) {
   if (!game.isInPrimaryCollection) return null;
@@ -82,7 +86,7 @@ export function GameFlags({ game, requires, className }: GameFlagsProps) {
         {works && <span className="sr-only">. {works}</span>}
       </span>
     ),
-    game.previouslyOwned && <span key="previous">Previously owned</span>,
+    game.previouslyOwned && <span key="previous" className="text-foreground">Previously owned</span>,
     !game.lastScraped && (
       <span key="details" className="print:hidden">
         No details yet

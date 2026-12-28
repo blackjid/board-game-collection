@@ -6,7 +6,7 @@ import Link from "next/link";
 import { Dice6 } from "lucide-react";
 
 import { Checkbox } from "@/components/ui/checkbox";
-import { ExpansionToggle, GameFlags, InCollectionMark } from "@/components/GameFlags";
+import { coverFade, ExpansionToggle, GameFlags, InCollectionMark } from "@/components/GameFlags";
 import { GameContextMenu, GameKebab, type GameMenuProps } from "@/components/GameMenuItems";
 import { PlayerTag } from "@/components/PlayerTag";
 import { Rating } from "@/components/Rating";
@@ -55,7 +55,7 @@ export const GameRowItem = memo(function GameRowItem({
     >
       <div className="relative flex size-14 shrink-0 items-center justify-center md:size-15">
         {imageUrl ? (
-          <Image src={imageUrl} alt="" fill sizes="60px" className="rounded-[3px] object-contain" />
+          <Image src={imageUrl} alt="" fill sizes="60px" className={cn("rounded-[3px] object-contain", coverFade(game))} />
         ) : (
           <div className="flex size-full items-center justify-center rounded-md bg-muted">
             <Dice6 className="size-6 text-muted-foreground" aria-hidden />

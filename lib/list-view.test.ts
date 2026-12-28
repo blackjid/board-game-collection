@@ -63,6 +63,15 @@ describe("filterGames", () => {
 });
 
 describe("sortGames", () => {
+  it("puts previously owned games between owned and never owned ones", () => {
+    const games = [
+      game("never", { isInPrimaryCollection: false }),
+      game("sold", { isInPrimaryCollection: false, previouslyOwned: true }),
+      game("owned", { isInPrimaryCollection: true }),
+    ];
+    expect(names(sortGames(games, "inCollection", "desc"))).toEqual(["owned", "sold", "never"]);
+  });
+
   const games = [
     game("b", { rating: 6, yearPublished: 2000, playCount: 0, lastPlayed: null, addedAt: "2025-02-01" }),
     game("c", { rating: null, yearPublished: null }),

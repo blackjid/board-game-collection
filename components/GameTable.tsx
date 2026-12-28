@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/components/ui/context-menu";
-import { GameFlags } from "@/components/GameFlags";
+import { coverFade, GameFlags } from "@/components/GameFlags";
 import { GameMenuItems } from "@/components/GameMenuItems";
 import { PlayerTag } from "@/components/PlayerTag";
 import { Rating } from "@/components/Rating";
@@ -133,7 +133,8 @@ export function GameTable({
   const showPlays = games.some((game) => game.playCount !== undefined);
 
   // List views have more columns: the table always scrolls sideways there
-  const extra = showContributorEdit || (canManage && showInCollectionColumn);
+  const showOwned = canManage && showInCollectionColumn;
+  const extra = showContributorEdit || showOwned;
 
   return (
     <div
@@ -175,8 +176,8 @@ export function GameTable({
             {showContributorEdit && (
               <SortableHead {...sort} label="Contributor" field="contributor" className="w-28" />
             )}
-            {canManage && showInCollectionColumn && (
-              <SortableHead {...sort} label="In Collection" field="inCollection" className="w-28" />
+            {showOwned && (
+              <SortableHead {...sort} label="In Collection" field="inCollection" className="w-36" />
             )}
             {canManage && (
               <th scope="col" className={cn(HEAD, "w-14 print:hidden")}>
@@ -237,7 +238,13 @@ export function GameTable({
                   <div className="flex min-w-0 items-center gap-3">
                     <div className="relative size-7 shrink-0 print:hidden">
                       {imageUrl ? (
-                        <Image src={imageUrl} alt="" fill sizes="28px" className="rounded-[3px] object-contain" />
+                        <Image
+                          src={imageUrl}
+                          alt=""
+                          fill
+                          sizes="28px"
+                          className={cn("rounded-[3px] object-contain", coverFade(game))}
+                        />
                       ) : (
                         <div className="flex size-full items-center justify-center rounded-[3px] bg-muted">
                           <Dice6 className="size-3 text-muted-foreground" aria-hidden />
@@ -256,8 +263,12 @@ export function GameTable({
                       {game.name}
                     </Link>
                     <GameFlags
-                      // The column says it
-                      game={{ ...game, contributor: null }}
+                      // The columns say it
+                      game={{
+                        ...game,
+                        contributor: null,
+                        previouslyOwned: game.previouslyOwned && !showOwned,
+                      }}
                       className="font-normal print:text-[7px]"
                     />
                     </div>
@@ -293,9 +304,14 @@ export function GameTable({
                     {game.contributor ? game.contributor.displayName : "–"}
                   </td>
                 )}
-                {canManage && showInCollectionColumn && (
-                  <td className={cn(CELL, !game.isInPrimaryCollection && "text-muted-foreground")}>
-                    {game.isInPrimaryCollection ? "Yes" : "No"}
+                {showOwned && (
+                  <td
+                    className={cn(
+                      CELL,
+                      !game.isInPrimaryCollection && !game.previouslyOwned && "text-muted-foreground"
+                    )}
+                  >
+                    {game.isInPrimaryCollection ? "Yes" : game.previouslyOwned ? "Previously owned" : "No"}
                   </td>
                 )}
                 {canManage && (

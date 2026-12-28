@@ -55,7 +55,7 @@ export interface GameData {
   isInPrimaryCollection?: boolean;
   /** When it joined the collection being listed (not on automatic lists) */
   addedAt?: string;
-  /** Only on the games of the "Previously owned" filter */
+  /** Left the primary collection. Only sent to signed-in viewers */
   previouslyOwned?: boolean;
 }
 

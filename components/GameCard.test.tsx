@@ -36,6 +36,16 @@ describe("GameCard", () => {
     expect(screen.getByText("Wingspan")).toBeInTheDocument();
   });
 
+  it("fades the cover of a previously owned game only, and says so", () => {
+    const { rerender } = render(<GameCard game={{ ...mockGame, previouslyOwned: true }} />);
+    expect(screen.getByRole("img", { name: "Wingspan" })).toHaveClass("opacity-60");
+    expect(screen.getByText("Previously owned")).toBeInTheDocument();
+
+    rerender(<GameCard game={{ ...mockGame, isInPrimaryCollection: false }} />);
+    expect(screen.getByRole("img", { name: "Wingspan" })).not.toHaveClass("opacity-60");
+    expect(screen.queryByText("Previously owned")).not.toBeInTheDocument();
+  });
+
   it("shows the player tag", () => {
     render(<GameCard game={mockGame} />);
 

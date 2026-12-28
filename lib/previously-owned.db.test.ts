@@ -7,6 +7,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { NextRequest } from "next/server";
+import { toListGames } from "@/lib/game-data";
 
 vi.unmock("@/lib/prisma");
 
@@ -297,6 +298,36 @@ describe("listings", () => {
     ]);
     expect(await app.ownership.getOwnership("2")).toMatchObject({ previouslyOwned: true });
     expect(await app.prisma.gamePlay.count({ where: { gameId: "2" } })).toBe(2);
+  });
+
+  it("marks them on hand-made lists, for signed-in viewers only", async () => {
+    await app.prisma.game.create({ data: { id: "4", name: "Never owned", lastScraped: new Date(0) } });
+    await app.prisma.collectionGame.createMany({
+      data: ["1", "4"].map((gameId) => ({ collectionId: "party", gameId })),
+    });
+    const party = async (user: object | null) => {
+      const list = await app.collectionQueries.getCollectionBySlug(
+        "party",
+        await app.visibility.getVisibility(user as never)
+      );
+      const state = list!.games
+        .map((g) => [g.id, g.isInPrimaryCollection, g.previouslyOwned])
+        .sort();
+      return { count: list!.gameCount, state, sent: JSON.stringify(toListGames(list!.games)) };
+    };
+
+    const member = await party({ id: "u", role: "user" });
+    expect(member.count).toBe(3);
+    expect(member.state).toEqual([
+      ["1", true, undefined],
+      ["3", false, true],
+      ["4", false, undefined],
+    ]);
+    expect(member.sent).toContain("previouslyOwned");
+
+    const visitor = await party(null);
+    expect(visitor.count).toBe(3);
+    expect(visitor.sent).not.toContain("previouslyOwned");
   });
 
   it("lists them for the Previously owned filter", async () => {
