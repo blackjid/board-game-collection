@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
 import { SkipLink } from "@/components/SkipLink";
 import { AppSidebar, type CurrentUser } from "@/components/AppSidebar";
+import { OfflineSupport } from "@/components/OfflineSupport";
 import { TabBar } from "@/components/TabBar";
 import type { SidebarCollection } from "@/lib/collections";
 import { SignedInContext } from "@/lib/signed-in";
@@ -34,6 +35,7 @@ export function MainLayoutClient({
         <AppSidebar collections={collections} user={user} />
       )}
       <SidebarInset id="content" tabIndex={-1} className="min-w-0">
+        <OfflineSupport viewer={user?.id ?? null} />
         <SignedInContext.Provider value={!!user}>{children}</SignedInContext.Provider>
       </SidebarInset>
       {/* A list page has its own, see TabBar */}

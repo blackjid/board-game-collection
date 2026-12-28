@@ -907,6 +907,14 @@ Printing always uses the light theme (`app/globals.css`). Hide screen-only contr
   pass `selection` to `SettingsPage`: the header becomes the selection bar, so
   nothing in the list moves.
 
+### Installing and Offline
+
+- `public/sw.js` keeps the pages and covers someone opened, and shows them when the server fails or takes over 5s. `/`, `/plays` and `/pick` are kept without being opened (`components/OfflineSupport.tsx`, which also shows the offline line). It runs in production builds only: test with `e2e/offline.spec.ts`.
+- Saved pages are private data. They are erased on sign in, sign out and when the viewer changes; URLs with `?token=` are never saved. Keep it so.
+- A new page that should open offline goes in `SAVED_PAGES`; the query parameters its server code reads go in `SERVER_PARAMS`. Raise `VERSION` when the format of what is saved changes.
+- Don't enable Next's `experimental.useOffline`: it holds navigations until the network returns, so the saved page would never open.
+- "Install app" in the sidebar (`components/InstallApp.tsx`) shows until the app is installed: the browser's own offer is not reliable.
+
 ### Game Thumbnail Pattern
 
 **Always use the `GameThumbnail` component** for displaying game images/thumbnails, unless the specific use case requires different behavior (e.g., small list item thumbnails where cropping is acceptable).

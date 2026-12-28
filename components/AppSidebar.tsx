@@ -37,6 +37,7 @@ import {
   ContextMenuSeparator,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
+import { InstallApp } from "@/components/InstallApp";
 import { NavUser } from "@/components/NavUser";
 import { navEntries } from "@/components/nav-entries";
 import {
@@ -307,6 +308,7 @@ export function AppSidebar({ collections, user }: AppSidebarProps) {
         </SidebarContent>
 
         <SidebarFooter className="gap-0.5 px-3 pb-3.5 max-md:border-t max-md:pb-[max(0.875rem,env(safe-area-inset-bottom))]">
+          <InstallApp />
           {isAdmin && (
             <SidebarMenu>
               <SidebarMenuItem>
