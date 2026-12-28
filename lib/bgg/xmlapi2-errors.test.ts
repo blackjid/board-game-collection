@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { RequestQueue } from "./request-queue";
 import { XmlApi2Client } from "./xmlapi2-client";
 
 const EMPTY = `<?xml version="1.0" encoding="utf-8"?>
@@ -187,6 +188,8 @@ describe("XmlApi2Client errors", () => {
   });
 
   describe("request queue", () => {
+    const urgent = <T>(queue: RequestQueue, task: () => Promise<T>) =>
+      queue.run(task, { urgent: true, deadline: Date.now() + 1_000 });
     /** Requests that stay open until answered by hand */
     const open: { url: string; answer: () => void }[] = [];
     const manual = (url: unknown) =>
@@ -222,19 +225,21 @@ describe("XmlApi2Client errors", () => {
     });
 
     it("lets a user-facing call through while a background one is slow", async () => {
-      const background = client.getCollection("a");
+      const queue = new RequestQueue(0);
+      let finish!: () => void;
+      const background = queue.run(() => new Promise<void>((done) => (finish = done)), { deadline: Date.now() + 1_000 });
 
-      await expect(client.urgentRequest(async () => "ran", 1_000)).resolves.toBe("ran");
+      await expect(urgent(queue, async () => "ran")).resolves.toBe("ran");
 
-      await vi.advanceTimersByTimeAsync(0);
-      open[0].answer();
+      finish();
       await background;
     });
 
     it("gives up on a request whose turn does not come in time", async () => {
+      const queue = new RequestQueue(0);
       let finish!: () => void;
-      const first = client.urgentRequest(() => new Promise<void>((done) => (finish = done)), 1_000);
-      const late = client.urgentRequest(async () => "ran", 1_000).catch((error) => error.message);
+      const first = urgent(queue, () => new Promise<void>((done) => (finish = done)));
+      const late = urgent(queue, async () => "ran").catch((error) => error.message);
 
       await vi.advanceTimersByTimeAsync(1_000);
       expect(await late).toMatch(/timed out/);
@@ -242,7 +247,7 @@ describe("XmlApi2Client errors", () => {
       finish();
       await first;
       // The queue is free again
-      await expect(client.urgentRequest(async () => "ran", 1_000)).resolves.toBe("ran");
+      await expect(urgent(queue, async () => "ran")).resolves.toBe("ran");
     });
 
     it("cuts a hung request off after 30s and lets the next one through", async () => {
@@ -309,20 +314,6 @@ describe("XmlApi2Client errors", () => {
 
       expect(error).toMatchObject({ code: "BGG_RATE_LIMITED", retryAfterMs: 15_000 });
       expect(fetch).toHaveBeenCalledTimes(1);
-    });
-
-    it("returns search results without thumbnails when they take too long", async () => {
-      vi.mocked(fetch)
-        .mockResolvedValueOnce(
-          respond(200, `<items><item type="boardgame" id="1"><name value="A"/></item></items>`)
-        )
-        .mockImplementation(hang);
-
-      const start = Date.now();
-      const { value } = await settle(client.search("x"));
-
-      expect(value).toMatchObject([{ id: "1", thumbnail: null }]);
-      expect(Date.now() - start).toBe(10_000);
     });
   });
 });

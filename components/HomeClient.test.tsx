@@ -175,7 +175,7 @@ describe("HomeClient", () => {
       );
       // In the header and here
       fireEvent.click(screen.getAllByRole("button", { name: "Add Games" })[1]);
-      expect(await screen.findByPlaceholderText("Search BoardGameGeek...")).toBeInTheDocument();
+      expect(await screen.findByLabelText("Search BoardGameGeek")).toBeInTheDocument();
     });
 
     it("offers a manager no import: settings are closed to them", () => {
@@ -508,7 +508,7 @@ describe("HomeClient for a collection manager", () => {
     fireEvent.click(screen.getAllByRole("button", { name: "Add Games" })[0]);
 
     // Straight to the search: the collection is what is being added to
-    const search = await screen.findByPlaceholderText("Search BoardGameGeek...");
+    const search = await screen.findByLabelText("Search BoardGameGeek");
     expect(screen.queryByRole("tab")).not.toBeInTheDocument();
     fireEvent.change(search, { target: { value: "azul" } });
     fireEvent.keyDown(search, { key: "Enter" });

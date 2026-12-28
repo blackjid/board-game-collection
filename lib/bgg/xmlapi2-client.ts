@@ -9,7 +9,7 @@ import type {
   BggGameDetails,
   BggCollection,
   BggCollectionItem,
-  BggSearchResult,
+  BggSearchHit,
   BggHotItem,
 } from "./types";
 
@@ -158,11 +158,6 @@ export class XmlApi2Client implements BggClient {
   constructor(token: string, rateLimitMs: number = DEFAULT_RATE_LIMIT_MS) {
     this.token = token;
     this.queue = new RequestQueue(rateLimitMs);
-  }
-
-  /** For BGG calls made outside this client: same queue, ahead of background work */
-  urgentRequest<T>(task: () => Promise<T>, maxWaitMs: number): Promise<T> {
-    return this.queue.run(task, { urgent: true, deadline: Date.now() + maxWaitMs });
   }
 
   /**
@@ -553,62 +548,33 @@ export class XmlApi2Client implements BggClient {
   }
 
   /**
-   * Search for games by name
+   * Every game whose name has all the words, in BGG's order: the alphabet
    */
-  async search(query: string, limit: number = 15): Promise<BggSearchResult[]> {
+  async search(query: string, timeoutMs: number = SEARCH_BUDGET_MS): Promise<BggSearchHit[]> {
     const url = `${BGG_API_BASE}/search?query=${encodeURIComponent(query)}&type=boardgame,boardgameexpansion`;
-    const deadline = Date.now() + SEARCH_BUDGET_MS;
-    const items = await this.fetchItems<SearchItem>(url, deadline, true);
+    const items = await this.fetchItems<SearchItem>(url, Date.now() + timeoutMs, true);
 
-    // Limit results
-    const limitedItems = items.slice(0, limit);
-
-    // Search results don't include thumbnails, need to fetch from thing API
-    // For efficiency, we batch fetch details for all items
-    const gameIds = limitedItems.map((item) => item["@_id"]).filter(Boolean);
-    const details = await this.getGamesDetails(gameIds, {
-      timeoutMs: deadline - Date.now(),
-      urgent: true,
-    }).catch((error) => {
-      console.error("[XmlApi2Client] Thumbnails unavailable for search:", error);
-      return [];
-    });
-    const detailsMap = new Map(details.map((d) => [d.id, d]));
-
-    return limitedItems
-      .map((item): BggSearchResult | null => {
-        try {
-          const id = item["@_id"];
-          const type = item["@_type"];
-
-          if (!id) {
-            return null;
-          }
-
-          // Get name from name element
-          const names = Array.isArray(item.name) ? item.name : item.name ? [item.name] : [];
-          const primaryName = names.find((n) => n["@_type"] === "primary");
-          const rawName = primaryName?.["@_value"] || names[0]?.["@_value"] || "";
-          const name = decodeHtmlEntities(rawName);
-
-          const yearPublished = knownNumber(item.yearpublished?.["@_value"]);
-
-          // Get thumbnail from cached details
-          const gameDetails = detailsMap.get(id);
-
-          return {
-            id,
-            name,
-            yearPublished,
-            thumbnail: gameDetails?.thumbnail || null,
-            isExpansion: type === "boardgameexpansion",
-          };
-        } catch (error) {
-          console.error("[XmlApi2Client] Error parsing search item:", error);
-          return null;
-        }
-      })
-      .filter((x): x is BggSearchResult => x !== null);
+    // BGG lists an expansion under both types, so a game can be there twice
+    const hits = new Map<string, BggSearchHit>();
+    for (const item of items) {
+      const id = item["@_id"];
+      if (!id) continue;
+      const isExpansion = item["@_type"] === "boardgameexpansion";
+      const known = hits.get(id);
+      if (known) {
+        known.isExpansion ||= isExpansion;
+        continue;
+      }
+      const names = [item.name ?? []].flat();
+      const name = names.find((n) => n["@_type"] === "primary") ?? names[0];
+      hits.set(id, {
+        id,
+        name: decodeHtmlEntities(name?.["@_value"] ?? ""),
+        yearPublished: knownNumber(item.yearpublished?.["@_value"]),
+        isExpansion,
+      });
+    }
+    return [...hits.values()];
   }
 
   /**

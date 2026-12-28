@@ -289,10 +289,10 @@ describe("AddGamesToListDialog selection", () => {
   };
 
   const searchAndTick = async (query: string, name: string) => {
-    fireEvent.change(screen.getByPlaceholderText("Search BoardGameGeek..."), {
+    fireEvent.change(screen.getByLabelText("Search BoardGameGeek"), {
       target: { value: query },
     });
-    fireEvent.keyDown(screen.getByPlaceholderText("Search BoardGameGeek..."), {
+    fireEvent.keyDown(screen.getByLabelText("Search BoardGameGeek"), {
       key: "Enter",
     });
     fireEvent.click(await screen.findByRole("button", { name: new RegExp(`^${name}`) }));

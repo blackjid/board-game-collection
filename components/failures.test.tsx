@@ -177,7 +177,7 @@ describe("contributor and player pickers", () => {
     // selected. fireEvent.click moves no focus, so it must not come first
     await waitFor(() => expect(screen.getByRole("tab", { name: "From Collection" })).toHaveFocus());
     fireEvent.click(screen.getByRole("tab", { name: "Search BGG" }));
-    const search = screen.getByPlaceholderText("Search BoardGameGeek...");
+    const search = screen.getByLabelText("Search BoardGameGeek");
     type(search, "azul");
     fireEvent.keyDown(search, { key: "Enter" });
 

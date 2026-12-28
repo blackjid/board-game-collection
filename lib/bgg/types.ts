@@ -65,11 +65,10 @@ export interface BggCollection {
 /**
  * Search result from BGG
  */
-export interface BggSearchResult {
+export interface BggSearchHit {
   id: string;
   name: string;
   yearPublished: number | null;
-  thumbnail: string | null;
   isExpansion: boolean;
 }
 
@@ -104,14 +103,10 @@ export interface BggClient {
   getCollection(username: string): Promise<BggCollection>;
 
   /**
-   * Run a BGG call made outside this client in the same request queue
+   * Every game whose name has all the words, each once, in alphabetical order.
+   * lib/bgg-search.ts ranks and pages them
    */
-  urgentRequest<T>(task: () => Promise<T>, maxWaitMs: number): Promise<T>;
-
-  /**
-   * Search for games by name
-   */
-  search(query: string, limit?: number): Promise<BggSearchResult[]>;
+  search(query: string, timeoutMs?: number): Promise<BggSearchHit[]>;
 
   /**
    * Get hot/trending games

@@ -8,7 +8,7 @@ export type {
   BggClientConfig,
   BggGameDetails,
   BggCollectionItem,
-  BggSearchResult,
+  BggSearchHit,
   BggHotItem,
 } from "./types";
 
