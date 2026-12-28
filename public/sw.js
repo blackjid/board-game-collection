@@ -217,6 +217,7 @@ async function otherCover(url) {
 // The whole collection, for a device that asked for it
 // ----------------------------------------------------------------------------
 
+const isFull = (error) => error?.name === "QuotaExceededError";
 const isImage = (key) => key.startsWith("/_next/image?");
 
 /** Pages of another viewer go first. In turn: two messages may ask at once */
@@ -275,10 +276,14 @@ const COPY = {
       } else {
         await saveInBackground(key, copy.since);
       }
-      return {};
-    } catch {
+    } catch (error) {
+      if (isFull(error)) throw error;
       return { error: "network" };
     }
+    if (await readCopy()) return {};
+    // Switched off or signed out meanwhile
+    await deleteKept([key]);
+    return { error: "gone" };
   },
 
   /** All was asked for: note what there is now */
@@ -294,6 +299,7 @@ const COPY = {
       if (saved) copy.size += (await saved.blob()).size;
       else copy.missing += 1;
     }
+    if (!(await readCopy())) return null;
     copy.savedAt = Date.now();
     await writeCopy(copy);
     return copy;
@@ -385,7 +391,14 @@ self.addEventListener("message", (event) => {
   const { type, viewer, pages, images } = event.data || {};
   if (Object.hasOwn(COPY, type)) {
     const [port] = event.ports;
-    event.waitUntil(COPY[type](event.data).then((answer) => port.postMessage(answer)));
+    event.waitUntil(
+      COPY[type](event.data)
+        .catch((error) => {
+          if (isFull(error)) return { error: "full" };
+          throw error;
+        })
+        .then((answer) => port.postMessage(answer))
+    );
     return;
   }
   if (type !== "opened" || !Array.isArray(pages)) return;
