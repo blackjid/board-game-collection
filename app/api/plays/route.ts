@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth";
 import { denyUnlessUser } from "@/lib/api-auth";
-import { createGamePlay, getGamePlaysPage } from "@/lib/plays";
+import { createGamePlay, getGamePlaysPage, logPlayOnce } from "@/lib/plays";
 import type { CreateGamePlayInput } from "@/types/play";
+import { AuthError } from "@/lib/http-error";
 import { apiRoute, errorResponse, intParam, isText, readJson } from "@/lib/api-route";
 import { checkPlayInput } from "@/lib/play-input";
 
@@ -47,6 +48,9 @@ export async function POST(request: NextRequest) {
     const body = await readJson<CreateGamePlayInput>(request);
     checkPlayInput(body as unknown as Record<string, unknown>);
 
+    // Someone else signed in since the page was opened
+    if (body.loggedBy && body.loggedBy !== user.id) throw new AuthError("Unauthorized");
+
     // Validation
     if (!isText(body.gameId, 64) || !body.gameId) {
       return NextResponse.json(
@@ -82,6 +86,10 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    if (body.clientId) {
+      const { play, repeated } = await logPlayOnce(user.id, { ...body, clientId: body.clientId });
+      return NextResponse.json({ play, repeated }, { status: repeated ? 200 : 201 });
+    }
     const play = await createGamePlay(user.id, body);
 
     return NextResponse.json({ play }, { status: 201 });

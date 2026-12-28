@@ -43,6 +43,38 @@ test("pages seen before open without a connection", async ({ page, context }) =>
   await expect(page.getByText("Offline")).toHaveCount(0);
 });
 
+test("a play logged without a connection is sent once it is back", async ({ page, context }) => {
+  await signIn(page);
+  await page.goto("/game/900002");
+  await expect.poll(() => savedPages(page)).toEqual(expect.arrayContaining(["/plays", "/api/plays/defaults", "/api/players", "/api/locations"]));
+  const name = (await page.getByRole("heading", { level: 1 }).textContent())!;
+
+  await context.setOffline(true);
+  await page.getByRole("button", { name: "Log a play" }).click();
+  const dialog = page.getByRole("dialog", { name: `Log Play - ${name}` });
+  await dialog.getByRole("combobox").filter({ hasText: "Player 1 name" }).click();
+  await page.getByPlaceholder("Search players...").fill("Offline Olga");
+  await page.getByRole("option", { name: 'Create "Offline Olga" as tracked player' }).click();
+  await dialog.getByRole("button", { name: "Log Play" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText("Play saved on this device")).toBeVisible();
+
+  // It is still there when the page is opened again, and can be changed
+  await page.goto("/plays");
+  const waiting = page.getByRole("region", { name: "Waiting to be sent" });
+  await expect(waiting).toContainText(name);
+  await waiting.getByRole("button", { name: `Edit play of ${name}` }).click();
+  await page.getByLabel("Notes (optional)").fill("Played on the pier");
+  await page.getByRole("button", { name: "Save Changes" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+
+  await context.setOffline(false);
+  await expect(waiting).toBeHidden();
+  await expect(page.getByText("Played on the pier")).toHaveCount(1);
+  const { plays } = await (await page.request.get("/api/plays?gameId=900002")).json();
+  expect(plays.map((play: { notes: string }) => play.notes)).toEqual(["Played on the pier"]);
+});
+
 test("signing out erases the saved pages", async ({ page }) => {
   await signIn(page);
   await page.goto("/");

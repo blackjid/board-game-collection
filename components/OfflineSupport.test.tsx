@@ -57,4 +57,22 @@ describe("OfflineSupport", () => {
     render(<OfflineSupport viewer="u1" />);
     expect(screen.getByRole("status")).toHaveTextContent("No connection to the server · saved");
   });
+
+  it("sends waiting plays once the connection is back, and points to them until then", async () => {
+    const play = { clientId: "c", userId: "u1", gameId: "g", gameName: "Azul", expansions: [], values: { players: [] } };
+    localStorage.setItem("waiting-plays", JSON.stringify([play]));
+    const fetchMock = vi.fn(async () => ({ ok: true, json: async () => ({ play: { id: "p" } }) }));
+    vi.stubGlobal("fetch", fetchMock);
+    vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    render(<OfflineSupport viewer="u1" />);
+    expect(screen.getByRole("status")).toHaveTextContent("Offline · 1 play waiting to be sent");
+    expect(screen.getByRole("link")).toHaveAttribute("href", "/plays");
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    connection(true);
+    await vi.waitFor(() => expect(screen.queryByRole("status")).toBeNull());
+    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(router.refresh).toHaveBeenCalledOnce();
+    vi.unstubAllGlobals();
+  });
 });

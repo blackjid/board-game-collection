@@ -2,12 +2,25 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import Link from "next/link";
 import { format } from "date-fns";
-import { CloudOff } from "lucide-react";
+import { CloudOff, CloudUpload } from "lucide-react";
+import { toast } from "sonner";
+
+import { sendWaitingPlays, useWaitingPlays } from "@/lib/waiting-plays";
 
 /** Kept on the device without having been opened */
 const VISITOR_PAGES = ["/", "/pick", "/api/pick"];
-const SIGNED_IN_PAGES = [...VISITOR_PAGES, "/plays"];
+const SIGNED_IN_PAGES = [
+  ...VISITOR_PAGES,
+  "/plays",
+  // What the play form offers
+  "/api/plays/defaults",
+  "/api/players",
+  "/api/locations",
+];
+/** `online` only says that there is a network, so plays that wait are tried now and then too */
+const RETRY_MS = 60_000;
 
 function useServiceWorker(viewer: string | null) {
   useEffect(() => {
@@ -60,9 +73,43 @@ function pageSavedAt(): number | null {
   return timing?.find(({ name }) => name === "saved")?.duration || null;
 }
 
-/** Registers the service worker, and says when what is shown may be old */
+/** Sends the plays logged without a connection. Returns how many wait, and how many were refused */
+function useSendWaitingPlays(viewer: string | null) {
+  const router = useRouter();
+  const plays = useWaitingPlays(viewer);
+  const refused = plays.filter((play) => play.refused).length;
+  const toSend = plays.length > refused;
+
+  useEffect(() => {
+    if (!viewer || !toSend) return;
+    const send = async () => {
+      if (!navigator.onLine || document.visibilityState !== "visible") return;
+      const { sent } = await sendWaitingPlays(viewer);
+      if (!sent) return;
+      toast.success(sent === 1 ? "Waiting play sent" : `${sent} waiting plays sent`);
+      router.refresh();
+    };
+    const trySend = () => void send().catch((error) => console.warn("Could not send waiting plays", error));
+    trySend();
+    const timer = setInterval(trySend, RETRY_MS);
+    window.addEventListener("online", trySend);
+    document.addEventListener("visibilitychange", trySend);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("online", trySend);
+      document.removeEventListener("visibilitychange", trySend);
+    };
+  }, [viewer, toSend, router]);
+
+  return { waiting: plays.length, refused };
+}
+
+const playCount = (count: number) => `${count} play${count === 1 ? "" : "s"}`;
+
+/** Registers the service worker, sends waiting plays, and says when what is shown may be old */
 export function OfflineSupport({ viewer }: { viewer: string | null }) {
   useServiceWorker(viewer);
+  const { waiting, refused } = useSendWaitingPlays(viewer);
   const router = useRouter();
   const pathname = usePathname();
   const online = useSyncExternalStore(subscribeToConnection, () => navigator.onLine, () => true);
@@ -87,17 +134,31 @@ export function OfflineSupport({ viewer }: { viewer: string | null }) {
 
   // Another page opened without a load came from the server
   const savedAt = copy?.pathname === pathname ? copy.savedAt : null;
-  if (online && !savedAt) return null;
+  const connection = (!online || savedAt) && (
+    <>
+      {online ? "No connection to the server" : "Offline"}
+      {savedAt && ` · saved ${format(savedAt, "d MMM, HH:mm")}`}
+    </>
+  );
+  // The plays page lists them
+  const plays = waiting > 0 && pathname !== "/plays" && (
+    <Link href="/plays" className="underline underline-offset-4 hover:text-foreground">
+      {refused ? `${playCount(refused)} not accepted` : `${playCount(waiting)} waiting to be sent`}
+    </Link>
+  );
+  if (!connection && !plays) return null;
+  const Icon = connection ? CloudOff : CloudUpload;
 
   return (
     <p
       role="status"
       className="flex items-center justify-center gap-2 bg-muted px-4 py-2 text-center text-sm text-muted-foreground print:hidden"
     >
-      <CloudOff className="size-4 shrink-0" aria-hidden />
+      <Icon className="size-4 shrink-0" aria-hidden />
       <span>
-        {online ? "No connection to the server" : "Offline"}
-        {savedAt && ` · saved ${format(savedAt, "d MMM, HH:mm")}`}
+        {connection}
+        {connection && plays && " · "}
+        {plays}
       </span>
     </p>
   );

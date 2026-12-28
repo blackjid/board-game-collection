@@ -2,11 +2,14 @@
 
 import { useState, useEffect, useMemo } from "react";
 import { format } from "date-fns";
+import { toast } from "sonner";
 
 import { PlayFormDialog, type PlayFormValues } from "@/components/PlayFormDialog";
 import type { ExpansionOption } from "@/components/ExpansionSelector";
 import { ErrorNote } from "@/components/ErrorNote";
 import { apiFetch } from "@/lib/api-client";
+import { useViewerId } from "@/lib/signed-in";
+import { logPlay } from "@/lib/waiting-plays";
 import type { PlayDefaults, PlayPrefill } from "@/types/play";
 
 interface LogPlayDialogProps {
@@ -15,6 +18,8 @@ interface LogPlayDialogProps {
   gameId: string;
   gameName: string;
   onPlayLogged?: () => void;
+  /** There is no connection: the play is sent later */
+  onPlayWaiting?: () => void;
   availableExpansions?: ExpansionOption[];
   /** "Play again": the players, location and expansions of a past play */
   prefill?: PlayPrefill | null;
@@ -28,10 +33,12 @@ export function LogPlayDialog({
   gameId,
   gameName,
   onPlayLogged,
+  onPlayWaiting,
   availableExpansions = [],
   prefill,
   sessionCode,
 }: LogPlayDialogProps) {
+  const viewerId = useViewerId();
   const [defaults, setDefaults] = useState<PlayDefaults | null>(null);
   const [sessionError, setSessionError] = useState<unknown>(null);
 
@@ -63,21 +70,14 @@ export function LogPlayDialog({
   const alreadyLogged = !!sessionCode && !!defaults?.loggedGameIds?.includes(gameId);
 
   const save = async (values: PlayFormValues) => {
-    await apiFetch("/api/plays", {
-      method: "POST",
-      body: {
-        gameId,
-        playedAt: values.playedAt,
-        location: values.location || undefined,
-        savedLocationId: values.savedLocationId || undefined,
-        duration: values.duration ?? undefined,
-        notes: values.notes || undefined,
-        outcome: values.outcome,
-        players: values.players,
-        expansionIds: values.expansionIds.length > 0 ? values.expansionIds : undefined,
-        sessionCode,
-      },
-    });
+    const play = { gameId, gameName, values, sessionCode, expansions };
+    const result = await logPlay({ ...play, userId: viewerId ?? "" });
+    if (result === "waiting") {
+      toast("Play saved on this device", { description: "It is sent when there is a connection again." });
+      // No refresh: without a connection it would load the page again
+      onPlayWaiting?.();
+      return;
+    }
     onPlayLogged?.();
   };
 

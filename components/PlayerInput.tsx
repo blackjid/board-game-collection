@@ -14,7 +14,7 @@ import {
 import type { PlayerSearchResult } from "@/types/player";
 import { ErrorNote } from "@/components/ErrorNote";
 import { apiFetch } from "@/lib/api-client";
-import { playerNameKey } from "@/lib/player-name";
+import { playerMatchesQuery, playerNameKey } from "@/lib/player-name";
 
 // ============================================================================
 // Types
@@ -69,7 +69,8 @@ export function PlayerInput({
       );
       // A slow answer to older typing must not win
       if (query !== latestQuery.current) return;
-      setPlayers(data.players || []);
+      // Without a connection the answer is the saved list of everyone (public/sw.js)
+      setPlayers((data.players || []).filter((p) => playerMatchesQuery(p, query.trim())).slice(0, 10));
       setSearched(query);
     } catch (error) {
       setPlayers([]);

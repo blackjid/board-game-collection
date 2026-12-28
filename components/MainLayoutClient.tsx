@@ -7,7 +7,7 @@ import { AppSidebar, type CurrentUser } from "@/components/AppSidebar";
 import { OfflineSupport } from "@/components/OfflineSupport";
 import { TabBar } from "@/components/TabBar";
 import type { SidebarCollection } from "@/lib/collections";
-import { SignedInContext } from "@/lib/signed-in";
+import { ViewerContext } from "@/lib/signed-in";
 
 interface MainLayoutClientProps {
   collections: SidebarCollection[];
@@ -36,7 +36,7 @@ export function MainLayoutClient({
       )}
       <SidebarInset id="content" tabIndex={-1} className="min-w-0">
         <OfflineSupport viewer={user?.id ?? null} />
-        <SignedInContext.Provider value={!!user}>{children}</SignedInContext.Provider>
+        <ViewerContext.Provider value={user?.id ?? null}>{children}</ViewerContext.Provider>
       </SidebarInset>
       {/* A list page has its own, see TabBar */}
       {!pathname.startsWith("/lists/") && <TabBar signedIn={!!user} />}

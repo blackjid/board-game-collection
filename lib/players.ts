@@ -2,31 +2,7 @@ import prisma from "./prisma";
 import { HttpError } from "./http-error";
 import type { PlayerData, CreatePlayerInput, UpdatePlayerInput, PlayerSearchResult } from "@/types/player";
 import type { Player } from "@prisma/client";
-import { playerNameKey } from "./player-name";
-
-/**
- * Normalize a string for accent-insensitive search.
- * Removes diacritics (accents) and converts to lowercase.
- */
-function normalizeForSearch(str: string | null): string {
-  if (!str) return "";
-  return str
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase();
-}
-
-/**
- * Check if a player matches the search query (accent-insensitive)
- */
-function playerMatchesQuery(player: { displayName: string; firstName: string | null; lastName: string | null }, query: string): boolean {
-  const normalizedQuery = normalizeForSearch(query);
-  return (
-    normalizeForSearch(player.displayName).includes(normalizedQuery) ||
-    normalizeForSearch(player.firstName).includes(normalizedQuery) ||
-    normalizeForSearch(player.lastName).includes(normalizedQuery)
-  );
-}
+import { playerMatchesQuery, playerNameKey } from "./player-name";
 
 /**
  * Transform Prisma Player to external PlayerData interface

@@ -374,7 +374,7 @@ export function PlayFormDialog({
         {notice}
 
         <form onSubmit={handleSubmit} noValidate className="contents">
-          <div className="space-y-6 py-4">
+          <div className="min-w-0 space-y-6 py-4">
             {/* Expansions Used - first after game title */}
             {availableExpansions.length > 0 && (
               <div className="space-y-2">
