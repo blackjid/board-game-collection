@@ -21,7 +21,7 @@ async function swipeDeck(page: Page) {
 
 test("two players pick a game together", async ({ page: host, newPlayer }) => {
   await host.goto("/pick");
-  await host.getByRole("button", { name: "Pick Together" }).click();
+  await host.getByRole("button", { name: "Everyone picks on their phone" }).click();
   await host.getByRole("textbox", { name: "Your name" }).fill("Ada");
   await host.getByRole("button", { name: "Continue" }).click();
   await host.getByRole("button", { name: "2", exact: true }).click();

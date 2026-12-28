@@ -3,19 +3,21 @@
 import { useEffect, useState, useCallback, useRef, use } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { Check, Heart, Star, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { connectSocket, disconnectSocket, getSocket } from "@/lib/socket-client";
 import type { PlayerInfo, SessionInfo } from "@/lib/socket-events";
 import QRCodeModal from "@/components/QRCodeModal";
 import SessionLobby from "@/components/SessionLobby";
 import SessionResults from "@/components/SessionResults";
 import type { TieBreakAction } from "@/components/TieBreak";
-import { Icons } from "@/components/picker/icons";
-import { ScrollScreen } from "@/components/picker/ScrollScreen";
+import { BIG_BUTTON, SOLID, ScrollScreen } from "@/components/picker/ScrollScreen";
 import { CardStack, DeckProgress, VoteButton } from "@/components/picker/SwipeCard";
 import { usePickerKeys } from "@/components/picker/usePickerKeys";
 import { useConfirm } from "@/components/useConfirm";
 import { apiFetch, type ApiError } from "@/lib/api-client";
 import { MUST_PLAY_LIMIT, type PickGame } from "@/lib/picker";
+import { cn } from "@/lib/utils";
 import type { TieBreakInfo } from "@/lib/pick-sessions";
 
 // ============================================================================
@@ -59,23 +61,36 @@ function storedPlayerId(code: string): string | undefined {
 // PLAYER PROGRESS BAR
 // ============================================================================
 
-function PlayerProgressBar({ players, totalGames }: { players: PlayerInfo[]; totalGames: number }) {
+function PlayerProgressBar({
+  players,
+  totalGames,
+  row = false,
+}: {
+  players: PlayerInfo[];
+  totalGames: number;
+  /** One line that scrolls sideways, for the header of the deck */
+  row?: boolean;
+}) {
   return (
-    <div className="flex items-center gap-2 flex-wrap justify-center">
+    <div
+      className={cn(
+        "flex w-full items-center gap-2 justify-center-safe",
+        row ? "overflow-x-auto" : "flex-wrap"
+      )}
+    >
       {players.map((player) => (
         <div
           key={player.id}
-          className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-xs ${
-            player.status === "done"
-              ? "bg-emerald-500/20 text-emerald-400"
-              : "bg-stone-800 text-stone-400"
-          }`}
+          className={cn(
+            "flex max-w-full shrink-0 items-center gap-2 px-3 py-1.5 rounded-full text-xs",
+            player.status === "done" ? "bg-success/10 text-success" : "bg-muted"
+          )}
         >
-          <span className="font-medium">{player.name}</span>
+          <span className={cn("truncate font-medium", row && "max-w-32")}>{player.name}</span>
           {player.status === "done" ? (
-            <span className="w-4 h-4">{Icons.check}</span>
+            <Check className="size-4 shrink-0" />
           ) : (
-            <span className="text-stone-400">{player.progress}/{totalGames}</span>
+            <span className="text-muted-foreground tabular-nums">{player.progress}/{totalGames}</span>
           )}
         </div>
       ))}
@@ -329,30 +344,30 @@ export default function SessionPage({ params }: { params: Promise<PageParams> })
 
   if (phase === "loading") {
     return (
-      <div className="dark h-dvh w-full bg-black flex items-center justify-center">
+      <div className="h-dvh w-full bg-background text-foreground flex items-center justify-center">
         <div className="text-center">
           {!error && (
             <>
-              <div className="w-16 h-16 border-4 border-amber-500 border-t-transparent rounded-full animate-spin mx-auto mb-6" />
-              <p className="text-stone-400 text-lg">Loading session...</p>
+              <div className="w-16 h-16 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-6" />
+              <p className="text-muted-foreground text-lg">Loading session...</p>
             </>
           )}
           {error && (
             <div role="alert" className="px-6">
-              <p className="text-red-400 mb-3">{error}</p>
-              <button
+              <p className="text-destructive mb-4">{error}</p>
+              <Button
                 onClick={() => {
                   setError("");
                   load();
                   if (completed) loadResults();
                 }}
-                className="bg-stone-800 hover:bg-stone-700 text-stone-300 px-6 py-2 rounded-full"
+                className={BIG_BUTTON}
               >
                 Retry
-              </button>
-              <Link href="/" className="block mt-4 text-stone-400 hover:text-white text-sm underline">
+              </Button>
+              <Button variant="link" render={<Link href="/" />} className="mx-auto mt-3 flex h-11 w-fit text-muted-foreground underline">
                 Back to collection
-              </Link>
+              </Button>
             </div>
           )}
         </div>
@@ -361,20 +376,19 @@ export default function SessionPage({ params }: { params: Promise<PageParams> })
   }
 
   return (
-    <div className={`dark relative h-dvh w-full min-w-0 bg-black text-white ${phase === "results" ? "overflow-y-auto" : "overflow-hidden"}`} style={{ paddingTop: "env(safe-area-inset-top)", paddingBottom: "env(safe-area-inset-bottom)" }}>
-      {/* Background */}
-      <div className="absolute inset-0 bg-gradient-to-b from-blue-900/10 via-black to-black" />
-
+    <div className={`relative h-dvh w-full min-w-0 bg-background text-foreground ${phase === "results" ? "overflow-y-auto" : "overflow-hidden"}`} style={{ paddingTop: "env(safe-area-inset-top)", paddingBottom: "env(safe-area-inset-bottom)" }}>
       {/* Exit button */}
-      <Link
-        href="/"
-        className="absolute top-4 right-4 z-50 bg-white/10 backdrop-blur-md w-10 h-10 rounded-full flex items-center justify-center hover:bg-white/20 transition-all"
+      <Button
+        variant="outline"
+        size="icon"
+        render={<Link href="/" />}
+        className={`absolute right-4 z-50 size-11 ${SOLID}`}
         style={{ top: "calc(1rem + env(safe-area-inset-top))" }}
         title="Exit to collection"
         aria-label="Exit to collection"
       >
-        <span className="w-5 h-5 text-stone-400 hover:text-white">{Icons.x}</span>
-      </Link>
+        <X />
+      </Button>
 
       {/* Action errors */}
       {error && (
@@ -382,7 +396,7 @@ export default function SessionPage({ params }: { params: Promise<PageParams> })
           role="alert"
           onClick={() => setError("")}
           // At the top, below the exit button: the vote buttons are at the bottom
-          className="absolute left-4 right-4 z-50 mx-auto max-w-sm bg-red-950 border border-red-500/50 rounded-xl p-4 text-red-300 text-sm"
+          className="absolute left-4 right-4 z-50 mx-auto max-w-sm bg-card border border-destructive rounded-xl p-4 text-destructive text-sm shadow-xl"
           style={{ top: "calc(4.5rem + env(safe-area-inset-top))" }}
         >
           {error}
@@ -414,17 +428,14 @@ export default function SessionPage({ params }: { params: Promise<PageParams> })
 
         {/* PICKING PHASE */}
         {phase === "picking" && (
-          <div className="h-full flex flex-col pt-14 sm:pt-0 short:pt-0">
-            {/* Header with player progress */}
-            <div className="p-4 short:py-1 short:px-14 flex flex-col gap-2 short:gap-1 items-center">
-              <div className="flex items-center gap-2 text-stone-400 text-sm">
-                <span className="w-4 h-4">{Icons.users}</span>
-                Session {code}
+          <div className="h-full flex flex-col">
+            {/* Header with player progress, between the edges the exit button uses */}
+            <div className="p-4 short:py-2 px-16 flex flex-col gap-2 short:gap-1 items-center">
+              <div className="text-muted-foreground text-sm">
+                Session {code} · {players.filter((p) => p.status === "done").length} of{" "}
+                {players.length} done
               </div>
-              {/* A big group must not push the card off a short screen */}
-              <div className="short:max-h-16 short:overflow-y-auto">
-                <PlayerProgressBar players={players} totalGames={games.length} />
-              </div>
+              <PlayerProgressBar players={players} totalGames={games.length} row />
             </div>
 
             <p aria-live="polite" className="sr-only">
@@ -443,95 +454,84 @@ export default function SessionPage({ params }: { params: Promise<PageParams> })
             >
               <div className="flex items-center justify-center h-full">
                 <div className="text-center px-6">
-                  <h2 className="text-2xl font-bold mb-2">You&apos;re Done!</h2>
-                  <p className="text-stone-400 mb-6">No games left to vote on.</p>
-                  <button
-                    onClick={markPlayerDone}
-                    className="bg-amber-500 hover:bg-amber-400 text-black px-8 py-3 rounded-full font-bold"
-                  >
+                  <h2 className="text-2xl font-semibold mb-2">You&apos;re Done!</h2>
+                  <p className="text-muted-foreground mb-6">No games left to vote on.</p>
+                  <Button onClick={markPlayerDone} className={`${BIG_BUTTON} px-10`}>
                     Finish
-                  </button>
+                  </Button>
                 </div>
               </div>
             </CardStack>
 
             {/* Action buttons */}
             {currentIndex < games.length && (
-              <div className="px-4 py-3 sm:p-6 short:py-1">
-                <div className="flex items-center justify-center gap-6 sm:gap-8">
+              <div className="px-4 py-2 sm:py-4 short:py-1">
+                <div className="flex items-center justify-center gap-5 sm:gap-6">
                   <VoteButton
                     tone="nope"
                     label="Nope"
-                    size={["w-16 h-16 sm:w-20 sm:h-20 short:w-12 short:h-12", "w-8 h-8 sm:w-10 sm:h-10 short:w-6 short:h-6"]}
+                    size={["size-16 short:size-12", "size-8 short:size-6"]}
                     onClick={handleSwipeLeft}
                   >
-                    {Icons.x}
+                    <X className="size-full" />
                   </VoteButton>
                   <VoteButton
                     tone="pick"
                     label="Must play"
-                    size={["w-14 h-14 sm:w-16 sm:h-16 short:w-11 short:h-11", "w-6 h-6 sm:w-8 sm:h-8 short:w-5 short:h-5"]}
+                    size={["size-14 short:size-11", "size-6 short:size-5"]}
                     onClick={handleMustPlay}
                     disabled={mustPlaysLeft === 0}
                   >
-                    {Icons.star}
+                    <Star className="size-full fill-current" />
                   </VoteButton>
                   <VoteButton
                     tone="maybe"
                     label="Maybe"
-                    size={["w-16 h-16 sm:w-20 sm:h-20 short:w-12 short:h-12", "w-8 h-8 sm:w-10 sm:h-10 short:w-6 short:h-6"]}
+                    size={["size-16 short:size-12", "size-8 short:size-6"]}
                     onClick={handleSwipeRight}
                   >
-                    {Icons.heart}
+                    <Heart className="size-full fill-current" />
                   </VoteButton>
                 </div>
-                <p className="mt-2 short:mt-1 text-center text-stone-400 text-xs">
+                <p className="mt-2 short:mt-1 text-center text-muted-foreground text-xs">
                   {mustPlaysLeft} &ldquo;Must play&rdquo; left
                   <span className="hidden sm:inline">. Arrows: Left = Nope, Up = Must play, Right = Maybe</span>
                 </p>
-                {/* Done early button */}
-                <button
-                  onClick={markPlayerDone}
-                  className="mt-4 short:mt-1 mx-auto block text-stone-400 hover:text-amber-400 text-sm transition-colors"
-                >
-                  Done picking? Finish now →
-                </button>
               </div>
             )}
 
             <DeckProgress index={currentIndex} total={games.length} />
 
-            {/* End session button (host only) */}
-            {isHost && (
-              <div className="px-6 pb-4 short:pb-1">
-                <button
-                  onClick={handleEndSession}
-                  className="w-full bg-stone-800 hover:bg-stone-700 text-stone-400 py-3 short:py-1.5 rounded-xl font-medium transition-colors"
-                >
+            {/* The quiet ways out */}
+            <div className="flex flex-wrap justify-center gap-x-2 px-4 pb-3 short:pb-1">
+              {currentIndex < games.length && (
+                <Button variant="ghost" onClick={markPlayerDone} className="h-10 text-muted-foreground">
+                  Done picking? Finish now →
+                </Button>
+              )}
+              {isHost && (
+                <Button variant="ghost" onClick={handleEndSession} className="h-10 text-muted-foreground">
                   End Session & Show Results
-                </button>
-              </div>
-            )}
+                </Button>
+              )}
+            </div>
           </div>
         )}
 
         {/* WAITING PHASE */}
         {phase === "waiting" && (
           <ScrollScreen>
-            <div className="text-center">
-              <div className="w-16 h-16 border-4 border-amber-500 border-t-transparent rounded-full animate-spin mx-auto mb-6" />
-              <h2 className="text-2xl font-bold text-white mb-4">You&apos;re Done!</h2>
-              <p className="text-stone-400 mb-8">Waiting for other players to finish...</p>
+            <div className="w-full max-w-sm text-center">
+              <div className="w-16 h-16 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-6" />
+              <h2 className="text-2xl font-semibold mb-2">You&apos;re Done!</h2>
+              <p className="text-muted-foreground mb-8">Waiting for other players to finish...</p>
 
               <PlayerProgressBar players={players} totalGames={games.length} />
 
               {isHost && (
-                <button
-                  onClick={handleEndSession}
-                  className="mt-8 bg-amber-500 hover:bg-amber-400 text-black px-8 py-4 rounded-full font-bold transition-colors"
-                >
+                <Button onClick={handleEndSession} className={`${BIG_BUTTON} mt-8 w-full`}>
                   End Session & Show Results
-                </button>
+                </Button>
               )}
             </div>
           </ScrollScreen>

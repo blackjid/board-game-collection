@@ -1,21 +1,23 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { Dices, Heart, SearchX, Sparkles, Star, Users, X, type LucideIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { WEIGHTS, playersLabel, timeLabel, type Filters } from "@/lib/picker";
-import { Icons } from "./icons";
+import { BIG_BUTTON } from "./ScrollScreen";
 import { CardStack, DeckProgress, VoteButton } from "./SwipeCard";
 import type { PickerState } from "./usePicker";
 import { usePickerKeys } from "./usePickerKeys";
 
 function Message({
-  icon,
+  icon: Icon,
   title,
   text,
   action,
   onAction,
   other,
 }: {
-  icon: React.ReactNode;
+  icon: LucideIcon;
   title: string;
   text?: string;
   action: React.ReactNode;
@@ -25,25 +27,24 @@ function Message({
 }) {
   return (
     <div className="flex items-center justify-center h-full">
-      <div className="text-center px-6">
-        <span className="text-amber-400 flex justify-center mb-4 w-16 h-16 mx-auto">{icon}</span>
-        <h2 className="text-2xl font-bold mb-2">{title}</h2>
-        {text && <p className="text-stone-400 mb-6">{text}</p>}
-        <button
-          onClick={onAction}
-          className="bg-amber-500 text-black px-6 py-3 rounded-full font-bold flex items-center gap-2 mx-auto"
-        >
+      <div className="text-center px-4">
+        <Icon className="size-12 mx-auto mb-4 text-muted-foreground" strokeWidth={1.5} />
+        <h2 className="text-2xl font-semibold mb-2">{title}</h2>
+        {text && <p className="text-muted-foreground mb-6">{text}</p>}
+        <Button onClick={onAction} className={`${BIG_BUTTON} mx-auto flex`}>
           {action}
-        </button>
+        </Button>
         {other && (
-          <button onClick={other.onClick} className="mt-3 text-stone-400 hover:text-white underline">
+          <Button variant="ghost" onClick={other.onClick} className="mt-3 h-11">
             {other.label}
-          </button>
+          </Button>
         )}
       </div>
     </div>
   );
 }
+
+const PILL = "flex items-center gap-1 rounded-md bg-muted px-2.5 py-1 text-xs";
 
 /** The filters that narrow the deck, in words */
 function filterNames(f: Filters): string[] {
@@ -81,43 +82,28 @@ export function SwipeDeck({ picker }: { picker: PickerState }) {
   });
 
   return (
-    <div ref={deck} tabIndex={-1} className="h-full flex flex-col pt-14 sm:pt-0 outline-none">
-      {/* Header with filter pills */}
-      <div className="p-4 flex flex-wrap gap-2 items-center justify-center">
-        <span className="text-stone-400 text-sm">
+    <div ref={deck} tabIndex={-1} className="h-full flex flex-col pt-16 sm:pt-2 outline-none">
+      {/* Header with filter pills; from sm it sits between Back and the exit button */}
+      <div className="p-4 sm:px-28 short:py-1 flex flex-wrap gap-2 items-center justify-center">
+        <span className="text-muted-foreground text-sm">
           {matched > swipeGames.length
             ? `${swipeGames.length} of ${matched} matches`
             : `${matched} matches`}
         </span>
         {filters.players && (
-          <span className="bg-white/10 px-3 py-1 rounded-full text-xs flex items-center gap-1">
-            <span className="text-stone-400 w-3 h-3">{Icons.users}</span>{" "}
-            {playersLabel(filters.players)}
+          <span className={PILL}>
+            <Users className="size-3 text-muted-foreground" /> {playersLabel(filters.players)}
           </span>
         )}
-        {bestOnly && (
-          <span className="bg-white/10 px-3 py-1 rounded-full text-xs">
-            Best with {playersLabel(filters.players!)}
-          </span>
-        )}
-        {filters.time && (
-          <span className="bg-white/10 px-3 py-1 rounded-full text-xs">
-            {timeLabel(filters.time)}
-          </span>
-        )}
-        {filters.weight && (
-          <span className="bg-white/10 px-3 py-1 rounded-full text-xs">
-            {WEIGHTS[filters.weight].label}
-          </span>
-        )}
+        {bestOnly && <span className={PILL}>Best with {playersLabel(filters.players!)}</span>}
+        {filters.time && <span className={PILL}>{timeLabel(filters.time)}</span>}
+        {filters.weight && <span className={PILL}>{WEIGHTS[filters.weight].label}</span>}
         {filters.categories.length > 0 && (
-          <span className="bg-amber-500/20 text-amber-300 px-3 py-1 rounded-full text-xs">
-            {filters.categories.length} categories
-          </span>
+          <span className={PILL}>{filters.categories.length} categories</span>
         )}
-        <button onClick={restart} className="text-stone-400 hover:text-white text-xs underline">
+        <Button variant="ghost" size="sm" onClick={restart} className="h-10 text-muted-foreground">
           Reset
-        </button>
+        </Button>
       </div>
 
       <CardStack
@@ -129,7 +115,7 @@ export function SwipeDeck({ picker }: { picker: PickerState }) {
       >
         {swipeGames.length === 0 ? (
           <Message
-            icon={Icons.shrug}
+            icon={SearchX}
             title="No matches found"
             text={`Filters: ${filterNames(filters).join(", ") || "none"}`}
             action={bestOnly ? "Turn off best only" : "Start Over"}
@@ -138,12 +124,12 @@ export function SwipeDeck({ picker }: { picker: PickerState }) {
           />
         ) : maybePile.length > 0 ? (
           <Message
-            icon={Icons.sparkles}
+            icon={Sparkles}
             title="You've seen them all!"
             text={`You have ${maybePile.length} games in your maybe pile`}
             action={
               <>
-                <span className="text-amber-900 w-6 h-6">{Icons.dice}</span>
+                <Dices className="size-5" />
                 Pick from Maybe Pile
               </>
             }
@@ -152,7 +138,7 @@ export function SwipeDeck({ picker }: { picker: PickerState }) {
           />
         ) : (
           <Message
-            icon={Icons.sparkles}
+            icon={Sparkles}
             title="You've seen them all!"
             action={more ? more.label : "Start Over"}
             onAction={more ? more.onClick : restart}
@@ -163,59 +149,56 @@ export function SwipeDeck({ picker }: { picker: PickerState }) {
 
       {cardsLeft && (
         <>
-          <div className="px-4 py-3 sm:p-6">
+          <div className="px-4 py-3 sm:p-6 short:py-1">
             {/* Maybe pile indicator - clickable when it has games */}
-            <div className="flex items-center justify-center mb-4 sm:mb-5">
+            <div className="flex items-center justify-center mb-4 short:mb-2">
               {maybePile.length > 0 ? (
-                <button
-                  onClick={pickFromMaybe}
-                  className="flex items-center justify-center gap-2 px-4 py-2 rounded-full transition-all bg-emerald-500/20 text-emerald-400 hover:bg-emerald-500/30 hover:scale-105 border border-emerald-500/30"
-                >
-                  <span className="w-4 h-4">{Icons.heart}</span>
-                  <span className="text-sm font-medium">
+                <Button variant="outline" onClick={pickFromMaybe} className="h-10 rounded-full">
+                  <Heart className="fill-current text-success" />
+                  <span>
                     {maybePile.length} {maybePile.length === 1 ? "maybe" : "maybes"}
                   </span>
-                  <span className="text-emerald-300 font-bold">• Pick one!</span>
-                </button>
+                  <span className="font-semibold text-success">• Pick one!</span>
+                </Button>
               ) : (
-                <div className="flex items-center gap-2 px-4 py-2 rounded-full bg-stone-800/50 text-stone-400">
-                  <span className="w-4 h-4">{Icons.heart}</span>
-                  <span className="text-sm">Swipe right to save games</span>
+                <div className="flex h-10 items-center gap-2 text-sm text-muted-foreground [@media(max-height:500px)]:hidden">
+                  <Heart className="size-4" />
+                  Swipe right to save games
                 </div>
               )}
             </div>
 
-            <div className="flex items-center justify-center gap-4 sm:gap-6">
+            <div className="flex items-center justify-center gap-5 sm:gap-6">
               <VoteButton
                 tone="nope"
                 label="Nope"
-                size={["w-12 h-12 sm:w-16 sm:h-16", "w-6 h-6 sm:w-8 sm:h-8"]}
+                size={["size-14 sm:size-16", "size-7"]}
                 onClick={swipeLeft}
               >
-                {Icons.x}
+                <X className="size-full" />
               </VoteButton>
               <VoteButton
                 tone="pick"
                 label="Pick this one"
-                size={["w-14 h-14 sm:w-20 sm:h-20", "w-6 h-6 sm:w-8 sm:h-8"]}
+                size={["size-16 sm:size-20", "size-8"]}
                 onClick={swipeUp}
               >
-                {Icons.star}
+                <Star className="size-full fill-current" />
               </VoteButton>
               <VoteButton
                 tone="maybe"
                 label="Maybe"
-                size={["w-12 h-12 sm:w-16 sm:h-16", "w-5 h-5 sm:w-7 sm:h-7"]}
+                size={["size-14 sm:size-16", "size-7"]}
                 onClick={swipeRight}
               >
-                {Icons.heart}
+                <Heart className="size-full fill-current" />
               </VoteButton>
             </div>
           </div>
           <DeckProgress index={currentIndex} total={swipeGames.length} />
         </>
       )}
-      <div className="pb-4 text-center text-stone-400 text-xs hidden sm:block">
+      <div className="pb-4 text-center text-muted-foreground text-xs hidden sm:block short:hidden">
         Use arrow keys: Left = Skip, Up = Pick, Right = Maybe
       </div>
     </div>

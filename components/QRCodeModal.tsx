@@ -10,6 +10,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { BIG_BUTTON } from "@/components/picker/ScrollScreen";
+import { cn } from "@/lib/utils";
 
 interface QRCodeModalProps {
   sessionCode: string;
@@ -75,29 +78,29 @@ export default function QRCodeModal({ sessionCode, onClose }: QRCodeModalProps) 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent
-        className="max-h-[calc(100dvh-2rem)] overflow-y-auto bg-card rounded-3xl p-8 sm:max-w-sm"
+        className="max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl p-6 short:gap-3 sm:max-w-sm"
         finalFocus={() => opener ?? false}
       >
         <DialogHeader className="text-center sm:text-center">
-          <DialogTitle className="text-2xl font-black">Invite Players</DialogTitle>
+          <DialogTitle className="text-2xl font-semibold tracking-tight">Invite Players</DialogTitle>
           <DialogDescription>Scan the QR code or share the session code</DialogDescription>
         </DialogHeader>
 
         {/* QR Code */}
-        <div className="bg-white rounded-2xl p-4 flex items-center justify-center">
+        <div className="bg-white rounded-xl p-4 short:p-2 flex items-center justify-center">
           <canvas ref={drawQr} role="img" aria-label="QR code with the join link" className="max-w-full" />
         </div>
 
         {/* Session Code */}
         <div>
-          <p className="text-muted-foreground text-xs uppercase tracking-wider mb-2 text-center">
+          <p className="text-muted-foreground text-sm mb-2 text-center">
             Session Code
           </p>
           <button
             onClick={handleCopyCode}
-            className="w-full bg-muted hover:bg-accent border border-input rounded-xl py-4 px-6 text-center transition-all"
+            className="w-full bg-muted hover:bg-accent border border-input rounded-xl py-3 px-6 text-center transition-colors"
           >
-            <span className="text-3xl font-black tracking-[0.3em] text-primary">
+            <span className="text-3xl font-semibold tracking-[0.2em]">
               {sessionCode}
             </span>
             <span className="block text-muted-foreground text-xs mt-1" role="status">
@@ -107,20 +110,14 @@ export default function QRCodeModal({ sessionCode, onClose }: QRCodeModalProps) 
         </div>
 
         {/* Copy Link Button */}
-        <button
-          onClick={handleCopyLink}
-          className="w-full bg-primary text-primary-foreground hover:bg-[color-mix(in_oklab,var(--primary),var(--foreground)_10%)] py-3 rounded-xl font-medium transition-colors"
-        >
+        <Button onClick={handleCopyLink} className={cn(BIG_BUTTON, "w-full h-12")}>
           Copy Join Link
-        </button>
+        </Button>
 
         {/* Close Button */}
-        <button
-          onClick={onClose}
-          className="w-full bg-secondary hover:bg-accent text-secondary-foreground py-3 rounded-xl font-medium transition-colors"
-        >
+        <Button variant="ghost" onClick={onClose} className="w-full h-11">
           Close
-        </button>
+        </Button>
       </DialogContent>
     </Dialog>
   );

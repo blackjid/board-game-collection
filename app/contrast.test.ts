@@ -121,12 +121,11 @@ describe("fixed colours", () => {
   });
 
   // Pale palette shades vanish on the light theme: themed screens use success, warning, info
-  it("uses no pale text colours outside the always-dark screens", () => {
-    const alwaysDark = /picker|SessionLobby|SessionResults|pick\/(join|session)/;
+  it("uses no pale text colours", () => {
     const pale = /(?<![\w:-])text-(emerald|amber|blue|red|green|yellow|purple)-(200|300|400|500)\b/;
     const offenders = ["app", "components"]
       .flatMap((dir) => readdirSync(dir, { recursive: true, encoding: "utf8" }).map((f) => `${dir}/${f}`))
-      .filter((f) => f.endsWith(".tsx") && !alwaysDark.test(f) && !f.includes(".test."))
+      .filter((f) => f.endsWith(".tsx") && !f.includes(".test."))
       .filter((f) => pale.test(readFileSync(f, "utf8")));
 
     expect(offenders).toEqual([]);

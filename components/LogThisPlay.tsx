@@ -6,6 +6,7 @@ import { Check, NotebookPen } from "lucide-react";
 import { toast } from "sonner";
 
 import { LogPlayDialog } from "@/components/LogPlayDialog";
+import { Button } from "@/components/ui/button";
 import { useExpansions } from "@/lib/use-expansions";
 import { cn } from "@/lib/utils";
 
@@ -38,23 +39,18 @@ export function LogThisPlay({
 
   return (
     <>
-      <button
-        type="button"
+      <Button
+        variant={compact ? "outline" : "default"}
+        size={compact ? "icon-lg" : "default"}
         onClick={() => setOpen(true)}
         disabled={logged}
         title={compact ? label : undefined}
         aria-label={compact ? `${label}: ${game.name}` : undefined}
-        className={cn(
-          "flex items-center justify-center gap-2 rounded-full font-bold transition-colors disabled:opacity-60",
-          compact
-            ? "w-9 h-9 shrink-0 bg-white/10 text-stone-300 hover:bg-white/20"
-            : "px-6 py-3 bg-amber-500 text-black enabled:hover:bg-amber-400",
-          className
-        )}
+        className={cn(compact && "rounded-full", className)}
       >
-        <Icon className={compact ? "size-4" : "size-5"} />
+        <Icon />
         {!compact && label}
-      </button>
+      </Button>
       <LogPlayDialog
         open={open}
         onOpenChange={setOpen}
