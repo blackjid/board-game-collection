@@ -958,3 +958,86 @@ describe("HomeClient grouped shelf", () => {
     expect(badge("1 expansion of Catan, 1 selected")).toHaveTextContent("+1 · 1 selected");
   });
 });
+
+describe("HomeClient on a locked list", () => {
+  const show = (isLocked: boolean, games = [toListGame(gameData({ id: "1", name: "Azul" }))]) =>
+    render(
+      <SidebarProvider defaultOpen={false}>
+        <HomeClient
+          games={games}
+          totalGames={games.length}
+          collectionName="Owner"
+          currentUser={{ id: "u", name: "A", email: "a@b.c", role: "admin" }}
+          selectedCollection={{
+            id: "l1", name: "Party", slug: "party", description: null, type: "manual",
+            isPrimary: false, isLocked, gameCount: games.length,
+          }}
+        />
+      </SidebarProvider>
+    );
+  const menu = async (button: string) => {
+    fireEvent.click(screen.getByRole("button", { name: button }));
+    await screen.findAllByRole("menuitem");
+    return screen.getAllByRole("menuitem").map((item) => item.textContent);
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockFetch.mockImplementation(async (url: string) => ({
+      ok: true,
+      json: async () =>
+        url === "/api/collections"
+          ? {
+              collections: [
+                { id: "l1", name: "Party", type: "manual", gameCount: 1, isLocked: true },
+                { id: "l2", name: "Other", type: "manual", gameCount: 0 },
+              ],
+            }
+          : { recentJobs: [] },
+    }));
+  });
+
+  it("offers no way to add or remove games, and one step to unlock", async () => {
+    show(true);
+    expect(screen.getByRole("img", { name: "Locked" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add Games" })).not.toBeInTheDocument();
+
+    const items = await menu("More actions");
+    expect(items).not.toContain("Add games");
+    expect(screen.getByRole("menuitem", { name: /Delete list/ })).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(screen.getByRole("menuitem", { name: "Unlock list" }));
+    await waitFor(() =>
+      expect(mockFetch).toHaveBeenCalledWith(
+        "/api/collections/l1",
+        expect.objectContaining({ method: "PATCH", body: JSON.stringify({ isLocked: false }) })
+      )
+    );
+  });
+
+  it("selects games without offering to remove them", async () => {
+    show(true);
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select Azul" }));
+    expect(screen.queryByRole("button", { name: "Remove from list" })).not.toBeInTheDocument();
+    expect(await menu("More selection actions")).toContain("Change contributor");
+  });
+
+  it("cannot be chosen in Add to list", async () => {
+    show(true);
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select Azul" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Add to list" }));
+    expect(screen.getByRole("button", { name: /Party/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /Other/ })).toBeEnabled();
+  });
+
+  it("says so when it is empty", () => {
+    show(true, []);
+    expect(screen.getByText("It is locked. Unlock it to add games.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add Games" })).not.toBeInTheDocument();
+  });
+
+  it("offers to lock an open list", async () => {
+    show(false);
+    expect(screen.queryByRole("img", { name: "Locked" })).not.toBeInTheDocument();
+    expect(await menu("More actions")).toContain("Lock list");
+  });
+});

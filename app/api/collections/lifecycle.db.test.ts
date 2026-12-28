@@ -14,7 +14,7 @@ vi.mock("next/headers", () => ({
       cookieJar.has(name) ? { value: cookieJar.get(name) } : undefined,
   }),
 }));
-vi.mock("@/lib/scrape-queue", () => ({ enqueueScrape: vi.fn() }));
+vi.mock("@/lib/scrape-queue", () => ({ enqueueScrape: vi.fn(), enqueueScrapeMany: vi.fn() }));
 
 describe("collections against a real database", () => {
   let db: TestDb;
@@ -25,6 +25,7 @@ describe("collections against a real database", () => {
     return {
       list: await import("./[id]/route"),
       games: await import("./[id]/games/route"),
+      bulk: await import("./[id]/games/bulk/route"),
       share: await import("./[id]/share/route"),
       duplicate: await import("./[id]/duplicate/route"),
     };
@@ -149,5 +150,56 @@ describe("collections against a real database", () => {
     expect((await remove()).status).toBe(404);
     expect(await membership("party")).toEqual(["2", "3"]);
     expect(await membership("main")).toEqual(["1", "2"]);
+  });
+
+  describe("a locked list", () => {
+    const patch = (id: string, body: object) => routes.list.PATCH(request("PATCH", body), params(id));
+    const bulk = (action: string, gameId: string, contributorId?: string) =>
+      routes.bulk.POST(request("POST", { action, games: [{ gameId }], contributorId }), params("party"));
+
+    beforeEach(async () => {
+      expect((await patch("party", { isLocked: true })).status).toBe(200);
+    });
+
+    it("refuses to gain or lose games, or to be deleted, until it is unlocked", async () => {
+      const tries = {
+        add: () => routes.games.POST(request("POST", { gameId: "2" }), params("party")),
+        remove: () => routes.games.DELETE(request("DELETE", { gameId: "1" }), params("party")),
+        bulkAdd: () => bulk("add", "2"),
+        bulkRemove: () => bulk("remove", "1"),
+        delete: () => routes.list.DELETE(request("DELETE"), params("party")),
+      };
+      for (const [name, attempt] of Object.entries(tries)) {
+        const response = await attempt();
+        expect([name, response.status]).toEqual([name, 409]);
+        expect((await response.json()).error).toContain('"Party" is locked');
+      }
+      expect(await membership("party")).toEqual(["1", "3"]);
+
+      await patch("party", { isLocked: false });
+      expect((await tries.add()).status).toBe(200);
+      expect((await tries.bulkRemove()).status).toBe(200);
+      expect(await membership("party")).toEqual(["2", "3"]);
+      expect((await tries.delete()).status).toBe(200);
+    });
+
+    it("can still be renamed, shared, copied and given contributors", async () => {
+      expect((await patch("party", { name: "Loud", isPublic: true })).status).toBe(200);
+      expect((await routes.share.POST(request("POST"), params("party"))).status).toBe(200);
+      expect((await bulk("contributor", "3", "p")).status).toBe(200);
+
+      const copied = await routes.duplicate.POST(request("POST", { name: "Copy" }), params("party"));
+      const { collection } = await copied.json();
+      const locks = await db.prisma.collection.findMany({ where: { id: { in: ["party", collection.id] } } });
+      expect(Object.fromEntries(locks.map((c) => [c.name, c.isLocked]))).toEqual({ Loud: true, Copy: false });
+    });
+
+    it("is never the main collection or a smart list", async () => {
+      await db.prisma.collection.create({ data: { id: "smart", name: "Smart", type: "automatic" } });
+      for (const id of ["main", "smart"]) {
+        expect((await patch(id, { isLocked: true })).status).toBe(400);
+      }
+      expect((await patch("party", { isLocked: "yes" })).status).toBe(400);
+    });
   });
 });

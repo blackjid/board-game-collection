@@ -400,6 +400,12 @@ These columns are unused, kept so an older version still runs on the database: `
 - Single games can't be added or removed: routes that write links call
   `assertChosenByHand()`.
 
+**Locked lists** (`isLocked`, hand-made lists only) guard against mistakes; they are not a permission.
+
+- Routes that add or remove games, or delete the list, call `assertUnlocked()` (`lib/list-lock.ts`, 409). Contributors, name and sharing stay editable, a copy is unlocked.
+- Deleting a game takes it out of locked lists too: `DeleteGameDialog` names them.
+- Only those who may edit lists are told that a list is locked.
+
 **Querying active games:**
 
 ```tsx

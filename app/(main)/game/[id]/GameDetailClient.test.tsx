@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { GameDetailClient } from "./GameDetailClient";
 import { ShareTokenProvider } from "@/components/ShareTokenProvider";
 import { SidebarProvider } from "@/components/ui/sidebar";
@@ -44,5 +44,27 @@ describe("GameDetailClient badges", () => {
       expect(screen.getByText(name)).toBeInTheDocument();
       expect(screen.queryAllByRole("link", { name })).toHaveLength(linked ? 1 : 0);
     }
+  });
+
+  it("shows a locked list in Add to list, but does not let it change", async () => {
+    render(
+      <SidebarProvider>
+        <GameDetailClient
+          game={gameData({ id: "1" })}
+          currentUser={{ ...user, role: "admin" }}
+          lists={[
+            { id: "a", name: "Party", isLocked: true, gameIds: ["1"] },
+            { id: "b", name: "Other", isLocked: false, gameIds: [] },
+          ]}
+          plays={{ items: [], nextCursor: null, total: 0 }}
+        />
+      </SidebarProvider>
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Add to list" }));
+
+    const locked = await screen.findByRole("menuitemcheckbox", { name: /Party.*Locked/ });
+    expect(locked).toHaveAttribute("aria-disabled", "true");
+    expect(locked).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("menuitemcheckbox", { name: "Other" })).not.toHaveAttribute("aria-disabled", "true");
   });
 });

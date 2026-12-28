@@ -20,7 +20,7 @@ import { withShareToken } from "@/lib/share";
 import { useConfirm } from "@/components/useConfirm";
 import { apiFetch, settleEach } from "@/lib/api-client";
 import { toastError } from "@/lib/toast-error";
-import { updateListGames } from "@/lib/collection-requests";
+import { setListLocked, updateListGames } from "@/lib/collection-requests";
 import { AddGamesToListDialog } from "@/components/AddGamesToListDialog";
 import { DeleteGameDialog } from "@/components/DeleteGameDialog";
 import { removeFromCollection } from "@/lib/remove-from-collection";
@@ -54,6 +54,7 @@ interface SelectedCollection {
   type: string;
   isPrimary: boolean;
   isPublic?: boolean;
+  isLocked?: boolean;
   shareToken?: string | null;
   autoRuleType?: string | null;
   autoRuleConfig?: string | null;
@@ -65,6 +66,7 @@ interface CollectionSummary {
   name: string;
   type: string;
   isPrimary: boolean;
+  isLocked?: boolean;
   gameCount: number;
 }
 
@@ -160,6 +162,8 @@ export function HomeClient({
   const queuedIds = useMemo(() => new Set(queue.queued.split(",")), [queue.queued]);
   const pendingIds = useMemo(() => new Set(queue.pending.split(",")), [queue.pending]);
   const isViewingList = selectedCollection && !selectedCollection.isPrimary && selectedCollection.type === "manual";
+  // Its games stay as they are until it is unlocked
+  const isLocked = !!selectedCollection?.isLocked;
   // Its games come from a rule, but it is edited, shared and deleted alike
   const canManageList = !!isViewingList || isAutomaticList;
 
@@ -289,6 +293,18 @@ export function HomeClient({
       router.refresh();
     } catch (error) {
       toastError(error, fallback);
+    }
+  };
+
+  const handleToggleLock = async () => {
+    if (!selectedCollection) return;
+    try {
+      await setListLocked(selectedCollection.id, !isLocked);
+      router.refresh();
+      // "Add to list" shows which are locked
+      void fetchCollections();
+    } catch (error) {
+      toastError(error, isLocked ? "Failed to unlock list" : "Failed to lock list");
     }
   };
 
@@ -429,7 +445,7 @@ export function HomeClient({
     onAddToList: useStableCallback((id: string) => openAddToListDialog([id])),
     onRemoveFromList: useStableCallback(handleRemoveFromList),
     onEditContributor: setContributorFor,
-    showRemoveFromList: !!isViewingList,
+    showRemoveFromList: !!isViewingList && !isLocked,
     hasManualLists,
     showContributorEdit: !!isViewingList,
     onRemoveFromCollection: selectedCollection ? undefined : handleRemoveFromCollection,
@@ -437,7 +453,7 @@ export function HomeClient({
   };
 
   // To the list on screen or, on the home page, to the collection
-  const canAddGames = canManage && (!!isViewingList || (!selectedCollection && !!primaryId));
+  const canAddGames = canManage && ((!!isViewingList && !isLocked) || (!selectedCollection && !!primaryId));
   const handleGamesAdded = () => {
     router.refresh();
     // New games were queued for their details: start following them
@@ -514,6 +530,8 @@ export function HomeClient({
           narrowed={isNarrowed}
           printLabel={games.length > 0 ? (selectedCollection ? "Print list" : "Print collection") : null}
           onListAction={!isSharedView && canManage && canManageList ? setListDialog : undefined}
+          locked={isLocked}
+          onToggleLock={isViewingList ? handleToggleLock : undefined}
           canDuplicate={!!isViewingList}
           selection={
             selecting
@@ -522,6 +540,7 @@ export function HomeClient({
                   hidden: hiddenSelected,
                   running: bulkRunning,
                   isViewingList: !!isViewingList,
+                  locked: isLocked,
                   hasManualLists,
                   onSelectAll: selectAll,
                   matches: filteredAndSortedGames.length,
@@ -600,9 +619,11 @@ export function HomeClient({
             <p className="text-muted-foreground mb-4">
               {isAutomaticList
                 ? "No game matches this list's rule right now."
-                : <>Add games to &quot;{selectedCollection.name}&quot; to get started.</>}
+                : isLocked
+                  ? "It is locked. Unlock it to add games."
+                  : <>Add games to &quot;{selectedCollection.name}&quot; to get started.</>}
             </p>
-            {canManage && isViewingList && (
+            {canAddGames && (
               <Button onClick={() => setListDialog("addGames")} className="gap-2">
                 <Plus className="size-4" />
                 Add Games
@@ -666,7 +687,7 @@ export function HomeClient({
               onEditContributor={setContributorFor}
               scrapingIds={scrapingIds}
               queuedIds={queuedIds}
-              showRemoveFromList={!!isViewingList}
+              showRemoveFromList={rowProps.showRemoveFromList}
               hasManualLists={hasManualLists}
               // A smart list holds only games of the collection
               showInCollectionColumn={!!selectedCollection && !selectedCollection.isPrimary && !isAutomaticList}

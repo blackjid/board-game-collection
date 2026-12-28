@@ -19,11 +19,11 @@ import { markGone } from "@/lib/use-back";
 
 const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
-function erased({ plays, asExpansion, lists, hasNotes }: GameDeletion) {
+function erased({ plays, asExpansion, lists, lockedLists, hasNotes }: GameDeletion) {
   return [
     plays > 0 && `${count(plays, "play")}, with players and scores`,
     asExpansion > 0 && `Its use as an expansion in ${count(asExpansion, "other play")}`,
-    lists > 0 && `Its place in ${count(lists, "list")}`,
+    lists > 0 && `Its place in ${count(lists, "list")}${lockedLists.length ? `, locked ones included: ${lockedLists.join(", ")}` : ""}`,
     hasNotes && "Its acquisition date and notes",
   ].filter((line) => line !== false);
 }
@@ -92,7 +92,7 @@ export function DeleteGameDialog({
             {lines.length > 0 && (
               <ul className="divide-y divide-border border-y border-border">
                 {lines.map((line) => (
-                  <li key={line} className="py-2">
+                  <li key={line} className="py-2 wrap-anywhere">
                     {line}
                   </li>
                 ))}

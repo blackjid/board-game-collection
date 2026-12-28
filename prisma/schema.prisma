@@ -205,6 +205,8 @@ model Collection {
   // Share token for "anyone with link" access
   shareToken  String?  @unique             // Random token for sharing private collections
 
+  isLocked    Boolean  @default(false)     // Hand-made lists: no game can be added or removed
+
   bggUsername        String?                 // Account last imported from
 
   // Unused since the app owns the collection, kept for going back a version

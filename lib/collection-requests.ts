@@ -32,3 +32,7 @@ export const updateListGames = async (
     },
   });
 };
+
+/** A locked list refuses to have games added or removed, or to be deleted */
+export const setListLocked = (collectionId: string, isLocked: boolean) =>
+  apiFetch(`/api/collections/${collectionId}`, { method: "PATCH", body: { isLocked } });

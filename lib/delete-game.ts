@@ -10,6 +10,8 @@ export interface GameDeletion {
   asExpansion: number;
   /** Lists other than the main collection */
   lists: number;
+  /** The names of those that are locked: the game leaves them too */
+  lockedLists: string[];
   hasNotes: boolean;
   /** Plays involved that someone else logged: only an admin may delete those */
   blockedBy: number;
@@ -25,12 +27,13 @@ async function read(db: Prisma.TransactionClient, id: string, user: Viewer): Pro
   const asExpansion = { gameId: { not: id }, expansionsUsed: { some: { gameId: id } } };
   const links = await db.collectionGame.findMany({
     where: { gameId: id },
-    select: { acquisitionDate: true, notes: true, collection: { select: { isPrimary: true } } },
+    select: { acquisitionDate: true, notes: true, collection: { select: { name: true, isPrimary: true, isLocked: true } } },
   });
   return {
     plays: await db.gamePlay.count({ where: { gameId: id } }),
     asExpansion: await db.gamePlay.count({ where: asExpansion }),
     lists: links.filter((link) => !link.collection.isPrimary).length,
+    lockedLists: links.filter((link) => link.collection.isLocked).map((link) => link.collection.name).sort(),
     hasNotes: links.some(hasHistory),
     blockedBy:
       user.role === "admin"

@@ -16,7 +16,7 @@ Object.defineProperty(window, "matchMedia", {
 });
 
 describe("AppSidebar", () => {
-  const view = (shareToken: string | null) => (
+  const view = (shareToken: string | null, isLocked = false) => (
     <SidebarProvider>
       <AppSidebar
         collections={[
@@ -29,6 +29,7 @@ describe("AppSidebar", () => {
             isPrimary: false,
             gameCount: 0,
             shareToken,
+            isLocked,
           } as SidebarCollection,
         ]}
         user={{ id: "u", name: "A", email: "a@b.c", role: "admin" }}
@@ -54,6 +55,15 @@ describe("AppSidebar", () => {
     rerender(view("tok"));
 
     expect(screen.getByDisplayValue(/token=tok$/)).toBeInTheDocument();
+  });
+
+  it("marks a locked list, which must be unlocked before it is deleted", async () => {
+    render(view(null, true));
+    expect(screen.getByRole("img", { name: "Locked" })).toBeInTheDocument();
+    fireEvent.contextMenu(screen.getByRole("link", { name: /party/i }));
+
+    expect(await screen.findByRole("menuitem", { name: "Unlock List" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: /delete list/i })).toHaveAttribute("aria-disabled", "true");
   });
 
   const links = () => screen.getAllByRole("link").map((link) => link.getAttribute("href"));

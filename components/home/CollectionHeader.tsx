@@ -7,6 +7,8 @@ import {
   CheckSquare,
   Copy,
   LayoutList,
+  Lock,
+  LockOpen,
   LogIn,
   MoreVertical,
   Pencil,
@@ -35,6 +37,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { SelectionActions, SelectionNotes, selectAllLabel, type SelectionProps } from "@/components/home/SelectionBar";
+import { LockedIcon } from "@/components/LockedIcon";
 import { SortItems, SortMenu, type SortProps } from "@/components/home/SortControl";
 import type { ListDialog } from "@/components/home/ListManagementDialogs";
 import { cn } from "@/lib/utils";
@@ -78,6 +81,9 @@ interface CollectionHeaderProps {
   printLabel: string | null;
   /** A list's own actions, for those who may edit it */
   onListAction?: (action: ListDialog) => void;
+  locked: boolean;
+  /** Only a list of chosen games can be locked */
+  onToggleLock?: () => void;
   canDuplicate: boolean;
   /** Games are selected: the same header, tinted, with their actions */
   selection: SelectionProps | null;
@@ -90,6 +96,8 @@ function MoreItems({
   onSelectAll,
   printLabel,
   onListAction,
+  locked,
+  onToggleLock,
   canDuplicate,
   matches,
   pickHref,
@@ -164,14 +172,22 @@ function MoreItems({
           Duplicate list
         </DropdownMenuItem>
       ),
+      onToggleLock && (
+        <DropdownMenuItem key="lock" onClick={onToggleLock}>
+          {locked ? <LockOpen className="size-4" /> : <Lock className="size-4" />}
+          {locked ? "Unlock list" : "Lock list"}
+        </DropdownMenuItem>
+      ),
       <DropdownMenuSeparator key="separator" />,
       <DropdownMenuItem
         key="delete"
         onClick={() => onListAction("delete")}
+        disabled={locked}
         className="text-destructive focus:text-destructive"
       >
         <Trash2 className="size-4" />
         Delete list
+        {locked && <span className="ml-auto text-xs text-muted-foreground">Unlock first</span>}
       </DropdownMenuItem>,
     ],
   ].filter(Boolean);
@@ -227,6 +243,7 @@ export function CollectionHeader(props: CollectionHeaderProps) {
     <PageHeader
       title={title}
       count={selection ? undefined : count}
+      mark={!selection && props.locked && <LockedIcon />}
       showSidebarTrigger={showSidebarTrigger && !selection}
       // Who gets the sidebar gets the sheet
       sheetLabel={showSidebarTrigger && !selection ? "Show lists" : undefined}
@@ -252,7 +269,7 @@ export function CollectionHeader(props: CollectionHeaderProps) {
             ? "max-lg:[&_[data-page-title]]:flex-none max-lg:[&_[data-page-title]]:basis-auto max-lg:[&_[data-word]]:sr-only"
             : showSidebarTrigger
               ? // A phone keeps the chevron: the way to the lists
-                "max-md:[&_[data-page-title]]:flex-none max-md:[&_[data-page-title]]:basis-auto [@media_screen]:max-md:[&_h1]:sr-only [@media_screen]:max-md:[&_[data-count]]:sr-only [@media_screen]:md:max-lg:[&_[data-page-title]]:sr-only"
+                "max-md:[&_[data-page-title]]:flex-none max-md:[&_[data-page-title]]:basis-auto [@media_screen]:max-md:[&_h1]:sr-only [@media_screen]:max-md:[&_[data-count]]:sr-only max-md:[&_[data-mark]]:hidden [@media_screen]:md:max-lg:[&_[data-page-title]]:sr-only"
               : "[@media_screen]:max-lg:[&_[data-page-title]]:sr-only")
       )}
     >
