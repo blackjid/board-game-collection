@@ -17,6 +17,7 @@ import { usePickerKeys } from "@/components/picker/usePickerKeys";
 import { useConfirm } from "@/components/useConfirm";
 import { apiFetch, type ApiError } from "@/lib/api-client";
 import { MUST_PLAY_LIMIT, type PickGame } from "@/lib/picker";
+import { useBack } from "@/lib/use-back";
 import { cn } from "@/lib/utils";
 import type { TieBreakInfo } from "@/lib/pick-sessions";
 
@@ -109,6 +110,8 @@ interface PageParams {
 export default function SessionPage({ params }: { params: Promise<PageParams> }) {
   const { code } = use(params);
   const router = useRouter();
+  // Out of the picker: to where it was opened, or home for a guest
+  const exit = useBack({ href: "/", label: "Games" }, /^\/pick/);
 
   // Everything is derived from server state, so a refresh, a late join and a
   // reconnect all land in the right place
@@ -148,7 +151,7 @@ export default function SessionPage({ params }: { params: Promise<PageParams> })
         games: PickGame[];
     }>(`/api/pick/sessions/${code}${hint ? `?playerId=${encodeURIComponent(hint)}` : ""}`).then((data) => {
       if (!data.me && data.session.status === "active") {
-        router.push(`/pick/join?code=${code}`);
+        router.replace(`/pick/join?code=${code}`);
         return;
       }
       if (data.me) {
@@ -173,7 +176,7 @@ export default function SessionPage({ params }: { params: Promise<PageParams> })
       }
     }).catch((err) => {
       if ((err as ApiError).status === 404) {
-        router.push("/pick");
+        router.replace("/pick");
         return;
       }
       console.error("Failed to load session:", err);
@@ -325,7 +328,7 @@ export default function SessionPage({ params }: { params: Promise<PageParams> })
   };
 
   const handleClose = () => {
-    router.push("/");
+    if (!exit.go()) router.replace(exit.href);
   };
 
   // Lock body scroll
@@ -365,8 +368,8 @@ export default function SessionPage({ params }: { params: Promise<PageParams> })
               >
                 Retry
               </Button>
-              <Button variant="link" render={<Link href="/" />} className="mx-auto mt-3 flex h-11 w-fit text-muted-foreground underline">
-                Back to collection
+              <Button variant="link" render={<Link href={exit.href} onClick={exit.onClick} />} className="mx-auto mt-3 flex h-11 w-fit text-muted-foreground underline">
+                Exit the picker
               </Button>
             </div>
           )}
@@ -381,11 +384,11 @@ export default function SessionPage({ params }: { params: Promise<PageParams> })
       <Button
         variant="outline"
         size="icon"
-        render={<Link href="/" />}
+        render={<Link href={exit.href} onClick={exit.onClick} />}
         className={`absolute right-4 z-50 size-11 ${SOLID}`}
         style={{ top: "calc(1rem + env(safe-area-inset-top))" }}
-        title="Exit to collection"
-        aria-label="Exit to collection"
+        title="Exit the picker"
+        aria-label="Exit the picker"
       >
         <X />
       </Button>

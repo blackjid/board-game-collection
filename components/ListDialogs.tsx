@@ -19,6 +19,7 @@ import {
 import { ErrorNote } from "@/components/ErrorNote";
 import { apiFetch } from "@/lib/api-client";
 import { useResetOnOpen } from "@/lib/hooks";
+import { markGone } from "@/lib/use-back";
 import { cn, onFormSubmit } from "@/lib/utils";
 import {
   BY_HAND_DRAFT,
@@ -290,9 +291,11 @@ export function EditListDialog({
       if (onUpdated) {
         onUpdated(data.collection);
       }
-      // If the slug changed and we're on the list page, redirect to the new URL
+      // A new name changes the address: the old one no longer opens
       if (data.collection.slug && data.collection.slug !== list.slug) {
-        router.push(`/lists/${data.collection.slug}`);
+        const old = `/lists/${list.slug}`;
+        markGone(old);
+        if (window.location.pathname === old) router.replace(`/lists/${data.collection.slug}`);
       }
       router.refresh();
     } catch (error) {
@@ -365,12 +368,13 @@ export function DeleteListDialog({
     setError(null);
     try {
       await apiFetch(`/api/collections/${list.id}`, { method: "DELETE" });
+      if (list.slug) markGone(`/lists/${list.slug}`);
       onOpenChange(false);
       if (onDeleted) {
         onDeleted();
       } else {
-        // Default behavior: navigate to home
-        router.push("/");
+        // This page is gone: Back must not return to it
+        router.replace("/");
         router.refresh();
       }
     } catch (error) {

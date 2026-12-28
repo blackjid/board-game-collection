@@ -883,6 +883,11 @@ Printing always uses the light theme (`app/globals.css`). Hide screen-only contr
   `leading` before the title; controls as children, the "..." menu last). One
   row, no second toolbar: on phones the controls are icon buttons with an
   `aria-label`. Printing keeps only the title.
+- Way back: `useBack` (`lib/use-back.ts`), which `back` on `PageHeader` uses. It
+  leads to the page the reader came from, as they left it; the given link is only
+  for those who came from outside. Never hardcode one. Leave a page that is gone,
+  or only passed through (login, joining a session), with `router.replace`, and
+  call `markGone(path)` when a page is deleted or its address changes.
 - Width: header and content take the same `width` (`PageHeader` prop,
   `pageWidth()` in `lib/page-width.ts`). `capped` (1208px, centred): plays,
   statistics, a game. `narrow` (776px): settings, profile. None: lists of games

@@ -7,6 +7,7 @@ import { ArrowLeft } from "lucide-react";
 import { BIG_BUTTON, SOLID, ScrollScreen } from "@/components/picker/ScrollScreen";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useBack } from "@/lib/use-back";
 import { apiFetch, errorMessage, type ApiError } from "@/lib/api-client";
 
 function JoinPageContent() {
@@ -93,7 +94,7 @@ function JoinPageContent() {
       }));
 
       // Navigate to session page
-      router.push(`/pick/session/${code}`);
+      router.replace(`/pick/session/${code}`);
     } catch (error) {
       setError(errorMessage(error, "Failed to join session"));
       setLoading(false);
@@ -106,13 +107,14 @@ function JoinPageContent() {
     setError("");
   };
 
+  const back = useBack({ href: "/pick", label: "Back" }, /^\/pick\/session/);
   const field = "h-14 rounded-xl";
 
   return (
     <div className="fixed inset-0 bg-background text-foreground" style={{ paddingTop: "env(safe-area-inset-top)", paddingBottom: "env(safe-area-inset-bottom)" }}>
       <Button
         variant="outline"
-        render={<Link href="/pick" />}
+        render={<Link href={back.href} onClick={back.onClick} />}
         className={`absolute left-4 z-50 h-11 ${SOLID}`}
         style={{ top: "calc(1rem + env(safe-area-inset-top))" }}
       >

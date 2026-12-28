@@ -31,7 +31,7 @@ export function YearPicker({ years, selected }: { years: number[]; selected: Per
             key={period}
             aria-current={period === selected ? "page" : undefined}
             className={cn("min-h-10 md:min-h-0", period === selected && "font-semibold")}
-            render={<Link href={`/stats?year=${period}`} scroll={false} />}
+            render={<Link href={`/stats?year=${period}`} scroll={false} replace />}
           >
             {periodLabel(period)}
             {period === selected && <Check className="ml-auto size-4" aria-hidden />}

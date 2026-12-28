@@ -153,7 +153,8 @@ export function AppSidebar({ collections, user }: AppSidebarProps) {
 
   const handleListDeleted = () => {
     setOpenMobile(false);
-    router.push("/");
+    // On its own page there is nothing left to show, nor for Back to return to
+    if (dialogList?.slug === currentListSlug) router.replace("/");
     router.refresh();
   };
 

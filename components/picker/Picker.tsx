@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowLeft, X } from "lucide-react";
 import { ErrorNote } from "@/components/ErrorNote";
 import { Button } from "@/components/ui/button";
+import { useBack } from "@/lib/use-back";
 import { withShareToken } from "@/lib/share";
 import { CoverWall } from "./CoverWall";
 import { Results } from "./Results";
@@ -51,12 +52,12 @@ const CENTERED = `${SCREEN} flex items-center justify-center`;
 function Notice({
   title,
   text,
-  href,
+  link,
   action,
 }: {
   title: string;
   text: string;
-  href: string;
+  link: React.ReactElement;
   action: string;
 }) {
   return (
@@ -64,7 +65,7 @@ function Notice({
       <div className="max-w-sm px-6 text-center">
         <h1 className="mb-4 text-3xl font-semibold tracking-tight">{title}</h1>
         <p className="mb-8 text-muted-foreground">{text}</p>
-        <Button render={<Link href={href} />} className={BIG_BUTTON}>
+        <Button render={link} className={BIG_BUTTON}>
           {action}
         </Button>
       </div>
@@ -91,7 +92,13 @@ export function Picker({ list }: { list?: { slug: string; token: string | null }
 
   const { games, step, pickedGame } = picker;
   const name = picker.collectionName || (list ? "List" : "My");
-  const exitHref = list ? withShareToken(`/lists/${list.slug}`, token) : "/";
+  // Out of the picker: to where it was opened
+  const listName = list ? name : "Games";
+  const exit = useBack(
+    { href: list ? withShareToken(`/lists/${list.slug}`, token) : "/", label: listName },
+    /^\/pick/
+  );
+  const exitLink = <Link href={exit.href} onClick={exit.onClick} />;
 
   if (picker.loading || picker.creatingSession) {
     return (
@@ -115,7 +122,7 @@ export function Picker({ list }: { list?: { slug: string; token: string | null }
       <Notice
         title="List Not Found"
         text="This list doesn't exist or has been deleted."
-        href="/"
+        link={<Link href="/" />}
         action="Go Home"
       />
     );
@@ -139,20 +146,20 @@ export function Picker({ list }: { list?: { slug: string; token: string | null }
       <Notice
         title="No Games Ready"
         text="Add games to this list first. New games appear here once they have details."
-        href={exitHref}
+        link={exitLink}
         action="Go Back"
       />
     ) : (
       <Notice
         title="No Games Yet"
         text="Add some games first. New games appear here once they have details."
-        href="/settings?section=collection"
+        link={<Link href="/settings?section=collection" />}
         action="Go to Settings"
       />
     );
   }
 
-  const exitLabel = list ? "Exit to list" : "Exit to collection";
+  const exitLabel = "Exit the picker";
 
   return (
     <div
@@ -167,12 +174,12 @@ export function Picker({ list }: { list?: { slug: string; token: string | null }
           <CoverWall games={games} />
           <Button
             variant="outline"
-            render={<Link href={exitHref} />}
+            render={exitLink}
             className={`${CHROME} left-4 max-w-[60vw]`}
             style={CHROME_TOP}
             title={exitLabel}
           >
-            <ArrowLeft /> <span className="truncate">{list ? name : "Games"}</span>
+            <ArrowLeft /> <span className="truncate">{exit.label}</span>
           </Button>
         </>
       ) : (
@@ -188,7 +195,7 @@ export function Picker({ list }: { list?: { slug: string; token: string | null }
           <Button
             variant="outline"
             size="icon"
-            render={<Link href={exitHref} />}
+            render={exitLink}
             className={`${CHROME} right-4 w-11`}
             style={CHROME_TOP}
             title={exitLabel}

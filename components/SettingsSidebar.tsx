@@ -13,6 +13,7 @@ import {
   Database,
 } from "lucide-react";
 
+import { useBack } from "@/lib/use-back";
 import { BggIcon } from "@/components/BggIcon";
 import {
   GROUP_LABEL,
@@ -74,6 +75,8 @@ export function SettingsSidebar() {
   const isSettingsActive = pathname.startsWith("/settings");
   const currentSettingsSection = searchParams.get("section") || "general";
 
+  const back = useBack({ href: "/", label: "Games" }, /^\/settings/);
+
   const handleItemClick = () => {
     setOpenMobile(false);
   };
@@ -84,9 +87,18 @@ export function SettingsSidebar() {
       <SidebarHeader className="group/header flex-row items-center gap-1 px-3 pt-3.5 pb-2">
         <SidebarMenu className="min-w-0 flex-1">
           <SidebarMenuItem>
-            <SidebarMenuButton className={NAV_ITEM} render={<Link href="/" onClick={handleItemClick} />}>
+            <SidebarMenuButton className={NAV_ITEM} render={
+                <Link
+                  href={back.href}
+                  onClick={(event) => {
+                    handleItemClick();
+                    back.onClick?.(event);
+                  }}
+                />
+              }
+            >
               <ArrowLeft />
-              <span>Games</span>
+              <span>{back.label}</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>

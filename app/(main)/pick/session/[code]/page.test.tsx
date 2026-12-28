@@ -3,10 +3,13 @@ import { act, render, screen, fireEvent } from "@testing-library/react";
 import SessionPage from "./page";
 import { failure, response, stubBrowser, stubFetch } from "@/test/http";
 
-const push = vi.fn();
+const replace = vi.fn();
 // Stable, like the real router: the page reloads when it changes
-const router = { push };
-vi.mock("next/navigation", () => ({ useRouter: () => router }));
+const router = { push: vi.fn(), replace };
+vi.mock("next/navigation", () => ({
+  useRouter: () => router,
+  usePathname: () => "/pick/session/ABC123",
+}));
 // The page's socket listeners, to send it updates
 const listeners: Record<string, (data: unknown) => void> = {};
 vi.mock("@/lib/socket-client", () => ({
@@ -154,7 +157,7 @@ describe("pick session page", () => {
     stubFetch({ "GET /api/pick/sessions/ABC123": failure("Not found", 404) });
     await open();
 
-    expect(push).toHaveBeenCalledWith("/pick");
+    expect(replace).toHaveBeenCalledWith("/pick");
   });
 
   it("sends two must plays by button or arrow up, then no more", async () => {
