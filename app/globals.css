@@ -76,6 +76,29 @@ body {
   }
 }
 
+/* Room for the phone's tab bar: under the content, under what gets focus, under toasts */
+@media screen and (width < 48rem) {
+  html:has([data-tab-bar]) {
+    --tab-bar: calc(3.5rem + 1px + env(safe-area-inset-bottom));
+    scroll-padding-bottom: var(--tab-bar);
+  }
+
+  html:has([data-tab-bar]) [data-slot="sidebar-inset"] {
+    padding-bottom: var(--tab-bar);
+  }
+
+  /* A short page still ends at the bar, with nothing to scroll */
+  html:has([data-tab-bar]) [data-slot="sidebar-inset"] .min-h-screen {
+    min-height: calc(100svh - var(--tab-bar));
+  }
+}
+
+@media screen and (width < 48rem) and (max-height: 640px) {
+  html:has([data-tab-bar]) {
+    --tab-bar: calc(2.75rem + 1px + env(safe-area-inset-bottom));
+  }
+}
+
 @media print {
   /* Reset page margins for maximum content */
   @page {

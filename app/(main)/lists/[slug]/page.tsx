@@ -10,6 +10,7 @@ import {
   redactContributors,
 } from "@/lib/visibility";
 import { ShareTokenProvider } from "@/components/ShareTokenProvider";
+import { TabBar } from "@/components/TabBar";
 import { toListGames } from "@/lib/game-data";
 import { getPlaySummaries } from "@/lib/play-summary";
 import { canManageCollection, canShareCollection } from "@/lib/roles";
@@ -102,6 +103,7 @@ export default async function ListPage({ params, searchParams }: PageProps) {
             : undefined
         }
       />
+      <TabBar signedIn={!!currentUser} />
     </ShareTokenProvider>
   );
 }

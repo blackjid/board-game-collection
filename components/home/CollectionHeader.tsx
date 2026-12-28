@@ -50,6 +50,8 @@ const VIEWS = [
 /** Whether the header has room for the view switch and "add games"; read when a menu opens */
 const isWide = () => window.matchMedia?.("(min-width: 1024px)").matches ?? false;
 const isPhone = () => window.matchMedia?.("(max-width: 639px)").matches ?? false;
+/** Where the tab bar is, which has "Pick" */
+const hasTabBar = () => window.matchMedia?.("(max-width: 767px)").matches ?? false;
 
 interface CollectionHeaderProps {
   title: React.ReactNode;
@@ -114,10 +116,12 @@ function MoreItems({
     // What the search box has pushed out of the header
     controls && (phone || (searching && narrow)) && <SortItems key="sort" {...controls.sort} />,
     searching && narrow && [
-      <DropdownMenuLinkItem key="pick" render={<Link href={pickHref} />}>
-        <Play className="size-4" />
-        Pick a game
-      </DropdownMenuLinkItem>,
+      !hasTabBar() && (
+        <DropdownMenuLinkItem key="pick" render={<Link href={pickHref} />}>
+          <Play className="size-4" />
+          Pick a game
+        </DropdownMenuLinkItem>
+      ),
       showSignIn && (
         <DropdownMenuLinkItem key="login" render={<Link href="/login" />}>
           <LogIn className="size-4" />
@@ -224,6 +228,8 @@ export function CollectionHeader(props: CollectionHeaderProps) {
       title={title}
       count={selection ? undefined : count}
       showSidebarTrigger={showSidebarTrigger && !selection}
+      // Who gets the sidebar gets the sheet
+      sheetLabel={showSidebarTrigger && !selection ? "Show lists" : undefined}
       leading={
         selection && (
           <Button
@@ -238,13 +244,16 @@ export function CollectionHeader(props: CollectionHeaderProps) {
       }
       className={cn(
         selection && "bg-muted",
-        props.narrowed && "print:[&_h1+span]:hidden",
-        searching && "max-lg:[&_:has(>h1)]:min-w-0 max-lg:[&_:has(>h1)+div]:flex-1",
+        props.narrowed && "print:[&_[data-count]]:hidden",
+        searching && "max-lg:[&_[data-page-title]]:min-w-0 max-lg:[&_[data-page-title]+div]:flex-1",
         // The box takes the title's place; how many are selected stays
         searching &&
           (selection
-            ? "max-lg:[&_:has(>h1)]:flex-none max-lg:[&_:has(>h1)]:basis-auto max-lg:[&_[data-word]]:sr-only"
-            : "[@media_screen]:max-lg:[&_:has(>h1)]:sr-only")
+            ? "max-lg:[&_[data-page-title]]:flex-none max-lg:[&_[data-page-title]]:basis-auto max-lg:[&_[data-word]]:sr-only"
+            : showSidebarTrigger
+              ? // A phone keeps the chevron: the way to the lists
+                "max-md:[&_[data-page-title]]:flex-none max-md:[&_[data-page-title]]:basis-auto [@media_screen]:max-md:[&_h1]:sr-only [@media_screen]:max-md:[&_[data-count]]:sr-only [@media_screen]:md:max-lg:[&_[data-page-title]]:sr-only"
+              : "[@media_screen]:max-lg:[&_[data-page-title]]:sr-only")
       )}
     >
       {controls && (
@@ -338,11 +347,11 @@ export function CollectionHeader(props: CollectionHeaderProps) {
         </Button>
       )}
       <Button
-        className={cn("h-10 min-w-10 px-2 md:h-9 md:px-4", hidden)}
+        // On a phone it is a tab
+        className={cn("h-9 px-4 max-md:hidden", hidden)}
         render={<Link href={pickHref} />}
       >
-        <Play className="size-4 md:hidden" />
-        <span className="max-md:sr-only">Pick a game</span>
+        Pick a game
       </Button>
       {showSignIn && (
         <Button

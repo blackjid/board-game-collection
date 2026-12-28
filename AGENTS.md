@@ -684,7 +684,7 @@ npx shadcn@latest add dialog dropdown-menu tabs
 ### Available Components
 
 The installed components are the files in `components/ui/`: alert-dialog, avatar,
-badge, breadcrumb, button, card, checkbox, collapsible, context-menu, dialog,
+badge, button, card, checkbox, collapsible, context-menu, dialog,
 dropdown-menu, input, label, popover, scroll-area, select, separator, sheet,
 sidebar, skeleton, sonner (toasts, mounted once in `app/layout.tsx`), switch,
 tabs, tooltip. `autocomplete` is custom (Base UI Autocomplete).
@@ -866,17 +866,21 @@ Printing always uses the light theme (`app/globals.css`). Hide screen-only contr
 - `PageHeader`: the one header of a page (`title` is the h1, `count`, `back`,
   `leading` before the title; controls as children, the "..." menu last). One
   row, no second toolbar: on phones the controls are icon buttons with an
-  `aria-label`. `SiteHeader` is for pages not migrated yet. Printing keeps only
-  the title.
+  `aria-label`. Printing keeps only the title.
 - Width: header and content take the same `width` (`PageHeader` prop,
   `pageWidth()` in `lib/page-width.ts`). `capped` (1208px, centred): plays,
   statistics, a game. `narrow` (776px): settings, profile. None: lists of games
   use the full width. Never add columns to fill a wide window. Page contents
   use `pageWidth()` too, so their edges line up with the header.
+- Phones (below `md`): `TabBar` has the sections (`nav-entries.ts`, shared with
+  the sidebar; none on a game or in the picker), and `sheetLabel` on `PageHeader`
+  puts a chevron by the title that opens the sidebar as a bottom sheet. Room for
+  the bar is `--tab-bar` (globals.css). A list page renders its own `TabBar`,
+  inside `ShareTokenProvider`: never build links from the URL's `?token=`.
 - `PlayerTag`: a game's player counts (wording and rules: `playerTag()` in
   `lib/player-count.ts`).
 - `Rating`: the number in one of five colours (`--rating-1..5`,
-  `lib/rating.ts`), no box. `getRatingColor` is for pages not migrated yet.
+  `lib/rating.ts`), no box.
 - Settings sections render `SettingsPage` and `SettingGroup`; their lists use
   `ListRow` and `ListMenu` (`app/(settings)/settings/`). While rows are selected,
   pass `selection` to `SettingsPage`: the header becomes the selection bar, so

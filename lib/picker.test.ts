@@ -9,7 +9,6 @@ import {
   playersLabel,
   type PickGame,
 } from "./picker";
-import { getRatingColor } from "./utils";
 
 const game = (id: string, over: Partial<PickGame> = {}) =>
   ({ id, categories: [], mechanics: [], isExpansion: false, ...over }) as unknown as PickGame;
@@ -163,13 +162,5 @@ describe("buildDeck", () => {
     ]);
     expect(pickReasons(game("c", { lastPlayed: "2026-05-25" }), null, now)).toEqual([]);
     expect(pickReasons(game("d"), null, now)).toEqual([]);
-  });
-});
-
-describe("getRatingColor", () => {
-  it("goes from red through yellow to green, clamped to 4-8", () => {
-    expect(getRatingColor(1)).toBe("rgb(220, 80, 60)");
-    expect(getRatingColor(6)).toBe("rgb(220, 180, 40)");
-    expect(getRatingColor(10)).toBe("rgb(80, 200, 80)");
   });
 });

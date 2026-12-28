@@ -1,8 +1,6 @@
 "use client";
 
-import { X } from "lucide-react";
-
-import { SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
+import { SidebarTrigger } from "@/components/ui/sidebar";
 
 // The rows and group labels of both sidebars. 40px high on phones, for the finger
 export const NAV_ITEM =
@@ -10,21 +8,10 @@ export const NAV_ITEM =
 export const GROUP_LABEL =
   "h-auto px-2.5 pt-[18px] pb-1.5 text-[13px] font-normal text-muted-foreground";
 
-/** A sidebar header's ways out: collapse on desktop, close on phones */
+/** A sidebar header's way to collapse it. A phone's sheet closes by its handle */
 export function SidebarHeaderButtons() {
-  const { setOpenMobile } = useSidebar();
-
+  // Shown on hover or focus of the header, which is "group/header"
   return (
-    <>
-      {/* Shown on hover or focus of the header, which is "group/header" */}
-      <SidebarTrigger className="hidden md:inline-flex [@media(hover:hover)]:opacity-0 group-hover/header:opacity-100 focus-visible:opacity-100" />
-      <button
-        onClick={() => setOpenMobile(false)}
-        className="flex size-10 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground md:hidden"
-        aria-label="Close sidebar"
-      >
-        <X className="size-4" />
-      </button>
-    </>
+    <SidebarTrigger className="hidden md:inline-flex [@media(hover:hover)]:opacity-0 group-hover/header:opacity-100 focus-visible:opacity-100" />
   );
 }
