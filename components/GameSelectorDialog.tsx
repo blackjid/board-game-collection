@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useMemo, useCallback } from "react";
+import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import Image from "next/image";
 import {
   Search,
@@ -63,7 +63,26 @@ interface BggSearchResult {
   thumbnail: string | null;
   isInMainCollection: boolean;
   isExpansion: boolean;
+  designers?: string[];
 }
+
+/** The next page of a search, as the API gave it */
+interface MoreResults {
+  q: string;
+  designer?: string;
+  offset: number;
+}
+
+interface SearchResponse {
+  results?: BggSearchResult[];
+  more?: MoreResults | null;
+}
+
+/** "2014, Reiner Knizia": tells games with the same name apart */
+const resultDetails = ({ yearPublished, designers = [] }: BggSearchResult) =>
+  [yearPublished, designers.slice(0, 2).join(", ") + (designers.length > 2 ? " and more" : "")]
+    .filter(Boolean)
+    .join(", ");
 
 interface GameSelectorDialogProps {
   open: boolean;
@@ -113,6 +132,13 @@ export function GameSelectorDialog({
   const [bggQuery, setBggQuery] = useState("");
   const [bggResults, setBggResults] = useState<BggSearchResult[]>([]);
   const [bggSearching, setBggSearching] = useState(false);
+  // What the results are for: the box may already hold the next search
+  const [searchedFor, setSearchedFor] = useState("");
+  const [more, setMore] = useState<MoreResults | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [moreError, setMoreError] = useState<unknown>(null);
+  // Only the latest search may answer; aborting the others also stops the server
+  const search = useRef(new AbortController());
   const [processingGameId, setProcessingGameId] = useState<string | null>(null);
   const [collectionError, setCollectionError] = useState<unknown>(null);
   const [searchError, setSearchError] = useState<unknown>(null);
@@ -127,6 +153,11 @@ export function GameSelectorDialog({
     setCollectionFilter("");
     setBggQuery("");
     setBggResults([]);
+    setBggSearching(false);
+    setSearchedFor("");
+    setMore(null);
+    setLoadingMore(false);
+    setMoreError(null);
     setSearchError(null);
     setAddError(null);
     if (needsGames) {
@@ -144,6 +175,12 @@ export function GameSelectorDialog({
         .finally(() => setCollectionLoading(false)),
     []
   );
+
+  // An answer to a search from before the dialog closed comes too late
+  useEffect(() => {
+    const latest = search;
+    if (open) return () => latest.current.abort();
+  }, [open]);
 
   // Fetch games on open if not provided
   useEffect(() => {
@@ -193,22 +230,52 @@ export function GameSelectorDialog({
     onOpenChange(false);
   };
 
-  // Search BGG
+  // Search BGG: each search starts from nothing
   const handleBggSearch = async () => {
-    if (bggQuery.length < 2) return;
+    const query = bggQuery.trim();
+    // Enter pressed again: the same search is on its way
+    if (query.length < 2 || (bggSearching && query === searchedFor)) return;
+    search.current.abort();
+    const { signal } = (search.current = new AbortController());
     setBggSearching(true);
+    setSearchedFor(query);
+    setBggResults([]);
+    setMore(null);
+    setLoadingMore(false);
+    setMoreError(null);
     setSearchError(null);
     setAddError(null);
     try {
-      const data = await apiFetch<{ results?: BggSearchResult[] }>(
-        `/api/bgg/search?q=${encodeURIComponent(bggQuery)}`
-      );
-      setBggResults(data.results || []);
+      const data = await apiFetch<SearchResponse>(`/api/bgg/search?${new URLSearchParams({ q: query })}`, { signal });
+      if (signal.aborted) return;
+      setBggResults(data.results ?? []);
+      setMore(data.more ?? null);
     } catch (error) {
-      setBggResults([]);
-      setSearchError(explainBggError(error));
+      if (!signal.aborted) setSearchError(explainBggError(error));
     } finally {
-      setBggSearching(false);
+      if (!signal.aborted) setBggSearching(false);
+    }
+  };
+
+  const handleLoadMore = async () => {
+    if (!more) return;
+    const { signal } = search.current;
+    setLoadingMore(true);
+    setMoreError(null);
+    try {
+      const { q, designer, offset } = more;
+      const params = new URLSearchParams({ q, offset: String(offset), ...(designer && { designer }) });
+      const data = await apiFetch<SearchResponse>(`/api/bgg/search?${params}`, { signal });
+      if (signal.aborted) return;
+      setBggResults((shown) => {
+        const ids = new Set(shown.map((game) => game.id));
+        return [...shown, ...(data.results ?? []).filter((game) => !ids.has(game.id))];
+      });
+      setMore(data.more ?? null);
+    } catch (error) {
+      if (!signal.aborted) setMoreError(explainBggError(error));
+    } finally {
+      if (!signal.aborted) setLoadingMore(false);
     }
   };
 
@@ -462,7 +529,8 @@ export function GameSelectorDialog({
             {/* Search input */}
             <div className="flex gap-2 mb-3 flex-shrink-0">
               <Input
-                placeholder="Search BoardGameGeek..."
+                placeholder="Name, or name and designer"
+                aria-label="Search BoardGameGeek"
                 value={bggQuery}
                 maxLength={100}
                 onChange={(e) => setBggQuery(e.target.value)}
@@ -471,7 +539,8 @@ export function GameSelectorDialog({
               <Button
                 type="button"
                 onClick={handleBggSearch}
-                disabled={bggQuery.length < 2 || bggSearching}
+                aria-label="Search"
+                disabled={bggQuery.trim().length < 2 || bggSearching}
               >
                 {bggSearching ? (
                   <Loader2 className="size-4 animate-spin" />
@@ -491,13 +560,15 @@ export function GameSelectorDialog({
             {/* Results list */}
             <ScrollArea className="flex-1 border rounded-lg min-h-0">
               <div className="w-full">
-                {bggResults.length === 0 ? (
-                  <div className="flex flex-col items-center justify-center h-[300px] text-muted-foreground">
+                {bggResults.length === 0 && !more ? (
+                  <div className="flex flex-col items-center justify-center h-[300px] px-6 text-center text-muted-foreground">
                     <Search className="size-10 mb-2" />
-                    <p className="text-sm">
+                    <p role="status" className="text-sm">
                       {bggSearching
-                        ? "Searching..."
-                        : "Search for games to add"}
+                        ? `Searching for "${searchedFor}"...`
+                        : searchedFor && !searchError
+                          ? `No games found for "${searchedFor}". Check the spelling, or try fewer words.`
+                          : "Search for games to add"}
                     </p>
                   </div>
                 ) : (
@@ -551,9 +622,9 @@ export function GameSelectorDialog({
                                 </Badge>
                               )}
                             </div>
-                            {game.yearPublished && (
-                              <span className="text-xs text-muted-foreground">
-                                {game.yearPublished}
+                            {resultDetails(game) && (
+                              <span className="block truncate text-xs text-muted-foreground">
+                                {resultDetails(game)}
                               </span>
                             )}
                           </div>
@@ -647,15 +718,37 @@ export function GameSelectorDialog({
                               </Badge>
                             )}
                           </div>
-                          {game.yearPublished && (
-                            <span className="text-xs text-muted-foreground">
-                              {game.yearPublished}
+                          {resultDetails(game) && (
+                            <span className="block truncate text-xs text-muted-foreground">
+                              {resultDetails(game)}
                             </span>
                           )}
                         </div>
                       </div>
                     );
                   })}
+                  {more && (
+                    <div className="flex flex-col items-center gap-2 p-3">
+                      {bggResults.length === 0 && (
+                        <p role="status" className="text-center text-sm text-muted-foreground">
+                          {/* The designer is our guess from the words typed */}
+                          No game is called &quot;{searchedFor}&quot;. None of the first {more.offset} games named
+                          &quot;{more.q}&quot; is by &quot;{more.designer}&quot;.
+                        </p>
+                      )}
+                      <ErrorNote error={moreError} fallback="Failed to load more games" />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => void handleLoadMore()}
+                        disabled={loadingMore}
+                        className="max-md:h-10"
+                      >
+                        {loadingMore && <Loader2 className="size-4 animate-spin" aria-hidden />}
+                        {bggResults.length === 0 ? "Keep looking" : "Show more"}
+                      </Button>
+                    </div>
+                  )}
                 </div>
               )}
               </div>

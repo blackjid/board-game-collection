@@ -41,8 +41,8 @@ test("a collection manager adds, retires and removes games", async ({ page, newP
 
   // Added: on the home page at once, before it has details
   await kim.getByRole("button", { name: "Add Games" }).click();
-  await kim.getByPlaceholder("Search BoardGameGeek...").fill("paper");
-  await kim.getByPlaceholder("Search BoardGameGeek...").press("Enter");
+  await kim.getByLabel("Search BoardGameGeek").fill("paper");
+  await kim.getByLabel("Search BoardGameGeek").press("Enter");
   await kim.getByText(NEW_GAME.name).click();
   await kim.getByRole("button", { name: "Add 1 Game" }).click();
   await expect(kim.getByRole("dialog")).toHaveCount(0);

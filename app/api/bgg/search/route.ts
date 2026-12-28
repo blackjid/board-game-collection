@@ -2,10 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { getPrimaryCollection } from "@/lib/collections";
 import { OWNED } from "@/lib/ownership";
-import { getBggClient } from "@/lib/bgg";
 import { BggError, bggErrorStatus } from "@/lib/bgg/errors";
 import { denyUnlessUser } from "@/lib/api-auth";
-import { bggSearchCache, type BggSearchHit } from "@/lib/bgg-search-cache";
+import { searchBggGames, type BggSearchPage } from "@/lib/bgg-search";
+import { parseJsonArray } from "@/lib/json-array";
 
 interface BggSearchResultWithCollection {
   id: string;
@@ -14,24 +14,13 @@ interface BggSearchResultWithCollection {
   thumbnail: string | null;
   isInMainCollection: boolean;
   isExpansion: boolean;
-}
-
-interface GeekdoSearchItem {
-  objectid: string;
-  name: string;
-  yearpublished?: string;
-  subtype?: string;
-  thumbnail?: string;
-}
-
-interface GeekdoSearchResponse {
-  items?: GeekdoSearchItem[];
+  designers: string[];
 }
 
 /**
- * GET /api/bgg/search?q=<query>
- * Search BoardGameGeek for games by name
- * Uses Geekdo JSON API for better search accuracy, falls back to XML API v2
+ * GET /api/bgg/search?q=<query>[&designer=<name>][&offset=<n>]
+ * Search BoardGameGeek by name, or by name and designer. `more` holds the
+ * parameters of the next page, null on the last one.
  */
 export async function GET(request: NextRequest) {
   // Spends our BGG API token
@@ -48,85 +37,42 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  if (!query || query.length < 2) {
+  if (!query || query.trim().length < 2) {
     return NextResponse.json(
       { error: "Search query must be at least 2 characters" },
       { status: 400 }
     );
   }
 
+  const designer = searchParams.get("designer")?.trim() ?? "";
+  const offset = Number(searchParams.get("offset") ?? 0);
+  if (designer.length > 100 || !Number.isInteger(offset) || offset < 0) {
+    return NextResponse.json({ error: "Invalid search" }, { status: 400 });
+  }
+
   try {
-    const client = getBggClient();
-    const cacheKey = query.trim().toLowerCase();
-    const cached = bggSearchCache.get(cacheKey);
-    let searchResults: BggSearchHit[] = cached ?? [];
-    // A result without its thumbnails is worth asking for again
-    let complete = true;
-
-    // Try Geekdo autocomplete API first (more accurate search)
-    if (!cached) try {
-      const geekdoUrl = `https://boardgamegeek.com/search/boardgame?q=${encodeURIComponent(query)}&showcount=15`;
-      // In the same queue as every other BGG request
-      const data = await client.urgentRequest(async () => {
-        const response = await fetch(geekdoUrl, {
-          headers: {
-            Accept: "application/json",
-          },
-          signal: AbortSignal.timeout(4_000),
-        });
-        return response.ok ? ((await response.json()) as GeekdoSearchResponse) : null;
-      }, 4_000);
-
-      if (data) {
-        const items = data.items || [];
-        
-        if (items.length > 0) {
-          // Get game IDs and fetch full details from XML API for thumbnails
-          const gameIds = items.map((item) => item.objectid);
-          // Only used for thumbnails, so keep the results if this fails
-          const details = await client.getGamesDetails(gameIds, { timeoutMs: 5_000, urgent: true }).catch((error) => {
-            console.log("[Search] Thumbnails unavailable:", error);
-            complete = false;
-            return [];
-          });
-          const detailsMap = new Map(details.map((d) => [d.id, d]));
-
-          searchResults = items.map((item) => {
-            const detail = detailsMap.get(item.objectid);
-            return {
-              id: item.objectid,
-              name: item.name,
-              // BGG uses 0 for an unknown year
-              yearPublished: parseInt(item.yearpublished ?? "", 10) || null,
-              thumbnail: detail?.thumbnail || item.thumbnail || null,
-              isExpansion: item.subtype === "boardgameexpansion",
-            };
-          });
-        }
-      }
-    } catch (error) {
-      console.log("[Search] Geekdo API failed, falling back to XML API:", error);
-    }
-
-    // Fallback to XML API v2 search if Geekdo API fails or returns no results
+    let found: BggSearchPage = { games: [], more: null };
     let bggError: BggError | null = null;
-    if (!cached && searchResults.length === 0) {
-      try {
-        searchResults = await client.search(query, 15);
-      } catch (error) {
-        if (!(error instanceof BggError)) throw error;
-        console.error("BGG search failed:", error.message);
-        bggError = error;
-      }
+    try {
+      found = await searchBggGames({ q: query.trim(), designer, offset, signal: request.signal });
+    } catch (error) {
+      // Another search took its place: nobody reads this answer
+      if (request.signal.aborted) return new NextResponse(null, { status: 499 });
+      if (!(error instanceof BggError)) throw error;
+      console.error("BGG search failed:", error.message);
+      bggError = error;
     }
 
-    // An empty or picture-less answer is often a passing BGG problem: ask again
-    if (!cached && complete && searchResults.some((r) => r.thumbnail)) {
-      bggSearchCache.set(cacheKey, searchResults);
+    // A later page has nothing local to fall back on
+    if (bggError && offset > 0) {
+      return NextResponse.json(
+        { error: bggError.message, code: bggError.code },
+        { status: bggErrorStatus(bggError.code) }
+      );
     }
 
     // If still no results, return games from our own database that match
-    if (searchResults.length === 0) {
+    if (found.games.length === 0 && offset === 0) {
       const localGames = await prisma.game.findMany({
         where: {
           name: { contains: query },
@@ -152,6 +98,7 @@ export async function GET(request: NextRequest) {
         thumbnail: game.selectedThumbnail || game.thumbnail || game.image,
         isInMainCollection: game.collections.some((cg) => cg.collection.isPrimary),
         isExpansion: game.isExpansion,
+        designers: parseJsonArray(game.designers),
       }));
 
       // Nothing local to show either: report why BGG failed
@@ -162,11 +109,11 @@ export async function GET(request: NextRequest) {
         );
       }
 
-      return NextResponse.json({ results, ...(bggError && { code: bggError.code }) });
+      return NextResponse.json({ results, more: found.more, ...(bggError && { code: bggError.code }) });
     }
 
     // Get IDs of games from search results
-    const gameIds = searchResults.map((item) => item.id);
+    const gameIds = found.games.map((item) => item.id);
 
     // Get primary collection
     const primaryCollection = await getPrimaryCollection({ select: { id: true } });
@@ -186,16 +133,17 @@ export async function GET(request: NextRequest) {
     }
 
     // Map search results to include collection status
-    const results: BggSearchResultWithCollection[] = searchResults.map((item) => ({
+    const results: BggSearchResultWithCollection[] = found.games.map((item) => ({
       id: item.id,
       name: item.name,
       yearPublished: item.yearPublished,
       thumbnail: item.thumbnail,
       isInMainCollection: mainCollectionIds.has(item.id),
       isExpansion: item.isExpansion,
+      designers: item.designers,
     }));
 
-    return NextResponse.json({ results });
+    return NextResponse.json({ results, more: found.more });
   } catch (error) {
     console.error("BGG search failed:", error);
     return NextResponse.json(

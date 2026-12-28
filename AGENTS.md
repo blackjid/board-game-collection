@@ -1010,7 +1010,7 @@ const client = getBggClient();
 // Use the client interface
 const { games, complete } = await client.getCollection("username");
 const details = await client.getGameDetails("174430");
-const searchResults = await client.search("Gloomhaven");
+const hits = await client.search("Gloomhaven"); // names only; pages: lib/bgg-search.ts
 ```
 
 ### BggClient Interface
@@ -1023,8 +1023,7 @@ interface BggClient {
   getGameDetails(gameId: string): Promise<BggGameDetails | null>;
   getGamesDetails(gameIds: string[], options?: GameDetailsOptions): Promise<BggGameDetails[]>;
   getCollection(username: string): Promise<BggCollection>; // { games, complete }
-  urgentRequest<T>(task: () => Promise<T>, maxWaitMs: number): Promise<T>;  // BGG calls made elsewhere
-  search(query: string, limit?: number): Promise<BggSearchResult[]>;
+  search(query: string, timeoutMs?: number): Promise<BggSearchHit[]>;
   getHotGames(): Promise<BggHotItem[]>;
 }
 ```
@@ -1039,6 +1038,12 @@ interface BggClient {
 - A scrape never renames a game: whoever added it chose the name.
 - One `thing` request carries up to 20 games: batch with `scrapeGames()`, never loop over single games.
 - A scrape never replaces stored data with empty values, or touches `selectedThumbnail` / `componentImages`.
+
+### Searching
+
+- `searchBggGames` (`lib/bgg-search.ts`) ranks, pages and caches. BGG's search returns every match in alphabetical order, with expansions twice: never cut its list short, and key rows by a unique id.
+- BGG searches names only. When a query finds no name, its first or last words are tried as the designer, 100 games at a time.
+- The website's own search (`boardgamegeek.com/search`) refuses servers: use the XML API only.
 
 ### Setting Up XML API v2
 

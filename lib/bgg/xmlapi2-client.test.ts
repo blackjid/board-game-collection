@@ -337,37 +337,31 @@ describe("lib/bgg/xmlapi2-client", () => {
   // ============================================================================
 
   describe("search", () => {
-    it("should search for games by name", async () => {
-      const searchXml = `<?xml version="1.0" encoding="utf-8"?>
-        <items>
-          <item type="boardgame" id="174430">
-            <name type="primary" value="Gloomhaven" />
-            <yearpublished value="2017" />
-          </item>
-        </items>`;
+    const searchXml = (...items: [type: string, id: string, name: string][]) =>
+      `<?xml version="1.0" encoding="utf-8"?><items total="${items.length}">${items
+        .map(([type, id, name]) => `<item type="${type}" id="${id}"><name type="primary" value="${name}"/></item>`)
+        .join("")}</items>`;
 
-      const thingXml = `<?xml version="1.0" encoding="utf-8"?>
-        <items>
-          <item type="boardgame" id="174430">
-            <name type="primary" value="Gloomhaven" />
-            <thumbnail>https://example.com/thumb.jpg</thumbnail>
-          </item>
-        </items>`;
+    it("returns every game found, without asking for details", async () => {
+      const many = Array.from({ length: 40 }, (_, i): [string, string, string] => ["boardgame", `${i + 1}`, `War ${i}`]);
+      vi.mocked(global.fetch).mockResolvedValue(createMockResponse(200, searchXml(...many)));
 
-      vi.mocked(global.fetch)
-        .mockResolvedValueOnce(createMockResponse(200, searchXml))
-        .mockResolvedValueOnce(createMockResponse(200, thingXml));
+      const result = await client.search("war");
 
-      const result = await client.search("Gloomhaven", 15);
+      expect(result).toHaveLength(40);
+      expect(global.fetch).toHaveBeenCalledTimes(1);
+      expect(global.fetch).toHaveBeenCalledWith(expect.stringContaining("search?query=war"), expect.any(Object));
+    });
 
-      expect(global.fetch).toHaveBeenCalledWith(
-        expect.stringContaining("search?query=Gloomhaven"),
-        expect.any(Object)
+    it("lists a game once, as an expansion if BGG says so anywhere", async () => {
+      vi.mocked(global.fetch).mockResolvedValue(
+        createMockResponse(200, searchXml(["boardgame", "926", "Catan: Seafarers"], ["boardgame", "13", "Catan"], ["boardgameexpansion", "926", "Catan: Seafarers"]))
       );
 
-      expect(result).toHaveLength(1);
-      expect(result[0].id).toBe("174430");
-      expect(result[0].name).toBe("Gloomhaven");
+      expect(await client.search("catan")).toEqual([
+        { id: "926", name: "Catan: Seafarers", yearPublished: null, isExpansion: true },
+        { id: "13", name: "Catan", yearPublished: null, isExpansion: false },
+      ]);
     });
   });
 
