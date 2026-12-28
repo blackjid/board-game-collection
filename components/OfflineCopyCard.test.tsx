@@ -114,6 +114,47 @@ describe("OfflineCopyCard", () => {
     expect(screen.queryByText(/The connection was lost/)).toBeNull();
   });
 
+  it("says so when the device is out of space", async () => {
+    answers["keep-one"] = () => ({ error: "full" });
+    render(<OfflineCopyCard userId="u1" />);
+    fireEvent.click(toggle());
+    expect(await screen.findByText(/out of space/)).toBeInTheDocument();
+    expect(screen.queryByText(/The connection was lost/)).toBeNull();
+    expect(types()).not.toContain("kept");
+    expect(await button("Try again")).toBeInTheDocument();
+  });
+
+  it("saves nothing when switched off while the list is on its way", async () => {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const answer = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (...args) => {
+      await held;
+      return answer(...args);
+    });
+    const on = setOfflineCopy("u1", true);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    await setOfflineCopy("u1", false);
+    release();
+    await on;
+    expect(types()).toEqual(["copy", "forget"]);
+  });
+
+  it("removes what was listed when switched off during that", async () => {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    answers.keep = async () => {
+      await held;
+      return { todo: ["/a", "/b"] };
+    };
+    const on = setOfflineCopy("u1", true);
+    await waitFor(() => expect(types()).toContain("keep"));
+    await setOfflineCopy("u1", false);
+    release();
+    await on;
+    expect(types()).toEqual(["copy", "keep", "forget", "forget"]);
+  });
+
   it("removes the copy when switched off, also halfway", async () => {
     answers["keep-one"] = () => new Promise((resolve) => setTimeout(resolve, 5, { error: "gone" }));
     render(<OfflineCopyCard userId="u1" />);

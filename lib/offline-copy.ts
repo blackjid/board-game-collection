@@ -81,7 +81,11 @@ async function ask<T>(type: string, data: object = {}, timeout = 60_000): Promis
     return reply;
   };
   try {
-    return await Promise.race([answer(), late]);
+    const result = await Promise.race([answer(), late]);
+    if ((result as { error?: string } | null)?.error === "full") {
+      throw new ApiError("This device is out of space. Free some up, then try again.", 0);
+    }
+    return result;
   } finally {
     clearTimeout(timer);
   }
@@ -93,11 +97,17 @@ async function save(userId: string, force: boolean) {
   if (!force && old?.savedAt && !old.missing && old.savedAt > Date.now() - MAX_AGE_MS) return;
 
   const list = await apiFetch<OfflinePages>("/api/offline");
+  // Switched off meanwhile
+  if (!isOn(userId)) return;
   const { todo } = await ask<{ todo: string[] }>("keep", {
     ...list,
     viewer: userId,
     since: force ? Date.now() : Date.now() - MAX_AGE_MS,
   });
+  if (!isOn(userId)) {
+    await ask("forget", {}, 10_000);
+    return;
+  }
   let done = 0;
   let stopped = false;
   const queue = [...todo];
