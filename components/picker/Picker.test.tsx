@@ -332,7 +332,7 @@ describe("Picker", () => {
 
     expect(fetchMock).toHaveBeenCalledWith("/api/lists/party/pick?token=tok");
     expect(screen.getByText("Pick from Party")).toBeInTheDocument();
-    expect(screen.getByTitle("Exit to list")).toHaveAttribute("href", "/lists/party?token=tok");
+    expect(screen.getByTitle("Exit the picker")).toHaveAttribute("href", "/lists/party?token=tok");
 
     await click(/Surprise me/);
     expect(posted(fetchMock)[0].shareToken).toBe("tok");

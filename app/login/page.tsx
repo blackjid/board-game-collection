@@ -37,7 +37,7 @@ function LoginContent() {
 
         // If already logged in, redirect
         if (data.user) {
-          router.push(redirect);
+          router.replace(redirect);
           return;
         }
 
@@ -75,8 +75,8 @@ function LoginContent() {
         return;
       }
 
-      // Redirect on success
-      router.push(redirect);
+      // Redirect on success. Back must not return to the login page
+      router.replace(redirect);
     } catch {
       setError("An error occurred. Please try again.");
     } finally {

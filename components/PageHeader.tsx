@@ -5,13 +5,34 @@ import { ArrowLeft, ChevronDown } from "lucide-react";
 
 import { SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
 import { pageWidth, type PageWidth } from "@/lib/page-width";
+import { useBack, type BackTarget } from "@/lib/use-back";
 import { cn } from "@/lib/utils";
+
+/** Its arrow lines up with the content where nothing is before it */
+function BackLink({ to, titled, flush }: { to: BackTarget; titled: boolean; flush: boolean }) {
+  const { href, label, onClick } = useBack(to);
+  return (
+    <Link
+      href={href}
+      onClick={onClick}
+      className={cn(
+        "inline-flex h-10 min-w-10 items-center justify-center gap-2 rounded-lg px-2 text-sm font-medium hover:bg-muted print:hidden max-md:-ml-2 md:h-9 md:px-3",
+        flush && "md:-ml-3"
+      )}
+    >
+      <ArrowLeft className="size-4" aria-hidden />
+      {/* Beside a title there is no room for it on a phone */}
+      <span className={cn(titled && "max-sm:sr-only")}>{label}</span>
+    </Link>
+  );
+}
 
 interface PageHeaderProps {
   /** The page's h1. Left out where the content has its own, as on a game */
   title?: React.ReactNode;
   count?: number;
-  back?: { href: string; label: string };
+  /** Where back leads for a reader who came from outside the app (lib/use-back.ts) */
+  back?: BackTarget;
   /** Before the title, e.g. the X that ends a selection */
   leading?: React.ReactNode;
   /** False where there is no way into the sidebar, as for share-link visitors */
@@ -53,18 +74,7 @@ export function PageHeader({
           />
         )}
         {back && (
-          <Link
-            href={back.href}
-            className={cn(
-              "inline-flex h-10 min-w-10 items-center justify-center gap-2 rounded-lg px-2 text-sm font-medium hover:bg-muted print:hidden max-md:-ml-2 md:h-9 md:px-3",
-              // Without the trigger before it, its arrow lines up with the content
-              (state === "expanded" || !showSidebarTrigger) && "md:-ml-3"
-            )}
-          >
-            <ArrowLeft className="size-4" aria-hidden />
-            {/* Beside a title there is no room for it on a phone */}
-            <span className={cn(title && "max-sm:sr-only")}>{back.label}</span>
-          </Link>
+          <BackLink to={back} titled={!!title} flush={state === "expanded" || !showSidebarTrigger} />
         )}
         {leading && <div className="flex shrink-0 items-center print:hidden">{leading}</div>}
         {title && (

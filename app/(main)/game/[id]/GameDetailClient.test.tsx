@@ -9,6 +9,7 @@ import { stubBrowser } from "@/test/http";
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
   useSearchParams: () => new URLSearchParams(),
+  usePathname: () => "/game/1",
 }));
 
 describe("GameDetailClient badges", () => {

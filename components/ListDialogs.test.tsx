@@ -10,11 +10,13 @@ import {
 
 // Mock next/navigation
 const mockPush = vi.fn();
+const mockReplace = vi.fn();
 const mockRefresh = vi.fn();
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({
     push: mockPush,
+    replace: mockReplace,
     refresh: mockRefresh,
   }),
 }));
@@ -272,6 +274,23 @@ describe("ListDialogs", () => {
       });
     });
 
+    it.each([
+      ["/lists/old", ["/lists/new"]],
+      ["/game/1", undefined],
+    ])("follows a new address only from the list itself (%s)", async (page, target) => {
+      window.history.replaceState(null, "", page);
+      const list = { ...mockList, slug: "old" };
+      mockFetch.mockResolvedValueOnce({ ok: true, json: async () => ({ collection: { ...list, slug: "new" } }) });
+      render(<EditListDialog open onOpenChange={vi.fn()} list={list} />);
+      fireEvent.change(screen.getByLabelText(/name/i), { target: { value: "New" } });
+      fireEvent.click(screen.getByRole("button", { name: /save/i }));
+
+      await waitFor(() => expect(mockRefresh).toHaveBeenCalled());
+      expect(mockReplace.mock.calls[0]).toEqual(target);
+      expect(mockPush).not.toHaveBeenCalled();
+      window.history.replaceState(null, "", "/");
+    });
+
     it("should disable Save button when name is empty", () => {
       render(
         <EditListDialog open={true} onOpenChange={vi.fn()} list={mockList} />
@@ -368,7 +387,7 @@ describe("ListDialogs", () => {
       fireEvent.click(deleteButton);
 
       await waitFor(() => {
-        expect(mockPush).toHaveBeenCalledWith("/");
+        expect(mockReplace).toHaveBeenCalledWith("/");
         expect(mockRefresh).toHaveBeenCalled();
       });
     });

@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { ErrorNote } from "@/components/ErrorNote";
 import { apiFetch } from "@/lib/api-client";
 import type { GameDeletion } from "@/lib/delete-game";
+import { markGone } from "@/lib/use-back";
 
 const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
@@ -59,6 +60,7 @@ export function DeleteGameDialog({
     setError(null);
     try {
       await apiFetch(`/api/games/${game.id}`, { method: "DELETE", body: { plays } });
+      markGone(`/game/${game.id}`);
       onClose();
       onDeleted();
     } catch (error) {
