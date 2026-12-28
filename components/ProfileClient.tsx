@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import { ErrorNote } from "@/components/ErrorNote";
+import { OfflineCopyCard } from "@/components/OfflineCopyCard";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -18,17 +19,19 @@ import { toastError } from "@/lib/toast-error";
 import { cn } from "@/lib/utils";
 
 interface ProfileClientProps {
+  userId: string;
   name: string | null;
   email: string;
   otherSessions: number;
 }
 
-export function ProfileClient({ name, email, otherSessions }: ProfileClientProps) {
+export function ProfileClient({ userId, name, email, otherSessions }: ProfileClientProps) {
   return (
     <>
       <PageHeader title="Profile" width="narrow" />
       <main className={cn(pageWidth("narrow"), "space-y-6 pt-2 pb-8")}>
         <NameForm name={name} email={email} />
+        <OfflineCopyCard userId={userId} />
         <PasswordForm email={email} />
         <OtherDevices count={otherSessions} />
       </main>

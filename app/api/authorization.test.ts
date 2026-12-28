@@ -109,6 +109,7 @@ const loggedIn: Entry[] = [
   ["games", "POST"],
   ["bgg/search", "GET"],
   ["locations", "GET"],
+  ["offline", "GET"],
   ["locations/[id]", "GET"],
   ["players", "GET"],
   ["players/[id]", "GET"],

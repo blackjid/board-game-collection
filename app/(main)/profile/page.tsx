@@ -24,5 +24,5 @@ export default async function ProfilePage() {
     },
   });
 
-  return <ProfileClient name={user.name} email={user.email} otherSessions={otherSessions} />;
+  return <ProfileClient userId={user.id} name={user.name} email={user.email} otherSessions={otherSessions} />;
 }

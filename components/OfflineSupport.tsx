@@ -6,6 +6,7 @@ import { format } from "date-fns";
 import { CloudOff } from "lucide-react";
 import { toast } from "sonner";
 
+import { updateOfflineCopy } from "@/lib/offline-copy";
 import { sendWaitingPlays, useWaitingPlays } from "@/lib/waiting-plays";
 
 /** Kept on the device without having been opened */
@@ -53,6 +54,19 @@ function useServiceWorker(viewer: string | null) {
     return () => {
       current = false;
     };
+  }, [viewer]);
+}
+
+/** Keeps the whole collection up to date, on a device where that was asked for */
+function useOfflineCopyUpdates(viewer: string | null) {
+  useEffect(() => {
+    if (!viewer) return;
+    const update = () => {
+      if (navigator.onLine) void updateOfflineCopy(viewer);
+    };
+    update();
+    window.addEventListener("online", update);
+    return () => window.removeEventListener("online", update);
   }, [viewer]);
 }
 
@@ -111,6 +125,7 @@ function useSendWaitingPlays(viewer: string | null) {
 export function OfflineSupport({ viewer }: { viewer: string | null }) {
   useServiceWorker(viewer);
   useSendWaitingPlays(viewer);
+  useOfflineCopyUpdates(viewer);
   const router = useRouter();
   const pathname = usePathname();
   const online = useSyncExternalStore(subscribeToConnection, () => navigator.onLine, () => true);
