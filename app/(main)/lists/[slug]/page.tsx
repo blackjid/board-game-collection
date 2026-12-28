@@ -13,7 +13,7 @@ import { ShareTokenProvider } from "@/components/ShareTokenProvider";
 import { toListGames } from "@/lib/game-data";
 import { getPlaySummaries } from "@/lib/play-summary";
 import { canManageCollection, canShareCollection } from "@/lib/roles";
-import { readRule } from "@/lib/smart-list-rules";
+import { readRule, ruleSentence } from "@/lib/smart-list-rules";
 
 export const dynamic = "force-dynamic";
 
@@ -55,9 +55,9 @@ export default async function ListPage({ params, searchParams }: PageProps) {
     !currentUser && token && isShareTokenValid(collection, token) ? token : null;
   const isSharedView = viewToken !== null;
   const canManage = canManageCollection(currentUser);
-  const brokenRule =
-    collection.type === "automatic" &&
-    !readRule(collection.autoRuleType, collection.autoRuleConfig);
+  const isSmart = collection.type === "automatic";
+  const rule = isSmart ? readRule(collection.autoRuleType, collection.autoRuleConfig) : null;
+  const brokenRule = isSmart && !rule;
 
   return (
     <ShareTokenProvider token={viewToken}>
@@ -95,6 +95,7 @@ export default async function ListPage({ params, searchParams }: PageProps) {
         initialViewMode={uiPrefs.viewMode}
         initialCardSize={uiPrefs.cardSize}
         isSharedView={isSharedView}
+        ruleText={rule ? ruleSentence(rule) : undefined}
         notice={
           canManage && brokenRule
             ? "This smart list's rule cannot be read, so it is empty. Edit the list to choose a new one."

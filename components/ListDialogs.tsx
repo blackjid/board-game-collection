@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, Share2, Globe, Lock, LinkIcon, Copy, Check, Trash2 } from "lucide-react";
+import { Loader2, Copy, Check } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -16,19 +16,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { ErrorNote } from "@/components/ErrorNote";
 import { apiFetch } from "@/lib/api-client";
 import { useResetOnOpen } from "@/lib/hooks";
-import { onFormSubmit } from "@/lib/utils";
+import { cn, onFormSubmit } from "@/lib/utils";
 import {
   BY_HAND_DRAFT,
+  ChooserFields,
   PlayHistoryWarning,
   SmartRuleFields,
   draftRule,
@@ -51,6 +45,66 @@ export interface ListData {
   type?: string;
   autoRuleType?: string | null;
   autoRuleConfig?: string | null;
+}
+
+// ============================================================================
+// Shared parts
+// ============================================================================
+
+/** Scrolls on small screens, with the buttons kept in reach (DialogActions) */
+const DIALOG =
+  "bg-card max-h-[calc(100dvh-2rem)] overflow-y-auto scroll-pb-28 rounded-2xl wrap-anywhere sm:max-w-[35rem]";
+const SMALL_DIALOG = "bg-card rounded-2xl wrap-anywhere";
+const FOOTER = "[&>button]:h-10 sm:[&>button]:h-9";
+
+function DialogActions({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="sticky -bottom-6 z-10 -mx-6 -mb-6 grid gap-3 bg-card px-6 py-4">
+      {children}
+    </div>
+  );
+}
+
+function NameFields({
+  idPrefix,
+  name,
+  onName,
+  description,
+  onDescription,
+}: {
+  idPrefix: string;
+  name: string;
+  onName: (name: string) => void;
+  description: string;
+  onDescription: (description: string) => void;
+}) {
+  return (
+    <>
+      <div className="space-y-1.5">
+        <Label htmlFor={`${idPrefix}-name`}>Name</Label>
+        <Input
+          id={`${idPrefix}-name`}
+          className="h-10"
+          maxLength={100}
+          value={name}
+          onChange={(e) => onName(e.target.value)}
+          placeholder="Holiday games, kids' favourites"
+        />
+      </div>
+      <div className="space-y-1.5">
+        <Label htmlFor={`${idPrefix}-description`}>
+          Description <span className="font-normal text-muted-foreground">(optional)</span>
+        </Label>
+        <Input
+          id={`${idPrefix}-description`}
+          className="h-10"
+          maxLength={2000}
+          value={description}
+          onChange={(e) => onDescription(e.target.value)}
+        />
+      </div>
+    </>
+  );
 }
 
 // ============================================================================
@@ -118,60 +172,52 @@ export function CreateListDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
+      <DialogContent className={DIALOG}>
         <DialogHeader>
-          <DialogTitle>Create New List</DialogTitle>
-          <DialogDescription>
-            Create a curated list of games for a specific purpose.
-          </DialogDescription>
+          <DialogTitle className="text-xl">New list</DialogTitle>
         </DialogHeader>
-        <form onSubmit={onFormSubmit(handleCreate)} className="grid gap-4">
-          <div className="space-y-4 py-4">
-            <div className="space-y-2">
-              <Label htmlFor="create-name">Name</Label>
-              <Input
-                id="create-name"
-                maxLength={100}
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="e.g., Vacation Games, Kids Favorites"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="create-description">Description (optional)</Label>
-              <Input
-                id="create-description"
-                maxLength={2000}
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                placeholder="What is this list for?"
-              />
-            </div>
-            <SmartRuleFields draft={draft} onChange={setDraft} allowByHand />
-            <div className="flex items-center justify-between space-x-2">
-              <div className="space-y-0.5">
-                <Label htmlFor="create-public">Public</Label>
-                <p className="text-xs text-muted-foreground">
-                  Allow anyone with the link to view this list
-                </p>
+        <form onSubmit={onFormSubmit(handleCreate)} className="grid min-w-0 gap-4">
+          <NameFields
+            idPrefix="create"
+            name={name}
+            onName={setName}
+            description={description}
+            onDescription={setDescription}
+          />
+          <div>
+            <ChooserFields draft={draft} onChange={setDraft} />
+            {draft.type !== BY_HAND_DRAFT.type && (
+              <div className="pt-2">
+                <SmartRuleFields draft={draft} onChange={setDraft} legend={null} />
               </div>
-              <Switch
-                id="create-public"
-                checked={isPublic}
-                onCheckedChange={setIsPublic}
-              />
-            </div>
-            {isPublic && usesPlays(draft.type) && <PlayHistoryWarning />}
+            )}
           </div>
-          <ErrorNote error={error} fallback="Failed to create list" />
-          <DialogFooter>
-            <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" disabled={!name.trim() || incomplete || saving}>
-              {saving ? <Loader2 className="size-4 animate-spin" /> : "Create"}
-            </Button>
-          </DialogFooter>
+          <div className="flex min-h-11 items-center justify-between gap-4">
+            <div>
+              <Label htmlFor="create-public">Public</Label>
+              <p id="create-public-help" className="text-[13px] text-muted-foreground">
+                Anyone who visits the site can see this list
+              </p>
+            </div>
+            <Switch
+              id="create-public"
+              aria-describedby="create-public-help"
+              checked={isPublic}
+              onCheckedChange={setIsPublic}
+            />
+          </div>
+          {isPublic && usesPlays(draft.type) && <PlayHistoryWarning />}
+          <DialogActions>
+            <ErrorNote error={error} fallback="Failed to create list" />
+            <DialogFooter className={cn(FOOTER, "flex-row justify-end")}>
+              <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={!name.trim() || incomplete || saving}>
+                {saving ? <Loader2 className="size-4 animate-spin" /> : "Create list"}
+              </Button>
+            </DialogFooter>
+          </DialogActions>
         </form>
       </DialogContent>
     </Dialog>
@@ -258,47 +304,33 @@ export function EditListDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
+      <DialogContent className={DIALOG}>
         <DialogHeader>
-          <DialogTitle>Edit List</DialogTitle>
-          <DialogDescription>
-            Update the details of this list.
-          </DialogDescription>
+          <DialogTitle className="text-xl">Edit list</DialogTitle>
         </DialogHeader>
-        <form onSubmit={onFormSubmit(handleSave)} className="grid gap-4">
-          <div className="space-y-4 py-4">
-            <div className="space-y-2">
-              <Label htmlFor="edit-name">Name</Label>
-              <Input
-                id="edit-name"
-                maxLength={100}
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="edit-description">Description (optional)</Label>
-              <Input
-                id="edit-description"
-                maxLength={2000}
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-              />
-            </div>
-            {isSmart && <SmartRuleFields draft={draft} onChange={setDraft} />}
-            {(list?.isPublic || list?.shareToken) && isSmart && usesPlays(draft.type) && (
-              <PlayHistoryWarning />
-            )}
-          </div>
-          <ErrorNote error={error} fallback="Failed to update list" />
-          <DialogFooter>
-            <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" disabled={!name.trim() || incomplete || saving}>
-              {saving ? <Loader2 className="size-4 animate-spin" /> : "Save"}
-            </Button>
-          </DialogFooter>
+        <form onSubmit={onFormSubmit(handleSave)} className="grid min-w-0 gap-4">
+          <NameFields
+            idPrefix="edit"
+            name={name}
+            onName={setName}
+            description={description}
+            onDescription={setDescription}
+          />
+          {isSmart && <SmartRuleFields draft={draft} onChange={setDraft} />}
+          {(list?.isPublic || list?.shareToken) && isSmart && usesPlays(draft.type) && (
+            <PlayHistoryWarning />
+          )}
+          <DialogActions>
+            <ErrorNote error={error} fallback="Failed to update list" />
+            <DialogFooter className={cn(FOOTER, "flex-row justify-end")}>
+              <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={!name.trim() || incomplete || saving}>
+                {saving ? <Loader2 className="size-4 animate-spin" /> : "Save"}
+              </Button>
+            </DialogFooter>
+          </DialogActions>
         </form>
       </DialogContent>
     </Dialog>
@@ -350,21 +382,21 @@ export function DeleteListDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent className={SMALL_DIALOG}>
         <DialogHeader>
-          <DialogTitle>Delete List</DialogTitle>
+          <DialogTitle className="text-xl">Delete list</DialogTitle>
           <DialogDescription>
-            Are you sure you want to delete &quot;{list?.name}&quot;? This action
-            cannot be undone. The games themselves will not be deleted.
+            Delete &quot;{list?.name}&quot;? This cannot be undone. The games themselves are not
+            deleted.
           </DialogDescription>
         </DialogHeader>
         <ErrorNote error={error} fallback="Failed to delete list" />
-        <DialogFooter>
+        <DialogFooter className={FOOTER}>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
           <Button variant="destructive" onClick={handleDelete} disabled={deleting}>
-            {deleting ? <Loader2 className="size-4 animate-spin" /> : "Delete"}
+            {deleting ? <Loader2 className="size-4 animate-spin" /> : "Delete list"}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -426,34 +458,27 @@ export function DuplicateListDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent className={SMALL_DIALOG}>
         <DialogHeader>
-          <DialogTitle>Duplicate List</DialogTitle>
+          <DialogTitle className="text-xl">Duplicate list</DialogTitle>
           <DialogDescription>
-            Create a copy of &quot;{list?.name}&quot; with only games from your main collection.
+            A copy of &quot;{list?.name}&quot; with only the games that are in your main collection
+            now. Games added to this list alone are left out.
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={onFormSubmit(handleDuplicate)} className="grid gap-4">
-          <div className="space-y-4 py-4">
-            <div className="space-y-2">
-              <Label htmlFor="duplicate-name">New List Name</Label>
-              <Input
-                id="duplicate-name"
-                maxLength={100}
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Name for the duplicated list"
-              />
-            </div>
-            <div className="text-xs text-muted-foreground bg-muted/50 p-3 rounded-lg">
-              <p>
-                Only games that are currently in your main collection will be copied.
-                Games added ad-hoc to this list will not be included.
-              </p>
-            </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="duplicate-name">New list name</Label>
+            <Input
+              id="duplicate-name"
+              className="h-10"
+              maxLength={100}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
           </div>
           <ErrorNote error={error} fallback="Failed to duplicate list" />
-          <DialogFooter>
+          <DialogFooter className={FOOTER}>
             <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
@@ -478,18 +503,30 @@ interface ShareListDialogProps {
   onUpdated?: () => void;
 }
 
-const VISIBILITY_OPTIONS = [
-  { value: "private", Icon: Lock, text: "Private - Only you and people with the link" },
-  { value: "public", Icon: Globe, text: "Public - Anyone can view" },
-].map(({ value, Icon, text }) => ({
-  value,
-  label: (
-    <div className="flex items-center gap-2">
-      <Icon className="size-4" />
-      <span>{text}</span>
-    </div>
-  ),
-}));
+const ACCESS_OPTIONS = [
+  { value: "private", label: "Private", help: "Only people who sign in" },
+  { value: "link", label: "With the link", help: "Anyone you send the link to" },
+  { value: "public", label: "Public", help: "Anyone who visits the site" },
+] as const;
+
+type Access = (typeof ACCESS_OPTIONS)[number]["value"];
+
+interface Sharing {
+  isPublic: boolean;
+  token: string | null;
+}
+
+const NOT_SHARED: Sharing = { isPublic: false, token: null };
+
+const accessOf = ({ isPublic, token }: Sharing): Access =>
+  isPublic ? "public" : token ? "link" : "private";
+
+async function readSharing(id: string): Promise<Sharing> {
+  const { collection } = await apiFetch<{
+    collection: { isPublic: boolean; shareToken?: string | null };
+  }>(`/api/collections/${id}`);
+  return { isPublic: collection.isPublic, token: collection.shareToken ?? null };
+}
 
 export function ShareListDialog({
   open,
@@ -498,92 +535,116 @@ export function ShareListDialog({
   onUpdated,
 }: ShareListDialogProps) {
   const router = useRouter();
-  const [shareToken, setShareToken] = useState<string | null>(null);
-  const [isPublic, setIsPublic] = useState(false);
-  const [generatingToken, setGeneratingToken] = useState(false);
-  const [updatingVisibility, setUpdatingVisibility] = useState(false);
-  const [copied, setCopied] = useState(false);
+  // What the server holds, as far as this dialog knows
+  const [stored, setStored] = useState<Sharing>(NOT_SHARED);
+  // A save failed and reading the list back did too
+  const [unknown, setUnknown] = useState(false);
+  // What is chosen and not saved yet
+  const [draft, setDraft] = useState<Access | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [copy, setCopy] = useState<"done" | "failed" | null>(null);
   const [error, setError] = useState<unknown>(null);
+  const checkedRef = useRef<HTMLInputElement>(null);
+  // A read started before a save says nothing about what it stored
+  const saves = useRef(0);
+
+  const current = accessOf(stored);
+  const choice = draft ?? current;
+  const dirty = unknown || choice !== current;
 
   // Also keyed on what the server holds: a dialog reopened before the refresh
-  // landed must pick the token up, or "Generate" would replace a link already sent
+  // landed must pick the token up, or "With the link" would replace a link already sent
   const shareKey = list && `${list.id}|${list.shareToken}|${list.isPublic}`;
   useResetOnOpen(open && !!list, shareKey, () => {
-    setShareToken(list!.shareToken || null);
-    setIsPublic(list!.isPublic || false);
-    setCopied(false);
+    setStored({ isPublic: !!list!.isPublic, token: list!.shareToken || null });
+    setUnknown(false);
+    setDraft(null);
+    setCopy(null);
     setError(null);
   });
 
-  const updateVisibility = async (newIsPublic: boolean) => {
-    if (!list) return;
-    setUpdatingVisibility(true);
+  // The page's data may be old: a link made since must not show as "Private"
+  const listId = list?.id;
+  useEffect(() => {
+    if (!open || !listId) return;
+    const savesBefore = saves.current;
+    let stale = false;
+    readSharing(listId).then(
+      (sharing) => !stale && saves.current === savesBefore && setStored(sharing),
+      // What the page gave stays
+      () => {}
+    );
+    return () => {
+      stale = true;
+    };
+  }, [open, listId]);
+
+  // Each step narrows access before anything widens it
+  const save = async () => {
+    if (!list || saving) return;
+    const api = `/api/collections/${list.id}`;
+    let next = stored;
+    const setPublic = async (isPublic: boolean) => {
+      if (next.isPublic === isPublic && !unknown) return;
+      await apiFetch(api, { method: "PATCH", body: { isPublic } });
+      next = { ...next, isPublic };
+    };
+    saves.current++;
+    setSaving(true);
     setError(null);
+    setCopy(null);
     try {
-      await apiFetch(`/api/collections/${list.id}`, {
-        method: "PATCH",
-        body: { isPublic: newIsPublic },
-      });
-      setIsPublic(newIsPublic);
-      // Note: Don't refresh here - it will refresh when dialog closes
-      // This prevents flickering as the useEffect would reset state with stale data
+      await setPublic(choice === "public");
+      if (choice === "link" && !next.token) {
+        const data = await apiFetch<{ shareToken: string }>(`${api}/share`, { method: "POST" });
+        next = { ...next, token: data.shareToken };
+      }
+      // Sent even with no link known here: one may have been made elsewhere
+      if (choice === "private") {
+        await apiFetch(`${api}/share`, { method: "DELETE" });
+        next = { ...next, token: null };
+      }
+      setStored(next);
+      setUnknown(false);
+      setDraft(null);
     } catch (error) {
       setError(error);
+      try {
+        setStored(await readSharing(list.id));
+        setUnknown(false);
+        setDraft(null);
+      } catch {
+        setStored(next);
+        setUnknown(true);
+      }
     } finally {
-      setUpdatingVisibility(false);
+      setSaving(false);
     }
   };
 
-  const generateShareToken = async () => {
-    if (!list) return;
-    setGeneratingToken(true);
-    setError(null);
-    try {
-      const data = await apiFetch<{ shareToken: string }>(
-        `/api/collections/${list.id}/share`,
-        { method: "POST" }
-      );
-      setShareToken(data.shareToken);
-    } catch (error) {
-      setError(error);
-    } finally {
-      setGeneratingToken(false);
-    }
-  };
-
-  const removeShareToken = async () => {
-    if (!list) return;
-    setError(null);
-    try {
-      await apiFetch(`/api/collections/${list.id}/share`, { method: "DELETE" });
-      setShareToken(null);
-    } catch (error) {
-      setError(error);
-    }
-  };
-
-  const copyLink = (url: string) => {
-    navigator.clipboard.writeText(url);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
-
-  // For both public and private lists with share token, use slug-based URLs
   const baseUrl = typeof window !== "undefined" ? window.location.origin : "";
-  const listSlug = list?.slug;
-  
-  // Public URL uses the slug
-  const publicUrl = listSlug ? `${baseUrl}/lists/${listSlug}` : "";
-  
-  // Share URL adds the token as a query param
-  const shareUrl = shareToken && listSlug
-    ? `${baseUrl}/lists/${listSlug}?token=${shareToken}`
-    : "";
+  const publicUrl = list?.slug ? `${baseUrl}/lists/${list.slug}` : "";
+  const shareUrl = stored.token && publicUrl ? `${publicUrl}?token=${stored.token}` : "";
+  // Only ever for what is stored, never for a draft
+  const url = dirty ? "" : current === "public" ? publicUrl : current === "link" ? shareUrl : "";
+  const linkInput = useRef<HTMLInputElement>(null);
+
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopy("done");
+      setTimeout(() => setCopy(null), 2000);
+    } catch {
+      setCopy("failed");
+      linkInput.current?.select();
+    }
+  };
 
   // Wrapper for onOpenChange to trigger refresh when closing
   const handleOpenChange = (newOpen: boolean) => {
     if (!newOpen) {
-      // Dialog is closing - refresh data
+      // Closing now would refresh before the change is stored
+      if (saving) return;
       if (onUpdated) onUpdated();
       router.refresh();
     }
@@ -592,168 +653,107 @@ export function ShareListDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
+      <DialogContent className={DIALOG} initialFocus={checkedRef}>
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-3">
-            <div className="size-10 rounded-full bg-primary/20 flex items-center justify-center">
-              <Share2 className="size-5 text-primary" />
-            </div>
-            Sharing Settings
-          </DialogTitle>
-          <DialogDescription>
-            Manage access to &quot;{list?.name}&quot;
-          </DialogDescription>
+          <DialogTitle className="text-xl">Share &quot;{list?.name}&quot;</DialogTitle>
         </DialogHeader>
 
-        <div className="min-w-0 space-y-4">
-          {/* Visibility Toggle */}
-          <div className="space-y-2">
-            <Label htmlFor="visibility">List Visibility</Label>
-            <Select
-              items={VISIBILITY_OPTIONS}
-              value={isPublic ? "public" : "private"}
-              onValueChange={(value) => value !== null && updateVisibility(value === "public")}
-              disabled={updatingVisibility}
-            >
-              <SelectTrigger id="visibility" className="w-full min-w-0">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {VISIBILITY_OPTIONS.map((o) => (
-                  <SelectItem key={o.value} value={o.value}>
-                    {o.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          {/* Public Mode */}
-          {isPublic ? (
-            <div className="space-y-4">
-              <div className="bg-emerald-500/10 rounded-lg p-4 space-y-2">
-                <div className="flex items-center gap-2">
-                  <Globe className="size-4 text-success" />
-                  <span className="text-sm font-medium">Public List</span>
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  This list is visible to everyone. Anyone can access it without logging in.
-                </p>
-              </div>
-
-              <div className="space-y-3">
-                <Label>Public Link</Label>
-                <div className="flex gap-2">
-                  <Input
-                    value={publicUrl}
-                    aria-label="Public link"
-                    readOnly
-                    className="font-mono text-sm"
-                  />
-                  <Button variant="outline" onClick={() => copyLink(publicUrl)}>
-                    {copied ? (
-                      <>
-                        <Check className="size-4" />
-                        Copied
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="size-4" />
-                        Copy
-                      </>
-                    )}
-                  </Button>
-                </div>
-              </div>
-            </div>
-          ) : (
-            /* Private Mode */
-            <div className="space-y-4">
-              <div className="bg-amber-500/10 rounded-lg p-4 space-y-2">
-                <div className="flex items-center gap-2">
-                  <Lock className="size-4 text-warning" />
-                  <span className="text-sm font-medium">Private List</span>
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  This list is private. Generate a secret link to share it with specific people.
-                </p>
-              </div>
-
-              {shareToken ? (
-                <div className="space-y-3">
-                  <Label>Secret Share Link</Label>
-                  <div className="flex gap-2">
-                    <Input
-                      value={shareUrl}
-                      aria-label="Share link"
-                      readOnly
-                      className="font-mono text-sm"
-                    />
-                    <Button variant="outline" onClick={() => copyLink(shareUrl)}>
-                      {copied ? (
-                        <>
-                          <Check className="size-4" />
-                          Copied
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="size-4" />
-                          Copy
-                        </>
-                      )}
-                    </Button>
-                  </div>
-                  <p className="text-xs text-muted-foreground">
-                    Anyone with this link can view the list without logging in
-                  </p>
-                </div>
-              ) : (
-                <div className="text-center py-6">
-                  <p className="text-muted-foreground text-sm mb-4">
-                    No share link generated yet
-                  </p>
-                  <Button
-                    onClick={generateShareToken}
-                    disabled={generatingToken}
-                    className="gap-2"
+        <form
+          onSubmit={(e) => onFormSubmit(() => (dirty ? save() : handleOpenChange(false)))(e)}
+          className="grid min-w-0 gap-4"
+        >
+          <fieldset className="min-w-0" aria-busy={saving}>
+            <legend className="sr-only">Who can view this list</legend>
+            {ACCESS_OPTIONS.map(({ value, label, help }) => (
+              <label
+                key={value}
+                className="flex min-h-14 cursor-pointer items-center gap-3 rounded-lg px-3 py-2 has-checked:bg-muted"
+              >
+                <input
+                  ref={choice === value ? checkedRef : undefined}
+                  type="radio"
+                  name="list-access"
+                  className="size-[18px] shrink-0 cursor-pointer accent-primary"
+                  aria-label={label}
+                  aria-describedby={`list-access-${value}`}
+                  checked={choice === value}
+                  onChange={() => {
+                    if (saving) return;
+                    setDraft(value);
+                    setCopy(null);
+                  }}
+                />
+                <span>
+                  <span className="block text-sm font-medium">{label}</span>
+                  <span
+                    id={`list-access-${value}`}
+                    className="block text-[13px] text-muted-foreground"
                   >
-                    {generatingToken ? (
-                      <>
-                        <Loader2 className="size-4 animate-spin" />
-                        Generating...
-                      </>
-                    ) : (
-                      <>
-                        <LinkIcon className="size-4" />
-                        Generate Share Link
-                      </>
-                    )}
-                  </Button>
-                </div>
+                    {help}
+                  </span>
+                </span>
+              </label>
+            ))}
+          </fieldset>
+
+          <p role="status" className="text-[13px] text-muted-foreground empty:-mt-4">
+            {choice === "private" && dirty && stored.token
+              ? "The link will stop working for everyone who has it."
+              : !dirty && current === "public" && stored.token
+                ? "A share link for this list also exists. Choose Private to turn it off."
+                : ""}
+          </p>
+
+          {url && (
+            <Input
+              ref={linkInput}
+              value={url}
+              aria-label={current === "public" ? "Public link" : "Share link"}
+              readOnly
+              onFocus={(e) => e.target.select()}
+              className="h-10 min-w-0 font-mono"
+            />
+          )}
+          {url && copy === "failed" && (
+            <p role="alert" className="text-[13px] text-destructive">
+              Could not copy. Select the link and copy it by hand.
+            </p>
+          )}
+
+          {usesPlays(list?.autoRuleType) && <PlayHistoryWarning />}
+
+          <DialogActions>
+            <ErrorNote error={error} fallback="Failed to update sharing" />
+            <DialogFooter className={cn(FOOTER, "flex-row justify-between sm:justify-between")}>
+              {url ? (
+                <Button type="button" variant="outline" onClick={copyLink}>
+                  {copy === "done" ? <Check className="size-4" /> : <Copy className="size-4" />}
+                  {copy === "done" ? "Copied" : "Copy link"}
+                </Button>
+              ) : (
+                <span />
               )}
-            </div>
-          )}
-        </div>
-
-        {usesPlays(list?.autoRuleType) && <PlayHistoryWarning />}
-
-        <ErrorNote error={error} fallback="Failed to update sharing" />
-
-        <DialogFooter className="flex-col sm:flex-row gap-2">
-          {!isPublic && shareToken && (
-            <Button
-              variant="outline"
-              onClick={removeShareToken}
-              className="gap-2"
-            >
-              <Trash2 className="size-4" />
-              Disable Share Link
-            </Button>
-          )}
-          <Button onClick={() => handleOpenChange(false)}>
-            Done
-          </Button>
-        </DialogFooter>
+              <span className="flex gap-2">
+                {dirty && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="h-10 sm:h-9"
+                    aria-disabled={saving}
+                    onClick={() => handleOpenChange(false)}
+                  >
+                    Cancel
+                  </Button>
+                )}
+                {/* One button for both, so focus stays on it after saving */}
+                <Button type="submit" className="h-10 sm:h-9" aria-disabled={saving}>
+                  {saving && <Loader2 className="size-4 animate-spin" />}
+                  {dirty ? "Save" : "Done"}
+                </Button>
+              </span>
+            </DialogFooter>
+          </DialogActions>
+        </form>
       </DialogContent>
     </Dialog>
   );

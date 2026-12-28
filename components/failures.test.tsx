@@ -55,7 +55,7 @@ describe("list dialogs", () => {
     render(<CreateListDialog open onOpenChange={onOpenChange} />);
 
     type(screen.getByLabelText("Name"), "Party");
-    click("Create");
+    click("Create list");
 
     expect(await alertText()).toContain("Name taken");
     expect(onOpenChange).not.toHaveBeenCalled();
@@ -79,7 +79,7 @@ describe("list dialogs", () => {
     const onOpenChange = vi.fn();
     render(<DeleteListDialog open onOpenChange={onOpenChange} list={list} />);
 
-    click("Delete");
+    click("Delete list");
 
     expect(await alertText()).toContain("session has expired");
     expect(screen.getByRole("link", { name: "Log in" })).toHaveAttribute(
@@ -101,13 +101,18 @@ describe("list dialogs", () => {
   });
 
   it("Share keeps the link when it could not be disabled", async () => {
-    stubFetch({ "DELETE /api/collections/l1/share": failure("Still shared") });
+    stubFetch({
+      "GET /api/collections/l1": response({ collection: { isPublic: false, shareToken: "tok" } }),
+      "DELETE /api/collections/l1/share": failure("Still shared"),
+    });
     render(<ShareListDialog open onOpenChange={vi.fn()} list={{ ...list, shareToken: "tok" }} />);
 
-    click("Disable Share Link");
+    fireEvent.click(screen.getByRole("radio", { name: "Private" }));
+    click("Save");
 
     expect(await alertText()).toContain("Still shared");
     expect(screen.getByDisplayValue(/token=tok/)).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "With the link" })).toBeChecked();
   });
 });
 

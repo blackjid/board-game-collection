@@ -390,10 +390,10 @@ These columns are unused, kept so an older version still runs on the database: `
 `autoRuleType` / `autoRuleConfig`, selects from the home page's games
 (`homeGamesWhere`), so a public one never shows more games than the home page.
 
-- To add a rule: its label and setting in `SMART_RULES`
-  (`lib/smart-list-rules.ts`, client-safe), its selection in `SELECT`
-  (`lib/smart-lists.ts`). Set `usesPlays` if it reads play history (the dialogs
-  warn before such a list is shared).
+- To add a rule: its label, setting and words in `SMART_RULES`, its sentence in
+  `ruleSentence` (`lib/smart-list-rules.ts`,
+  client-safe), its selection in `SELECT` (`lib/smart-lists.ts`). Set `usesPlays`
+  if it reads play history (the dialogs warn before such a list is shared).
 - Get games and counts only through `lib/smart-lists.ts`. An unknown or broken
   stored rule selects nothing.
 - Single games can't be added or removed: routes that write links call
