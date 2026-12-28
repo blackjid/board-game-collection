@@ -1,6 +1,5 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { describe, it, expect } from "vitest";
-import { getRatingColor } from "@/lib/utils";
 
 // WCAG contrast of the real theme variables: 4.5:1 for text, 3:1 for large text and UI parts
 
@@ -113,13 +112,6 @@ describe.each(Object.entries(themes))("%s theme", (theme, vars) => {
 });
 
 describe("fixed colours", () => {
-  it("rating badges take dark text at every rating", () => {
-    for (let rating = 1; rating <= 10; rating += 0.1) {
-      const badge = getRatingColor(rating).match(/\d+/g)!.map(Number);
-      expect(contrast(rgb("#0c0a09"), badge), `rating ${rating}`).toBeGreaterThanOrEqual(4.5);
-    }
-  });
-
   // Pale palette shades vanish on the light theme: themed screens use success, warning, info
   it("uses no pale text colours", () => {
     const pale = /(?<![\w:-])text-(emerald|amber|blue|red|green|yellow|purple)-(200|300|400|500)\b/;

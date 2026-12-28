@@ -880,7 +880,7 @@ Printing always uses the light theme (`app/globals.css`). Hide screen-only contr
 - `PlayerTag`: a game's player counts (wording and rules: `playerTag()` in
   `lib/player-count.ts`).
 - `Rating`: the number in one of five colours (`--rating-1..5`,
-  `lib/rating.ts`), no box. `getRatingColor` is for pages not migrated yet.
+  `lib/rating.ts`), no box.
 - Settings sections render `SettingsPage` and `SettingGroup`; their lists use
   `ListRow` and `ListMenu` (`app/(settings)/settings/`). While rows are selected,
   pass `selection` to `SettingsPage`: the header becomes the selection bar, so
