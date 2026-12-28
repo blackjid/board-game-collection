@@ -812,6 +812,22 @@ import { cn } from "@/lib/utils";
 
 ## UI & Styling Guidelines
 
+### Design Rules
+
+The approved design is a private canvas: https://claude.ai/artifact/LweqUM3eJJDSdF5LcAYznz (owner's account). Where it and the app differ, the app is right.
+
+- Beautiful and usable, never flashy: covers bring the colour, the rest stays calm.
+- Build from the shared parts below before making a new one. If a page needs something new, extend the shared part.
+- Covers are never cropped or stretched on cards and pages (small list thumbnails: see Game Thumbnail Pattern).
+- Wide windows: one layout, centred, equal side margins. No careless blank space.
+- The strip of all player numbers is only on the game page; elsewhere use `PlayerTag`.
+- Expansions fold into their base game by default, and a search still finds them.
+- A choice that changes who can see something applies on Save, never on selection.
+- The boards' data is sample data. Never drop a feature because a board does not show it: put it in the "..." menu.
+- Touch targets are at least 40px on phones. Nothing is reachable by hover or long press alone.
+- Large visual change or new page: agree on a mock-up first, then build.
+- Before you finish, look at the real app at 390, 1440 and 1920px, dark and light, with long names and with no data.
+
 ### Theming System
 
 The app supports light, dark, and system themes via `next-themes`. Theme preference is stored in localStorage and respects system preferences.
