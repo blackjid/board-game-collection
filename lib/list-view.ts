@@ -234,7 +234,7 @@ const SORT_VALUES: Record<
   weight: (g) => g.weight,
   rank: (g) => g.bggRank,
   contributor: (g) => g.contributor?.displayName ?? "",
-  inCollection: (g) => (g.isInPrimaryCollection ? 1 : 0),
+  inCollection: (g) => (g.isInPrimaryCollection ? 2 : g.previouslyOwned ? 1 : 0),
 };
 
 /** A sorted copy. Unknown values go last in both directions; ties by name */

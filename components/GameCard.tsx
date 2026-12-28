@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Dice6 } from "lucide-react";
 
-import { ExpansionToggle, GameFlags, InCollectionMark } from "@/components/GameFlags";
+import { coverFade, ExpansionToggle, GameFlags, InCollectionMark } from "@/components/GameFlags";
 import { PlayerTag } from "@/components/PlayerTag";
 import { Rating } from "@/components/Rating";
 import { useGameHref } from "@/components/ShareTokenProvider";
@@ -65,7 +65,8 @@ export function GameCard({
                 "block h-auto max-h-[calc(100cqw-8px)] w-auto max-w-[100cqw] rounded-t-[3px] print:shadow-none",
                 expansions > 0
                   ? "shadow-[4px_-4px_0_-1px_color-mix(in_oklab,var(--foreground)_26%,var(--background)),8px_-8px_0_-2px_color-mix(in_oklab,var(--foreground)_15%,var(--background)),0_14px_20px_-12px_rgb(0_0_0/0.6)]"
-                  : "shadow-[0_14px_20px_-12px_rgb(0_0_0/0.6)]"
+                  : "shadow-[0_14px_20px_-12px_rgb(0_0_0/0.6)]",
+                coverFade(game)
               )}
             />
           ) : (

@@ -172,6 +172,15 @@ describe("GameTable", () => {
       expect(screen.getByText("No")).toBeInTheDocument();
     });
 
+    it("says Previously owned once: in the column, or under the name without it", () => {
+      const games = [createMockGame({ isInPrimaryCollection: false, previouslyOwned: true })];
+      const { rerender } = render(<GameTable games={games} canManage showInCollectionColumn />);
+      expect(screen.getByText("Previously owned").closest("td")).toBeInTheDocument();
+
+      rerender(<GameTable games={games} showInCollectionColumn />);
+      expect(screen.getByText("Previously owned").closest("th")).toBeInTheDocument();
+    });
+
     it("should show checkbox when onSelectGame provided", () => {
       const onSelectGame = vi.fn();
       const games = [createMockGame()];

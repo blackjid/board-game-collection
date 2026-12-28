@@ -271,9 +271,10 @@ async function findCollectionWithGames(
   }
 
   const scrapedLinks = collection.games.filter(({ game }) => game.lastScraped !== null);
-  const ownedIds = await getPrimaryMemberships(primary?.id, scrapedLinks.map(({ game }) => game.id));
+  const memberships = await getPrimaryMemberships(primary?.id, scrapedLinks.map(({ game }) => game.id));
   const games = scrapedLinks.map((link) => {
-    const isInPrimaryCollection = ownedIds.has(link.game.id);
+    const removedAt = memberships.get(link.game.id);
+    const isInPrimaryCollection = removedAt === null;
     return {
       ...transformGame(link.game),
       ...("slug" in where && { addedAt: link.addedAt?.toISOString() }),
@@ -282,6 +283,8 @@ async function findCollectionWithGames(
         ? { id: link.contributor.id, displayName: link.contributor.displayName }
         : null,
       isInPrimaryCollection,
+      // Visitors are not told what was once owned
+      ...(removedAt && !visibility && { previouslyOwned: true }),
       collections: primary && isInPrimaryCollection ? [primary] : [],
     };
   });
@@ -290,13 +293,14 @@ async function findCollectionWithGames(
   return { ...collectionSummary(collection, collection._count.games, images), games };
 }
 
+/** By game id, when it left the primary collection: null for those still in it */
 async function getPrimaryMemberships(primaryId: string | undefined, gameIds: string[]) {
-  if (!primaryId) return new Set<string>();
+  if (!primaryId) return new Map<string, Date | null>();
   const memberships = await Promise.all(
     chunk(gameIds).map((ids) => prisma.collectionGame.findMany({
-      where: { collectionId: primaryId, gameId: { in: ids }, ...OWNED },
-      select: { gameId: true },
+      where: { collectionId: primaryId, gameId: { in: ids } },
+      select: { gameId: true, removedAt: true },
     }))
   );
-  return new Set(memberships.flat().map(({ gameId }) => gameId));
+  return new Map(memberships.flat().map(({ gameId, removedAt }) => [gameId, removedAt]));
 }
