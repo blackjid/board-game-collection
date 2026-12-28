@@ -59,6 +59,8 @@ test("a play logged without a connection is sent once it is back", async ({ page
   await expect(dialog).toBeHidden();
   await expect(page.getByText("Play saved on this device")).toBeVisible();
 
+  await expect(page.getByText("Waiting to be sent", { exact: true })).toBeVisible();
+
   // It is still there when the page is opened again, and can be changed
   await page.goto("/plays");
   const waiting = page.getByRole("region", { name: "Waiting to be sent" });

@@ -1,9 +1,11 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen } from "@testing-library/react";
 
-const router = { refresh: vi.fn() };
+const router = { refresh: vi.fn(), push: vi.fn() };
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("next/navigation", () => ({ useRouter: () => router, usePathname: () => "/" }));
 
+import { toast } from "sonner";
 import { OfflineSupport } from "./OfflineSupport";
 
 const connection = (online: boolean) => {
@@ -58,21 +60,44 @@ describe("OfflineSupport", () => {
     expect(screen.getByRole("status")).toHaveTextContent("No connection to the server · saved");
   });
 
-  it("sends waiting plays once the connection is back, and points to them until then", async () => {
+  describe("waiting plays", () => {
     const play = { clientId: "c", userId: "u1", gameId: "g", gameName: "Azul", expansions: [], values: { players: [] } };
-    localStorage.setItem("waiting-plays", JSON.stringify([play]));
-    const fetchMock = vi.fn(async () => ({ ok: true, json: async () => ({ play: { id: "p" } }) }));
-    vi.stubGlobal("fetch", fetchMock);
-    vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
-    render(<OfflineSupport viewer="u1" />);
-    expect(screen.getByRole("status")).toHaveTextContent("Offline · 1 play waiting to be sent");
-    expect(screen.getByRole("link")).toHaveAttribute("href", "/plays");
-    expect(fetchMock).not.toHaveBeenCalled();
+    beforeEach(() => localStorage.setItem("waiting-plays", JSON.stringify([play])));
+    afterEach(() => {
+      localStorage.clear();
+      vi.unstubAllGlobals();
+      vi.mocked(toast.error).mockClear();
+    });
 
-    connection(true);
-    await vi.waitFor(() => expect(screen.queryByRole("status")).toBeNull());
-    expect(fetchMock).toHaveBeenCalledOnce();
-    expect(router.refresh).toHaveBeenCalledOnce();
-    vi.unstubAllGlobals();
+    it("sends them once the connection is back", async () => {
+      const fetchMock = vi.fn(async () => ({ ok: true, json: async () => ({ play: { id: "p" } }) }));
+      vi.stubGlobal("fetch", fetchMock);
+      vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+      render(<OfflineSupport viewer="u1" />);
+      // About the connection alone: the way to the plays page counts what waits
+      expect(screen.getByRole("status")).toHaveTextContent(/^Offline$/);
+      expect(fetchMock).not.toHaveBeenCalled();
+
+      connection(true);
+      await vi.waitFor(() => expect(router.refresh).toHaveBeenCalledOnce());
+      expect(fetchMock).toHaveBeenCalledOnce();
+      expect(toast.success).toHaveBeenCalledWith("Waiting play sent");
+      expect(localStorage.getItem("waiting-plays")).toBeNull();
+    });
+
+    it("says once that one needs a fix, with the way there", async () => {
+      const fetchMock = vi.fn(async () => ({ ok: false, status: 400, json: async () => ({ error: "Which Pili?" }) }));
+      vi.stubGlobal("fetch", fetchMock);
+      render(<OfflineSupport viewer="u1" />);
+      await vi.waitFor(() => expect(toast.error).toHaveBeenCalledOnce());
+      const [message, options] = vi.mocked(toast.error).mock.calls[0];
+      expect(message).toBe("1 play needs a fix");
+      (options!.action as unknown as { onClick: () => void }).onClick();
+      expect(router.push).toHaveBeenCalledWith("/plays");
+      expect(screen.queryByRole("status")).toBeNull();
+
+      connection(true);
+      expect(fetchMock).toHaveBeenCalledOnce();
+    });
   });
 });

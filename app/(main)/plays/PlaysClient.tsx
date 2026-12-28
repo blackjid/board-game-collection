@@ -27,7 +27,7 @@ import { PlayCalendar } from "./PlayCalendar";
 import { PlayFilter, usePlayFilters, type PlayPageFilters } from "./PlayFilter";
 import { dayId, PlayList, type PlayActions } from "./PlayList";
 import { PlayTimeline } from "./PlayTimeline";
-import { WaitingPlays } from "./WaitingPlays";
+import { WaitingPlays } from "@/components/WaitingPlays";
 import {
   AlertDialog,
   AlertDialogAction,

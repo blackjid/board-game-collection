@@ -63,11 +63,11 @@ describe("waiting plays", () => {
   it("sends a kept play later, under the id of the first try", async () => {
     expect(await logPlay(play())).toBe("waiting");
     expect(waiting()).toHaveLength(1);
-    expect(await sendWaitingPlays("u1")).toMatchObject({ sent: 0, error: { status: 0 } });
+    expect(await sendWaitingPlays("u1")).toMatchObject({ sent: 0, refused: 0, error: { status: 0 } });
     expect(waiting()).toHaveLength(1);
 
     answer = accept;
-    expect(await sendWaitingPlays("u1")).toEqual({ sent: 1 });
+    expect(await sendWaitingPlays("u1")).toEqual({ sent: 1, refused: 0 });
     expect(waiting()).toEqual([]);
     const ids = bodies().map((body) => body.clientId);
     expect(ids).toHaveLength(3);
@@ -81,7 +81,7 @@ describe("waiting plays", () => {
     answer = accept;
 
     expect(waiting("u2")).toEqual([]);
-    expect(await sendWaitingPlays("u2")).toEqual({ sent: 0 });
+    expect(await sendWaitingPlays("u2")).toEqual({ sent: 0, refused: 0 });
     expect(fetchMock).not.toHaveBeenCalled();
     expect(waiting("u1")).toHaveLength(1);
   });
@@ -103,7 +103,7 @@ describe("waiting plays", () => {
     answer = async (_, init) =>
       JSON.parse(String(init?.body)).gameId === "bad" ? refusal(400, "Pick the right Pili") : accept();
 
-    expect(await sendWaitingPlays("u1")).toEqual({ sent: 1 });
+    expect(await sendWaitingPlays("u1")).toEqual({ sent: 1, refused: 1 });
     expect(waiting()).toMatchObject([{ gameId: "bad", refused: "Pick the right Pili" }]);
 
     fetchMock.mockClear();
@@ -111,13 +111,13 @@ describe("waiting plays", () => {
     expect(fetchMock).not.toHaveBeenCalled();
 
     answer = accept;
-    expect(await sendWaitingPlays("u1", { again: true })).toEqual({ sent: 1 });
+    expect(await sendWaitingPlays("u1", { again: true })).toEqual({ sent: 1, refused: 0 });
   });
 
   it("goes on waiting when the server has trouble of its own", async () => {
     await logPlay(play());
     answer = async () => refusal(500);
-    expect(await sendWaitingPlays("u1")).toEqual({ sent: 0 });
+    expect(await sendWaitingPlays("u1")).toEqual({ sent: 0, refused: 0 });
     expect(waiting()).toMatchObject([{ gameId: "g1" }]);
     expect(waiting()[0].refused).toBeUndefined();
   });
@@ -128,7 +128,7 @@ describe("waiting plays", () => {
     fetchMock.mockClear();
     answer = async () => response({ play: { id: "p9" }, repeated: true });
 
-    expect(await sendWaitingPlays("u1")).toEqual({ sent: 1 });
+    expect(await sendWaitingPlays("u1")).toEqual({ sent: 1, refused: 0 });
     const [url, init] = fetchMock.mock.calls[1];
     expect([init?.method, url]).toEqual(["PATCH", "/api/plays/p9"]);
     expect(bodies()[1]).toMatchObject({ location: "Beach", notes: null });
@@ -146,7 +146,7 @@ describe("waiting plays", () => {
       return response({ play: { id: "p" }, repeated });
     };
 
-    expect(await sendWaitingPlays("u1")).toEqual({ sent: 1 });
+    expect(await sendWaitingPlays("u1")).toEqual({ sent: 1, refused: 0 });
     expect(fetchMock.mock.calls.map(([, init]) => init?.method)).toEqual(["POST", "POST", "PATCH"]);
     expect(bodies()[2].location).toBe("Beach");
     expect(waiting()).toEqual([]);
@@ -158,11 +158,11 @@ describe("waiting plays", () => {
     fetchMock.mockClear();
     answer = accept;
     holdWaitingPlay(clientId);
-    expect(await sendWaitingPlays("u1")).toEqual({ sent: 0 });
+    expect(await sendWaitingPlays("u1")).toEqual({ sent: 0, refused: 0 });
 
     dropWaitingPlay(clientId);
     holdWaitingPlay(null);
-    expect(await sendWaitingPlays("u1")).toEqual({ sent: 0 });
+    expect(await sendWaitingPlays("u1")).toEqual({ sent: 0, refused: 0 });
     expect(fetchMock).not.toHaveBeenCalled();
     expect(() => editWaitingPlay(clientId, values)).toThrow("no longer waiting");
   });

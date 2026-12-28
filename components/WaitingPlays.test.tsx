@@ -49,7 +49,7 @@ describe("WaitingPlays", () => {
     const row = screen.getByRole("listitem");
     expect(row).toHaveTextContent("Azul");
     expect(row).toHaveTextContent("Pili 12 (winner)");
-    expect(row).toHaveTextContent('Not accepted: There is more than one player named "Pili".');
+    expect(row).toHaveTextContent(`Couldn't be sent: There is more than one player named "Pili".`);
 
     fireEvent.click(screen.getByRole("button", { name: "Send now" }));
     await waitFor(() => expect(screen.queryByRole("listitem")).not.toBeInTheDocument());
@@ -80,5 +80,15 @@ describe("WaitingPlays", () => {
     expect(kept()).toHaveLength(1);
     fireEvent.click(within(dialog).getByRole("button", { name: "Remove" }));
     await waitFor(() => expect(kept()).toEqual([]));
+  });
+
+  it("on a game's page shows only that game's, marked as not sent", () => {
+    const other = { ...stored, clientId: "c2", gameId: "g2", gameName: "Catan", refused: undefined };
+    localStorage.setItem("waiting-plays", JSON.stringify([stored, other]));
+    render(<WaitingPlays userId="u1" gameId="g2" />);
+    expect(screen.getByRole("listitem")).toHaveTextContent("Dec 28");
+    expect(screen.getByRole("listitem")).toHaveTextContent("Waiting to be sent");
+    expect(screen.queryByRole("heading")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Edit play of Catan" })).toBeInTheDocument();
   });
 });

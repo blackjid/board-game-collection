@@ -156,16 +156,17 @@ const alone = async <T,>(run: () => Promise<T>, busy: T): Promise<T> =>
     : run();
 
 /**
- * Send what waits, oldest first. Refused plays only with `again`. `error` is
- * why it stopped early: no connection, or nobody signed in.
+ * Send what waits, oldest first. Refused plays only with `again`. `refused`
+ * counts those the server refused now, `error` is why it stopped early: no connection, or nobody signed in.
  */
 export function sendWaitingPlays(
   userId: string,
   { again = false } = {}
-): Promise<{ sent: number; error?: unknown }> {
+): Promise<{ sent: number; refused: number; error?: unknown }> {
   return alone(
     async () => {
       let sent = 0;
+      let refused = 0;
       const mine = parse(stored()).filter((play) => play.userId === userId && (again || !play.refused));
       for (const { clientId } of mine) {
         // As it is now: it may have been edited or dropped while others were sent
@@ -183,17 +184,18 @@ export function sendWaitingPlays(
             dropWaitingPlay(clientId);
             sent += 1;
           } catch (error) {
-            if (isUnreachable(error) || isSessionExpired(error)) return { sent, error };
+            if (isUnreachable(error) || isSessionExpired(error)) return { sent, refused, error };
             // The server's own trouble passes; what it refuses, it will refuse again
             if (error instanceof ApiError && error.status < 500 && error.status !== 429) {
               update(clientId, { refused: error.message });
+              refused += 1;
             }
           }
           break;
         }
       }
-      return { sent };
+      return { sent, refused };
     },
-    { sent: 0 }
+    { sent: 0, refused: 0 }
   );
 }

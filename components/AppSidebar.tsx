@@ -47,6 +47,7 @@ import {
   NAV_ITEM,
   SidebarHeaderButtons,
 } from "@/components/SidebarHeaderButtons";
+import { WaitingBadge } from "@/components/WaitingBadge";
 import { ThemeSwitcher } from "@/components/ThemeSwitcher";
 import {
   CreateListDialog,
@@ -291,6 +292,7 @@ export function AppSidebar({ collections, user }: AppSidebarProps) {
                       {isMobile && primaryCollection && (
                         <span className="text-[13px] font-normal tabular-nums">{primaryCollection.gameCount}</span>
                       )}
+                      {href === "/plays" && <WaitingBadge />}
                     </SidebarMenuButton>
                   </SidebarMenuItem>
                 ))}

@@ -2,9 +2,8 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import Link from "next/link";
 import { format } from "date-fns";
-import { CloudOff, CloudUpload } from "lucide-react";
+import { CloudOff } from "lucide-react";
 import { toast } from "sonner";
 
 import { sendWaitingPlays, useWaitingPlays } from "@/lib/waiting-plays";
@@ -73,18 +72,24 @@ function pageSavedAt(): number | null {
   return timing?.find(({ name }) => name === "saved")?.duration || null;
 }
 
-/** Sends the plays logged without a connection. Returns how many wait, and how many were refused */
+/** Sends the plays logged without a connection. WaitingBadge shows those that wait */
 function useSendWaitingPlays(viewer: string | null) {
   const router = useRouter();
   const plays = useWaitingPlays(viewer);
-  const refused = plays.filter((play) => play.refused).length;
-  const toSend = plays.length > refused;
+  const toSend = plays.some((play) => !play.refused);
 
   useEffect(() => {
     if (!viewer || !toSend) return;
     const send = async () => {
       if (!navigator.onLine || document.visibilityState !== "visible") return;
-      const { sent } = await sendWaitingPlays(viewer);
+      const { sent, refused } = await sendWaitingPlays(viewer);
+      // The plays page shows them itself
+      if (refused && window.location.pathname !== "/plays") {
+        toast.error(refused === 1 ? "1 play needs a fix" : `${refused} plays need a fix`, {
+          description: refused === 1 ? "It could not be sent." : "They could not be sent.",
+          action: { label: "View", onClick: () => router.push("/plays") },
+        });
+      }
       if (!sent) return;
       toast.success(sent === 1 ? "Waiting play sent" : `${sent} waiting plays sent`);
       router.refresh();
@@ -100,16 +105,12 @@ function useSendWaitingPlays(viewer: string | null) {
       document.removeEventListener("visibilitychange", trySend);
     };
   }, [viewer, toSend, router]);
-
-  return { waiting: plays.length, refused };
 }
-
-const playCount = (count: number) => `${count} play${count === 1 ? "" : "s"}`;
 
 /** Registers the service worker, sends waiting plays, and says when what is shown may be old */
 export function OfflineSupport({ viewer }: { viewer: string | null }) {
   useServiceWorker(viewer);
-  const { waiting, refused } = useSendWaitingPlays(viewer);
+  useSendWaitingPlays(viewer);
   const router = useRouter();
   const pathname = usePathname();
   const online = useSyncExternalStore(subscribeToConnection, () => navigator.onLine, () => true);
@@ -134,31 +135,17 @@ export function OfflineSupport({ viewer }: { viewer: string | null }) {
 
   // Another page opened without a load came from the server
   const savedAt = copy?.pathname === pathname ? copy.savedAt : null;
-  const connection = (!online || savedAt) && (
-    <>
-      {online ? "No connection to the server" : "Offline"}
-      {savedAt && ` · saved ${format(savedAt, "d MMM, HH:mm")}`}
-    </>
-  );
-  // The plays page lists them
-  const plays = waiting > 0 && pathname !== "/plays" && (
-    <Link href="/plays" className="underline underline-offset-4 hover:text-foreground">
-      {refused ? `${playCount(refused)} not accepted` : `${playCount(waiting)} waiting to be sent`}
-    </Link>
-  );
-  if (!connection && !plays) return null;
-  const Icon = connection ? CloudOff : CloudUpload;
+  if (online && !savedAt) return null;
 
   return (
     <p
       role="status"
       className="flex items-center justify-center gap-2 bg-muted px-4 py-2 text-center text-sm text-muted-foreground print:hidden"
     >
-      <Icon className="size-4 shrink-0" aria-hidden />
+      <CloudOff className="size-4 shrink-0" aria-hidden />
       <span>
-        {connection}
-        {connection && plays && " · "}
-        {plays}
+        {online ? "No connection to the server" : "Offline"}
+        {savedAt && ` · saved ${format(savedAt, "d MMM, HH:mm")}`}
       </span>
     </p>
   );

@@ -4,13 +4,17 @@ import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
 import { SkipLink } from "@/components/SkipLink";
 import { SettingsSidebar } from "@/components/SettingsSidebar";
 import { TabBar } from "@/components/TabBar";
+import { ViewerContext } from "@/lib/signed-in";
 
 interface SettingsLayoutClientProps {
+  /** The signed-in user's id */
+  viewer: string;
   sidebarOpen?: boolean;
   children: React.ReactNode;
 }
 
 export function SettingsLayoutClient({
+  viewer,
   sidebarOpen = true,
   children,
 }: SettingsLayoutClientProps) {
@@ -20,7 +24,9 @@ export function SettingsLayoutClient({
       <SettingsSidebar />
       <SidebarInset id="content" tabIndex={-1} className="min-w-0">{children}</SidebarInset>
       {/* Admins only here */}
-      <TabBar signedIn />
+      <ViewerContext.Provider value={viewer}>
+        <TabBar signedIn />
+      </ViewerContext.Provider>
     </SidebarProvider>
   );
 }
