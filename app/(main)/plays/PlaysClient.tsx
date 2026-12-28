@@ -27,6 +27,7 @@ import { PlayCalendar } from "./PlayCalendar";
 import { PlayFilter, usePlayFilters, type PlayPageFilters } from "./PlayFilter";
 import { dayId, PlayList, type PlayActions } from "./PlayList";
 import { PlayTimeline } from "./PlayTimeline";
+import { WaitingPlays } from "@/components/WaitingPlays";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -308,6 +309,7 @@ export function PlaysClient({
       </PageHeader>
 
       <div className={cn(pageWidth(width), "pt-2 pb-14")}>
+        <WaitingPlays userId={currentUser.id} />
         {total === 0 ? (
           <div className="py-16 text-center">
             <Dices className="mx-auto mb-4 size-12 text-muted-foreground/50" aria-hidden />

@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { TabBar } from "./TabBar";
 import { ShareTokenProvider } from "./ShareTokenProvider";
+import { ViewerContext } from "@/lib/signed-in";
 
 const at = vi.hoisted(() => ({ path: "/" }));
 vi.mock("next/navigation", () => ({
@@ -56,5 +57,25 @@ describe("TabBar", () => {
 
   it.each(["/game/13", "/pick", "/pick/lists/party", "/pick/session/ABC123"])("is not on %s", (path) => {
     expect(tabs(path, true)).toEqual([]);
+  });
+
+  it("counts the viewer's waiting plays, and says when one needs a fix", () => {
+    at.path = "/";
+    const bar = (plays: object[], viewer = "u1") => {
+      localStorage.setItem("waiting-plays", JSON.stringify(plays));
+      const { unmount } = render(
+        <ViewerContext.Provider value={viewer}>
+          <TabBar signedIn />
+        </ViewerContext.Provider>
+      );
+      const name = screen.getByRole("link", { name: /^Plays/ }).textContent;
+      unmount();
+      return name;
+    };
+    const play = { userId: "u1" };
+    expect(bar([play, play])).toBe("Plays2, 2 waiting to be sent");
+    expect(bar([play, { ...play, refused: "No" }])).toBe("Plays1, 1 needs a fix");
+    expect(bar([play], "u2")).toBe("Plays");
+    localStorage.clear();
   });
 });

@@ -58,6 +58,7 @@ export function LogThisPlay({
         gameName={game.name}
         sessionCode={sessionCode}
         availableExpansions={expansions}
+        onPlayWaiting={() => setLoggedId(game.id)}
         onPlayLogged={() => {
           setLoggedId(game.id);
           toast.success("Play logged");

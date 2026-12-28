@@ -6,7 +6,7 @@ import SessionResults from "./SessionResults";
 import { Results } from "./picker/Results";
 import { PlaysClient } from "@/app/(main)/plays/PlaysClient";
 import { Picker } from "./picker/Picker";
-import { SignedInContext } from "@/lib/signed-in";
+import { ViewerContext } from "@/lib/signed-in";
 import { response, stubBrowser, stubFetch } from "@/test/http";
 import { playsPageProps } from "@/test/factories";
 import { SidebarProvider } from "./ui/sidebar";
@@ -213,8 +213,8 @@ describe("play again", () => {
     await waitFor(() => expect(posted(fetchMock)).toHaveLength(1));
     const [body] = posted(fetchMock);
     expect(body).toMatchObject({ gameId: "g", location: "Cafe" });
-    expect(body.notes).toBeUndefined();
-    expect(body.duration).toBeUndefined();
+    expect(body.notes).toBeNull();
+    expect(body.duration).toBeNull();
     expect(new Date(body.playedAt).toDateString()).toBe(new Date().toDateString());
     expect(body.players).toEqual([
       { name: "Pili", playerId: "3", isWinner: false, score: null, team: null, track: false },
@@ -248,7 +248,7 @@ describe("Log this play", () => {
     />
   );
   const signedIn = (ui: React.ReactNode) =>
-    render(<SignedInContext.Provider value>{ui}</SignedInContext.Provider>);
+    render(<ViewerContext.Provider value="u1">{ui}</ViewerContext.Provider>);
 
   it("is not offered to visitors, who ask for nothing about players", async () => {
     const fetchMock = stub();

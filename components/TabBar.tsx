@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Play } from "lucide-react";
 
+import { WaitingBadge } from "@/components/WaitingBadge";
 import { navEntries } from "@/components/nav-entries";
 import { useShareToken } from "@/components/ShareTokenProvider";
 import { withShareToken } from "@/lib/share";
@@ -50,12 +51,13 @@ export function TabBar({ signedIn }: { signedIn: boolean }) {
           href={href}
           aria-current={active ? (href.split("?")[0] === pathname ? "page" : "true") : undefined}
           className={cn(
-            "flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-lg text-xs font-medium -outline-offset-2 short:h-11 short:flex-row short:gap-2",
+            "relative flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-lg text-xs font-medium -outline-offset-2 short:h-11 short:flex-row short:gap-2",
             active ? "text-foreground" : "text-muted-foreground"
           )}
         >
           <Icon className="size-5" aria-hidden />
           {short}
+          {href === "/plays" && <WaitingBadge compact className="absolute top-1.5 left-[calc(50%+0.375rem)] short:static" />}
         </Link>
       ))}
     </nav>

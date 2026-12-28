@@ -64,14 +64,14 @@ describe("picker keyboard", () => {
     const onChange = vi.fn();
     render(<Player onChange={onChange} />);
     const input = open();
-    type(input, "An");
-    expect(highlighted()).toBe('Add "An" as guest');
+    type(input, "A");
+    expect(highlighted()).toBe('Add "A" as guest');
     await answered();
     // The answer arrives: the highlight stays on its item
-    expect(highlighted()).toBe('Add "An" as guest');
-    type(input, "And");
+    expect(highlighted()).toBe('Add "A" as guest');
+    type(input, "An");
     expect(highlighted()).toBe("Ana");
-    // Offered only once "And" has been answered
+    // Offered only once "An" has been answered
     await screen.findByRole("option", { name: /as tracked player/ });
 
     press(input, "ArrowUp");

@@ -7,7 +7,7 @@ import { AppSidebar, type CurrentUser } from "@/components/AppSidebar";
 import { OfflineSupport } from "@/components/OfflineSupport";
 import { TabBar } from "@/components/TabBar";
 import type { SidebarCollection } from "@/lib/collections";
-import { SignedInContext } from "@/lib/signed-in";
+import { ViewerContext } from "@/lib/signed-in";
 
 interface MainLayoutClientProps {
   collections: SidebarCollection[];
@@ -27,20 +27,22 @@ export function MainLayoutClient({
   const fullscreen = /^\/pick(\/join|\/lists\/[^/]+)?$/.test(pathname);
 
   return (
-    <SidebarProvider defaultOpen={sidebarOpen}>
-      <SkipLink />
-      {/* No Suspense around it: a boundary hydrates after the provider's effects,
-          so on phones it would disagree with the server markup (React #418) */}
-      {!fullscreen && (
-        <AppSidebar collections={collections} user={user} />
-      )}
-      <SidebarInset id="content" tabIndex={-1} className="min-w-0">
-        <OfflineSupport viewer={user?.id ?? null} />
-        <SignedInContext.Provider value={!!user}>{children}</SignedInContext.Provider>
-      </SidebarInset>
-      {/* A list page has its own, see TabBar */}
-      {!pathname.startsWith("/lists/") && <TabBar signedIn={!!user} />}
-    </SidebarProvider>
+    <ViewerContext.Provider value={user?.id ?? null}>
+      <SidebarProvider defaultOpen={sidebarOpen}>
+        <SkipLink />
+        {/* No Suspense around it: a boundary hydrates after the provider's effects,
+            so on phones it would disagree with the server markup (React #418) */}
+        {!fullscreen && (
+          <AppSidebar collections={collections} user={user} />
+        )}
+        <SidebarInset id="content" tabIndex={-1} className="min-w-0">
+          <OfflineSupport viewer={user?.id ?? null} />
+          {children}
+        </SidebarInset>
+        {/* A list page has its own, see TabBar */}
+        {!pathname.startsWith("/lists/") && <TabBar signedIn={!!user} />}
+      </SidebarProvider>
+    </ViewerContext.Provider>
   );
 }
 

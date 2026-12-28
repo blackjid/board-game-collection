@@ -267,6 +267,7 @@ export async function createGamePlay(
       pickSessionId: input.sessionCode
         ? await unloggedSessionId(tx, input.sessionCode, input.gameId)
         : null,
+      clientId: input.clientId || null,
       gameId: input.gameId,
       loggedById: userId,
       playedAt: input.playedAt ? parsePlayedAt(input.playedAt) : new Date(),
@@ -288,6 +289,34 @@ export async function createGamePlay(
   }));
 
   return transformGamePlay(play);
+}
+
+/** The play this user already logged under a device's id */
+async function findSentPlay(userId: string, clientId: string): Promise<GamePlayData | null> {
+  const play = await prisma.gamePlay.findUnique({ where: { clientId }, include: playInclude });
+  if (!play) return null;
+  if (play.loggedById !== userId) throw new PlayError("Someone else logged this play", 409);
+  return transformGamePlay(play);
+}
+
+/**
+ * Create a play, unless an earlier try with its `clientId` did: a device whose
+ * connection failed cannot know, and sends it again
+ */
+export async function logPlayOnce(
+  userId: string,
+  input: CreateGamePlayInput & { clientId: string }
+): Promise<{ play: GamePlayData; repeated: boolean }> {
+  const sent = await findSentPlay(userId, input.clientId);
+  if (sent) return { play: sent, repeated: true };
+  try {
+    return { play: await createGamePlay(userId, input), repeated: false };
+  } catch (error) {
+    // The earlier try may have ended just now
+    const play = await findSentPlay(userId, input.clientId);
+    if (!play) throw error;
+    return { play, repeated: true };
+  }
 }
 
 /**

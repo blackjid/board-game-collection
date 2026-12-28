@@ -4,10 +4,22 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { format } from "date-fns";
 import { CloudOff } from "lucide-react";
+import { toast } from "sonner";
+
+import { sendWaitingPlays, useWaitingPlays } from "@/lib/waiting-plays";
 
 /** Kept on the device without having been opened */
 const VISITOR_PAGES = ["/", "/pick", "/api/pick"];
-const SIGNED_IN_PAGES = [...VISITOR_PAGES, "/plays"];
+const SIGNED_IN_PAGES = [
+  ...VISITOR_PAGES,
+  "/plays",
+  // What the play form offers
+  "/api/plays/defaults",
+  "/api/players",
+  "/api/locations",
+];
+/** `online` only says that there is a network, so plays that wait are tried now and then too */
+const RETRY_MS = 60_000;
 
 function useServiceWorker(viewer: string | null) {
   useEffect(() => {
@@ -60,9 +72,45 @@ function pageSavedAt(): number | null {
   return timing?.find(({ name }) => name === "saved")?.duration || null;
 }
 
-/** Registers the service worker, and says when what is shown may be old */
+/** Sends the plays logged without a connection. WaitingBadge shows those that wait */
+function useSendWaitingPlays(viewer: string | null) {
+  const router = useRouter();
+  const plays = useWaitingPlays(viewer);
+  const toSend = plays.some((play) => !play.refused);
+
+  useEffect(() => {
+    if (!viewer || !toSend) return;
+    const send = async () => {
+      if (!navigator.onLine || document.visibilityState !== "visible") return;
+      const { sent, refused } = await sendWaitingPlays(viewer);
+      // The plays page shows them itself
+      if (refused && window.location.pathname !== "/plays") {
+        toast.error(refused === 1 ? "1 play needs a fix" : `${refused} plays need a fix`, {
+          description: refused === 1 ? "It could not be sent." : "They could not be sent.",
+          action: { label: "View", onClick: () => router.push("/plays") },
+        });
+      }
+      if (!sent) return;
+      toast.success(sent === 1 ? "Waiting play sent" : `${sent} waiting plays sent`);
+      router.refresh();
+    };
+    const trySend = () => void send().catch((error) => console.warn("Could not send waiting plays", error));
+    trySend();
+    const timer = setInterval(trySend, RETRY_MS);
+    window.addEventListener("online", trySend);
+    document.addEventListener("visibilitychange", trySend);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("online", trySend);
+      document.removeEventListener("visibilitychange", trySend);
+    };
+  }, [viewer, toSend, router]);
+}
+
+/** Registers the service worker, sends waiting plays, and says when what is shown may be old */
 export function OfflineSupport({ viewer }: { viewer: string | null }) {
   useServiceWorker(viewer);
+  useSendWaitingPlays(viewer);
   const router = useRouter();
   const pathname = usePathname();
   const online = useSyncExternalStore(subscribeToConnection, () => navigator.onLine, () => true);

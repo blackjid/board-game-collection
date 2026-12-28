@@ -150,6 +150,10 @@ export interface CreateGamePlayInput {
   expansionIds?: string[];
   /** The group pick session this play came from; a game is logged once per session */
   sessionCode?: string;
+  /** Made by the device: sending the same play again does not log it twice */
+  clientId?: string;
+  /** Who the device thinks is signed in. Anybody else must not log the play */
+  loggedBy?: string;
 }
 
 export interface UpdateGamePlayInput {

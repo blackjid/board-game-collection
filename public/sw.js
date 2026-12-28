@@ -6,7 +6,7 @@
 // the viewer changes. Pages opened with a share token are never saved.
 
 const VERSION = "v1";
-const PAGES = `pages-${VERSION}`; // Documents and the picker's data
+const PAGES = `pages-${VERSION}`; // Documents, and data for the picker and the play form
 const ASSETS = `assets-${VERSION}`; // Next's hashed files: they never change
 const IMAGES = `images-${VERSION}`;
 
@@ -19,7 +19,8 @@ const SLOW_MS = 5000;
 const FRESH_MS = 10 * 60 * 1000;
 
 const SAVED_PAGES = /^\/(|plays|stats|pick|game\/[^/]+|players\/[^/]+|lists\/[^/]+|pick\/lists\/[^/]+)$/;
-const SAVED_DATA = /^\/api\/(pick|lists\/[^/]+\/pick)$/;
+/** The picker's games, and what the play form offers */
+const SAVED_DATA = /^\/api\/(pick|lists\/[^/]+\/pick|plays\/defaults|players|locations|games\/\d+)$/;
 /** What the server reads of a page's query. The rest only changes the view */
 const SERVER_PARAMS = { "/plays": ["game", "player"], "/stats": ["year"] };
 const SESSION_CHANGE = /^\/api\/auth\/(login|logout|register)$/;

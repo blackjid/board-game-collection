@@ -26,6 +26,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
+import { WaitingPlays } from "@/components/WaitingPlays";
 import { PageHeader } from "@/components/PageHeader";
 import { pageWidth } from "@/lib/page-width";
 import { LockedIcon } from "@/components/LockedIcon";
@@ -326,6 +327,7 @@ export function GameDetailClient({ game, parent = { label: "Games", href: "/" },
                     </span>
                   )}
                 </div>
+                {currentUser && <WaitingPlays userId={currentUser.id} gameId={game.id} />}
                 <ul className="@container">
                   {plays.map((play) => (
                     <PlayRow

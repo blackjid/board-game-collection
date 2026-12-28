@@ -300,6 +300,7 @@ model GamePlay {
   location        String?  // Display name (backward compatible, or manual entry)
   savedLocationId String?  // Optional link to saved location with coords
   pickSessionId   String?  // Group pick session this play was logged from
+  clientId        String?  @unique // Made on the device that logged it, so a repeated request saves it once
   duration        Int?     // minutes
   notes           String?
   outcome         String?  // null = competitive, "coop_won", "coop_lost", "team"
