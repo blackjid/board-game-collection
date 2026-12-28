@@ -77,6 +77,29 @@ test("a play logged without a connection is sent once it is back", async ({ page
   expect(plays.map((play: { notes: string }) => play.notes)).toEqual(["Played on the pier"]);
 });
 
+test("the whole collection opens offline once it is kept on the device", async ({ page, context }) => {
+  await signIn(page);
+  await page.goto("/profile");
+  const keep = page.getByRole("switch", { name: "Keep the collection on this device" });
+  await keep.click();
+  await expect(page.getByText(/^\d+ games, \d+ MB\. Updated /)).toBeVisible();
+
+  // Never opened
+  await context.setOffline(true);
+  await page.goto("/game/900001");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.getByText("Offline · saved")).toBeVisible();
+  await page.goto("/stats");
+  await expect(page).toHaveTitle(/^Statistics/);
+
+  await context.setOffline(false);
+  await page.goto("/profile");
+  await expect(keep).toBeChecked();
+  await keep.click();
+  await expect.poll(() => savedPages(page)).not.toContain("/game/900001");
+  await expect(page.getByText(/Updated /)).toHaveCount(0);
+});
+
 test("signing out erases the saved pages", async ({ page }) => {
   await signIn(page);
   await page.goto("/");
