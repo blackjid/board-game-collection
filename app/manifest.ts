@@ -1,9 +1,10 @@
 import type { MetadataRoute } from "next";
 import { SITE_NAME } from "@/lib/page-metadata";
 
-// Installable on phones. No service worker: nothing works offline
+// Installable on phones. Offline: public/sw.js
 export default function manifest(): MetadataRoute.Manifest {
   return {
+    id: "/",
     name: SITE_NAME,
     short_name: "Board Games",
     start_url: "/",
