@@ -40,6 +40,7 @@ export interface CollectionSummary {
   type: string; // "manual" | "automatic"; older primaries still say "bgg_sync"
   isPrimary: boolean;
   isPublic: boolean;
+  isLocked: boolean;
   shareToken: string | null;
   autoRuleType?: string | null; // For automatic collections: see lib/smart-list-rules.ts
   autoRuleConfig?: string | null;
@@ -57,6 +58,7 @@ export type SidebarCollection = Pick<
   | "type"
   | "isPrimary"
   | "isPublic"
+  | "isLocked"
   | "shareToken"
   | "autoRuleType"
   | "autoRuleConfig"
@@ -115,6 +117,7 @@ function collectionSummary(
     type: collection.type,
     isPrimary: collection.isPrimary,
     isPublic: collection.isPublic,
+    isLocked: collection.isLocked,
     shareToken: collection.shareToken,
     autoRuleType: collection.autoRuleType,
     autoRuleConfig: collection.autoRuleConfig,
@@ -163,6 +166,7 @@ export async function getCollections(): Promise<CollectionSummary[]> {
 export interface ManualListSummary {
   id: string;
   name: string;
+  isLocked: boolean;
   gameIds: string[];
 }
 
@@ -184,6 +188,7 @@ export async function getManualLists(): Promise<ManualListSummary[]> {
   return collections.map((collection) => ({
     id: collection.id,
     name: collection.name,
+    isLocked: collection.isLocked,
     gameIds: collection.games.map((cg) => cg.gameId),
   }));
 }

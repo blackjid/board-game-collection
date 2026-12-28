@@ -10,6 +10,8 @@ import {
   Plus,
   Settings,
   Pencil,
+  Lock,
+  LockOpen,
   Trash2,
   Globe,
   Share2,
@@ -53,6 +55,9 @@ import {
   DuplicateListDialog,
   ShareListDialog,
 } from "@/components/ListDialogs";
+import { LockedIcon } from "@/components/LockedIcon";
+import { setListLocked } from "@/lib/collection-requests";
+import { toastError } from "@/lib/toast-error";
 import type { SidebarCollection } from "@/lib/collections";
 
 // ============================================================================
@@ -141,6 +146,15 @@ export function AppSidebar({ collections, user }: AppSidebarProps) {
     setShowDeleteDialog(true);
   };
 
+  const handleToggleLock = async (list: SidebarCollection) => {
+    try {
+      await setListLocked(list.id, !list.isLocked);
+      router.refresh();
+    } catch (error) {
+      toastError(error, list.isLocked ? "Failed to unlock list" : "Failed to lock list");
+    }
+  };
+
   const handleListUpdated = () => {
     router.refresh();
   };
@@ -196,6 +210,7 @@ export function AppSidebar({ collections, user }: AppSidebarProps) {
         <span className="flex min-w-0 flex-1 items-center gap-1.5">
           <span className="truncate" title={collection.name}>{collection.name}</span>
           <SharedIcon list={collection} />
+          {collection.isLocked && <LockedIcon className="size-[13px]" />}
         </span>
         <span className="text-[13px] font-normal tabular-nums">{collection.gameCount}</span>
       </SidebarMenuButton>
@@ -223,13 +238,21 @@ export function AppSidebar({ collections, user }: AppSidebarProps) {
                   Duplicate List
                 </ContextMenuItem>
               )}
+              {collection.type === "manual" && (
+                <ContextMenuItem onClick={() => void handleToggleLock(collection)}>
+                  {collection.isLocked ? <LockOpen className="size-4" /> : <Lock className="size-4" />}
+                  {collection.isLocked ? "Unlock List" : "Lock List"}
+                </ContextMenuItem>
+              )}
               <ContextMenuSeparator />
               <ContextMenuItem
                 onClick={() => handleDelete(collection)}
+                disabled={collection.isLocked}
                 className="text-destructive focus:text-destructive"
               >
                 <Trash2 className="size-4" />
                 Delete List
+                {collection.isLocked && <span className="ml-auto text-xs text-muted-foreground">Unlock first</span>}
               </ContextMenuItem>
             </ContextMenuContent>
           </ContextMenu>

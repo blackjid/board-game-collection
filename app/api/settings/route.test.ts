@@ -31,6 +31,7 @@ const mockPrimaryCollection = {
   isPrimary: true,
   isPublic: false,
   shareToken: null,
+  isLocked: false,
   bggUsername: "testuser",
   syncSchedule: "daily",
   autoScrapeNewGames: true,

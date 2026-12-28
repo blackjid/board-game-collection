@@ -50,6 +50,7 @@ it("erases the game and all that hangs off it, and nothing else", async () => {
     plays: 1,
     asExpansion: 1,
     lists: 1,
+    lockedLists: [],
     hasNotes: true,
     blockedBy: 0,
   });
@@ -81,4 +82,12 @@ it.each(["admin", null])("leaves plays logged by %s to an admin", async (loggedB
 it("stops when a play was logged since the user agreed", async () => {
   await expect(lib.deleteGame("1", admin, 0)).rejects.toMatchObject({ status: 409 });
   expect(await db.prisma.gamePlay.count()).toBe(2);
+});
+
+it("takes the game out of a locked list too, and names it first", async () => {
+  await db.prisma.collection.update({ where: { id: "list" }, data: { isLocked: true } });
+  expect(await lib.getGameDeletion("1", manager)).toMatchObject({ lists: 1, lockedLists: ["List"] });
+  await lib.deleteGame("1", manager, 1);
+  expect(await db.prisma.collectionGame.count({ where: { collectionId: "list" } })).toBe(0);
+  await db.prisma.collection.update({ where: { id: "list" }, data: { isLocked: false } });
 });

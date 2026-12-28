@@ -3,7 +3,7 @@ import prisma from "@/lib/prisma";
 import { OWNED } from "@/lib/ownership";
 import { generateUniqueSlug } from "@/lib/slug";
 import { denyUnlessCollectionManager } from "@/lib/api-auth";
-import { canShareCollection } from "@/lib/roles";
+import { canManageCollection, canShareCollection } from "@/lib/roles";
 import { getCurrentUser } from "@/lib/auth";
 import { canViewCollection } from "@/lib/visibility";
 import { smartListResolver, storedRule } from "@/lib/smart-lists";
@@ -59,6 +59,7 @@ export const GET = apiRoute(
       type: collection.type,
       isPrimary: collection.isPrimary,
       isPublic: collection.isPublic,
+      isLocked: canManageCollection(user) ? collection.isLocked : undefined,
       shareToken: canShareCollection(user, collection) ? collection.shareToken : undefined,
       gameCount: collection.type === "automatic" ? games.length : collection._count.games,
       createdAt: user ? collection.createdAt : undefined,

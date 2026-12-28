@@ -12,13 +12,14 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { ErrorNote } from "@/components/ErrorNote";
+import { LockedIcon } from "@/components/LockedIcon";
 import { cn } from "@/lib/utils";
 
 interface AddToListDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   gameCount: number;
-  lists: { id: string; name: string; gameCount: number }[];
+  lists: { id: string; name: string; gameCount: number; isLocked?: boolean }[];
   adding: boolean;
   addError: unknown;
   loadError: unknown;
@@ -68,15 +69,16 @@ export function AddToListDialog({
               <button
                 key={collection.id}
                 onClick={() => onAdd(collection.id)}
-                disabled={adding}
+                disabled={adding || collection.isLocked}
                 className={cn(
-                  "w-full flex items-center justify-between p-3 rounded-lg text-left transition-colors",
-                  "bg-muted/50 hover:bg-muted",
-                  adding && "opacity-50 cursor-not-allowed"
+                  "w-full flex items-center gap-2 p-3 rounded-lg text-left transition-colors",
+                  "bg-muted/50",
+                  adding || collection.isLocked ? "opacity-50 cursor-not-allowed" : "hover:bg-muted"
                 )}
               >
-                <span className="font-medium text-foreground">{collection.name}</span>
-                <span className="text-sm text-muted-foreground">
+                <span className="min-w-0 font-medium text-foreground wrap-anywhere">{collection.name}</span>
+                {collection.isLocked && <LockedIcon />}
+                <span className="ml-auto shrink-0 text-sm text-muted-foreground">
                   {collection.gameCount} game{collection.gameCount !== 1 ? "s" : ""}
                 </span>
               </button>

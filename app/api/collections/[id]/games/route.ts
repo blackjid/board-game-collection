@@ -6,6 +6,7 @@ import { denyUnlessCollectionManager } from "@/lib/api-auth";
 import { apiRoute, check, isOptionalText, isText, readJson } from "@/lib/api-route";
 import { isBggId } from "@/lib/game-id";
 import { assertChosenByHand } from "@/lib/smart-lists";
+import { assertUnlocked } from "@/lib/list-lock";
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -60,6 +61,7 @@ export const POST = apiRoute(
       );
     }
     assertChosenByHand(collection);
+    assertUnlocked(collection);
 
     // Check if game already in this collection
     const existingLink = await prisma.collectionGame.findUnique({
@@ -275,6 +277,7 @@ export const DELETE = apiRoute(
       );
     }
     assertChosenByHand(collection);
+    assertUnlocked(collection);
 
     // Check if game is in this collection
     const existingLink = await prisma.collectionGame.findUnique({

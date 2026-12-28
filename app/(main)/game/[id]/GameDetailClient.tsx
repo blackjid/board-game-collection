@@ -28,6 +28,7 @@ import {
 import { cn } from "@/lib/utils";
 import { PageHeader } from "@/components/PageHeader";
 import { pageWidth } from "@/lib/page-width";
+import { LockedIcon } from "@/components/LockedIcon";
 import { CreateListDialog } from "@/components/ListDialogs";
 import { LogPlayDialog } from "@/components/LogPlayDialog";
 import { playAgain } from "@/lib/play-prefill";
@@ -228,7 +229,7 @@ export function GameDetailClient({ game, parent = { label: "Games", href: "/" },
                   <DropdownMenuItem
                     key={list.id}
                     onClick={() => toggleListMembership(list.id)}
-                    disabled={isToggling}
+                    disabled={isToggling || list.isLocked}
                     role="menuitemcheckbox"
                     aria-checked={inList}
                     className="flex items-center gap-2"
@@ -248,6 +249,7 @@ export function GameDetailClient({ game, parent = { label: "Games", href: "/" },
                       ) : null}
                     </div>
                     <span className="flex-1 truncate">{list.name}</span>
+                    {list.isLocked && <LockedIcon />}
                   </DropdownMenuItem>
                 );
               })

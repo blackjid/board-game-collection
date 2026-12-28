@@ -17,7 +17,7 @@ import { getGameStats } from "@/lib/stats";
 import GameDetailPage from "./page";
 
 const plays = { items: [{ id: "p1" }], nextCursor: null, total: 1 };
-const lists = [{ id: "l1", name: "Secret", gameIds: ["g1"] }];
+const lists = [{ id: "l1", name: "Secret", isLocked: false, gameIds: ["g1"] }];
 
 async function renderAs(role: string | null) {
   vi.mocked(getCurrentUser).mockResolvedValue(

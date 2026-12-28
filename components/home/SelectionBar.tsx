@@ -20,6 +20,8 @@ export interface SelectionProps {
   /** How many "Select all" selects */
   matches: number;
   isViewingList: boolean;
+  /** The list on screen keeps its games */
+  locked: boolean;
   hasManualLists: boolean;
   onSelectAll: () => void;
   onScrape: () => void;
@@ -36,6 +38,7 @@ function actions({
   count,
   running,
   isViewingList,
+  locked,
   hasManualLists,
   onScrape,
   onAddToList,
@@ -59,7 +62,7 @@ function actions({
       onClick: onScrape,
       disabled: idle,
     },
-    isViewingList && {
+    isViewingList && !locked && {
       label: "Remove from list",
       short: "Remove",
       Icon: Trash2,

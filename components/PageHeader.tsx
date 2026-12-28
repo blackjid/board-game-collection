@@ -31,6 +31,8 @@ interface PageHeaderProps {
   /** The page's h1. Left out where the content has its own, as on a game */
   title?: React.ReactNode;
   count?: number;
+  /** A small icon after the title, never cut off with it */
+  mark?: React.ReactNode;
   /** Where back leads for a reader who came from outside the app (lib/use-back.ts) */
   back?: BackTarget;
   /** Before the title, e.g. the X that ends a selection */
@@ -50,6 +52,7 @@ interface PageHeaderProps {
 export function PageHeader({
   title,
   count,
+  mark,
   back,
   leading,
   showSidebarTrigger = true,
@@ -92,6 +95,7 @@ export function PageHeader({
             >
               {title}
             </h1>
+            {mark && <span data-mark className="ml-2 shrink-0 self-center text-muted-foreground md:-ml-1 print:hidden">{mark}</span>}
             {sheetLabel && (
               <button
                 type="button"

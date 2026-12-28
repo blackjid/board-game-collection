@@ -27,6 +27,7 @@ export default async function MainLayout({
       type: c.type,
       isPrimary: c.isPrimary,
       isPublic: c.isPublic,
+      isLocked: canManageCollection(currentUser) && c.isLocked,
       autoRuleType: c.autoRuleType,
       autoRuleConfig: canManageCollection(currentUser) ? c.autoRuleConfig : null,
       gameCount: c.gameCount,

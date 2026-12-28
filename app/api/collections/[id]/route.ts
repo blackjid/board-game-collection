@@ -6,6 +6,7 @@ import { parseGameArrays } from "@/lib/game-data";
 import { OWNED } from "@/lib/ownership";
 import { generateUniqueSlug } from "@/lib/slug";
 import { getSmartListGames, smartListResolver, storedRule } from "@/lib/smart-lists";
+import { assertUnlocked } from "@/lib/list-lock";
 import { parseRule, ruleColumns } from "@/lib/smart-list-rules";
 import { denyUnlessAdmin, denyUnlessCollectionManager } from "@/lib/api-auth";
 import { canShareCollection } from "@/lib/roles";
@@ -146,7 +147,7 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
 
 /**
  * PATCH /api/collections/[id]
- * Update collection name/description
+ * Update a collection's name, description, sharing, lock or rule
  */
 export const PATCH = apiRoute(
   "Failed to update collection",
@@ -157,10 +158,10 @@ export const PATCH = apiRoute(
     if (denied) return denied;
 
     const body = await readJson(request);
-    const { name, description, isPublic, rule } = body;
+    const { name, description, isPublic, isLocked, rule } = body;
 
     // Validate that at least one field is being updated
-    if ([name, description, isPublic, rule].every((field) => field === undefined)) {
+    if ([name, description, isPublic, isLocked, rule].every((field) => field === undefined)) {
       return NextResponse.json(
         { error: "No fields to update" },
         { status: 400 }
@@ -205,6 +206,11 @@ export const PATCH = apiRoute(
     if (isPublic !== undefined) {
       updateData.isPublic = isPublic === true;
     }
+    if (isLocked !== undefined) {
+      check(typeof isLocked === "boolean", "isLocked must be true or false");
+      check(!existing.isPrimary && existing.type === "manual", "Only a list of chosen games can be locked");
+      updateData.isLocked = isLocked;
+    }
 
     const collection = await prisma.collection.update({
       where: { id },
@@ -221,6 +227,7 @@ export const PATCH = apiRoute(
         slug: collection.slug,
         description: collection.description,
         isPublic: collection.isPublic,
+        isLocked: collection.isLocked,
         gameCount: collection.type === "automatic"
           ? (await smartListResolver()(storedRule(collection))).length
           : collection._count.games,
@@ -259,6 +266,8 @@ export const DELETE = apiRoute(
         { status: 400 }
       );
     }
+
+    assertUnlocked(existing, "delete it");
 
     // Delete collection (cascades to CollectionGame entries)
     await prisma.collection.delete({ where: { id } });
