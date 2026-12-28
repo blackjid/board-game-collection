@@ -23,8 +23,12 @@ test("pages seen before open without a connection", async ({ page, context }) =>
   await expect(page.getByText("Offline · saved")).toBeVisible();
 
   // From page to page, as in the app
+  // Offline this is a full page load. The home page has that name in a heading
+  // too: going on before the load ends would abort one of the two
+  const loaded = page.waitForEvent("load");
   await page.getByRole("link", { name: "Signal Peak" }).first().click();
-  await expect(page.getByRole("heading", { name: "Signal Peak" }).first()).toBeVisible();
+  await loaded;
+  await expect(page.getByRole("heading", { name: "Signal Peak", level: 1 })).toBeVisible();
   await page.goto("/pick");
   await expect(page.getByText("Choose from 5 games")).toBeVisible();
 
