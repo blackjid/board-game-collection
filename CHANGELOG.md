@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.8.0](https://github.com/blackjid/board-game-collection/compare/v0.7.0...v0.8.0) (2026-12-29)
+
+
+### Features
+
+* lend games to people, and see who has them ([#113](https://github.com/blackjid/board-game-collection/issues/113)) ([a0fc572](https://github.com/blackjid/board-game-collection/commit/a0fc572a9330dfb81863e5641f5da4ef13a652da))
+* wishlists, for games you want but don't own ([#112](https://github.com/blackjid/board-game-collection/issues/112)) ([4238a2f](https://github.com/blackjid/board-game-collection/commit/4238a2f31c3767422ed42cc86869800f423d6b82))
+
 ## [0.7.0](https://github.com/blackjid/board-game-collection/compare/v0.6.1...v0.7.0) (2026-12-28)
 
 
