@@ -36,6 +36,8 @@ export interface GameTableProps {
   onAddToList?: (gameId: string) => void;
   onRemoveFromList?: (gameId: string) => void;
   onEditContributor?: (game: GameListData) => void;
+  onLend?: (game: GameListData) => void;
+  onReturn?: (game: GameListData) => void;
   onRemoveFromCollection?: (game: GameListData) => void;
   onDeleteGame?: (game: GameListData) => void;
   scrapingIds?: Set<string>;
@@ -114,6 +116,8 @@ export function GameTable({
   onAddToList,
   onRemoveFromList,
   onEditContributor,
+  onLend,
+  onReturn,
   onRemoveFromCollection,
   onDeleteGame,
   scrapingIds = new Set(),
@@ -201,6 +205,8 @@ export function GameTable({
               onAddToList,
               onRemoveFromList,
               onEditContributor,
+              onLend,
+              onReturn,
               onRemoveFromCollection,
               onDeleteGame,
               isScraping: scrapingIds.has(game.id),

@@ -131,7 +131,7 @@ describe("OwnershipMenu", () => {
   });
 
   describe("deleting", () => {
-    const deletion = { plays: 0, asExpansion: 0, lists: 0, lockedLists: [], hasNotes: false, blockedBy: 0 };
+    const deletion = { plays: 0, asExpansion: 0, lists: 0, lockedLists: [], hasNotes: false, loans: 0, blockedBy: 0 };
     const answer = (found: object, remove: object = { ok: true, json: async () => ({}) }) =>
       fetchMock.mockImplementation(async (_url, init) =>
         init?.method === "DELETE"
@@ -141,7 +141,7 @@ describe("OwnershipMenu", () => {
     const deletes = () => fetchMock.mock.calls.filter(([, init]) => init?.method === "DELETE");
 
     it("says what goes, then deletes and leaves the page", async () => {
-      answer({ plays: 12, lists: 2, lockedLists: ["Party"], hasNotes: true });
+      answer({ plays: 12, lists: 2, lockedLists: ["Party"], hasNotes: true, loans: 1 });
       open(owned);
       await choose("Delete Game");
       const button = await screen.findByRole("button", { name: "Delete Game and 12 Plays" });

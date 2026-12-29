@@ -10,6 +10,7 @@ import { getServerUIPreferences } from "@/lib/cookies.server";
 import { HomeClient } from "@/components/HomeClient";
 import { getVisibility } from "@/lib/visibility";
 import { toListGames } from "@/lib/game-data";
+import { getOpenLoans } from "@/lib/loans";
 import { getPlaySummaries } from "@/lib/play-summary";
 
 export const dynamic = "force-dynamic";
@@ -24,7 +25,7 @@ export default async function Home({
   const visibility = await getVisibility(currentUser);
 
   // Fetch data in parallel
-  const [games, counts, settings, uiPrefs, plays, previous] = await Promise.all([
+  const [games, counts, settings, uiPrefs, plays, previous, loans] = await Promise.all([
     getActiveGames(visibility),
     getGameCount(visibility),
     getCollectionSettings(),
@@ -33,12 +34,14 @@ export default async function Home({
     currentUser ? getPlaySummaries() : null,
     // So is what was once owned
     currentUser ? getPreviouslyOwnedGames() : [],
+    // And who has a game now
+    currentUser ? getOpenLoans() : null,
   ]);
 
   return (
     <HomeClient
-      games={toListGames(games, plays)}
-      previousGames={toListGames(previous, plays)}
+      games={toListGames(games, plays, loans)}
+      previousGames={toListGames(previous, plays, loans)}
       totalGames={counts.active}
       notice={error === "unauthorized" ? "You need an admin account to open that page." : undefined}
       collectionName={settings.collectionName}

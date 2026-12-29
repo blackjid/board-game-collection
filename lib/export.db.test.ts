@@ -169,6 +169,8 @@ describe("collection export", () => {
       previouslyOwned: false,
       acquisitionDate: null,
       notes: null,
+      lentTo: null,
+      lentAt: null,
     });
   });
 
@@ -181,19 +183,21 @@ describe("collection export", () => {
       previouslyOwned: true,
       acquisitionDate: "2019-03-02",
       notes: '=1+1; sold to "Sam"',
+      lentTo: null,
+      lentAt: null,
     });
   });
 
   it("should defuse a formula in the notes", async () => {
     const text = await (await get(collection, "csv")).text();
 
-    expect(text).toContain(`Secret list,true,2019-03-02,"'=1+1; sold to ""Sam"""\r\n`);
+    expect(text).toContain(`Secret list,true,2019-03-02,"'=1+1; sold to ""Sam""",,\r\n`);
   });
 
   it("should write CSV", async () => {
     const text = await (await get(collection, "csv")).text();
 
-    expect(text).toContain('10,"Árbol, the game",1999,false,2,4,30,60,2.5,7.1,Secret list; Shelf,false,,\r\n');
+    expect(text).toContain('10,"Árbol, the game",1999,false,2,4,30,60,2.5,7.1,Secret list; Shelf,false,,,,\r\n');
   });
 
   it("should write CSV for a decimal-comma locale", async () => {
@@ -202,7 +206,7 @@ describe("collection export", () => {
     );
 
     expect(await response.text()).toContain(
-      '10;Árbol, the game;1999;false;2;4;30;60;2,5;7,1;"Secret list; Shelf";false;;\r\n'
+      '10;Árbol, the game;1999;false;2;4;30;60;2,5;7,1;"Secret list; Shelf";false;;;;\r\n'
     );
   });
 

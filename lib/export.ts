@@ -11,6 +11,7 @@
 import prisma from "./prisma";
 import { chunk } from "./chunk";
 import { toCsv, type CsvSeparator } from "./csv";
+import { getOpenLoans } from "./loans";
 import { OWNED } from "./ownership";
 import { getPlayerLabels } from "./player-labels";
 
@@ -50,6 +51,10 @@ export interface ExportedGame {
   /** Calendar day, YYYY-MM-DD */
   acquisitionDate: string | null;
   notes: string | null;
+  /** Who has it now; null when it is home */
+  lentTo: string | null;
+  /** Calendar day, YYYY-MM-DD */
+  lentAt: string | null;
 }
 
 /** Every play, oldest first */
@@ -126,6 +131,8 @@ export async function getExportGames(): Promise<ExportedGame[]> {
     },
   });
 
+  const loans = await getOpenLoans();
+
   // In JS: SQLite would put "Árbol" after "Zoo"
   games.sort((a, b) => a.name.localeCompare(b.name));
 
@@ -150,6 +157,8 @@ export async function getExportGames(): Promise<ExportedGame[]> {
       previouslyOwned: !!record?.removedAt,
       acquisitionDate: record?.acquisitionDate?.toISOString().slice(0, 10) ?? null,
       notes: record?.notes ?? null,
+      lentTo: loans.get(game.id)?.to ?? null,
+      lentAt: loans.get(game.id)?.lentAt ?? null,
     };
   });
 }
@@ -181,7 +190,7 @@ export function playsCsv(plays: ExportedPlay[], separator?: CsvSeparator): strin
 
 export function collectionCsv(games: ExportedGame[], separator?: CsvSeparator): string {
   return toCsv(
-    ["bgg_id", "name", "year", "is_expansion", "min_players", "max_players", "min_playtime", "max_playtime", "weight", "rating", "lists", "previously_owned", "acquisition_date", "notes"],
+    ["bgg_id", "name", "year", "is_expansion", "min_players", "max_players", "min_playtime", "max_playtime", "weight", "rating", "lists", "previously_owned", "acquisition_date", "notes", "lent_to", "lent_at"],
     games.map((g) => [
       g.bggId,
       g.name,
@@ -197,6 +206,8 @@ export function collectionCsv(games: ExportedGame[], separator?: CsvSeparator): 
       g.previouslyOwned,
       g.acquisitionDate,
       g.notes,
+      g.lentTo,
+      g.lentAt,
     ]),
     separator
   );

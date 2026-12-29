@@ -3,6 +3,7 @@ import prisma from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { canViewCollection } from "@/lib/visibility";
 import { getCollectionBySlug } from "@/lib/collections";
+import { withoutLent } from "@/lib/loans";
 import { withLastPlayed } from "@/lib/play-summary";
 import { toPickerGame } from "@/lib/game-data";
 
@@ -36,7 +37,7 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
     // Automatic lists compute their games, so don't read stored rows here.
     // Only scraped games (with details) are returned.
     const list = await getCollectionBySlug(slug);
-    const games = (list?.games ?? []).map(toPickerGame);
+    const games = (await withoutLent(list?.games ?? [])).map(toPickerGame);
 
     return NextResponse.json({
       collectionId: collection.id,

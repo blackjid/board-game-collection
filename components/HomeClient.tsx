@@ -13,7 +13,7 @@ import { LogPlayDialog } from "@/components/LogPlayDialog";
 import { GameTable, type SortField } from "@/components/GameTable";
 import { ContributorDialog } from "@/components/ContributorDialog";
 import type { Contributor } from "@/components/ContributorSelector";
-import { groupGamesByBaseGame, type GameGroup, type GameListData } from "@/lib/game-data";
+import { groupGamesByBaseGame, isOwned, type GameGroup, type GameListData } from "@/lib/game-data";
 import { saveUIPreference } from "@/lib/cookies";
 import { useShareToken } from "@/components/ShareTokenProvider";
 import { withShareToken } from "@/lib/share";
@@ -23,6 +23,8 @@ import { toastError } from "@/lib/toast-error";
 import { setListLocked, updateListGames } from "@/lib/collection-requests";
 import { AddGamesToListDialog } from "@/components/AddGamesToListDialog";
 import { DeleteGameDialog } from "@/components/DeleteGameDialog";
+import { LendDialog } from "@/components/LendDialog";
+import { returnGame } from "@/lib/return-game";
 import { removeFromCollection } from "@/lib/remove-from-collection";
 import { canManageCollection } from "@/lib/roles";
 import { AddToListDialog } from "@/components/home/AddToListDialog";
@@ -121,7 +123,8 @@ export function HomeClient({
   const isAutomaticList = selectedCollection?.type === "automatic";
   const canSeePlays = !!currentUser;
   const canFilterPrevious = previousGames.length > 0;
-  const viewOptions = { canSeePlays, isAutomatic: isAutomaticList, canFilterPrevious };
+  const canFilterLent = ownedGames.some((game) => game.lentTo);
+  const viewOptions = { canSeePlays, isAutomatic: isAutomaticList, canFilterPrevious, canFilterLent };
   const { view, update, setQuery } = useListView(viewOptions);
   // Everything below lists, counts and selects within this
   const games = view.previous ? previousGames : ownedGames;
@@ -131,6 +134,7 @@ export function HomeClient({
 
   // Admin list management state
   const [listDialog, setListDialog] = useState<ListDialog | null>(null);
+  const [lendingGame, setLendingGame] = useState<GameListData | null>(null);
   const [deletingGame, setDeletingGame] = useState<GameListData | null>(null);
   // Whose contributor is being changed: one game, or the selected ones
   const [contributorFor, setContributorFor] = useState<GameListData | "selection" | null>(null);
@@ -175,8 +179,6 @@ export function HomeClient({
   const manualCollections = collections.filter((c) => c.type === "manual" && !c.isPrimary);
   // A wishlist takes no owned game
   const listsFor = (someOwned: boolean) => manualCollections.filter((c) => !someOwned || !c.isWishlist);
-  const isOwned = (game: GameListData) =>
-    isViewingList ? !!game.isInPrimaryCollection : !game.previouslyOwned;
   // A failed load keeps the menu entry: its dialog explains and retries
   const hasManualLists = listsFor(!isViewingList && !view.previous).length > 0 || !!collectionsError;
 
@@ -441,6 +443,10 @@ export function HomeClient({
     void removeFromCollection(game, () => router.refresh())
   );
 
+  const handleReturn = useStableCallback((game: GameListData) =>
+    void returnGame(game, () => router.refresh())
+  );
+
   const selecting = canManage && actionIds.length + hiddenSelected > 0;
 
   // Rows are memoized: their callbacks must keep their identity
@@ -458,6 +464,8 @@ export function HomeClient({
     showRemoveFromList: !!isViewingList && !isLocked,
     hasManualLists,
     showContributorEdit: hasContributors,
+    onLend: setLendingGame,
+    onReturn: handleReturn,
     onRemoveFromCollection: selectedCollection ? undefined : handleRemoveFromCollection,
     onDeleteGame: selectedCollection ? undefined : setDeletingGame,
   };
@@ -516,6 +524,7 @@ export function HomeClient({
                       matches={filteredAndSortedGames.length}
                       canSeePlays={canSeePlays}
                       canFilterPrevious={canFilterPrevious}
+                      canFilterLent={canFilterLent}
                       onChange={update}
                     />
                   ),
@@ -703,6 +712,8 @@ export function HomeClient({
               // A smart list holds only games of the collection, a wishlist none
               showInCollectionColumn={!isWishlist && !!selectedCollection && !selectedCollection.isPrimary && !isAutomaticList}
               showContributorEdit={hasContributors}
+              onLend={rowProps.onLend}
+              onReturn={rowProps.onReturn}
               onRemoveFromCollection={rowProps.onRemoveFromCollection}
               onDeleteGame={rowProps.onDeleteGame}
             />
@@ -733,6 +744,10 @@ export function HomeClient({
           isPrimary
           onGamesAdded={handleGamesAdded}
         />
+      )}
+
+      {lendingGame && (
+        <LendDialog game={lendingGame} onClose={() => setLendingGame(null)} onSaved={() => router.refresh()} />
       )}
 
       {deletingGame && (

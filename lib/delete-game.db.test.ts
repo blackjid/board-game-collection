@@ -52,6 +52,7 @@ it("erases the game and all that hangs off it, and nothing else", async () => {
     lists: 1,
     lockedLists: [],
     hasNotes: true,
+    loans: 0,
     blockedBy: 0,
   });
   await lib.deleteGame("1", manager, 1);

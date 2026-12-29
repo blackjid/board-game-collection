@@ -13,6 +13,7 @@ export interface GameDeletion {
   /** The names of those that are locked: the game leaves them too */
   lockedLists: string[];
   hasNotes: boolean;
+  loans: number;
   /** Plays involved that someone else logged: only an admin may delete those */
   blockedBy: number;
 }
@@ -35,6 +36,7 @@ async function read(db: Prisma.TransactionClient, id: string, user: Viewer): Pro
     lists: links.filter((link) => !link.collection.isPrimary).length,
     lockedLists: links.filter((link) => link.collection.isLocked).map((link) => link.collection.name).sort(),
     hasNotes: links.some(hasHistory),
+    loans: await db.loan.count({ where: { gameId: id } }),
     blockedBy:
       user.role === "admin"
         ? 0

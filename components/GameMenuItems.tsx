@@ -4,6 +4,7 @@ import {
   Archive,
   CheckSquare,
   ExternalLink,
+  HandHelping,
   History,
   ImageIcon,
   Library,
@@ -11,6 +12,7 @@ import {
   MoreVertical,
   RefreshCw,
   Trash2,
+  Undo2,
   User,
 } from "lucide-react";
 
@@ -30,7 +32,7 @@ import {
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
 import { cn } from "@/lib/utils";
-import type { GameListData } from "@/lib/game-data";
+import { isOwned, type GameListData } from "@/lib/game-data";
 
 export interface GameMenuProps {
   game: GameListData;
@@ -43,6 +45,9 @@ export interface GameMenuProps {
   onAddToList?: (gameId: string) => void;
   onRemoveFromList?: (gameId: string) => void;
   onEditContributor?: (game: GameListData) => void;
+  /** For owned games: who has it, or that it is back */
+  onLend?: (game: GameListData) => void;
+  onReturn?: (game: GameListData) => void;
   /** Home page only: take an owned game out of the main collection */
   onRemoveFromCollection?: (game: GameListData) => void;
   /** Home page only: erase a game with its plays */
@@ -69,6 +74,8 @@ export function GameMenuItems({
   onAddToList,
   onRemoveFromList,
   onEditContributor,
+  onLend,
+  onReturn,
   onRemoveFromCollection,
   onDeleteGame,
   isScraping = false,
@@ -111,6 +118,21 @@ export function GameMenuItems({
           <ListPlus className="size-4" />
           Add to list
         </Item>
+      )}
+
+      {onReturn && game.lentTo ? (
+        <Item onClick={() => onReturn(game)} className="gap-2">
+          <Undo2 className="size-4" />
+          Mark as returned
+        </Item>
+      ) : (
+        onLend &&
+        isOwned(game) && (
+          <Item onClick={() => onLend(game)} className="gap-2">
+            <HandHelping className="size-4" />
+            Lend
+          </Item>
+        )
       )}
 
       {onEditImages && (

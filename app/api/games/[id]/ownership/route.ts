@@ -1,22 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { denyUnlessCollectionManager } from "@/lib/api-auth";
-import { apiRoute, check, isOptionalText, readJson } from "@/lib/api-route";
+import { apiRoute, check, isOptionalText, parseDay, readJson } from "@/lib/api-route";
 import { fulfilWishes } from "@/lib/wishlist";
 import { findPrimaryLink, getOwnership } from "@/lib/ownership";
 
 interface RouteParams {
   params: Promise<{ id: string }>;
-}
-
-/** A calendar day, stored as its UTC midnight so no time zone can move it */
-function parseDay(value: unknown): Date | null {
-  if (value === null || value === "") return null;
-  check(typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value), "Invalid date");
-  const date = new Date(`${value}T00:00:00Z`);
-  // Rejects days such as 30 February, which Date rolls over
-  check(!isNaN(date.getTime()) && date.toISOString().startsWith(value), "Invalid date");
-  return date;
 }
 
 /**

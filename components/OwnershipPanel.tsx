@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Archive, MoreVertical, Pencil, Plus, Trash2, Undo2 } from "lucide-react";
+import { Archive, HandHelping, MoreVertical, Pencil, Plus, Trash2, Undo2 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -25,10 +25,13 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ErrorNote } from "@/components/ErrorNote";
+import { LendDialog } from "@/components/LendDialog";
 import { DeleteGameDialog } from "@/components/DeleteGameDialog";
 import { apiFetch } from "@/lib/api-client";
 import { formatDay } from "@/lib/format-day";
 import { useResetOnOpen } from "@/lib/hooks";
+import type { LoanData } from "@/lib/loans";
+import { returnGame } from "@/lib/return-game";
 import { removeFromCollection } from "@/lib/remove-from-collection";
 import { toastError } from "@/lib/toast-error";
 import { onFormSubmit } from "@/lib/utils";
@@ -74,17 +77,22 @@ export function OwnershipPanel({
   game,
   ownership,
   lists = [],
+  loans = [],
   canEdit,
 }: {
   game: GameRef;
   /** Null when the game was never in the collection */
   ownership: Ownership | null;
   lists?: { name: string; slug: string; contributor?: string }[];
+  /** The open one first */
+  loans?: LoanData[];
   canEdit: boolean;
 }) {
   const { saving, change } = useChange();
   const { previouslyOwned, acquisitionDate, notes, contributor } = ownership ?? {};
-  const nothingRecorded = !!ownership && !acquisitionDate && !notes && !contributor;
+  const lent = loans.find((loan) => !loan.returnedAt);
+  const past = loans.filter((loan) => loan.returnedAt);
+  const nothingRecorded = !!ownership && !loans.length && !acquisitionDate && !notes && !contributor;
 
   return (
     <section className="text-[15px]">
@@ -107,8 +115,14 @@ export function OwnershipPanel({
         </div>
       )}
       {previouslyOwned && <Badge variant="secondary" className="mb-1">Previously owned</Badge>}
-      {(acquisitionDate || contributor || lists.length > 0) && (
+      {(acquisitionDate || contributor || lists.length > 0 || loans.length > 0) && (
         <dl>
+          {lent && (
+            <Row label="Lent to">
+              {lent.to}, since {formatDay(new Date(lent.lentAt))}
+              {lent.note && <span className="block text-muted-foreground">{lent.note}</span>}
+            </Row>
+          )}
           {acquisitionDate && <Row label="Acquired">{formatDay(new Date(acquisitionDate))}</Row>}
           {contributor && <Row label="Contributor">{contributor}</Row>}
           {lists.length > 0 && (
@@ -120,6 +134,17 @@ export function OwnershipPanel({
                       {list.name}
                     </Link>
                     {list.contributor && `, from ${list.contributor}`}
+                  </li>
+                ))}
+              </ul>
+            </Row>
+          )}
+          {past.length > 0 && (
+            <Row label="Lent before">
+              <ul>
+                {past.map((loan, i) => (
+                  <li key={i}>
+                    {loan.to}, {formatDay(new Date(loan.lentAt))} – {formatDay(new Date(loan.returnedAt!))}
                   </li>
                 ))}
               </ul>
@@ -227,14 +252,17 @@ function EditOwnershipDialog({
 export function OwnershipMenu({
   game,
   ownership,
+  loan,
 }: {
+  /** The open one */
+  loan?: LoanData;
   game: GameRef;
   /** Null when the game was never in the collection */
   ownership: Ownership | null;
 }) {
   const router = useRouter();
   const { saving, change } = useChange();
-  const [dialog, setDialog] = useState<"edit" | "delete" | null>(null);
+  const [dialog, setDialog] = useState<"edit" | "lend" | "delete" | null>(null);
 
   return (
     <>
@@ -247,6 +275,27 @@ export function OwnershipMenu({
           <MoreVertical className="size-5" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
+          {loan ? (
+            <>
+              <DropdownMenuItem onClick={() => void returnGame(game, () => router.refresh())}>
+                <Undo2 className="size-4" />
+                Mark as Returned
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setDialog("lend")}>
+                <HandHelping className="size-4" />
+                Edit Loan
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+            </>
+          ) : (
+            ownership &&
+            !ownership.previouslyOwned && (
+              <DropdownMenuItem onClick={() => setDialog("lend")}>
+                <HandHelping className="size-4" />
+                Lend
+              </DropdownMenuItem>
+            )
+          )}
           {ownership && (
             <>
               <DropdownMenuItem onClick={() => setDialog("edit")}>
@@ -286,6 +335,9 @@ export function OwnershipMenu({
           game={game}
           ownership={ownership}
         />
+      )}
+      {dialog === "lend" && (
+        <LendDialog game={game} loan={loan} onClose={() => setDialog(null)} onSaved={() => router.refresh()} />
       )}
       {dialog === "delete" && (
         <DeleteGameDialog
