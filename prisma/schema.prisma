@@ -207,6 +207,8 @@ model Collection {
 
   isLocked    Boolean  @default(false)     // Hand-made lists: no game can be added or removed
 
+  isWishlist  Boolean  @default(false)     // Hand-made lists: games wanted, not owned; see lib/wishlist.ts
+
   bggUsername        String?                 // Account last imported from
 
   // Unused since the app owns the collection, kept for going back a version

@@ -515,3 +515,35 @@ describe("ListDialogs re-renders and partial updates", () => {
     ).toBeChecked();
   });
 });
+
+describe("ListDialogs wishlists", () => {
+  const sentBody = () => JSON.parse(mockFetch.mock.calls[0][1].body);
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockFetch.mockResolvedValue({ ok: true, json: async () => ({ collection: { id: "1", slug: "gifts" } }) });
+  });
+
+  it("creates one, and only from chosen games", async () => {
+    render(<CreateListDialog open onOpenChange={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Gifts" } });
+    fireEvent.click(screen.getByRole("switch", { name: "Wishlist" }));
+
+    fireEvent.click(screen.getByRole("radio", { name: "A rule chooses" }));
+    expect(screen.queryByRole("switch", { name: "Wishlist" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("radio", { name: "I choose them" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Create list" }));
+    await waitFor(() => expect(mockFetch).toHaveBeenCalled());
+    expect(sentBody()).toMatchObject({ name: "Gifts", isWishlist: true });
+  });
+
+  it("turns a list into one", async () => {
+    const list = { id: "1", name: "Gifts", slug: "gifts", description: null, type: "manual" };
+    render(<EditListDialog open onOpenChange={vi.fn()} list={list} />);
+    fireEvent.click(screen.getByRole("switch", { name: "Wishlist" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(mockFetch).toHaveBeenCalled());
+    expect(sentBody()).toEqual({ isWishlist: true });
+  });
+});

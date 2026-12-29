@@ -83,8 +83,11 @@ interface GameDetailClientProps {
   ownershipMenu?: React.ReactNode;
 }
 
-export function GameDetailClient({ game, parent = { label: "Games", href: "/" }, currentUser, lists, plays: initialPlays, stats, ownership, ownershipMenu }: GameDetailClientProps) {
+export function GameDetailClient({ game, parent = { label: "Games", href: "/" }, currentUser, lists: allLists, plays: initialPlays, stats, ownership, ownershipMenu }: GameDetailClientProps) {
   const router = useRouter();
+  // A wishlist takes no owned game
+  const owned = !!game.collections?.some((c) => c.isPrimary);
+  const lists = allLists.filter((list) => !owned || !list.isWishlist);
   // The header is clear over the backdrop until content scrolls under it
   const scrolled = useSyncExternalStore(
     subscribeToScroll,
@@ -95,7 +98,7 @@ export function GameDetailClient({ game, parent = { label: "Games", href: "/" },
   // would leave their list, nor for anonymous ones if home doesn't have the game
   const shareToken = useShareToken();
   const canFilterHome =
-    !shareToken && (!!currentUser || !!game.collections?.some((c) => c.isPrimary));
+    !shareToken && (!!currentUser || owned);
   const {
     plays,
     total: totalPlays,

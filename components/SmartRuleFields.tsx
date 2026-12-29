@@ -63,7 +63,9 @@ export function PlayHistoryWarning() {
 export function ChooserFields({
   draft,
   onChange,
+  isWishlist,
 }: {
+  isWishlist: boolean;
   draft: RuleDraft;
   onChange: (draft: RuleDraft) => void;
 }) {
@@ -109,7 +111,7 @@ export function ChooserFields({
       </div>
       {byHand && (
         <p className="pt-3 text-sm text-muted-foreground">
-          Starts empty. Add games from the list, or select them in your collection.
+          Starts empty. Add games from the list{!isWishlist && ", or select them in your collection"}.
         </p>
       )}
     </fieldset>

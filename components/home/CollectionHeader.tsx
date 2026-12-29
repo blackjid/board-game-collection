@@ -71,7 +71,8 @@ interface CollectionHeaderProps {
     onViewMode: (mode: ViewMode) => void;
   } | null;
   onAddGames?: () => void;
-  pickHref: string;
+  /** Absent where there is nothing to play */
+  pickHref?: string;
   showSignIn: boolean;
   onSelectAll?: () => void;
   /** How many "Select all" selects */
@@ -124,7 +125,7 @@ function MoreItems({
     // What the search box has pushed out of the header
     controls && (phone || (searching && narrow)) && <SortItems key="sort" {...controls.sort} />,
     searching && narrow && [
-      !hasTabBar() && (
+      pickHref && !hasTabBar() && (
         <DropdownMenuLinkItem key="pick" render={<Link href={pickHref} />}>
           <Play className="size-4" />
           Pick a game
@@ -363,13 +364,15 @@ export function CollectionHeader(props: CollectionHeaderProps) {
           <Plus className="size-[18px]" />
         </Button>
       )}
-      <Button
-        // On a phone it is a tab
-        className={cn("h-9 px-4 max-md:hidden", hidden)}
-        render={<Link href={pickHref} />}
-      >
-        Pick a game
-      </Button>
+      {pickHref && (
+        <Button
+          // On a phone it is a tab
+          className={cn("h-9 px-4 max-md:hidden", hidden)}
+          render={<Link href={pickHref} />}
+        >
+          Pick a game
+        </Button>
+      )}
       {showSignIn && (
         <Button
           variant="outline"

@@ -7,6 +7,7 @@ import { apiRoute, check, isObject, isOptionalText, isText, readJson } from "@/l
 import { isBggId } from "@/lib/game-id";
 import { assertChosenByHand } from "@/lib/smart-lists";
 import { assertUnlocked } from "@/lib/list-lock";
+import { assertNotOwned, fulfilWishes } from "@/lib/wishlist";
 import { chunk } from "@/lib/chunk";
 import { BULK_GAME_LIMIT_MESSAGE, MAX_BULK_GAMES, type BulkGame } from "@/lib/collection-requests";
 
@@ -49,6 +50,7 @@ export const POST = apiRoute(
       if (!collection) return null;
       assertChosenByHand(collection);
       if (action !== "contributor") assertUnlocked(collection);
+      if (action === "add" && collection.isWishlist) await assertNotOwned(tx, ids);
 
       const links = [];
       for (const part of chunk(ids)) {
@@ -109,6 +111,7 @@ export const POST = apiRoute(
           });
         }
         count = added.length + revived.length;
+        if (collection.isPrimary) await fulfilWishes(tx, ids);
       }
 
       if (count > 0) {

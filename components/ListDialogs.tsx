@@ -42,6 +42,7 @@ export interface ListData {
   description: string | null;
   isPublic?: boolean;
   shareToken?: string | null;
+  isWishlist?: boolean;
   /** "automatic" for a smart list */
   type?: string;
   autoRuleType?: string | null;
@@ -108,6 +109,38 @@ function NameFields({
   );
 }
 
+/** A setting with its explanation, on or off */
+function SwitchField({
+  id,
+  label,
+  help,
+  checked,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  help: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  return (
+    <div className="flex min-h-11 items-center justify-between gap-4">
+      <div>
+        <Label htmlFor={id}>{label}</Label>
+        <p id={`${id}-help`} className="text-[13px] text-muted-foreground">
+          {help}
+        </p>
+      </div>
+      <Switch id={id} aria-describedby={`${id}-help`} checked={checked} onCheckedChange={onChange} />
+    </div>
+  );
+}
+
+const WISHLIST = {
+  label: "Wishlist",
+  help: "Games you want but don't own. Each leaves the list once it joins your collection",
+};
+
 // ============================================================================
 // Create List Dialog
 // ============================================================================
@@ -127,17 +160,20 @@ export function CreateListDialog({
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [isPublic, setIsPublic] = useState(false);
+  const [isWishlist, setIsWishlist] = useState(false);
   const [draft, setDraft] = useState(BY_HAND_DRAFT);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const rule = draftRule(draft);
-  const incomplete = draft.type !== BY_HAND_DRAFT.type && !rule;
+  const byHand = draft.type === BY_HAND_DRAFT.type;
+  const incomplete = !byHand && !rule;
 
   // Reset form when dialog opens
   useResetOnOpen(open, null, () => {
     setName("");
     setDescription("");
     setIsPublic(false);
+    setIsWishlist(false);
     setDraft(BY_HAND_DRAFT);
     setError(null);
   });
@@ -153,7 +189,7 @@ export function CreateListDialog({
           name: name.trim(),
           description: description.trim() || null,
           isPublic,
-          ...(rule && { rule }),
+          ...(rule ? { rule } : { isWishlist }),
         },
       });
       onOpenChange(false);
@@ -186,27 +222,23 @@ export function CreateListDialog({
             onDescription={setDescription}
           />
           <div>
-            <ChooserFields draft={draft} onChange={setDraft} />
-            {draft.type !== BY_HAND_DRAFT.type && (
+            <ChooserFields isWishlist={isWishlist} draft={draft} onChange={setDraft} />
+            {!byHand && (
               <div className="pt-2">
                 <SmartRuleFields draft={draft} onChange={setDraft} legend={null} />
               </div>
             )}
           </div>
-          <div className="flex min-h-11 items-center justify-between gap-4">
-            <div>
-              <Label htmlFor="create-public">Public</Label>
-              <p id="create-public-help" className="text-[13px] text-muted-foreground">
-                Anyone who visits the site can see this list
-              </p>
-            </div>
-            <Switch
-              id="create-public"
-              aria-describedby="create-public-help"
-              checked={isPublic}
-              onCheckedChange={setIsPublic}
-            />
-          </div>
+          {byHand && (
+            <SwitchField id="create-wishlist" {...WISHLIST} checked={isWishlist} onChange={setIsWishlist} />
+          )}
+          <SwitchField
+            id="create-public"
+            label="Public"
+            help="Anyone who visits the site can see this list"
+            checked={isPublic}
+            onChange={setIsPublic}
+          />
           {isPublic && usesPlays(draft.type) && <PlayHistoryWarning />}
           <DialogActions>
             <ErrorNote error={error} fallback="Failed to create list" />
@@ -250,6 +282,7 @@ export function EditListDialog({
   const [error, setError] = useState<unknown>(null);
   // What the form showed on open, so only fields the user changed are saved
   const [initial, setInitial] = useState({ name: "", description: "", rule: "null" });
+  const [isWishlist, setIsWishlist] = useState(false);
   const isSmart = list?.type === "automatic";
   const rule = isSmart ? draftRule(draft) : null;
   // A rule that was picked has to be complete; a broken one may stay as it is
@@ -263,18 +296,20 @@ export function EditListDialog({
     setDraft(stored);
     setName(values.name);
     setDescription(values.description);
+    setIsWishlist(!!list!.isWishlist);
     setError(null);
   });
 
   const handleSave = async () => {
     if (!list || !name.trim() || incomplete) return;
 
-    const changes: { name?: string; description?: string | null; rule?: object } = {};
+    const changes: { name?: string; description?: string | null; rule?: object; isWishlist?: boolean } = {};
     if (name.trim() !== initial.name) changes.name = name.trim();
     if (description.trim() !== initial.description) {
       changes.description = description.trim() || null;
     }
     if (rule && JSON.stringify(rule) !== initial.rule) changes.rule = rule;
+    if (isWishlist !== !!list.isWishlist) changes.isWishlist = isWishlist;
     if (Object.keys(changes).length === 0) {
       onOpenChange(false);
       return;
@@ -319,7 +354,11 @@ export function EditListDialog({
             description={description}
             onDescription={setDescription}
           />
-          {isSmart && <SmartRuleFields draft={draft} onChange={setDraft} />}
+          {isSmart ? (
+            <SmartRuleFields draft={draft} onChange={setDraft} />
+          ) : (
+            <SwitchField id="edit-wishlist" {...WISHLIST} checked={isWishlist} onChange={setIsWishlist} />
+          )}
           {(list?.isPublic || list?.shareToken) && isSmart && usesPlays(draft.type) && (
             <PlayHistoryWarning />
           )}

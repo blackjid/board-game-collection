@@ -60,6 +60,7 @@ export const GET = apiRoute(
       isPrimary: collection.isPrimary,
       isPublic: collection.isPublic,
       isLocked: canManageCollection(user) ? collection.isLocked : undefined,
+      isWishlist: collection.isWishlist,
       shareToken: canShareCollection(user, collection) ? collection.shareToken : undefined,
       gameCount: collection.type === "automatic" ? games.length : collection._count.games,
       createdAt: user ? collection.createdAt : undefined,
@@ -87,7 +88,7 @@ export const POST = apiRoute(
     if (denied) return denied;
 
     const body = await readJson(request);
-    const { name, description, isPublic } = body;
+    const { name, description, isPublic, isWishlist } = body;
 
     checkLength(name, "Name", 100);
     if (!name || typeof name !== "string" || name.trim().length === 0) {
@@ -102,6 +103,9 @@ export const POST = apiRoute(
     // Without a rule the list's games are chosen by hand
     const rule = body.rule == null ? null : parseRule(body.rule);
 
+    check(isWishlist === undefined || typeof isWishlist === "boolean", "isWishlist must be true or false");
+    check(!rule || !isWishlist, "A smart list cannot be a wishlist");
+
     // Generate a unique slug from the name
     const slug = await generateUniqueSlug(name.trim());
 
@@ -111,6 +115,7 @@ export const POST = apiRoute(
         slug,
         description: description?.trim() || null,
         isPublic: isPublic === true,
+        isWishlist: isWishlist === true,
         ...(rule && { type: "automatic", ...ruleColumns(rule) }),
       },
     });

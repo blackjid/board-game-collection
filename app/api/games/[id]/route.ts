@@ -8,7 +8,8 @@ import { apiRoute, check, readJson } from "@/lib/api-route";
 import { getCurrentUser, requireCollectionManager } from "@/lib/auth";
 import { deleteGame } from "@/lib/delete-game";
 import { getVisibility } from "@/lib/visibility";
-import { OWNED, removeLinks } from "@/lib/ownership";
+import { IN_A_COLLECTION, removeLinks } from "@/lib/ownership";
+import { fulfilWishes } from "@/lib/wishlist";
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -72,7 +73,7 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
   const expansionsInCollection = new Set<string>(visibility?.ownedIds);
   if (!visibility && expansionIds.length > 0) {
     const memberships = await prisma.collectionGame.findMany({
-      where: { gameId: { in: expansionIds }, ...OWNED },
+      where: { gameId: { in: expansionIds }, ...IN_A_COLLECTION },
       select: { gameId: true },
       distinct: ["gameId"],
     });
@@ -160,6 +161,7 @@ async function updateGame(request: NextRequest, { params }: RouteParams) {
           where: { collectionId: primaryCollection.id, gameId: id, removedAt: { not: null } },
           data: { removedAt: null },
         });
+        await fulfilWishes(prisma, [id]);
         if (!game.lastScraped) {
           // Added either way
           await enqueueScrape(id, game.name).catch((error) =>

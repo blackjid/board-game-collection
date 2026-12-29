@@ -55,6 +55,7 @@ interface SelectedCollection {
   isPrimary: boolean;
   isPublic?: boolean;
   isLocked?: boolean;
+  isWishlist?: boolean;
   shareToken?: string | null;
   autoRuleType?: string | null;
   autoRuleConfig?: string | null;
@@ -67,6 +68,7 @@ interface CollectionSummary {
   type: string;
   isPrimary: boolean;
   isLocked?: boolean;
+  isWishlist?: boolean;
   gameCount: number;
 }
 
@@ -164,13 +166,19 @@ export function HomeClient({
   const isViewingList = selectedCollection && !selectedCollection.isPrimary && selectedCollection.type === "manual";
   // Its games stay as they are until it is unlocked
   const isLocked = !!selectedCollection?.isLocked;
+  const isWishlist = !!selectedCollection?.isWishlist;
+  const hasContributors = !!isViewingList && !isWishlist;
   // Its games come from a rule, but it is edited, shared and deleted alike
   const canManageList = !!isViewingList || isAutomaticList;
 
   // Manual collections only (for add to list)
   const manualCollections = collections.filter((c) => c.type === "manual" && !c.isPrimary);
+  // A wishlist takes no owned game
+  const listsFor = (someOwned: boolean) => manualCollections.filter((c) => !someOwned || !c.isWishlist);
+  const isOwned = (game: GameListData) =>
+    isViewingList ? !!game.isInPrimaryCollection : !game.previouslyOwned;
   // A failed load keeps the menu entry: its dialog explains and retries
-  const hasManualLists = manualCollections.length > 0 || !!collectionsError;
+  const hasManualLists = listsFor(!isViewingList && !view.previous).length > 0 || !!collectionsError;
 
   // The home page is headed "Games"; print names the collection
   const printName = selectedCollection
@@ -179,7 +187,9 @@ export function HomeClient({
 
   // Get the link for "Pick a Game" - use slug-based URL for lists
   const shareToken = useShareToken();
-  const pickGameHref = selectedCollection?.slug
+  const pickGameHref = isWishlist
+    ? undefined
+    : selectedCollection?.slug
     ? withShareToken(`/pick/lists/${selectedCollection.slug}`, shareToken)
     : "/pick";
 
@@ -447,7 +457,7 @@ export function HomeClient({
     onEditContributor: setContributorFor,
     showRemoveFromList: !!isViewingList && !isLocked,
     hasManualLists,
-    showContributorEdit: !!isViewingList,
+    showContributorEdit: hasContributors,
     onRemoveFromCollection: selectedCollection ? undefined : handleRemoveFromCollection,
     onDeleteGame: selectedCollection ? undefined : setDeletingGame,
   };
@@ -532,7 +542,7 @@ export function HomeClient({
           onListAction={!isSharedView && canManage && canManageList ? setListDialog : undefined}
           locked={isLocked}
           onToggleLock={isViewingList ? handleToggleLock : undefined}
-          canDuplicate={!!isViewingList}
+          canDuplicate={!!isViewingList && !isWishlist}
           selection={
             selecting
               ? {
@@ -540,6 +550,7 @@ export function HomeClient({
                   hidden: hiddenSelected,
                   running: bulkRunning,
                   isViewingList: !!isViewingList,
+                  hasContributors,
                   locked: isLocked,
                   hasManualLists,
                   onSelectAll: selectAll,
@@ -689,9 +700,9 @@ export function HomeClient({
               queuedIds={queuedIds}
               showRemoveFromList={rowProps.showRemoveFromList}
               hasManualLists={hasManualLists}
-              // A smart list holds only games of the collection
-              showInCollectionColumn={!!selectedCollection && !selectedCollection.isPrimary && !isAutomaticList}
-              showContributorEdit={!!isViewingList}
+              // A smart list holds only games of the collection, a wishlist none
+              showInCollectionColumn={!isWishlist && !!selectedCollection && !selectedCollection.isPrimary && !isAutomaticList}
+              showContributorEdit={hasContributors}
               onRemoveFromCollection={rowProps.onRemoveFromCollection}
               onDeleteGame={rowProps.onDeleteGame}
             />
@@ -707,7 +718,7 @@ export function HomeClient({
           open={listDialog}
           onClose={() => setListDialog(null)}
           existingGameIds={existingGameIds}
-          showContributor={!!isViewingList}
+          showContributor={hasContributors}
           onGamesAdded={handleGamesAdded}
         />
       )}
@@ -778,7 +789,7 @@ export function HomeClient({
           if (!open) setGameIdsToAddToList([]);
         }}
         gameCount={gameIdsToAddToList.length}
-        lists={manualCollections}
+        lists={listsFor(games.some((g) => gameIdsToAddToList.includes(g.id) && isOwned(g)))}
         adding={addingToList}
         addError={addToListError}
         loadError={collectionsError}

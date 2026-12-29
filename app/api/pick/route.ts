@@ -6,7 +6,7 @@ import { getVisibility } from "@/lib/visibility";
 import { homeGamesWhere } from "@/lib/games";
 import { toPickerGame, transformGame, type PickerGame } from "@/lib/game-data";
 import { withLastPlayed } from "@/lib/play-summary";
-import { OWNED } from "@/lib/ownership";
+import { IN_A_COLLECTION } from "@/lib/ownership";
 
 interface ExperienceStats {
   totalGames: number;
@@ -50,13 +50,13 @@ function detectPersona(categoryCount: Record<string, number>): string {
 export async function GET() {
   const settings = await getCollectionSettings();
 
-  // Fetch all games that are in at least one collection and have been scraped
+  // Fetch all games that are in at least one collection, wishlists aside, and have been scraped
   const collectionGames = await prisma.collectionGame.findMany({
     include: {
       game: true,
     },
     where: {
-      ...OWNED,
+      ...IN_A_COLLECTION,
       game: {
         lastScraped: { not: null },
       },

@@ -85,6 +85,7 @@ export function dbCollection(overrides: Partial<Collection> = {}): Collection {
     isPublic: false,
     shareToken: null,
     isLocked: false,
+    isWishlist: false,
     bggUsername: null,
     syncSchedule: "manual",
     autoScrapeNewGames: false,

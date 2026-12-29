@@ -29,7 +29,7 @@ export async function getOfflinePages(): Promise<OfflinePages> {
     }),
     prisma.collection.findMany({
       where: { isPrimary: false, slug: { not: null } },
-      select: { slug: true },
+      select: { slug: true, isWishlist: true },
     }),
     prisma.player.findMany({ select: { id: true } }),
   ]);
@@ -45,7 +45,10 @@ export async function getOfflinePages(): Promise<OfflinePages> {
     games: games.length,
     pages: [
       ...PAGES,
-      ...lists.flatMap(({ slug }) => [`/lists/${slug}`, `/pick/lists/${slug}`, `/api/lists/${slug}/pick`]),
+      ...lists.flatMap(({ slug, isWishlist }) => [
+        `/lists/${slug}`,
+        ...(isWishlist ? [] : [`/pick/lists/${slug}`, `/api/lists/${slug}/pick`]),
+      ]),
       ...games.flatMap(({ id }) => [`/game/${id}`, `/api/games/${id}`]),
       ...players.map(({ id }) => `/players/${id}`),
     ],

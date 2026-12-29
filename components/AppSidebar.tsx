@@ -7,6 +7,7 @@ import { canManageCollection } from "@/lib/roles";
 import { usePathname, useRouter } from "next/navigation";
 import {
   FolderHeart,
+  Gift,
   Plus,
   Settings,
   Pencil,
@@ -182,6 +183,7 @@ export function AppSidebar({ collections, user }: AppSidebarProps) {
     description: dialogList.description,
     type: dialogList.type,
     isPublic: dialogList.isPublic,
+    isWishlist: dialogList.isWishlist,
     shareToken: dialogList.shareToken,
     autoRuleType: dialogList.autoRuleType,
     autoRuleConfig: dialogList.autoRuleConfig,
@@ -197,6 +199,8 @@ export function AppSidebar({ collections, user }: AppSidebarProps) {
       >
         {collection.type === "automatic" ? (
           <Zap aria-hidden />
+        ) : collection.isWishlist ? (
+          <Gift aria-hidden />
         ) : collection.cover ? (
           <Image
             src={collection.cover}
@@ -233,7 +237,7 @@ export function AppSidebar({ collections, user }: AppSidebarProps) {
                   <LinkIcon className="size-3 ml-auto text-muted-foreground" />
                 )}
               </ContextMenuItem>
-              {collection.type === "manual" && (
+              {collection.type === "manual" && !collection.isWishlist && (
                 <ContextMenuItem onClick={() => handleDuplicate(collection)}>
                   <FolderHeart className="size-4" />
                   Duplicate List

@@ -44,6 +44,8 @@ interface AddGamesToListDialogProps {
   showContributor?: boolean;
   /** The list is the main collection: offer BoardGameGeek only */
   isPrimary?: boolean;
+  /** Its games are not owned: offer BoardGameGeek only */
+  isWishlist?: boolean;
   onGamesAdded?: () => void;
 }
 
@@ -61,6 +63,7 @@ export function AddGamesToListDialog({
   existingGameIds,
   showContributor = false,
   isPrimary = false,
+  isWishlist = false,
   onGamesAdded,
 }: AddGamesToListDialogProps) {
   const router = useRouter();
@@ -249,9 +252,11 @@ export function AddGamesToListDialog({
       description={
         isPrimary
           ? "Find the games you own on BoardGameGeek."
-          : "Select games from your collection or search BoardGameGeek."
+          : isWishlist
+            ? "Find the games you want on BoardGameGeek."
+            : "Select games from your collection or search BoardGameGeek."
       }
-      bggOnly={isPrimary}
+      bggOnly={isPrimary || isWishlist}
       existingGameIds={existingGameIds}
       initialSelected={selectedGames}
       onSelect={handleGamesSelected}
