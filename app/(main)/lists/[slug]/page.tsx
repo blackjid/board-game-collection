@@ -12,6 +12,7 @@ import {
 import { ShareTokenProvider } from "@/components/ShareTokenProvider";
 import { TabBar } from "@/components/TabBar";
 import { toListGames } from "@/lib/game-data";
+import { getOpenLoans } from "@/lib/loans";
 import { getPlaySummaries } from "@/lib/play-summary";
 import { canManageCollection, canShareCollection } from "@/lib/roles";
 import { readRule, ruleSentence } from "@/lib/smart-list-rules";
@@ -65,8 +66,9 @@ export default async function ListPage({ params, searchParams }: PageProps) {
       <HomeClient
         games={toListGames(
           redactContributors(collection.games, contributorAccess(collection, currentUser, token)),
-          // Play history is private
-          currentUser ? await getPlaySummaries() : null
+          // Play history is private, and so is who has a game
+          currentUser ? await getPlaySummaries() : null,
+          currentUser ? await getOpenLoans() : null
         )}
         totalGames={collection.gameCount}
         collectionName={collection.name}

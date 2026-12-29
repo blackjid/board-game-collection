@@ -100,6 +100,16 @@ export function isOptionalText(value: unknown, max: number): value is string | n
   return value === undefined || value === null || isText(value, max);
 }
 
+/** A calendar day, stored as its UTC midnight so no time zone can move it */
+export function parseDay(value: unknown): Date | null {
+  if (value === null || value === "") return null;
+  check(typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value), "Invalid date");
+  const date = new Date(`${value}T00:00:00Z`);
+  // Rejects days such as 30 February, which Date rolls over
+  check(!isNaN(date.getTime()) && date.toISOString().startsWith(value), "Invalid date");
+  return date;
+}
+
 /** A separate message for text that is only too long; other checks follow */
 export function checkLength(value: unknown, label: string, max: number) {
   check(typeof value !== "string" || value.length <= max, `${label} must be at most ${max} characters`);

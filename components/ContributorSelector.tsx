@@ -31,6 +31,9 @@ interface ContributorSelectorProps {
   onChange: (contributor: Contributor | null) => void;
   /** Additional class names */
   className?: string;
+  id?: string;
+  /** Someone has to be chosen: no "Not specified" */
+  required?: boolean;
   /** Whether the selector is disabled */
   disabled?: boolean;
 }
@@ -43,6 +46,8 @@ export function ContributorSelector({
   value,
   onChange,
   className,
+  id,
+  required = false,
   disabled = false,
 }: ContributorSelectorProps) {
   const [open, setOpen] = useState(false);
@@ -145,11 +150,11 @@ export function ContributorSelector({
   };
 
   // Display text for the button
-  const displayText = value ? value.displayName : "Not specified";
+  const displayText = value ? value.displayName : required ? "Choose a person" : "Not specified";
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger render={<Button variant="outline" role="combobox" aria-expanded={open} disabled={disabled} className={cn("justify-between font-normal", className)} />}>
+      <PopoverTrigger render={<Button id={id} variant="outline" role="combobox" aria-expanded={open} disabled={disabled} className={cn("justify-between font-normal", className)} />}>
           <span className="flex items-center gap-2">
             <User className="size-4 text-muted-foreground" />
             {displayText}
@@ -163,8 +168,7 @@ export function ContributorSelector({
           placeholder="Search players..."
           maxLength={100}
           rows={[
-            // "Not specified" option - always visible
-            {
+            !required && {
               actions: [
                 {
                   id: "none",
@@ -184,7 +188,7 @@ export function ContributorSelector({
                 },
               ],
             },
-            !searchValue && <div role="separator" className="bg-border -mx-1 h-px" />,
+            !required && !searchValue && <div role="separator" className="bg-border -mx-1 h-px" />,
             loading && (
               <div className="py-6 text-center text-sm text-muted-foreground">
                 Searching...

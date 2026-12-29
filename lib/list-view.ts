@@ -64,6 +64,8 @@ export interface ListFilters {
   neverPlayed: boolean;
   /** List what was once owned instead: the caller swaps the games shown */
   previous: boolean;
+  /** Only games that are lent out */
+  lent: boolean;
 }
 
 export interface ListView extends ListFilters {
@@ -83,6 +85,7 @@ export const NO_FILTERS: ListFilters = {
   designer: null,
   neverPlayed: false,
   previous: false,
+  lent: false,
 };
 
 export interface ViewOptions {
@@ -92,6 +95,8 @@ export interface ViewOptions {
   isAutomatic: boolean;
   /** There are previously owned games to list (home page, signed in) */
   canFilterPrevious?: boolean;
+  /** Some listed game is lent out (signed in) */
+  canFilterLent?: boolean;
 }
 
 export const defaultSort = ({ isAutomatic }: ViewOptions): SortKey =>
@@ -128,6 +133,7 @@ export function parseListView(params: URLSearchParams, options: ViewOptions): Li
     designer: params.get("designer") || null,
     neverPlayed: options.canSeePlays && params.get("played") === "never",
     previous: !!options.canFilterPrevious && params.get("owned") === "previous",
+    lent: !!options.canFilterLent && params.get("lent") === "1",
     sort,
     dir: oneOf("dir", ["asc", "desc"] as const) ?? naturalDirection(sort),
     grouped: params.get("group") !== "0",
@@ -152,6 +158,7 @@ export function listViewQuery(
     designer: view.designer,
     played: view.neverPlayed ? "never" : null,
     owned: view.previous ? "previous" : null,
+    lent: view.lent ? "1" : null,
     sort: view.sort === defaultSort(options) ? null : view.sort,
     dir: view.dir === naturalDirection(view.sort) ? null : view.dir,
     group: view.grouped ? null : "0",
@@ -195,6 +202,7 @@ function judge(game: GameListData, filters: ListFilters): Verdict[] {
   if (category) results.push(includes(game.categories, category));
   if (mechanic) results.push(includes(game.mechanics, mechanic));
   if (designer) results.push(includes(game.designers, designer));
+  if (filters.lent) results.push(verdict(!!game.lentTo));
   if (filters.neverPlayed) results.push(verdict(game.playCount === 0));
   return results;
 }

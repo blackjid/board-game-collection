@@ -10,6 +10,7 @@ import { GameStats } from "@/components/GameStats";
 import { GameDetailClient } from "./GameDetailClient";
 import { getVisibility } from "@/lib/visibility";
 import { canManageCollection } from "@/lib/roles";
+import { getLoansOfGame } from "@/lib/loans";
 import { getOwnership } from "@/lib/ownership";
 import { OwnershipMenu, OwnershipPanel } from "@/components/OwnershipPanel";
 import { ShareTokenProvider } from "@/components/ShareTokenProvider";
@@ -59,7 +60,7 @@ export default async function GameDetailPage({ params, searchParams }: PageProps
 
   // Play history is for logged-in users and list management for those who may edit:
   // never serialize either to anyone else.
-  const [lists, plays, stats, ownership, inLists, sharedList] = await Promise.all([
+  const [lists, plays, stats, ownership, inLists, loans, sharedList] = await Promise.all([
     canManage ? getManualLists() : [],
     currentUser
       ? getGamePlaysPage({ gameId: id, limit: 5 })
@@ -68,10 +69,13 @@ export default async function GameDetailPage({ params, searchParams }: PageProps
     // Notes and ownership history are private too
     currentUser ? getOwnership(id) : null,
     currentUser ? getListsOfGame(id) : [],
+    currentUser ? getLoansOfGame(id) : [],
     // A share-link visitor goes back to that list, not to the home page.
     // A repeated ?token= is an array, which opens nothing
     !currentUser && typeof token === "string" ? getSharedList(token) : null,
   ]);
+
+  const openLoan = loans.find((loan) => !loan.returnedAt);
 
   return (
     <ShareTokenProvider token={currentUser ? null : (token ?? null)}>
@@ -97,13 +101,14 @@ export default async function GameDetailPage({ params, searchParams }: PageProps
               game={{ id: game.id, name: game.name }}
               ownership={ownership}
               lists={inLists}
+              loans={loans}
               canEdit={canManage}
             />
           )
         }
         ownershipMenu={
           canManage && (
-            <OwnershipMenu game={{ id: game.id, name: game.name }} ownership={ownership} />
+            <OwnershipMenu game={{ id: game.id, name: game.name }} ownership={ownership} loan={openLoan} />
           )
         }
       />

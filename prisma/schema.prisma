@@ -51,6 +51,7 @@ model Game {
   // Collections this game belongs to
   collections     CollectionGame[]
   plays           GamePlay[]
+  loans           Loan[]
 
   // Game relationships (expansions, requirements)
   relationshipsFrom  GameRelationship[] @relation("GameRelationshipsFrom")
@@ -265,6 +266,25 @@ model CollectionGame {
 }
 
 // Player - tracks game participants with additional details
+/// A game lent to someone. The migration's partial unique index "Loan_one_open"
+/// allows one open loan (returnedAt null) per game: keep it when rebuilding
+model Loan {
+  id         String    @id @default(cuid())
+  gameId     String
+  playerId   String?
+  name       String    // Shown once the player is deleted, as in GamePlayPlayer
+  lentAt     DateTime  // Calendar days, at UTC midnight
+  returnedAt DateTime?
+  note       String?
+  createdAt  DateTime  @default(now())
+
+  game   Game    @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  player Player? @relation(fields: [playerId], references: [id], onDelete: SetNull)
+
+  @@index([gameId])
+  @@index([playerId])
+}
+
 model Player {
   id          String   @id @default(cuid())
   displayName String   // Primary name shown (required)
@@ -275,6 +295,7 @@ model Player {
 
   gamePlays     GamePlayPlayer[]
   contributions CollectionGame[]  // Games this player contributed to lists
+  loans         Loan[]            // Games lent to this player
 
   @@index([displayName])
 }

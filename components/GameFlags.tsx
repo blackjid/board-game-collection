@@ -87,6 +87,7 @@ export function GameFlags({ game, requires, className }: GameFlagsProps) {
       </span>
     ),
     game.previouslyOwned && <span key="previous" className="text-foreground">Previously owned</span>,
+    game.lentTo && <span key="lent" className="min-w-0 truncate text-foreground">Lent to {game.lentTo}</span>,
     !game.lastScraped && (
       <span key="details" className="print:hidden">
         No details yet

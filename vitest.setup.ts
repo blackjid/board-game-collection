@@ -76,6 +76,10 @@ vi.mock("@/lib/prisma", () => ({
       deleteMany: vi.fn(),
       delete: vi.fn(),
     },
+    loan: {
+      findMany: vi.fn(async () => []),
+      count: vi.fn(async () => 0),
+    },
     gameRelationship: {
       findMany: vi.fn(),
       findUnique: vi.fn(),

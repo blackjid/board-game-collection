@@ -190,6 +190,7 @@ export async function mergePlayers(fromId: string, intoId: string): Promise<{ pl
       where: { contributorId: fromId },
       data: { contributorId: intoId },
     });
+    await tx.loan.updateMany({ where: { playerId: fromId }, data: { playerId: intoId } });
     await tx.player.delete({ where: { id: fromId } });
 
     return { plays: byPlay.size };
@@ -197,8 +198,8 @@ export async function mergePlayers(fromId: string, intoId: string): Promise<{ pl
 }
 
 /**
- * Delete a player. Their past plays keep the name they have now, not the one
- * stored when each play was saved.
+ * Delete a player. Their past plays and loans keep the name they have now, not the one
+ * stored when each was saved.
  */
 export async function deletePlayer(playerId: string): Promise<void> {
   await prisma.$transaction(async (tx) => {
@@ -208,6 +209,7 @@ export async function deletePlayer(playerId: string): Promise<void> {
         where: { playerId },
         data: { name: player.displayName },
       });
+      await tx.loan.updateMany({ where: { playerId }, data: { name: player.displayName } });
     }
     await tx.player.delete({ where: { id: playerId } });
   });

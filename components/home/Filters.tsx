@@ -113,6 +113,7 @@ interface FiltersProps {
   matches: number;
   canSeePlays: boolean;
   canFilterPrevious?: boolean;
+  canFilterLent?: boolean;
   onChange: (patch: Partial<ListFilters>) => void;
 }
 
@@ -127,6 +128,7 @@ export function activeFilters(filters: ListFilters) {
   if (mechanic) chips.push({ key: "mechanic", label: mechanic });
   if (designer) chips.push({ key: "designer", label: `By ${designer}` });
   if (filters.neverPlayed) chips.push({ key: "neverPlayed", label: "Never played" });
+  if (filters.lent) chips.push({ key: "lent", label: "Lent out" });
   if (filters.previous) chips.push({ key: "previous", label: "Previously owned" });
   return chips;
 }
@@ -136,6 +138,7 @@ function FilterFields({
   filters,
   canSeePlays,
   canFilterPrevious,
+  canFilterLent,
   onChange,
 }: Omit<FiltersProps, "matches">) {
   const names = useMemo(
@@ -189,6 +192,16 @@ function FilterFields({
             <Checkbox
               checked={filters.neverPlayed}
               onCheckedChange={(checked) => onChange({ neverPlayed: checked === true })}
+              className="size-[18px]"
+            />
+          </Label>
+        )}
+        {canFilterLent && (
+          <Label className="flex h-10 items-center justify-between sm:h-9">
+            Lent out
+            <Checkbox
+              checked={filters.lent}
+              onCheckedChange={(checked) => onChange({ lent: checked === true })}
               className="size-[18px]"
             />
           </Label>

@@ -5,6 +5,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { getVisibility } from "@/lib/visibility";
 import { homeGamesWhere } from "@/lib/games";
 import { toPickerGame, transformGame, type PickerGame } from "@/lib/game-data";
+import { withoutLent } from "@/lib/loans";
 import { withLastPlayed } from "@/lib/play-summary";
 import { IN_A_COLLECTION } from "@/lib/ownership";
 
@@ -73,7 +74,7 @@ export async function GET() {
       gameMap.set(cg.game.id, cg.game);
     }
   }
-  const rawGames = Array.from(gameMap.values()).sort((a, b) => (b.rating || 0) - (a.rating || 0));
+  const rawGames = (await withoutLent(Array.from(gameMap.values()))).sort((a, b) => (b.rating || 0) - (a.rating || 0));
 
   const games = rawGames.map((game) => toPickerGame(transformGame(game)));
 

@@ -57,7 +57,13 @@ export interface GameData {
   addedAt?: string;
   /** Left the primary collection. Only sent to signed-in viewers */
   previouslyOwned?: boolean;
+  /** Who has it, while it is lent out. Only sent to signed-in viewers */
+  lentTo?: string;
 }
+
+/** In the collection now, as far as the page listing it knows */
+export const isOwned = (game: Pick<GameData, "collections" | "previouslyOwned">) =>
+  !!game.collections?.length && !game.previouslyOwned;
 
 export function parseGameArrays(
   game: Pick<Game, "categories" | "mechanics" | "availableImages" | "componentImages">
@@ -138,6 +144,7 @@ export type GameListData = Pick<
   | "isInPrimaryCollection"
   | "addedAt"
   | "previouslyOwned"
+  | "lentTo"
 > & {
   /** Play data: only present for signed-in viewers */
   playCount?: number;
@@ -148,13 +155,16 @@ export type GameListData = Pick<
 export function toListGames(
   games: GameData[],
   /** Play data by game id; null for viewers who may not see it */
-  plays: Map<string, { count: number; lastPlayed: string }> | null = null
+  plays: Map<string, { count: number; lastPlayed: string }> | null = null,
+  /** Open loans by game id, for the same viewers */
+  loans: Map<string, { to: string }> | null = null
 ): GameListData[] {
   if (!plays) return games.map(toListGame);
   return games.map((game) => ({
     ...toListGame(game),
     playCount: plays.get(game.id)?.count ?? 0,
     lastPlayed: plays.get(game.id)?.lastPlayed ?? null,
+    ...(loans?.has(game.id) && { lentTo: loans.get(game.id)!.to }),
   }));
 }
 
