@@ -4,7 +4,7 @@ import { getPrimaryCollection } from "@/lib/collections";
 import { OWNED } from "@/lib/ownership";
 import { generateUniqueSlug } from "@/lib/slug";
 import { denyUnlessCollectionManager } from "@/lib/api-auth";
-import { apiRoute, checkLength, readJson } from "@/lib/api-route";
+import { apiRoute, check, checkLength, readJson } from "@/lib/api-route";
 import { assertChosenByHand } from "@/lib/smart-lists";
 
 interface RouteParams {
@@ -57,6 +57,8 @@ export const POST = apiRoute(
 
     // Its games are computed: there are none to copy
     assertChosenByHand(sourceCollection);
+    // Only owned games are copied, and a wishlist has none
+    check(!sourceCollection.isWishlist, "A wishlist cannot be duplicated");
 
     // Get primary collection
     const primaryCollection = await getPrimaryCollection({

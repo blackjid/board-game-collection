@@ -7,6 +7,7 @@ import { OWNED } from "@/lib/ownership";
 import { generateUniqueSlug } from "@/lib/slug";
 import { getSmartListGames, smartListResolver, storedRule } from "@/lib/smart-lists";
 import { assertUnlocked } from "@/lib/list-lock";
+import { assertNotOwned } from "@/lib/wishlist";
 import { parseRule, ruleColumns } from "@/lib/smart-list-rules";
 import { denyUnlessAdmin, denyUnlessCollectionManager } from "@/lib/api-auth";
 import { canShareCollection } from "@/lib/roles";
@@ -147,7 +148,7 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
 
 /**
  * PATCH /api/collections/[id]
- * Update a collection's name, description, sharing, lock or rule
+ * Update a collection's name, description, sharing, lock, wishlist or rule
  */
 export const PATCH = apiRoute(
   "Failed to update collection",
@@ -158,10 +159,10 @@ export const PATCH = apiRoute(
     if (denied) return denied;
 
     const body = await readJson(request);
-    const { name, description, isPublic, isLocked, rule } = body;
+    const { name, description, isPublic, isLocked, isWishlist, rule } = body;
 
     // Validate that at least one field is being updated
-    if ([name, description, isPublic, isLocked, rule].every((field) => field === undefined)) {
+    if ([name, description, isPublic, isLocked, isWishlist, rule].every((field) => field === undefined)) {
       return NextResponse.json(
         { error: "No fields to update" },
         { status: 400 }
@@ -211,6 +212,15 @@ export const PATCH = apiRoute(
       check(!existing.isPrimary && existing.type === "manual", "Only a list of chosen games can be locked");
       updateData.isLocked = isLocked;
     }
+    if (isWishlist !== undefined) {
+      check(typeof isWishlist === "boolean", "isWishlist must be true or false");
+      check(!existing.isPrimary && existing.type === "manual", "Only a list of chosen games can be a wishlist");
+      if (isWishlist && !existing.isWishlist) {
+        const links = await prisma.collectionGame.findMany({ where: { collectionId: id }, select: { gameId: true } });
+        await assertNotOwned(prisma, links.map((link) => link.gameId));
+      }
+      updateData.isWishlist = isWishlist;
+    }
 
     const collection = await prisma.collection.update({
       where: { id },
@@ -228,6 +238,7 @@ export const PATCH = apiRoute(
         description: collection.description,
         isPublic: collection.isPublic,
         isLocked: collection.isLocked,
+        isWishlist: collection.isWishlist,
         gameCount: collection.type === "automatic"
           ? (await smartListResolver()(storedRule(collection))).length
           : collection._count.games,

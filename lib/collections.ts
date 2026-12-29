@@ -41,6 +41,7 @@ export interface CollectionSummary {
   isPrimary: boolean;
   isPublic: boolean;
   isLocked: boolean;
+  isWishlist: boolean;
   shareToken: string | null;
   autoRuleType?: string | null; // For automatic collections: see lib/smart-list-rules.ts
   autoRuleConfig?: string | null;
@@ -59,6 +60,7 @@ export type SidebarCollection = Pick<
   | "isPrimary"
   | "isPublic"
   | "isLocked"
+  | "isWishlist"
   | "shareToken"
   | "autoRuleType"
   | "autoRuleConfig"
@@ -118,6 +120,7 @@ function collectionSummary(
     isPrimary: collection.isPrimary,
     isPublic: collection.isPublic,
     isLocked: collection.isLocked,
+    isWishlist: collection.isWishlist,
     shareToken: collection.shareToken,
     autoRuleType: collection.autoRuleType,
     autoRuleConfig: collection.autoRuleConfig,
@@ -167,6 +170,7 @@ export interface ManualListSummary {
   id: string;
   name: string;
   isLocked: boolean;
+  isWishlist: boolean;
   gameIds: string[];
 }
 
@@ -189,6 +193,7 @@ export async function getManualLists(): Promise<ManualListSummary[]> {
     id: collection.id,
     name: collection.name,
     isLocked: collection.isLocked,
+    isWishlist: collection.isWishlist,
     gameIds: collection.games.map((cg) => cg.gameId),
   }));
 }

@@ -9,6 +9,12 @@ import prisma from "@/lib/prisma";
  */
 export const OWNED = { removedAt: null } satisfies Prisma.CollectionGameWhereInput;
 
+/** OWNED, and more than wished for: what makes a game count as "in a collection" */
+export const IN_A_COLLECTION = {
+  ...OWNED,
+  collection: { isWishlist: false },
+} satisfies Prisma.CollectionGameWhereInput;
+
 /**
  * For game queries not built from collection links (the rolling refresh): all
  * games but those only previously owned.

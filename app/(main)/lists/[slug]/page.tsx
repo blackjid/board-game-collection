@@ -89,6 +89,7 @@ export default async function ListPage({ params, searchParams }: PageProps) {
           isPrimary: collection.isPrimary,
           isPublic: collection.isPublic,
           isLocked: canManage && collection.isLocked,
+          isWishlist: collection.isWishlist,
           shareToken: canShareCollection(currentUser, collection) ? collection.shareToken : null,
           autoRuleType: collection.autoRuleType,
           autoRuleConfig: canManage ? collection.autoRuleConfig : null,

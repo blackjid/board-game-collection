@@ -20,6 +20,8 @@ export interface SelectionProps {
   /** How many "Select all" selects */
   matches: number;
   isViewingList: boolean;
+  /** Nobody brings the games of a wishlist */
+  hasContributors: boolean;
   /** The list on screen keeps its games */
   locked: boolean;
   hasManualLists: boolean;
@@ -74,7 +76,7 @@ function actions({
 
 /** The menu's content reads the window's width, so it is rendered when open */
 function MoreItems(props: SelectionProps) {
-  const { count, running, matches, isViewingList, onSelectAll, onChangeContributor } = props;
+  const { count, running, matches, hasContributors, onSelectAll, onChangeContributor } = props;
   const phone = window.matchMedia?.("(max-width: 639px)").matches ?? false;
 
   return (
@@ -90,7 +92,7 @@ function MoreItems(props: SelectionProps) {
         <CheckSquare className="size-4" />
         {selectAllLabel(matches)}
       </DropdownMenuItem>
-      {isViewingList && (
+      {hasContributors && (
         <DropdownMenuItem
           onClick={onChangeContributor}
           disabled={running || count === 0 || count > MAX_BULK_GAMES}

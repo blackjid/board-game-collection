@@ -53,8 +53,8 @@ describe("GameDetailClient badges", () => {
           game={gameData({ id: "1" })}
           currentUser={{ ...user, role: "admin" }}
           lists={[
-            { id: "a", name: "Party", isLocked: true, gameIds: ["1"] },
-            { id: "b", name: "Other", isLocked: false, gameIds: [] },
+            { id: "a", name: "Party", isLocked: true, isWishlist: false, gameIds: ["1"] },
+            { id: "b", name: "Other", isLocked: false, isWishlist: false, gameIds: [] },
           ]}
           plays={{ items: [], nextCursor: null, total: 0 }}
         />

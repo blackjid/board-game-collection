@@ -20,7 +20,7 @@ export interface Visibility {
   collectionIds: Set<string>;
   /** Games whose page may be opened, previously owned ones included */
   gameIds: Set<string>;
-  /** Games that may be listed or counted as in a collection */
+  /** Games that may be listed or counted as in a collection: not those only wished for */
   ownedIds: Set<string>;
 }
 
@@ -94,6 +94,7 @@ export async function getVisibility(
       isPublic: true,
       isPrimary: true,
       shareToken: true,
+      isWishlist: true,
     },
   });
   const viewable = all.filter((c) => canViewCollection(c, user, token));
@@ -101,10 +102,13 @@ export async function getVisibility(
 
   const memberships = await prisma.collectionGame.findMany({
     where: { collectionId: { in: [...collectionIds] } },
-    select: { gameId: true, removedAt: true },
+    select: { gameId: true, removedAt: true, collectionId: true },
   });
   const gameIds = new Set(memberships.map((m) => m.gameId));
-  const ownedIds = new Set(memberships.filter((m) => !m.removedAt).map((m) => m.gameId));
+  const wishlists = new Set(viewable.filter((c) => c.isWishlist).map((c) => c.id));
+  const ownedIds = new Set(
+    memberships.filter((m) => !m.removedAt && !wishlists.has(m.collectionId)).map((m) => m.gameId)
+  );
 
   // Smart lists store no games, and need none added here: their rules select
   // from the home page's games, which everyone may see (lib/smart-lists.ts)

@@ -1,7 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import prisma from "./prisma";
 import { getPrimaryCollection } from "./collections";
-import { OWNED } from "./ownership";
+import { IN_A_COLLECTION, OWNED } from "./ownership";
 import { populateGameRelationships } from "./game-relationships";
 import { transformGame, type GameData } from "./game-data";
 import type { Visibility } from "./visibility";
@@ -181,7 +181,7 @@ export async function getGameById(
   const gamesInCollections = new Set<string>(visibility?.ownedIds);
   if (!visibility && relatedGameIds.size > 0) {
     const memberships = await prisma.collectionGame.findMany({
-      where: { gameId: { in: Array.from(relatedGameIds) }, ...OWNED },
+      where: { gameId: { in: Array.from(relatedGameIds) }, ...IN_A_COLLECTION },
       select: { gameId: true },
       distinct: ["gameId"],
     });

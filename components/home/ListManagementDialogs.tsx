@@ -18,6 +18,7 @@ interface ListManagementDialogsProps {
     slug?: string | null;
     description: string | null;
     isPublic?: boolean;
+    isWishlist?: boolean;
     shareToken?: string | null;
     type: string;
     autoRuleType?: string | null;
@@ -47,6 +48,7 @@ export function ListManagementDialogs({
     description: list.description,
     type: list.type,
     isPublic: list.isPublic,
+    isWishlist: list.isWishlist,
     shareToken: list.shareToken,
     autoRuleType: list.autoRuleType,
     autoRuleConfig: list.autoRuleConfig,
@@ -74,6 +76,7 @@ export function ListManagementDialogs({
         listName={list.name}
         existingGameIds={existingGameIds}
         showContributor={showContributor}
+        isWishlist={list.isWishlist}
         onGamesAdded={onGamesAdded}
       />
     </>

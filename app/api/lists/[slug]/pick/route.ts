@@ -25,7 +25,8 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
     // 404 for private lists too, so slugs cannot be probed
     const token = request.nextUrl.searchParams.get("token");
     const user = await getCurrentUser();
-    if (!collection || !canViewCollection(collection, user, token)) {
+    // Nor is there anything to play on a wishlist
+    if (!collection || collection.isWishlist || !canViewCollection(collection, user, token)) {
       return NextResponse.json(
         { error: "Collection not found" },
         { status: 404 }

@@ -11,6 +11,7 @@ describe("SelectionBar", () => {
       running: false,
       matches: 3,
       isViewingList: true,
+      hasContributors: true,
       locked: false,
       hasManualLists: true,
       onSelectAll: vi.fn(),

@@ -406,6 +406,12 @@ These columns are unused, kept so an older version still runs on the database: `
 - Deleting a game takes it out of locked lists too: `DeleteGameDialog` names them.
 - Only those who may edit lists are told that a list is locked.
 
+**Wishlists** (`isWishlist`, hand-made lists only) hold games wanted, not owned (`lib/wishlist.ts`).
+
+- They never count as owning a game: "in any collection" is `IN_A_COLLECTION` (`lib/ownership.ts`), and `visibility.ownedIds` leaves them out.
+- Routes that add games call `assertNotOwned()` for a wishlist, and `fulfilWishes()` for the primary collection: a game that joins it leaves every wishlist, locked ones too.
+- No picker, contributors or copy.
+
 **Querying active games:**
 
 ```tsx

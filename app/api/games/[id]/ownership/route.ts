@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { denyUnlessCollectionManager } from "@/lib/api-auth";
 import { apiRoute, check, isOptionalText, readJson } from "@/lib/api-route";
+import { fulfilWishes } from "@/lib/wishlist";
 import { findPrimaryLink, getOwnership } from "@/lib/ownership";
 
 interface RouteParams {
@@ -51,6 +52,8 @@ export const PATCH = apiRoute(
           }),
       },
     });
+
+    if (owned) await fulfilWishes(prisma, [id]);
 
     return NextResponse.json({ ownership: await getOwnership(id) });
   }

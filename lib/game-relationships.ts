@@ -1,6 +1,6 @@
 import prisma from "./prisma";
 import { chunk } from "./chunk";
-import { OWNED } from "./ownership";
+import { IN_A_COLLECTION } from "./ownership";
 import type { GameData } from "./game-data";
 import type { Visibility } from "./visibility";
 
@@ -56,7 +56,7 @@ export async function populateGameRelationships(
   const gamesInCollections = new Set<string>(visibility?.ownedIds);
   if (!visibility && relatedGameIds.size > 0) {
     const memberships = await prisma.collectionGame.findMany({
-      where: { gameId: { in: Array.from(relatedGameIds) }, ...OWNED },
+      where: { gameId: { in: Array.from(relatedGameIds) }, ...IN_A_COLLECTION },
       select: { gameId: true },
       distinct: ["gameId"],
     });

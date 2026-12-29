@@ -1041,3 +1041,65 @@ describe("HomeClient on a locked list", () => {
     expect(await menu("More actions")).toContain("Lock list");
   });
 });
+
+describe("HomeClient and wishlists", () => {
+  const azul = toListGame(gameData({ id: "1", name: "Azul" }));
+  const show = (wishlist: boolean) =>
+    render(
+      <SidebarProvider defaultOpen={false}>
+        <HomeClient
+          games={[wishlist ? azul : { ...azul, collections: [{ id: "main", name: "Main", type: "manual" }] }]}
+          totalGames={1}
+          collectionName="Owner"
+          currentUser={{ id: "u", name: "A", email: "a@b.c", role: "admin" }}
+          selectedCollection={
+            wishlist
+              ? {
+                  id: "w1", name: "Gifts", slug: "gifts", description: null, type: "manual",
+                  isPrimary: false, isWishlist: true, gameCount: 1,
+                }
+              : null
+          }
+        />
+      </SidebarProvider>
+    );
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockFetch.mockImplementation(async (url: string) => ({
+      ok: true,
+      json: async () =>
+        url === "/api/collections"
+          ? {
+              collections: [
+                { id: "w1", name: "Gifts", type: "manual", gameCount: 1, isWishlist: true },
+                { id: "w2", name: "Maybe", type: "manual", gameCount: 0, isWishlist: true },
+                { id: "l2", name: "Other", type: "manual", gameCount: 0 },
+              ],
+            }
+          : { recentJobs: [] },
+    }));
+  });
+
+  it("has nothing to pick, bring or duplicate on a wishlist", async () => {
+    show(true);
+    expect(screen.queryByRole("link", { name: "Pick a game" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "More actions" }));
+    expect(await screen.findByRole("menuitem", { name: "Edit list" })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Duplicate list" })).not.toBeInTheDocument();
+  });
+
+  it("offers wishlists for games not owned only", async () => {
+    const { unmount } = show(true);
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select Azul" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Add to list" }));
+    expect(screen.getByRole("button", { name: /Maybe/ })).toBeInTheDocument();
+    unmount();
+
+    show(false);
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select Azul" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Add to list" }));
+    expect(screen.getByRole("button", { name: /Other/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Maybe/ })).not.toBeInTheDocument();
+  });
+});
