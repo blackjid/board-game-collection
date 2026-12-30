@@ -179,6 +179,7 @@ export function PlaysClient({
   const [selectedGame, setSelectedGame] = useState<{
     id: string;
     name: string;
+    image?: string | null;
   } | null>(null);
   const [showLogPlayDialog, setShowLogPlayDialog] = useState(false);
   const [prefill, setPrefill] = useState<PlayPrefill | null>(null);
@@ -190,7 +191,7 @@ export function PlaysClient({
     if (selectedGames.length > 0) {
       const game = selectedGames[0];
       setPrefill(null);
-      setSelectedGame({ id: game.id, name: game.name });
+      setSelectedGame({ id: game.id, name: game.name, image: game.thumbnail });
       setShowLogPlayDialog(true);
     }
   }, []);
@@ -229,7 +230,7 @@ export function PlaysClient({
 
   const handlePlayAgain = (play: GamePlayData) => {
     setPrefill(playAgain(play));
-    setSelectedGame({ id: play.gameId, name: play.game?.name || "Game" });
+    setSelectedGame({ id: play.gameId, name: play.game?.name || "Game", image: play.game?.thumbnail });
     setShowLogPlayDialog(true);
   };
 
@@ -442,6 +443,7 @@ export function PlaysClient({
           }}
           gameId={selectedGame.id}
           gameName={selectedGame.name}
+          gameImage={selectedGame.image}
           prefill={prefill}
           onPlayLogged={handlePlayLogged}
           availableExpansions={availableExpansions}

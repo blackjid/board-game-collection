@@ -354,7 +354,7 @@ export function LocationInput({
             setQuery("");
           }}
         >
-          <PopoverTrigger render={<Button type="button" variant="outline" role="combobox" aria-expanded={open} className="flex-1 justify-between font-normal" />}>
+          <PopoverTrigger render={<Button type="button" variant="outline" role="combobox" aria-expanded={open} className="min-w-0 flex-1 justify-between font-normal" />}>
               <span className={cn("flex items-center gap-2 truncate", !value && "text-muted-foreground")}>
                 {selectedLocation && <MapPin className="size-3 text-muted-foreground" />}
                 {value || "Select or enter location..."}

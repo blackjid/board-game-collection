@@ -8,14 +8,19 @@ import { Input } from "@/components/ui/input";
 
 export type ResultType = "competitive" | "coop" | "team";
 
-const TYPES: [ResultType, string][] = [
+export const RESULT_TYPES: [ResultType, string][] = [
   ["competitive", "Competitive"],
   ["coop", "Co-op"],
   ["team", "Teams"],
 ];
 const TEAMS = ["A", "B", "C", "D", "E", "F"];
 
-interface PlayResultFieldsProps {
+/** The teams to choose from, with the stored one */
+export const teamNames = (current: string) => [...new Set([...TEAMS, current].filter(Boolean))];
+
+export const flipSign = (score: string) => (score.startsWith("-") ? score.slice(1) : `-${score}`);
+
+export interface PlayResultFieldsProps {
   open: boolean;
   onToggle: () => void;
   type: ResultType;
@@ -72,7 +77,7 @@ export function PlayResultFields({
         <div className="space-y-3 rounded-lg border border-border bg-muted/30 p-3">
           <fieldset className="flex flex-wrap gap-x-4 gap-y-2">
             <legend className="sr-only">Result type</legend>
-            {TYPES.map(([value, label]) => (
+            {RESULT_TYPES.map(([value, label]) => (
               <label key={value} className={choice}>
                 <input
                   type="radio"
@@ -118,7 +123,7 @@ export function PlayResultFields({
                   className="h-9 rounded-md border border-input bg-background px-2 text-sm"
                 >
                   <option value="">Team…</option>
-                  {[...new Set([...TEAMS, player.team].filter(Boolean))].map((team) => (
+                  {teamNames(player.team).map((team) => (
                     <option key={team} value={team}>
                       Team {team}
                     </option>
@@ -141,9 +146,7 @@ export function PlayResultFields({
                 size="sm"
                 aria-label={`Change the sign of ${player.name}'s score`}
                 onClick={() =>
-                  onPlayerChange(player.id, {
-                    score: player.score.startsWith("-") ? player.score.slice(1) : `-${player.score}`,
-                  })
+                  onPlayerChange(player.id, { score: flipSign(player.score) })
                 }
               >
                 ±

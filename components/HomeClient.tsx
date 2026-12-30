@@ -771,6 +771,7 @@ export function HomeClient({
           onOpenChange={(open) => !open && setLoggingGame(null)}
           gameId={loggingGame.id}
           gameName={loggingGame.name}
+          gameImage={loggingGame.selectedThumbnail || loggingGame.thumbnail || loggingGame.image}
           availableExpansions={loggingExpansions}
           onPlayLogged={() => router.refresh()}
         />

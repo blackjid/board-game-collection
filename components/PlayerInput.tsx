@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, type ReactNode } from "react";
 import { Check, ChevronsUpDown, Plus, UserX } from "lucide-react";
 
 import { cn } from "@/lib/utils";
@@ -12,6 +12,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import type { PlayerSearchResult } from "@/types/player";
+import type { PrefillPlayer } from "@/types/play";
 import { ErrorNote } from "@/components/ErrorNote";
 import { apiFetch } from "@/lib/api-client";
 import { playerMatchesQuery, playerNameKey } from "@/lib/player-name";
@@ -29,6 +30,11 @@ interface PlayerInputProps {
   onChange: (name: string, playerId?: string | null, isGuest?: boolean) => void;
   placeholder?: string;
   className?: string;
+  /** Called with who is chosen, in place of `onChange`, which is then only for typing */
+  onPick?: (player: PrefillPlayer) => void;
+  /** What the button says, in place of the value */
+  children?: ReactNode;
+  "aria-label"?: string;
 }
 
 // ============================================================================
@@ -43,6 +49,9 @@ export function PlayerInput({
   onChange,
   placeholder = "Player name",
   className,
+  onPick,
+  children,
+  "aria-label": ariaLabel,
 }: PlayerInputProps) {
   const [open, setOpen] = useState(false);
   const [players, setPlayers] = useState<PlayerSearchResult[]>([]);
@@ -105,24 +114,27 @@ export function PlayerInput({
     };
   }, [value]);
 
+  const choose = (name: string, id: string | null, guest: boolean) => {
+    if (onPick) onPick({ name, playerId: id, isGuest: guest });
+    else onChange(name, id, guest);
+    setOpen(false);
+  };
+
   // Handle selecting an existing player
   const handleSelectPlayer = (player: PlayerSearchResult) => {
-    onChange(player.displayName, player.id, false);
-    setOpen(false);
+    choose(player.displayName, player.id, false);
   };
 
   // Track a new name: the player is created when the play is saved
   const handleCreateNew = () => {
     if (!value.trim()) return;
-    onChange(value.trim(), null, false);
-    setOpen(false);
+    choose(value.trim(), null, false);
   };
 
   // Handle adding as guest (no player entity)
   const handleAddAsGuest = () => {
     if (!value.trim()) return;
-    onChange(value.trim(), null, true);
-    setOpen(false);
+    choose(value.trim(), null, true);
   };
 
   // "Create" waits for the answer to what is typed, and is not offered when a
@@ -158,20 +170,24 @@ export function PlayerInput({
         if (next && searchError) void searchPlayers(value);
       }}
     >
-      <PopoverTrigger render={<Button type="button" variant="outline" role="combobox" aria-expanded={open} className={cn(
+      <PopoverTrigger render={<Button type="button" variant="outline" role="combobox" aria-label={ariaLabel} aria-expanded={open} className={cn(
             "justify-between font-normal",
             open && "ring-0 focus-visible:ring-0",
             className
           )} />}>
-          <span className={cn("flex items-center gap-2", !value && "text-muted-foreground")}>
-            {(playerId && label) || value || placeholder}
-            {typeLabel && (
-              <span className="text-xs px-1.5 py-0.5 rounded bg-muted text-muted-foreground">
-                {typeLabel}
+          {children ?? (
+            <>
+              <span className={cn("flex items-center gap-2", !value && "text-muted-foreground")}>
+                {(playerId && label) || value || placeholder}
+                {typeLabel && (
+                  <span className="text-xs px-1.5 py-0.5 rounded bg-muted text-muted-foreground">
+                    {typeLabel}
+                  </span>
+                )}
               </span>
-            )}
-          </span>
-          <ChevronsUpDown className="ml-2 size-4 shrink-0 opacity-50" />
+              <ChevronsUpDown className="ml-2 size-4 shrink-0 opacity-50" />
+            </>
+          )}
         </PopoverTrigger>
       <PopoverContent className="w-[300px] p-0" align="start">
         <Autocomplete
@@ -244,5 +260,24 @@ export function PlayerInput({
         />
       </PopoverContent>
     </Popover>
+  );
+}
+
+/** A button that searches for a player to add, new ones and guests too */
+export function AddPlayer({ onPick, children }: { onPick: (player: PrefillPlayer) => void; children: ReactNode }) {
+  const [query, setQuery] = useState("");
+  return (
+    <PlayerInput
+      value={query}
+      onChange={setQuery}
+      onPick={(player) => {
+        onPick(player);
+        setQuery("");
+      }}
+      aria-label="Add player"
+      className="h-11 justify-center rounded-full border-transparent bg-secondary px-4 text-[15px] font-medium shadow-none dark:bg-secondary"
+    >
+      {children}
+    </PlayerInput>
   );
 }

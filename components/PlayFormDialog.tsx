@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useRef, useState, type FormEvent, type ReactNode } from "react";
+import Image from "next/image";
 import { Loader2, Trophy, X, Plus, UserX, Users } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -19,6 +20,18 @@ import { LocationInput } from "@/components/LocationInput";
 import { ExpansionSelector, type ExpansionOption } from "@/components/ExpansionSelector";
 import { ErrorNote } from "@/components/ErrorNote";
 import { PlayResultFields, type ResultType } from "@/components/PlayResultFields";
+import {
+  PHONE_ROW_FIELD,
+  PhoneDetails,
+  PhonePlayers,
+  PhoneResult,
+  PhoneRow,
+  playSummary,
+} from "@/components/PlayFormPhone";
+import { useConfirm } from "@/components/useConfirm";
+import { WhichPlayer } from "@/components/WhichPlayer";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { cn } from "@/lib/utils";
 import { useResetOnOpen } from "@/lib/hooks";
 import { playerNameKey } from "@/lib/player-name";
 import { applyOutcome, isCoop, parseScore, suggestWinners, type PlayOutcome } from "@/lib/play-result";
@@ -71,6 +84,10 @@ interface PlayFormDialogProps {
   onOpenChange: (open: boolean) => void;
   title: string;
   description: string;
+  gameName: string;
+  gameImage?: string | null;
+  /** On a phone, over the game's name */
+  phoneTitle: string;
   submitLabel: string;
   savingLabel: string;
   errorFallback: string;
@@ -87,6 +104,10 @@ interface PlayFormDialogProps {
   blocked?: boolean;
   availableExpansions?: ExpansionOption[];
 }
+
+// The place's own button and pin, without a frame
+const PHONE_PLACE =
+  "min-w-0 flex-1 gap-0 [&>button]:border-0 [&>button]:bg-transparent dark:[&>button]:bg-transparent [&>button]:shadow-none [&>button:first-child]:justify-end";
 
 const emptyRow = (id: string): PlayerRow => ({
   id,
@@ -142,6 +163,9 @@ export function PlayFormDialog({
   onOpenChange,
   title,
   description,
+  gameName,
+  gameImage,
+  phoneTitle,
   submitLabel,
   savingLabel,
   errorFallback,
@@ -180,6 +204,11 @@ export function PlayFormDialog({
   const updateResult = (updates: Partial<typeof result>) =>
     setResult((prev) => ({ ...prev, ...updates }));
   const { location, savedLocationId } = place;
+  const phone = useIsMobile();
+  // Whether closing would lose something
+  const [touched, setTouched] = useState(false);
+  const [confirm, confirmDialog] = useConfirm();
+  const titleRef = useRef<HTMLHeadingElement>(null);
 
   // Reset the form when the dialog opens
   useResetOnOpen(open, resetKey, () => {
@@ -210,6 +239,7 @@ export function PlayFormDialog({
       handPicked: !isCoop(outcome) && (scored || initialPlayers.some((p) => p.isWinner)),
     });
     setError(null);
+    setTouched(false);
   });
 
   // Defaults apply when they arrive (after the reset above, if both at once)
@@ -242,9 +272,8 @@ export function PlayFormDialog({
   };
 
   const removePlayer = (id: string) => {
-    if (players.length > 1) {
-      setPlayers(players.filter((p) => p.id !== id));
-    }
+    const left = players.filter((p) => p.id !== id);
+    setPlayers(left.length > 0 ? left : [emptyRow("1")]);
   };
 
   const updatePlayer = (id: string, updates: Partial<PlayerRow>) => {
@@ -358,21 +387,185 @@ export function PlayFormDialog({
   const listed = new Set(players.map((p) => p.playerId));
   const chips = defaults?.recentPlayers?.filter((p) => !listed.has(p.playerId)) ?? [];
   const lastGroup = defaults?.lastGroup ?? [];
+  const resultFields = {
+    type: result.type,
+    onTypeChange: (type: ResultType) => updateResult({ type }),
+    coopWon: result.coopWon,
+    onCoopWonChange: (coopWon: boolean) => updateResult({ coopWon }),
+    players: validPlayers.map((p) => ({ ...p, name: p.label ?? p.name })),
+    onPlayerChange: updateResultPlayer,
+    lowestWins: result.lowestWins,
+    onLowestWinsChange: (lowestWins: boolean) => updateResult({ lowestWins }),
+    suggested:
+      suggestion && players.filter((p) => suggestion.has(p.id)).map((p) => p.label ?? p.name.trim()),
+    following,
+    matches: !!suggestion && shown.every((p) => p.isWinner === suggestion.has(p.id)),
+    onUseScores: () => updateResult({ handPicked: false }),
+  };
+
+  const locationField = (
+    <LocationInput
+      autoDetect={autoDetect}
+      replaceable={place.isDefault}
+      value={location}
+      savedLocationId={savedLocationId}
+      onChange={(name, locId) =>
+        setPlace({
+          location: name,
+          savedLocationId: locId ?? null,
+          isDefault: false,
+          settled: true,
+        })
+      }
+      className={phone ? PHONE_PLACE : undefined}
+    />
+  );
+  const today = new Date().toLocaleDateString("en-CA"); // YYYY-MM-DD, local
+
+  const phoneForm = (
+    <form onSubmit={handleSubmit} onChange={() => setTouched(true)} noValidate>
+      <div className="min-w-0 space-y-7 pb-2">
+        <PhonePlayers
+          players={validPlayers}
+          recent={defaults?.recentPlayers ?? []}
+          lastGroup={lastGroup}
+          onAdd={(player) => {
+            setTouched(true);
+            if (!player.playerId || !listed.has(player.playerId)) addPlayer(player);
+          }}
+          onAddGroup={() => {
+            setTouched(true);
+            setPlayers((prev) => addMissing(prev, toRows(lastGroup, prev)));
+          }}
+          onRemove={(id) => {
+            setTouched(true);
+            removePlayer(id);
+          }}
+          onUpdate={updatePlayer}
+        />
+        {validPlayers.length > 0 && (
+          <PhoneResult
+            {...resultFields}
+            onToggleWinner={(id) => {
+              setTouched(true);
+              toggleWinner(shown.find((p) => p.id === id)!);
+            }}
+          />
+        )}
+        <PhoneDetails>
+          <PhoneRow label="Date" htmlFor="played-at">
+            <Input
+              id="played-at"
+              type="date"
+              value={playedAt}
+              onChange={(e) => setPlayedAt(e.target.value)}
+              max={today}
+              className={cn(PHONE_ROW_FIELD, "ml-auto w-auto flex-none")}
+            />
+          </PhoneRow>
+          <PhoneRow label="Place">{locationField}</PhoneRow>
+          <PhoneRow label="Minutes" htmlFor="duration">
+            <Input
+              id="duration"
+              type="number"
+              inputMode="numeric"
+              min="1"
+              value={duration}
+              onChange={(e) => setDuration(e.target.value)}
+              placeholder="Add"
+              className={PHONE_ROW_FIELD}
+            />
+          </PhoneRow>
+          <PhoneRow label="Notes" htmlFor="notes">
+            <Input
+              id="notes"
+              maxLength={5000}
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="Add"
+              className={PHONE_ROW_FIELD}
+            />
+          </PhoneRow>
+          {availableExpansions.length > 0 && (
+            <div className="pb-1">
+              <ExpansionSelector
+                availableExpansions={availableExpansions}
+                selectedIds={selectedExpansionIds}
+                onChange={(ids) => {
+                  setTouched(true);
+                  setSelectedExpansionIds(ids);
+                }}
+              />
+            </div>
+          )}
+        </PhoneDetails>
+      </div>
+
+      <DialogFooter>
+        <div className="flex w-full min-w-0 flex-col gap-2">
+          <ErrorNote error={error} fallback={errorFallback} />
+          <p className="truncate text-center text-[13px] text-muted-foreground">
+            {playSummary(validPlayers, result.type, result.coopWon)}
+          </p>
+          <div className="flex">
+            <Button type="submit" disabled={!canSubmit}>
+              {saving && <Loader2 className="size-4 animate-spin" />}
+              {saving ? savingLabel : submitLabel}
+            </Button>
+          </div>
+        </div>
+      </DialogFooter>
+    </form>
+  );
+
+  const close = async (next: boolean) => {
+    // Closing mid-save would lose the outcome and write into the next form
+    if (saving) return;
+    if (
+      !next &&
+      phone &&
+      touched &&
+      !(await confirm({
+        title: "Discard what you entered?",
+        description: `Nothing is saved for ${gameName}.`,
+        confirmLabel: "Discard",
+        destructive: true,
+      }))
+    )
+      return;
+    onOpenChange(next);
+  };
 
   return (
     <Dialog
       open={open}
-      // Closing mid-save would lose the outcome and write into the next form
-      onOpenChange={(next) => !saving && onOpenChange(next)}
+      onOpenChange={(next) => void close(next)}
     >
-      <DialogContent fullOnPhone className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>{description}</DialogDescription>
-        </DialogHeader>
+      <DialogContent fullOnPhone className="sm:max-w-2xl max-h-[90vh] overflow-y-auto" initialFocus={phone ? titleRef : undefined}>
+        {phone ? (
+          <DialogHeader className="flex-row! items-center gap-3! justify-start!">
+            {gameImage && (
+              <span className="relative size-9 shrink-0 overflow-hidden rounded-lg">
+                <Image src={gameImage} alt="" fill sizes="36px" className="object-cover" />
+              </span>
+            )}
+            <div className="min-w-0">
+              <DialogTitle ref={titleRef} tabIndex={-1} className="outline-none!">
+                {phoneTitle}
+              </DialogTitle>
+              <DialogDescription className="truncate">{gameName}</DialogDescription>
+            </div>
+          </DialogHeader>
+        ) : (
+          <DialogHeader>
+            <DialogTitle>{title}</DialogTitle>
+            <DialogDescription>{description}</DialogDescription>
+          </DialogHeader>
+        )}
 
         {notice}
 
+        {phone ? phoneForm : (
         <form onSubmit={handleSubmit} noValidate className="contents">
           <div className="min-w-0 space-y-6 py-4">
             {/* Expansions Used - first after game title */}
@@ -490,38 +683,7 @@ export function PlayFormDialog({
                       <X className="size-4" />
                     </button>
 
-                    {player.choices && (
-                      <div className="flex w-full flex-wrap items-center gap-2 text-sm">
-                        <span className="text-warning">Which {player.name}?</span>
-                        {player.choices.map((choice) => (
-                          <Button
-                            key={choice.playerId}
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={() =>
-                              updatePlayer(player.id, {
-                                name: choice.name,
-                                playerId: choice.playerId,
-                                label: choice.label,
-                                isGuest: false,
-                                choices: undefined,
-                              })
-                            }
-                          >
-                            {choice.label} · {choice.plays} {choice.plays === 1 ? "play" : "plays"}
-                          </Button>
-                        ))}
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => updatePlayer(player.id, { isGuest: true, choices: undefined })}
-                        >
-                          A guest
-                        </Button>
-                      </div>
-                    )}
+                    <WhichPlayer player={player} onChoose={(updates) => updatePlayer(player.id, updates)} />
                   </div>
                 ))}
 
@@ -541,21 +703,7 @@ export function PlayFormDialog({
             <PlayResultFields
               open={result.open}
               onToggle={() => updateResult({ open: !result.open })}
-              type={result.type}
-              onTypeChange={(type) => updateResult({ type })}
-              coopWon={result.coopWon}
-              onCoopWonChange={(coopWon) => updateResult({ coopWon })}
-              players={validPlayers.map((p) => ({ ...p, name: p.label ?? p.name }))}
-              onPlayerChange={updateResultPlayer}
-              lowestWins={result.lowestWins}
-              onLowestWinsChange={(lowestWins) => updateResult({ lowestWins })}
-              suggested={
-                suggestion &&
-                players.filter((p) => suggestion.has(p.id)).map((p) => p.label ?? p.name.trim())
-              }
-              following={following}
-              matches={!!suggestion && shown.every((p) => p.isWinner === suggestion.has(p.id))}
-              onUseScores={() => updateResult({ handPicked: false })}
+              {...resultFields}
             />
 
             {/* Date */}
@@ -566,27 +714,14 @@ export function PlayFormDialog({
                 type="date"
                 value={playedAt}
                 onChange={(e) => setPlayedAt(e.target.value)}
-                max={new Date().toLocaleDateString("en-CA")} // YYYY-MM-DD, local
+                max={today}
               />
             </div>
 
             {/* Location */}
             <div className="space-y-2">
               <Label>Location (optional)</Label>
-              <LocationInput
-                autoDetect={autoDetect}
-                replaceable={place.isDefault}
-                value={location}
-                savedLocationId={savedLocationId}
-                onChange={(name, locId) =>
-                  setPlace({
-                    location: name,
-                    savedLocationId: locId ?? null,
-                    isDefault: false,
-                    settled: true,
-                  })
-                }
-              />
+              {locationField}
             </div>
 
             {/* Duration */}
@@ -637,6 +772,8 @@ export function PlayFormDialog({
             </Button>
           </DialogFooter>
         </form>
+        )}
+        {confirmDialog}
       </DialogContent>
     </Dialog>
   );
