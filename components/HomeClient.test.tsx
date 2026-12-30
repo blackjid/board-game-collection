@@ -648,6 +648,25 @@ describe("HomeClient filters", () => {
     await waitFor(() => expect(window.location.search).toBe("?q=code"));
   });
 
+  it("can be narrowed to what is lent out", () => {
+    renderWithSidebar(
+      <HomeClient
+        games={[{ ...games[0], lentTo: "Robin" }, games[1]]}
+        totalGames={2}
+        collectionName="Owner"
+        currentUser={{ id: "u", name: "A", email: "a@b.c", role: "user" }}
+        selectedCollection={null}
+      />
+    );
+
+    openFilters();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Lent out" }));
+
+    expect(window.location.search).toBe("?lent=1");
+    expect(screen.getByRole("checkbox", { name: "Lent out" })).toBeChecked();
+    expect(screen.queryByText("Codenames")).not.toBeInTheDocument();
+  });
+
   it("offers a way out when nothing matches", () => {
     visit("/?players=1");
     renderWithSidebar(view(null));

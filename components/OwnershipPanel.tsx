@@ -127,6 +127,17 @@ export function OwnershipPanel({
               {lent.note && <span className="block text-muted-foreground">{lent.note}</span>}
             </Row>
           )}
+          {past.length > 0 && (
+            <Row label="Lent before">
+              <ul>
+                {past.map((loan, i) => (
+                  <li key={i}>
+                    {loan.to}, {loanDays(formatDay(new Date(loan.lentAt)), formatDay(new Date(loan.returnedAt!)))}
+                  </li>
+                ))}
+              </ul>
+            </Row>
+          )}
           {acquisitionDate && <Row label="Acquired">{formatDay(new Date(acquisitionDate))}</Row>}
           {contributor && <Row label="Contributor">{contributor}</Row>}
           {lists.length > 0 && (
@@ -138,17 +149,6 @@ export function OwnershipPanel({
                       {list.name}
                     </Link>
                     {list.contributor && `, from ${list.contributor}`}
-                  </li>
-                ))}
-              </ul>
-            </Row>
-          )}
-          {past.length > 0 && (
-            <Row label="Lent before">
-              <ul>
-                {past.map((loan, i) => (
-                  <li key={i}>
-                    {loan.to}, {loanDays(formatDay(new Date(loan.lentAt)), formatDay(new Date(loan.returnedAt!)))}
                   </li>
                 ))}
               </ul>

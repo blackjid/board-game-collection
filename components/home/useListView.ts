@@ -11,14 +11,19 @@ const SEARCH_DELAY_MS = 250;
  * The view of a game list, held in the URL. Changes go through the history API,
  * which Next follows without asking the server for anything.
  */
-export function useListView({ canSeePlays, isAutomatic, canFilterPrevious }: ViewOptions) {
-  const options = { canSeePlays, isAutomatic, canFilterPrevious };
-  const query = useSearchParams().toString();
-  const view = useMemo(
-    () =>
-      parseListView(new URLSearchParams(query), { canSeePlays, isAutomatic, canFilterPrevious }),
-    [query, canSeePlays, isAutomatic, canFilterPrevious]
+export function useListView({
+  canSeePlays,
+  isAutomatic,
+  canFilterPrevious = false,
+  canFilterLent = false,
+}: ViewOptions) {
+  // Required: a filter left out here could be ticked, and nothing would happen
+  const options = useMemo<Required<ViewOptions>>(
+    () => ({ canSeePlays, isAutomatic, canFilterPrevious, canFilterLent }),
+    [canSeePlays, isAutomatic, canFilterPrevious, canFilterLent]
   );
+  const query = useSearchParams().toString();
+  const view = useMemo(() => parseListView(new URLSearchParams(query), options), [query, options]);
 
   const write = useStableCallback((patch: Partial<ListView>) => {
     // Read the address bar, not the render: it is never stale
