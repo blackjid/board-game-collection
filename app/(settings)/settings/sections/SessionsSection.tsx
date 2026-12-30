@@ -20,6 +20,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { ErrorNote } from "@/components/ErrorNote";
 import { GameThumbnail } from "@/components/GameThumbnail";
 import { apiFetch } from "@/lib/api-client";
@@ -297,7 +298,7 @@ export function SessionsSection() {
                   setTypeFilter(value);
                 }}
               >
-                <SelectTrigger className="w-full max-md:data-[size=default]:h-10" aria-label="Type">
+                <SelectTrigger className="w-full" aria-label="Type">
                   <SelectValue placeholder="Type" />
                 </SelectTrigger>
                 <SelectContent>
@@ -317,7 +318,7 @@ export function SessionsSection() {
                   setStatusFilter(value);
                 }}
               >
-                <SelectTrigger className="w-full max-md:data-[size=default]:h-10" aria-label="Status">
+                <SelectTrigger className="w-full" aria-label="Status">
                   <SelectValue placeholder="Status" />
                 </SelectTrigger>
                 <SelectContent>
@@ -331,7 +332,7 @@ export function SessionsSection() {
           <Button
             variant="ghost"
             size="icon"
-            className="size-10 md:size-9"
+            className="max-md:hidden"
             aria-label="Refresh sessions"
             onClick={() => reload(sessions.length)}
             disabled={loading}
@@ -339,7 +340,12 @@ export function SessionsSection() {
             <RefreshCw className={cn("size-4", loading && "motion-safe:animate-spin")} />
           </Button>
           {shown && sessions.length > 0 && (
-            <ListMenu onSelectAll={() => setSelectedIds(new Set(sessions.map((s) => s.id)))} />
+            <ListMenu onSelectAll={() => setSelectedIds(new Set(sessions.map((s) => s.id)))}>
+              <DropdownMenuItem className="md:hidden" onClick={() => reload(sessions.length)} disabled={loading}>
+                <RefreshCw className="size-4" />
+                Refresh
+              </DropdownMenuItem>
+            </ListMenu>
           )}
         </>
       }

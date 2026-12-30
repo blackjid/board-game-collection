@@ -28,7 +28,7 @@ function TabsList({
       // Arrow keys select, not only focus
       activateOnFocus
       className={cn(
-        "bg-muted text-muted-foreground inline-flex h-9 w-fit items-center justify-center rounded-lg p-[3px]",
+        "bg-muted text-muted-foreground inline-flex h-(--field-height) w-fit items-center justify-center rounded-lg p-[3px]",
         className
       )}
       {...props}

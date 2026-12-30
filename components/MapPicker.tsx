@@ -231,6 +231,7 @@ export function MapPicker({
           type="button"
           variant="outline"
           size="sm"
+          className="max-md:h-10"
           onClick={handleGetCurrentLocation}
           disabled={gettingLocation}
         >

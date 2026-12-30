@@ -146,6 +146,7 @@ function AlertDialogCancel({
 }: AlertDialogPrimitive.Close.Props) {
   return (
     <AlertDialogPrimitive.Close
+      data-slot="alert-dialog-cancel"
       className={cn(buttonVariants({ variant: "outline" }), className as string)}
       {...props}
     />

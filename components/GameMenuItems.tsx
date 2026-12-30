@@ -211,7 +211,7 @@ export function GameKebab({
           <MoreVertical className="size-4" />
           <span className="sr-only">Open menu</span>
         </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-56">
+      <DropdownMenuContent align="end" className="w-56 max-md:w-66">
         <GameMenuItems {...menu} />
       </DropdownMenuContent>
     </DropdownMenu>
@@ -223,7 +223,7 @@ export function GameContextMenu({ children, ...menu }: GameMenuProps & { childre
   return (
     <ContextMenu>
       <ContextMenuTrigger render={children} />
-      <ContextMenuContent className="w-56">
+      <ContextMenuContent className="w-56 max-md:w-66">
         <GameMenuItems {...menu} asContext />
       </ContextMenuContent>
     </ContextMenu>

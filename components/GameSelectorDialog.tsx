@@ -331,7 +331,7 @@ export function GameSelectorDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-3xl h-[85vh] flex flex-col">
+      <DialogContent fullOnPhone className="sm:max-w-3xl h-[85vh] flex flex-col">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
@@ -340,7 +340,7 @@ export function GameSelectorDialog({
         <Tabs
           value={activeTab}
           onValueChange={(v) => setActiveTab(v as "collection" | "bgg")}
-          className="flex-1 flex flex-col min-h-0"
+          className={cn("flex-1 flex flex-col min-h-0", mode === "single" && "max-md:pb-4")}
         >
           {!bggOnly && (
             <TabsList className="w-full">
@@ -756,7 +756,7 @@ export function GameSelectorDialog({
 
             {/* Footer for single mode */}
             {mode === "single" && (
-              <DialogFooter className="mt-3 pt-3 border-t flex-shrink-0">
+              <DialogFooter className="mt-3 pt-3 border-t flex-shrink-0 max-md:hidden!">
                 <Button variant="ghost" onClick={() => onOpenChange(false)}>
                   Cancel
                 </Button>
@@ -766,7 +766,7 @@ export function GameSelectorDialog({
         </Tabs>
 
         {mode === "multi" && (
-          <div className="flex-shrink-0 border-t pt-3 space-y-2">
+          <div className="flex-shrink-0 border-t pt-3 space-y-2 max-md:-mx-4 max-md:px-4 max-md:pb-[max(0.75rem,env(safe-area-inset-bottom))]">
             {overSelectionLimit && (
               <p role="status" className="text-sm text-warning">
                 {BULK_GAME_LIMIT_MESSAGE}. Deselect some games to continue.

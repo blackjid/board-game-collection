@@ -58,7 +58,7 @@ export function ContributorDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent fullOnPhone className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Change Contributor</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
@@ -68,7 +68,7 @@ export function ContributorDialog({
           <ErrorNote error={error} fallback="Failed to update contributor. Please try again." />
           <div className="space-y-2">
             <Label>Contributor</Label>
-            <ContributorSelector value={contributor} onChange={setContributor} className="w-full" />
+            <ContributorSelector value={contributor} onChange={setContributor} className="w-full max-md:h-11" />
           </div>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>

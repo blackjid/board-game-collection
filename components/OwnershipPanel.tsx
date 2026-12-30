@@ -204,7 +204,7 @@ function EditOwnershipDialog({
 
   return (
     <Dialog open={open} onOpenChange={(next) => !saving && onOpenChange(next)}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent fullOnPhone className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Collection details</DialogTitle>
           <DialogDescription>

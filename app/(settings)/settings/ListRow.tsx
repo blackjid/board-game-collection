@@ -164,7 +164,16 @@ export function Initial({ name }: { name: string }) {
 }
 
 /** A list's "..." in the page header: the way into selecting without a pointer to hover */
-export function ListMenu({ onSelectAll, disabled }: { onSelectAll: () => void; disabled?: boolean }) {
+export function ListMenu({
+  onSelectAll,
+  disabled,
+  children,
+}: {
+  onSelectAll: () => void;
+  disabled?: boolean;
+  /** Further items, below */
+  children?: React.ReactNode;
+}) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -176,7 +185,11 @@ export function ListMenu({ onSelectAll, disabled }: { onSelectAll: () => void; d
         <MoreVertical className="size-4" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        <DropdownMenuItem onClick={onSelectAll}>Select all</DropdownMenuItem>
+        <DropdownMenuItem onClick={onSelectAll}>
+          <SquareCheck className="size-4" />
+          Select all
+        </DropdownMenuItem>
+        {children}
       </DropdownMenuContent>
     </DropdownMenu>
   );
