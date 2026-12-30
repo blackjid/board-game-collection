@@ -106,6 +106,7 @@ export default async function GameDetailPage({ params, searchParams }: PageProps
             />
           )
         }
+        lentTo={openLoan?.to}
         ownershipMenu={
           canManage && (
             <OwnershipMenu game={{ id: game.id, name: game.name }} ownership={ownership} loan={openLoan} />

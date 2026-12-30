@@ -121,6 +121,20 @@ export function OwnershipPanel({
       {previouslyOwned && <Badge variant="secondary" className="mb-1">Previously owned</Badge>}
       {(acquisitionDate || contributor || lists.length > 0 || loans.length > 0) && (
         <dl>
+          {lists.length > 0 && (
+            <Row label="In lists">
+              <ul className="flex flex-wrap gap-x-3 gap-y-1">
+                {lists.map((list) => (
+                  <li key={list.slug}>
+                    <Link href={`/lists/${list.slug}`} className="underline underline-offset-4">
+                      {list.name}
+                    </Link>
+                    {list.contributor && `, from ${list.contributor}`}
+                  </li>
+                ))}
+              </ul>
+            </Row>
+          )}
           {lent && (
             <Row label="Lent to">
               {lent.to}, since {formatDay(new Date(lent.lentAt))}
@@ -140,20 +154,6 @@ export function OwnershipPanel({
           )}
           {acquisitionDate && <Row label="Acquired">{formatDay(new Date(acquisitionDate))}</Row>}
           {contributor && <Row label="Contributor">{contributor}</Row>}
-          {lists.length > 0 && (
-            <Row label="In lists">
-              <ul className="flex flex-wrap gap-x-3 gap-y-1">
-                {lists.map((list) => (
-                  <li key={list.slug}>
-                    <Link href={`/lists/${list.slug}`} className="underline underline-offset-4">
-                      {list.name}
-                    </Link>
-                    {list.contributor && `, from ${list.contributor}`}
-                  </li>
-                ))}
-              </ul>
-            </Row>
-          )}
         </dl>
       )}
       {notes && <p className="mt-2 whitespace-pre-line break-words leading-relaxed">{notes}</p>}

@@ -416,7 +416,7 @@ These columns are unused, kept so an older version still runs on the database: `
 **Loans** (`Loan`, `lib/loans.ts`): a game of the collection lent to a player, with a day and a note.
 
 - One open loan (`returnedAt` null) per game, enforced by the partial unique index `Loan_one_open`. Preserve this SQL index when rebuilding the table.
-- A lent game is still owned: it stays in every list, says "Lent to ..." (`GameFlags`) and is found by the "Lent out" filter. The pickers leave it out (`withoutLent()`).
+- A lent game is still owned: it stays in every list, says "Lent to ..." (`GameFlags`; a badge by the title on its own page) and is found by the "Lent out" filter. The pickers leave it out (`withoutLent()`).
 - Who has a game is for signed-in viewers only, like notes. Collection managers lend and take back; "returned" happens at once, with Undo (`lib/return-game.ts`).
 
 **Querying active games:**

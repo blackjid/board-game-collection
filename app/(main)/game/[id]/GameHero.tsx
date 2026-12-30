@@ -1,7 +1,7 @@
 import { Fragment } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Dice6 } from "lucide-react";
+import { Dice6, HandHelping } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Rating } from "@/components/Rating";
 import type { GameData } from "@/lib/game-data";
@@ -13,10 +13,13 @@ export function GameHero({
   game,
   image,
   canFilterHome,
+  lentTo,
 }: {
   game: GameData;
   image: string | null;
   canFilterHome: boolean;
+  /** Who has it now. For signed-in viewers only */
+  lentTo?: string;
 }) {
   return (
     <div className="flex flex-col items-center gap-5 pb-8 pt-1 lg:flex-row lg:items-end lg:gap-12 lg:pb-10 lg:pt-5">
@@ -60,6 +63,12 @@ export function GameHero({
         {game.isExpansion && (
           <Badge variant="secondary" className="mt-3">
             Expansion
+          </Badge>
+        )}
+        {lentTo && (
+          <Badge className="mt-3 flex max-w-full px-2.5 py-1 text-[13px] [&>svg]:size-4">
+            <HandHelping aria-hidden />
+            <span className="truncate">Lent to {lentTo}</span>
           </Badge>
         )}
         <Players game={game} />

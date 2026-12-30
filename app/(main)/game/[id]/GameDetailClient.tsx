@@ -81,9 +81,11 @@ interface GameDetailClientProps {
   ownership?: React.ReactNode;
   /** For those who may edit it: see OwnershipMenu */
   ownershipMenu?: React.ReactNode;
+  /** Who has the game, while it is lent out */
+  lentTo?: string;
 }
 
-export function GameDetailClient({ game, parent = { label: "Games", href: "/" }, currentUser, lists: allLists, plays: initialPlays, stats, ownership, ownershipMenu }: GameDetailClientProps) {
+export function GameDetailClient({ game, parent = { label: "Games", href: "/" }, currentUser, lists: allLists, plays: initialPlays, stats, ownership, ownershipMenu, lentTo }: GameDetailClientProps) {
   const router = useRouter();
   // A wishlist takes no owned game
   const owned = !!game.collections?.some((c) => c.isPrimary);
@@ -314,7 +316,7 @@ export function GameDetailClient({ game, parent = { label: "Games", href: "/" },
       </PageHeader>
 
       <div className={cn(pageWidth("capped"), "pb-14")}>
-        <GameHero game={game} image={mainImage} canFilterHome={canFilterHome} />
+        <GameHero game={game} image={mainImage} canFilterHome={canFilterHome} lentTo={lentTo} />
 
         {/* One column until lg, read in the order shown */}
         <div className="flex flex-col gap-10 lg:flex-row lg:gap-14">
