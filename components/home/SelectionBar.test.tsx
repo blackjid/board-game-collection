@@ -9,7 +9,6 @@ describe("SelectionBar", () => {
       count: MAX_BULK_GAMES + 1,
       hidden: 0,
       running: false,
-      matches: 3,
       isViewingList: true,
       hasContributors: true,
       locked: false,
@@ -31,7 +30,7 @@ describe("SelectionBar", () => {
     expect(screen.getByRole("status")).toHaveTextContent("At most 1000 games at a time");
     expect(screen.getByRole("button", { name: "Add to list" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Remove from list" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Refresh details" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Refresh" })).toBeEnabled();
 
     fireEvent.click(screen.getByRole("button", { name: "More selection actions" }));
     expect(await screen.findByRole("menuitem", { name: "Change contributor" })).toHaveAttribute(

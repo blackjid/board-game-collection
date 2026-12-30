@@ -34,12 +34,6 @@ type ShelfCardProps = GameRowItemProps & {
 const ON_HOVER =
   "pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100 has-data-popup-open:pointer-events-auto has-data-popup-open:opacity-100 motion-safe:transition-opacity";
 
-/** A finger cannot hover: the menu stays, as a small chip on the cover */
-const ON_TOUCH =
-  "[@media(hover:none)]:pointer-events-auto [@media(hover:none)]:opacity-100";
-const QUIET =
-  "[@media(hover:none)]:bg-transparent [@media(hover:none)]:shadow-none [@media(hover:none)]:[&_svg]:size-6 [@media(hover:none)]:[&_svg]:rounded-full [@media(hover:none)]:[&_svg]:bg-background/75 [@media(hover:none)]:[&_svg]:p-1 max-md:bg-transparent max-md:text-muted-foreground max-md:shadow-none max-md:[&_svg]:bg-transparent";
-
 const ShelfCard = memo(function ShelfCard({
   sizes,
   expansions,
@@ -64,11 +58,8 @@ const ShelfCard = memo(function ShelfCard({
       requires={requires}
       isSelected={isSelected}
       action={
-        canManage && (
-          <div className={cn(ON_HOVER, ON_TOUCH)}>
-            <GameKebab {...menu} variant="secondary" className={cn("size-10 shadow-md", QUIET)} />
-          </div>
-        )
+        // Always there: hidden until hovered, it would leave a hole beside the rating
+        canManage && <GameKebab {...menu} className="size-10 text-muted-foreground hover:bg-transparent dark:hover:bg-transparent" />
       }
     />
   );

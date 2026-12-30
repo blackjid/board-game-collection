@@ -67,7 +67,7 @@ describe("where a loan shows", () => {
     render(
       <DropdownMenu open>
         <DropdownMenuContent>
-          <GameMenuItems game={game} onLend={vi.fn()} onReturn={vi.fn()} />
+          <GameMenuItems game={game} onLend={vi.fn()} onReturn={vi.fn()} onEditLoan={vi.fn()} />
         </DropdownMenuContent>
       </DropdownMenu>
     );
@@ -80,7 +80,7 @@ describe("where a loan shows", () => {
 
   it("offers a lent one's return instead", () => {
     const items = menu(listed({ lentTo: "Robin" }));
-    expect(items).toContain("Mark as returned");
+    expect(items).toEqual(expect.arrayContaining(["Returned", "Edit loan"]));
     expect(items).not.toContain("Lend");
   });
 
@@ -106,9 +106,9 @@ describe("where a loan shows", () => {
   });
 
   it("is ended from the game page's menu", async () => {
-    render(<OwnershipMenu game={azul} loan={loan} ownership={null} />);
-    fireEvent.click(screen.getByRole("button", { name: "Collection actions" }));
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Mark as returned" }));
+    render(<OwnershipMenu game={listed({ lentTo: "Robin" })} copy={{ loan, ownership: null }} />);
+    fireEvent.click(screen.getByRole("button", { name: "Game actions" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Returned" }));
     await waitFor(() => expect(sent()).toEqual(["PATCH", "/api/games/1/loan", { returnedAt: localToday() }]));
   });
 

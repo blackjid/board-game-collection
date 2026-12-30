@@ -3,39 +3,18 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Archive, HandHelping, MoreVertical, Pencil, Plus, Trash2, Undo2 } from "lucide-react";
+import { Plus } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { ErrorNote } from "@/components/ErrorNote";
-import { LendDialog } from "@/components/LendDialog";
-import { DeleteGameDialog } from "@/components/DeleteGameDialog";
+import { GameKebab } from "@/components/GameMenuItems";
+import { useScrapeQueue } from "@/components/home/scrape-queue";
+import { useGameActions, type GameCopy } from "@/components/useGameActions";
 import { apiFetch } from "@/lib/api-client";
 import { formatDay } from "@/lib/format-day";
-import { useResetOnOpen } from "@/lib/hooks";
+import type { GameListData } from "@/lib/game-data";
 import type { LoanData } from "@/lib/loans";
-import { returnGame } from "@/lib/return-game";
-import { removeFromCollection } from "@/lib/remove-from-collection";
 import { toastError } from "@/lib/toast-error";
-import { onFormSubmit } from "@/lib/utils";
 import type { Ownership } from "@/lib/ownership";
 
 interface GameRef {
@@ -167,193 +146,40 @@ export function OwnershipPanel({
   );
 }
 
-function EditOwnershipDialog({
-  open,
-  onOpenChange,
-  game,
-  ownership,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  game: GameRef;
-  ownership: Ownership;
-}) {
+/** The "..." in the game page's header: the menu a game has everywhere, for its own page */
+export function OwnershipMenu({ game, copy }: { game: GameListData; copy: GameCopy }) {
   const router = useRouter();
-  const [date, setDate] = useState("");
-  const [notes, setNotes] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<unknown>(null);
-  useResetOnOpen(open, game.id, () => {
-    setDate(ownership.acquisitionDate ?? "");
-    setNotes(ownership.notes ?? "");
-    setError(null);
+  const [actions, dialogs] = useGameActions({
+    copy,
+    // This page is gone: Back must not return to it
+    onDeleted: () => router.replace("/"),
   });
-
-  const save = async () => {
-    setSaving(true);
-    setError(null);
+  // Followed only once asked for: the page shows the new details when they are in
+  const [refreshing, setRefreshing] = useState(false);
+  const queue = useScrapeQueue(refreshing);
+  const inQueue = queue.queued.split(",").includes(game.id);
+  const refreshDetails = async (id: string) => {
     try {
-      await apiFetch(`/api/games/${game.id}/ownership`, {
-        method: "PATCH",
-        body: { acquisitionDate: date || null, notes },
-      });
-      onOpenChange(false);
-      router.refresh();
+      await apiFetch(`/api/games/${id}/scrape`, { method: "POST" });
+      setRefreshing(true);
+      await queue.refresh();
     } catch (error) {
-      setError(error);
-    } finally {
-      setSaving(false);
+      toastError(error, "Failed to refresh details");
     }
   };
 
   return (
-    <Dialog open={open} onOpenChange={(next) => !saving && onOpenChange(next)}>
-      <DialogContent fullOnPhone className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>Collection details</DialogTitle>
-          <DialogDescription>
-            About your copy of &quot;{game.name}&quot;. Only signed-in people see this.
-          </DialogDescription>
-        </DialogHeader>
-        <form onSubmit={onFormSubmit(save)} className="grid min-w-0 gap-4">
-          <DialogBody>
-            <div className="space-y-1.5">
-              <Label htmlFor="acquired">Acquired on</Label>
-              <Input
-                id="acquired"
-                type="date"
-                className="w-44"
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="ownership-notes">Notes</Label>
-              <textarea
-                id="ownership-notes"
-                rows={3}
-                maxLength={2000}
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                className="w-full rounded-md border border-input bg-background px-3 py-2 text-base sm:text-sm"
-              />
-            </div>
-            <ErrorNote error={error} fallback="Failed to save" />
-          </DialogBody>
-          <DialogFooter>
-            <Button type="button" variant="ghost" disabled={saving} onClick={() => onOpenChange(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" disabled={saving}>
-              {saving ? "Saving..." : "Save"}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-/** The "..." in the game page's header: what can be done with the collection's copy */
-export function OwnershipMenu({
-  game,
-  ownership,
-  loan,
-}: {
-  /** The open one */
-  loan?: LoanData;
-  game: GameRef;
-  /** Null when the game was never in the collection */
-  ownership: Ownership | null;
-}) {
-  const router = useRouter();
-  const { saving, change } = useChange();
-  const [dialog, setDialog] = useState<"edit" | "lend" | "delete" | null>(null);
-
-  return (
     <>
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          render={
-            <Button variant="ghost" size="icon" className="size-10 md:size-9" aria-label="Collection actions" />
-          }
-        >
-          <MoreVertical className="size-5" />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          {loan ? (
-            <>
-              <DropdownMenuItem onClick={() => void returnGame(game, () => router.refresh())}>
-                <Undo2 className="size-4" />
-                Mark as returned
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setDialog("lend")}>
-                <HandHelping className="size-4" />
-                Edit loan
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-            </>
-          ) : (
-            ownership &&
-            !ownership.previouslyOwned && (
-              <DropdownMenuItem onClick={() => setDialog("lend")}>
-                <HandHelping className="size-4" />
-                Lend
-              </DropdownMenuItem>
-            )
-          )}
-          {ownership && (
-            <>
-              <DropdownMenuItem onClick={() => setDialog("edit")}>
-                <Pencil className="size-4" />
-                Edit collection details
-              </DropdownMenuItem>
-              {ownership.previouslyOwned ? (
-                <DropdownMenuItem
-                  disabled={saving}
-                  onClick={() => void change(`/api/games/${game.id}/ownership`, { owned: true })}
-                >
-                  <Undo2 className="size-4" />
-                  I own this again
-                </DropdownMenuItem>
-              ) : (
-                <DropdownMenuItem onClick={() => void removeFromCollection(game, () => router.refresh())}>
-                  <Archive className="size-4" />
-                  Remove from collection
-                </DropdownMenuItem>
-              )}
-              <DropdownMenuSeparator />
-            </>
-          )}
-          <DropdownMenuItem
-            onClick={() => setDialog("delete")}
-            className="text-destructive focus:text-destructive"
-          >
-            <Trash2 className="size-4" />
-            Delete game
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-      {ownership && (
-        <EditOwnershipDialog
-          open={dialog === "edit"}
-          onOpenChange={(open) => !open && setDialog(null)}
-          game={game}
-          ownership={ownership}
-        />
-      )}
-      {dialog === "lend" && (
-        <LendDialog game={game} loan={loan} onClose={() => setDialog(null)} onSaved={() => router.refresh()} />
-      )}
-      {dialog === "delete" && (
-        <DeleteGameDialog
-          game={game}
-          owned={!!ownership && !ownership.previouslyOwned}
-          onClose={() => setDialog(null)}
-          // This page is gone: Back must not return to it
-          onDeleted={() => router.replace("/")}
-        />
-      )}
+      <GameKebab
+        {...actions}
+        game={game}
+        label="Game actions"
+        onScrape={(id) => void refreshDetails(id)}
+        isInQueue={inQueue}
+        isPending={inQueue}
+        className="size-10 md:size-9 [&_svg]:size-5"
+      />
+      {dialogs}
     </>
   );
 }

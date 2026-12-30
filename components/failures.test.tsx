@@ -294,7 +294,7 @@ describe("HomeClient", () => {
     const removals = () => fetchMock.mock.calls.filter(([, init]) => init?.method === "POST");
 
     click("More actions");
-    fireEvent.click(await screen.findByRole("menuitem", { name: /^Select all \d+ games?$/ }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Select all" }));
     click("Remove from list");
     const dialog = screen.getByRole("alertdialog");
     expect(dialog).toHaveTextContent('2 games will be removed from "Party"');

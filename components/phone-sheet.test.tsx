@@ -122,7 +122,7 @@ describe("a phone's search", () => {
     }));
     show(games);
     fireEvent.click(screen.getByRole("button", { name: "More actions" }));
-    expect(await screen.findByRole("menuitem", { name: "Pick from Our games" })).toHaveAttribute("href", "/pick");
+    expect(await screen.findByRole("menuitem", { name: "Pick a game" })).toHaveAttribute("href", "/pick");
   });
 });
 

@@ -2,7 +2,9 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { toast } from "sonner";
 import { OwnershipMenu, OwnershipPanel } from "./OwnershipPanel";
+import { toListGame } from "@/lib/game-data";
 import type { Ownership } from "@/lib/ownership";
+import { gameData } from "@/test/factories";
 
 const router = vi.hoisted(() => ({ refresh: vi.fn(), replace: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
@@ -74,21 +76,32 @@ describe("OwnershipPanel", () => {
   });
 });
 
+const menuFor = (ownership: Ownership | null) => (
+  <OwnershipMenu
+    game={{
+      ...toListGame(gameData(game)),
+      collections: ownership && !ownership.previouslyOwned ? [{ id: "main", name: "Main", type: "manual" }] : [],
+      previouslyOwned: ownership?.previouslyOwned,
+    }}
+    copy={{ ownership, loan: null }}
+  />
+);
+
 describe("OwnershipMenu", () => {
   beforeEach(() => {
     fetchMock.mockReset().mockResolvedValue({ ok: true, json: async () => ({}) });
   });
 
   const open = (ownership: Ownership) => {
-    render(<OwnershipMenu game={game} ownership={ownership} />);
-    click("Collection actions");
+    render(menuFor(ownership));
+    click("Game actions");
   };
   const choose = async (name: string) =>
     fireEvent.click(await screen.findByRole("menuitem", { name }));
 
   it("saves the date and notes", async () => {
     open(record);
-    await choose("Edit collection details");
+    await choose("Edit details");
     expect(await screen.findByLabelText("Acquired on")).toHaveValue("2024-03-01");
     fireEvent.change(screen.getByLabelText("Notes"), { target: { value: "From Ana" } });
     click("Save");
@@ -104,7 +117,7 @@ describe("OwnershipMenu", () => {
   it("keeps what was typed when saving fails", async () => {
     fetchMock.mockResolvedValue({ ok: false, status: 500, json: async () => ({ error: "Busy" }) });
     open(owned);
-    await choose("Edit collection details");
+    await choose("Edit details");
     fireEvent.change(await screen.findByLabelText("Notes"), { target: { value: "From Ana" } });
     click("Save");
     expect(await screen.findByText("Busy")).toBeInTheDocument();
@@ -113,14 +126,14 @@ describe("OwnershipMenu", () => {
 
   it("takes a previously owned game back", async () => {
     open(record);
-    expect(screen.queryByRole("menuitem", { name: "Remove from collection" })).not.toBeInTheDocument();
-    await choose("I own this again");
+    expect(screen.queryByRole("menuitem", { name: "No longer owned" })).not.toBeInTheDocument();
+    await choose("Own again");
     expect(await request()).toEqual(["PATCH", "/api/games/1/ownership", { owned: true }]);
   });
 
   it("removes at once, with an undo", async () => {
     open(owned);
-    await choose("Remove from collection");
+    await choose("No longer owned");
     expect(await request()).toEqual(["PATCH", "/api/games/1/ownership", { owned: false }]);
     await waitFor(() => expect(vi.mocked(toast)).toHaveBeenCalled());
 
@@ -160,9 +173,14 @@ describe("OwnershipMenu", () => {
 
     it("is offered for a game that was never in the collection", async () => {
       answer({});
-      render(<OwnershipMenu game={game} ownership={null} />);
-      click("Collection actions");
-      expect(await screen.findAllByRole("menuitem")).toHaveLength(1);
+      render(menuFor(null));
+      click("Game actions");
+      expect((await screen.findAllByRole("menuitem")).map((item) => item.textContent)).toEqual([
+        "Change cover",
+        "Refresh",
+        "View on BGG",
+        "Delete game",
+      ]);
       await choose("Delete game");
       expect(await screen.findByText(/no plays or notes/)).toBeInTheDocument();
     });

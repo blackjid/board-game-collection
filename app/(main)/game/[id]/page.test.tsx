@@ -16,6 +16,7 @@ import { getListsOfGame, getManualLists } from "@/lib/collections";
 import { getGamePlaysPage } from "@/lib/plays";
 import { getGameStats } from "@/lib/stats";
 import { getLoansOfGame } from "@/lib/loans";
+import { gameData } from "@/test/factories";
 import GameDetailPage from "./page";
 
 const plays = { items: [{ id: "p1" }], nextCursor: null, total: 1 };
@@ -37,7 +38,7 @@ async function renderAs(role: string | null) {
 describe("GameDetailPage server props", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(getGameById).mockResolvedValue({ id: "g1" } as never);
+    vi.mocked(getGameById).mockResolvedValue(gameData({ id: "g1" }));
     vi.mocked(getManualLists).mockResolvedValue(lists);
     vi.mocked(getListsOfGame).mockResolvedValue([]);
     vi.mocked(getLoansOfGame).mockResolvedValue([

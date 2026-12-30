@@ -86,7 +86,7 @@ it("drops added games from the selection, also on a retry", async () => {
   render(home(["Azul", "Brass"]));
   await act(async () => {});
   click("More actions");
-  fireEvent.click(await screen.findByRole("menuitem", { name: /^Select all \d+ games?$/ }));
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Select all" }));
   click("Add to list");
   click(/Other/);
   await screen.findByText("Locked");

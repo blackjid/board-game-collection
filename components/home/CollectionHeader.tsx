@@ -39,7 +39,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { SelectionActions, SelectionNotes, selectAllLabel, type SelectionProps } from "@/components/home/SelectionBar";
+import { SelectionActions, SelectionNotes, type SelectionProps } from "@/components/home/SelectionBar";
 import { LockedIcon } from "@/components/LockedIcon";
 import { SortItems, SortMenu, type SortProps } from "@/components/home/SortControl";
 import type { ListDialog } from "@/components/home/ListManagementDialogs";
@@ -75,11 +75,9 @@ interface CollectionHeaderProps {
   onAddGames?: () => void;
   /** Absent where there is nothing to play */
   pickHref?: string;
-  /** What it picks from, in the menu's words */
-  pickFrom: string;
   showSignIn: boolean;
   onSelectAll?: () => void;
-  /** How many "Select all" selects */
+  /** How many the search and filters leave */
   matches: number;
   /** The title says how many are shown, so print leaves the total out */
   narrowed: boolean;
@@ -104,9 +102,7 @@ function MoreItems({
   locked,
   onToggleLock,
   canDuplicate,
-  matches,
   pickHref,
-  pickFrom,
   showSignIn,
   searching,
 }: CollectionHeaderProps & { searching: boolean }) {
@@ -138,8 +134,8 @@ function MoreItems({
     controls && searching && narrow && <SortItems key="sort" {...controls.sort} />,
     pickHref && (pickHere || (searching && narrow)) && (
       <DropdownMenuLinkItem key="pick" render={<Link href={pickHref} />}>
-        <Play className="size-4 shrink-0" />
-        <span className="min-w-0 truncate">{pickHere ? `Pick from ${pickFrom}` : "Pick a game"}</span>
+        <Play className="size-4" />
+        Pick a game
       </DropdownMenuLinkItem>
     ),
     searching && narrow && showSignIn && (
@@ -158,7 +154,7 @@ function MoreItems({
       onSelectAll && (
         <DropdownMenuItem key="select" onClick={onSelectAll}>
           <CheckSquare className="size-4" />
-          {selectAllLabel(matches)}
+          Select all
         </DropdownMenuItem>
       ),
       printLabel && (

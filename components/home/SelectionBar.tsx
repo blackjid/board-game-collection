@@ -17,8 +17,6 @@ export interface SelectionProps {
   /** Selected games the filters hide: left alone, and said so */
   hidden: number;
   running: boolean;
-  /** How many "Select all" selects */
-  matches: number;
   isViewingList: boolean;
   /** Nobody brings the games of a wishlist */
   hasContributors: boolean;
@@ -32,8 +30,6 @@ export interface SelectionProps {
   onRemove: () => void;
   onClear: () => void;
 }
-
-export const selectAllLabel = (count: number) => `Select all ${count} game${count === 1 ? "" : "s"}`;
 
 /** The actions on the selected games, each a button or, on a phone, a menu entry */
 function actions({
@@ -58,8 +54,8 @@ function actions({
       disabled: idle || overListLimit,
     },
     {
-      label: "Refresh details",
-      short: "Refresh details",
+      label: "Refresh",
+      short: "Refresh",
       Icon: running ? Loader2 : RefreshCw,
       onClick: onScrape,
       disabled: idle,
@@ -76,7 +72,7 @@ function actions({
 
 /** The menu's content reads the window's width, so it is rendered when open */
 function MoreItems(props: SelectionProps) {
-  const { count, running, matches, hasContributors, onSelectAll, onChangeContributor } = props;
+  const { count, running, hasContributors, onSelectAll, onChangeContributor } = props;
   const phone = window.matchMedia?.("(max-width: 639px)").matches ?? false;
 
   return (
@@ -90,7 +86,7 @@ function MoreItems(props: SelectionProps) {
         ))}
       <DropdownMenuItem onClick={onSelectAll} disabled={running}>
         <CheckSquare className="size-4" />
-        {selectAllLabel(matches)}
+        Select all
       </DropdownMenuItem>
       {hasContributors && (
         <DropdownMenuItem

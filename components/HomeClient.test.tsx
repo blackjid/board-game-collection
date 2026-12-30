@@ -322,7 +322,7 @@ describe("HomeClient", () => {
       expect(kebab.closest("a")).toBeNull();
 
       fireEvent.contextMenu(screen.getByRole("link", { name: /Catan/ }));
-      expect(await screen.findByRole("menuitem", { name: "Refresh details" })).toBeInTheDocument();
+      expect(await screen.findByRole("menuitem", { name: "Refresh" })).toBeInTheDocument();
     });
 
     it.each([null, "user"])("gives %s none", (role) => {
@@ -467,7 +467,7 @@ describe("HomeClient remove from list", () => {
     renderWithSidebar(view(false));
     openRowMenu();
     expect(screen.queryByRole("menuitem", { name: "Remove from list" })).not.toBeInTheDocument();
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Remove from collection" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "No longer owned" }));
 
     await waitFor(() =>
       expect(mockFetch).toHaveBeenCalledWith(
@@ -690,7 +690,7 @@ describe("HomeClient filters", () => {
   it("leaves selected games hidden by a filter alone, and says so", async () => {
     renderWithSidebar(view("admin"));
     fireEvent.click(screen.getByRole("button", { name: "More actions" }));
-    fireEvent.click(await screen.findByRole("menuitem", { name: /^Select all \d+ games?$/ }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Select all" }));
     expect(screen.getByRole("heading", { name: /^3 selected/ })).toBeInTheDocument();
 
     fireEvent.change(screen.getByPlaceholderText("Search games..."), { target: { value: "azul" } });
@@ -698,7 +698,7 @@ describe("HomeClient filters", () => {
     expect(screen.getByRole("heading", { name: /^1 selected/ })).toBeInTheDocument();
     expect(screen.getByText(/2 more selected but hidden by filters/)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Refresh details" }));
+    fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
     await waitFor(() =>
       expect(screen.getByText("2 selected, hidden by filters")).toBeInTheDocument()
     );
@@ -778,7 +778,7 @@ describe("HomeClient bulk actions under a filter", () => {
   };
   const selectAll = async () => {
     fireEvent.click(screen.getByRole("button", { name: "More actions" }));
-    fireEvent.click(await screen.findByRole("menuitem", { name: /^Select all \d+ games?$/ }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Select all" }));
   };
   const sent = () =>
     mockFetch.mock.calls

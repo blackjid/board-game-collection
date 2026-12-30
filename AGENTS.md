@@ -377,9 +377,9 @@ All game lists use a single `Collection` model. **The app owns what the collecti
 
 - Every query of what a collection holds now must use `OWNED` (or `NOT_PREVIOUSLY_OWNED` for lists not built from links) from `lib/ownership.ts`
 - Removing by hand from the primary collection keeps a link that has a date or notes, as previously owned
-- Two separate actions, never one dialog with a choice: "Remove from collection" is reversible, so it happens at once with an Undo toast (`lib/remove-from-collection.ts`); "Delete game" is red, lists what is erased and cannot be undone (`DeleteGameDialog`, `lib/delete-game.ts`). A collection manager cannot delete a game with plays someone else logged
+- Two separate actions, never one dialog with a choice: "No longer owned" is reversible, so it happens at once with an Undo toast (`lib/remove-from-collection.ts`); "Delete game" is red, lists what is erased and cannot be undone (`DeleteGameDialog`, `lib/delete-game.ts`). A collection manager cannot delete a game with plays someone else logged
 - The home page shows every game of the primary collection, with details or not (`homeGamesWhere`)
-- On the game page, `OwnershipPanel` only shows the record; its actions are in the header's "..." (`OwnershipMenu`)
+- On the game page, `OwnershipPanel` only shows the record; its actions are in the header's "..." (`OwnershipMenu`), the same menu as everywhere
 - Hand-made lists keep such a game (and count it): its cover alone is faded (`coverFade`, `components/GameFlags.tsx`), always with the words "Previously owned". A game never owned gets neither
 - Notes, acquisition date, the "Previously owned" filter and that mark (`previouslyOwned`) are for signed-in viewers only
 - Anonymous relation lists use `visibility.ownedIds`; `gameIds` only decides whether a game page opens
@@ -923,14 +923,20 @@ Printing always uses the light theme (`app/globals.css`). Hide screen-only contr
   with the plays of those games too, and closing it leaves the page as it was. Both use the `glass` surface
   (globals.css), for things that float over content on phones only. Room for them
   is `--tab-bar`. `PageHeader` puts its controls in one capsule. Rare actions, such as
-  "Pick from ...", are in the "..." menu.
+  "Pick a game", are in the "..." menu.
 - A button at the top of a phone never opens something at the bottom: short
   choices open under it. Menus, selects and pickers share one phone look
   (`components/ui/phone-menu.ts`, 44px rows): change it there, never per menu. A menu
   shows all its rows without scrolling: with no room beside its button it covers it
   (`makeRoom`).
-- On a phone's shelf a game has its name (two lines), rating and "..." in one row
-  below the cover, nothing over it. Players and time are in the list view and on the game.
+- A game on the shelf is one card, the same on every width (`GameCard`): below the cover
+  its name (two lines), rating and "..." in one row, then players at the left edge and
+  time at the right. Nothing but the "+n" and the checkbox is over the cover.
+- A game has one "..." menu (`GameMenuItems`): the same items, order and words on a card,
+  a row, the table, a right-click and the game page. An item shows when its handler is
+  given; those about the collection's copy, with their dialogs, come from
+  `useGameActions`. Add an action there, never to one place only. Menu labels are two or
+  three words, without counts or names.
 - Dialogs on a phone get their look from `app/globals.css`, never per dialog. One
   that asks or informs is a card in the middle. One with fields takes
   `fullOnPhone` on `DialogContent`: the whole screen, X at the left,

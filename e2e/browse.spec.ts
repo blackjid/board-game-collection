@@ -45,7 +45,7 @@ test("on a phone, search and Pick are within reach", async ({ page }) => {
   await expect(bar).toBeVisible();
 
   await page.getByRole("button", { name: "More actions" }).click();
-  await page.getByRole("menuitem", { name: /^Pick from / }).click();
+  await page.getByRole("menuitem", { name: "Pick a game" }).click();
   await expect(page).toHaveURL(/\/pick$/);
 });
 
