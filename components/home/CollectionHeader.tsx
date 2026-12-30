@@ -55,7 +55,6 @@ const VIEWS = [
 
 /** Whether the header has room for the view switch and "add games"; read when a menu opens */
 const isWide = () => window.matchMedia?.("(min-width: 1024px)").matches ?? false;
-const isPhone = () => window.matchMedia?.("(max-width: 639px)").matches ?? false;
 /** Where the header has no "Pick a game" button */
 const noPickButton = () => window.matchMedia?.("(max-width: 767px)").matches ?? false;
 
@@ -112,7 +111,6 @@ function MoreItems({
   searching,
 }: CollectionHeaderProps & { searching: boolean }) {
   const narrow = !isWide();
-  const phone = isPhone();
   const pickHere = noPickButton();
   const groups = [
     controls && narrow && (
@@ -137,7 +135,7 @@ function MoreItems({
       </DropdownMenuRadioGroup>
     ),
     // What the search box has pushed out of the header
-    controls && (phone || (searching && narrow)) && <SortItems key="sort" {...controls.sort} />,
+    controls && searching && narrow && <SortItems key="sort" {...controls.sort} />,
     pickHref && (pickHere || (searching && narrow)) && (
       <DropdownMenuLinkItem key="pick" render={<Link href={pickHref} />}>
         <Play className="size-4 shrink-0" />

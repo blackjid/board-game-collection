@@ -923,6 +923,11 @@ Printing always uses the light theme (`app/globals.css`). Hide screen-only contr
 - A button at the top of a phone never opens something at the bottom: short
   choices open under it. Menus, selects and pickers share one phone look
   (`components/ui/phone-menu.ts`, 44px rows): change it there, never per menu.
+- Long forms take `fullOnPhone` on `DialogContent`: the whole screen on a phone,
+  X at the left, `DialogHeader` and `DialogFooter` always in sight. Put its fields
+  in a `form` or straight in the content, not in a scroll box of their own.
+- Filter and order are one full screen on a phone (`FilterPopover`), so the "..."
+  menu there has no sorting.
 - Account: `/account` has on a phone what the sidebar's foot has on wider windows.
   It is the last item (`AccountItem`) of the "..." menu of Games, Plays and
   Statistics; `AccountMenu` is that menu for a section with nothing else in it.

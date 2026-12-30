@@ -48,13 +48,22 @@ test("on a phone, search and Pick are within reach", async ({ page }) => {
   await expect(page).toHaveURL(/\/pick$/);
 });
 
-test("on a phone, lists open under the title and the account has its own page", async ({ page }) => {
+test("on a phone, lists, filters and the account open from the header", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page);
   await page.goto("/");
   await page.getByRole("button", { name: "Show lists" }).click();
   await page.getByRole("dialog", { name: "Lists" }).getByRole("link", { name: /^All games/ }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Filters and order" }).click();
+  const filters = page.getByRole("dialog", { name: "Filter and sort" });
+  await filters.getByRole("combobox", { name: "Sort by" }).selectOption("rating");
+  await filters.getByRole("group", { name: "Players" }).getByRole("button", { name: "5", exact: true }).click();
+  await filters.getByRole("button", { name: "Show 2 games" }).click();
+  await expect(filters).toHaveCount(0);
+  await expect(page).toHaveURL(/sort=rating/);
+  await expect(page.getByRole("button", { name: "Remove filter Players: 5" })).toBeVisible();
 
   // The last item of every section's menu
   await page.goto("/stats");
