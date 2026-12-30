@@ -14,8 +14,10 @@ import {
 } from "@/components/ContributorSelector";
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -173,61 +175,63 @@ export function AddGamesToListDialog({
             </DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-4 py-4">
-            {/* Selected games summary */}
-            <div className="space-y-2">
-              <Label>Selected Games</Label>
-              <div className="max-h-40 overflow-y-auto rounded-md border border-border bg-muted/50 p-2">
-                <ul className="space-y-1 text-sm">
-                  {selectedGames.map((game) => (
-                    <li key={game.id} className="truncate">
-                      {game.name}
-                      {game.yearPublished && (
-                        <span className="text-muted-foreground">
-                          {" "}({game.yearPublished})
-                        </span>
-                      )}
-                    </li>
-                  ))}
-                </ul>
+          <DialogBody>
+            <div className="space-y-4 md:py-4">
+              {/* Selected games summary */}
+              <div className="space-y-2">
+                <Label>Selected Games</Label>
+                <div className="max-h-40 overflow-y-auto rounded-md border border-border bg-muted/50 p-2">
+                  <ul className="space-y-1 text-sm">
+                    {selectedGames.map((game) => (
+                      <li key={game.id} className="truncate">
+                        {game.name}
+                        {game.yearPublished && (
+                          <span className="text-muted-foreground">
+                            {" "}({game.yearPublished})
+                          </span>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               </div>
+
+              <ErrorNote error={error} />
+
+              {/* Optional contributor section */}
+              {showContributor && (
+                <Collapsible
+                  open={showContributorSection}
+                  onOpenChange={setShowContributorSection}
+                >
+                  <CollapsibleTrigger render={<Button variant="ghost" size="sm" className="flex w-full justify-between px-0 hover:bg-transparent" />}>
+                      <span className="text-sm text-muted-foreground">
+                        {contributor
+                          ? `Contributor: ${contributor.displayName}`
+                          : "Set contributor (optional)"}
+                      </span>
+                      {showContributorSection ? (
+                        <ChevronUp className="size-4" />
+                      ) : (
+                        <ChevronDown className="size-4" />
+                      )}
+                    </CollapsibleTrigger>
+                  <CollapsibleContent className="pt-2">
+                    <ContributorSelector
+                      value={contributor}
+                      onChange={setContributor}
+                      className="w-full"
+                    />
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Who brought these games?
+                    </p>
+                  </CollapsibleContent>
+                </Collapsible>
+              )}
             </div>
+          </DialogBody>
 
-            <ErrorNote error={error} />
-
-            {/* Optional contributor section */}
-            {showContributor && (
-              <Collapsible
-                open={showContributorSection}
-                onOpenChange={setShowContributorSection}
-              >
-                <CollapsibleTrigger render={<Button variant="ghost" size="sm" className="flex w-full justify-between px-0 hover:bg-transparent" />}>
-                    <span className="text-sm text-muted-foreground">
-                      {contributor
-                        ? `Contributor: ${contributor.displayName}`
-                        : "Set contributor (optional)"}
-                    </span>
-                    {showContributorSection ? (
-                      <ChevronUp className="size-4" />
-                    ) : (
-                      <ChevronDown className="size-4" />
-                    )}
-                  </CollapsibleTrigger>
-                <CollapsibleContent className="pt-2">
-                  <ContributorSelector
-                    value={contributor}
-                    onChange={setContributor}
-                    className="w-full"
-                  />
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    Who brought these games?
-                  </p>
-                </CollapsibleContent>
-              </Collapsible>
-            )}
-          </div>
-
-          <div className="flex justify-end gap-2">
+          <DialogFooter>
             <Button variant="outline" onClick={handleBack} disabled={isSubmitting}>
               Back
             </Button>
@@ -236,7 +240,7 @@ export function AddGamesToListDialog({
                 ? "Adding..."
                 : `Add ${selectedGames.length} Game${selectedGames.length !== 1 ? "s" : ""}`}
             </Button>
-          </div>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     );

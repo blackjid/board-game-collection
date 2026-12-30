@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -61,7 +62,7 @@ const FOOTER = "[&>button]:h-10 sm:[&>button]:h-9";
 
 function DialogActions({ children }: { children: React.ReactNode }) {
   return (
-    <div className="sticky -bottom-6 z-10 -mx-6 -mb-6 grid gap-3 bg-card px-6 py-4 max-md:contents">
+    <div className="grid shrink-0 max-md:[&>:not([data-slot=dialog-footer])]:m-3 md:sticky md:-bottom-6 md:z-10 md:-mx-6 md:-mb-6 md:gap-3 md:bg-card md:px-6 md:py-4">
       {children}
     </div>
   );
@@ -214,32 +215,34 @@ export function CreateListDialog({
           <DialogTitle className="text-xl">New list</DialogTitle>
         </DialogHeader>
         <form onSubmit={onFormSubmit(handleCreate)} className="grid min-w-0 gap-4">
-          <NameFields
-            idPrefix="create"
-            name={name}
-            onName={setName}
-            description={description}
-            onDescription={setDescription}
-          />
-          <div>
-            <ChooserFields isWishlist={isWishlist} draft={draft} onChange={setDraft} />
-            {!byHand && (
-              <div className="pt-2">
-                <SmartRuleFields draft={draft} onChange={setDraft} legend={null} />
-              </div>
+          <DialogBody>
+            <NameFields
+              idPrefix="create"
+              name={name}
+              onName={setName}
+              description={description}
+              onDescription={setDescription}
+            />
+            <div>
+              <ChooserFields isWishlist={isWishlist} draft={draft} onChange={setDraft} />
+              {!byHand && (
+                <div className="pt-2">
+                  <SmartRuleFields draft={draft} onChange={setDraft} legend={null} />
+                </div>
+              )}
+            </div>
+            {byHand && (
+              <SwitchField id="create-wishlist" {...WISHLIST} checked={isWishlist} onChange={setIsWishlist} />
             )}
-          </div>
-          {byHand && (
-            <SwitchField id="create-wishlist" {...WISHLIST} checked={isWishlist} onChange={setIsWishlist} />
-          )}
-          <SwitchField
-            id="create-public"
-            label="Public"
-            help="Anyone who visits the site can see this list"
-            checked={isPublic}
-            onChange={setIsPublic}
-          />
-          {isPublic && usesPlays(draft.type) && <PlayHistoryWarning />}
+            <SwitchField
+              id="create-public"
+              label="Public"
+              help="Anyone who visits the site can see this list"
+              checked={isPublic}
+              onChange={setIsPublic}
+            />
+            {isPublic && usesPlays(draft.type) && <PlayHistoryWarning />}
+          </DialogBody>
           <DialogActions>
             <ErrorNote error={error} fallback="Failed to create list" />
             <DialogFooter className={cn(FOOTER, "flex-row justify-end")}>
@@ -347,21 +350,23 @@ export function EditListDialog({
           <DialogTitle className="text-xl">Edit list</DialogTitle>
         </DialogHeader>
         <form onSubmit={onFormSubmit(handleSave)} className="grid min-w-0 gap-4">
-          <NameFields
-            idPrefix="edit"
-            name={name}
-            onName={setName}
-            description={description}
-            onDescription={setDescription}
-          />
-          {isSmart ? (
-            <SmartRuleFields draft={draft} onChange={setDraft} />
-          ) : (
-            <SwitchField id="edit-wishlist" {...WISHLIST} checked={isWishlist} onChange={setIsWishlist} />
-          )}
-          {(list?.isPublic || list?.shareToken) && isSmart && usesPlays(draft.type) && (
-            <PlayHistoryWarning />
-          )}
+          <DialogBody>
+            <NameFields
+              idPrefix="edit"
+              name={name}
+              onName={setName}
+              description={description}
+              onDescription={setDescription}
+            />
+            {isSmart ? (
+              <SmartRuleFields draft={draft} onChange={setDraft} />
+            ) : (
+              <SwitchField id="edit-wishlist" {...WISHLIST} checked={isWishlist} onChange={setIsWishlist} />
+            )}
+            {(list?.isPublic || list?.shareToken) && isSmart && usesPlays(draft.type) && (
+              <PlayHistoryWarning />
+            )}
+          </DialogBody>
           <DialogActions>
             <ErrorNote error={error} fallback="Failed to update list" />
             <DialogFooter className={cn(FOOTER, "flex-row justify-end")}>
@@ -510,17 +515,19 @@ export function DuplicateListDialog({
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={onFormSubmit(handleDuplicate)} className="grid gap-4">
-          <div className="space-y-1.5">
-            <Label htmlFor="duplicate-name">New list name</Label>
-            <Input
-              id="duplicate-name"
-              className="h-10 max-md:h-11"
-              maxLength={100}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-            />
-          </div>
-          <ErrorNote error={error} fallback="Failed to duplicate list" />
+          <DialogBody>
+            <div className="space-y-1.5">
+              <Label htmlFor="duplicate-name">New list name</Label>
+              <Input
+                id="duplicate-name"
+                className="h-10 max-md:h-11"
+                maxLength={100}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+              />
+            </div>
+            <ErrorNote error={error} fallback="Failed to duplicate list" />
+          </DialogBody>
           <DialogFooter className={FOOTER}>
             <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
               Cancel
@@ -705,66 +712,67 @@ export function ShareListDialog({
           onSubmit={(e) => onFormSubmit(() => (dirty ? save() : handleOpenChange(false)))(e)}
           className="grid min-w-0 gap-4"
         >
-          <fieldset className="min-w-0" aria-busy={saving}>
-            <legend className="sr-only">Who can view this list</legend>
-            {ACCESS_OPTIONS.map(({ value, label, help }) => (
-              <label
-                key={value}
-                className="flex min-h-14 cursor-pointer items-center gap-3 rounded-lg px-3 py-2 has-checked:bg-muted"
-              >
-                <input
-                  ref={choice === value ? checkedRef : undefined}
-                  type="radio"
-                  name="list-access"
-                  className="size-[18px] shrink-0 cursor-pointer accent-primary"
-                  aria-label={label}
-                  aria-describedby={`list-access-${value}`}
-                  checked={choice === value}
-                  onChange={() => {
-                    if (saving) return;
-                    setDraft(value);
-                    setCopy(null);
-                  }}
-                />
-                <span>
-                  <span className="block text-sm font-medium">{label}</span>
-                  <span
-                    id={`list-access-${value}`}
-                    className="block text-[13px] text-muted-foreground"
-                  >
-                    {help}
+          <DialogBody>
+            <fieldset className="min-w-0" aria-busy={saving}>
+              <legend className="sr-only">Who can view this list</legend>
+              {ACCESS_OPTIONS.map(({ value, label, help }) => (
+                <label
+                  key={value}
+                  className="flex min-h-14 cursor-pointer items-center gap-3 rounded-lg px-3 py-2 has-checked:bg-muted"
+                >
+                  <input
+                    ref={choice === value ? checkedRef : undefined}
+                    type="radio"
+                    name="list-access"
+                    className="size-[18px] shrink-0 cursor-pointer accent-primary"
+                    aria-label={label}
+                    aria-describedby={`list-access-${value}`}
+                    checked={choice === value}
+                    onChange={() => {
+                      if (saving) return;
+                      setDraft(value);
+                      setCopy(null);
+                    }}
+                  />
+                  <span>
+                    <span className="block text-sm font-medium">{label}</span>
+                    <span
+                      id={`list-access-${value}`}
+                      className="block text-[13px] text-muted-foreground"
+                    >
+                      {help}
+                    </span>
                   </span>
-                </span>
-              </label>
-            ))}
-          </fieldset>
+                </label>
+              ))}
+            </fieldset>
 
-          <p role="status" className="text-[13px] text-muted-foreground empty:-mt-4">
-            {choice === "private" && dirty && stored.token
-              ? "The link will stop working for everyone who has it."
-              : !dirty && current === "public" && stored.token
-                ? "A share link for this list also exists. Choose Private to turn it off."
-                : ""}
-          </p>
-
-          {url && (
-            <Input
-              ref={linkInput}
-              value={url}
-              aria-label={current === "public" ? "Public link" : "Share link"}
-              readOnly
-              onFocus={(e) => e.target.select()}
-              className="h-10 max-md:h-11 min-w-0 font-mono"
-            />
-          )}
-          {url && copy === "failed" && (
-            <p role="alert" className="text-[13px] text-destructive">
-              Could not copy. Select the link and copy it by hand.
+            <p role="status" className="text-[13px] text-muted-foreground empty:-mt-4">
+              {choice === "private" && dirty && stored.token
+                ? "The link will stop working for everyone who has it."
+                : !dirty && current === "public" && stored.token
+                  ? "A share link for this list also exists. Choose Private to turn it off."
+                  : ""}
             </p>
-          )}
 
-          {usesPlays(list?.autoRuleType) && <PlayHistoryWarning />}
+            {url && (
+              <Input
+                ref={linkInput}
+                value={url}
+                aria-label={current === "public" ? "Public link" : "Share link"}
+                readOnly
+                onFocus={(e) => e.target.select()}
+                className="h-10 max-md:h-11 min-w-0 font-mono"
+              />
+            )}
+            {url && copy === "failed" && (
+              <p role="alert" className="text-[13px] text-destructive">
+                Could not copy. Select the link and copy it by hand.
+              </p>
+            )}
 
+            {usesPlays(list?.autoRuleType) && <PlayHistoryWarning />}
+          </DialogBody>
           <DialogActions>
             <ErrorNote error={error} fallback="Failed to update sharing" />
             <DialogFooter className={cn(FOOTER, "flex-row justify-between sm:justify-between")}>

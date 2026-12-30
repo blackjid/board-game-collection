@@ -423,6 +423,7 @@ export function CollectionHeader(props: CollectionHeaderProps) {
       {controls && (
         <PhoneSearch
           query={controls.query}
+          matches={props.matches}
           onQuery={(q) => {
             // Stays open when emptied, also when the query came with the URL
             setSearchOpen(true);

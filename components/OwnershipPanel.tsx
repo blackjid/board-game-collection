@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -211,29 +212,31 @@ function EditOwnershipDialog({
             About your copy of &quot;{game.name}&quot;. Only signed-in people see this.
           </DialogDescription>
         </DialogHeader>
-        <form onSubmit={onFormSubmit(save)} className="space-y-4">
-          <div className="space-y-1.5">
-            <Label htmlFor="acquired">Acquired on</Label>
-            <Input
-              id="acquired"
-              type="date"
-              className="w-44"
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="ownership-notes">Notes</Label>
-            <textarea
-              id="ownership-notes"
-              rows={3}
-              maxLength={2000}
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              className="w-full rounded-md border border-input bg-background px-3 py-2 text-base sm:text-sm"
-            />
-          </div>
-          <ErrorNote error={error} fallback="Failed to save" />
+        <form onSubmit={onFormSubmit(save)} className="grid min-w-0 gap-4">
+          <DialogBody>
+            <div className="space-y-1.5">
+              <Label htmlFor="acquired">Acquired on</Label>
+              <Input
+                id="acquired"
+                type="date"
+                className="w-44"
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="ownership-notes">Notes</Label>
+              <textarea
+                id="ownership-notes"
+                rows={3}
+                maxLength={2000}
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                className="w-full rounded-md border border-input bg-background px-3 py-2 text-base sm:text-sm"
+              />
+            </div>
+            <ErrorNote error={error} fallback="Failed to save" />
+          </DialogBody>
           <DialogFooter>
             <Button type="button" variant="ghost" disabled={saving} onClick={() => onOpenChange(false)}>
               Cancel

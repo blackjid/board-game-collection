@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -68,40 +69,42 @@ export function LendDialog({
               : "It stays in your collection, and out of the picker until it is back."}
           </DialogDescription>
         </DialogHeader>
-        <form onSubmit={onFormSubmit(save)} className="space-y-4">
-          <div className="space-y-1.5">
-            <Label htmlFor="loan-player">To</Label>
-            <ContributorSelector
-              id="loan-player"
-              required
-              value={player}
-              onChange={setPlayer}
-              className="h-10 max-md:h-11 w-full"
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="loan-day">Since</Label>
-            <Input
-              id="loan-day"
-              type="date"
-              className="h-10 max-md:h-11 w-44"
-              value={lentAt}
-              onChange={(e) => setLentAt(e.target.value)}
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="loan-note">
-              Note <span className="font-normal text-muted-foreground">(optional)</span>
-            </Label>
-            <Input
-              id="loan-note"
-              className="h-10 max-md:h-11"
-              maxLength={500}
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-            />
-          </div>
-          <ErrorNote error={error} fallback="Failed to save" />
+        <form onSubmit={onFormSubmit(save)} className="grid min-w-0 gap-4">
+          <DialogBody>
+            <div className="space-y-1.5">
+              <Label htmlFor="loan-player">To</Label>
+              <ContributorSelector
+                id="loan-player"
+                required
+                value={player}
+                onChange={setPlayer}
+                className="h-10 max-md:h-11 w-full"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="loan-day">Since</Label>
+              <Input
+                id="loan-day"
+                type="date"
+                className="h-10 max-md:h-11 w-44"
+                value={lentAt}
+                onChange={(e) => setLentAt(e.target.value)}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="loan-note">
+                Note <span className="font-normal text-muted-foreground">(optional)</span>
+              </Label>
+              <Input
+                id="loan-note"
+                className="h-10 max-md:h-11"
+                maxLength={500}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+              />
+            </div>
+            <ErrorNote error={error} fallback="Failed to save" />
+          </DialogBody>
           <DialogFooter>
             <Button type="button" variant="ghost" disabled={saving} onClick={onClose}>
               Cancel

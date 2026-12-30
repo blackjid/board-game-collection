@@ -10,14 +10,11 @@ import { WhichPlayer } from "@/components/WhichPlayer";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
+import { PHONE_HEADING as HEADING, SEGMENT, SEGMENTS } from "@/components/ui/phone-form";
 import { cn } from "@/lib/utils";
 import type { PrefillPlayer } from "@/types/play";
 
 const nameOf = (player: PrefillPlayer) => player.label ?? player.name;
-const HEADING = "text-base font-semibold";
-const SEGMENTS = "grid auto-cols-fr grid-flow-col rounded-xl bg-muted p-1";
-const SEGMENT =
-  "flex min-h-10 cursor-pointer items-center justify-center rounded-lg px-2 text-sm font-medium text-muted-foreground has-checked:bg-background has-checked:text-foreground has-checked:shadow-sm has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50";
 
 function Segments<T>({
   legend,

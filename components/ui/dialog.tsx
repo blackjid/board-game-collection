@@ -76,8 +76,8 @@ function DialogContent({
 }: DialogPrimitive.Popup.Props & {
   showCloseButton?: boolean
   /**
-   * For what has fields to fill in: a phone gives it the screen, its header and
-   * footer always in sight (globals.css)
+   * For what has fields to fill in: a phone gives it the screen (globals.css).
+   * What is between its header and footer goes in a DialogBody, which scrolls
    */
   fullOnPhone?: boolean
 }) {
@@ -95,14 +95,7 @@ function DialogContent({
         )}
         {...props}
       >
-        {fullOnPhone ? (
-          // Scrolls under the X, which stays. Not there for wider windows
-          <div data-slot="dialog-scroll" className="md:contents">
-            {children}
-          </div>
-        ) : (
-          children
-        )}
+        {children}
         {showCloseButton && (
           <DialogPrimitive.Close
             data-slot="dialog-close"
@@ -125,6 +118,11 @@ function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
       {...props}
     />
   )
+}
+
+/** The part of a full-screen dialog that scrolls. Not there for wider windows */
+function DialogBody({ className, ...props }: React.ComponentProps<"div">) {
+  return <div data-slot="dialog-body" className={cn("md:contents", className)} {...props} />
 }
 
 function DialogFooter({ className, ...props }: React.ComponentProps<"div">) {
@@ -168,6 +166,7 @@ function DialogDescription({
 
 export {
   Dialog,
+  DialogBody,
   DialogClose,
   DialogContent,
   DialogDescription,

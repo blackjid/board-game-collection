@@ -340,7 +340,7 @@ export function GameSelectorDialog({
         <Tabs
           value={activeTab}
           onValueChange={(v) => setActiveTab(v as "collection" | "bgg")}
-          className={cn("flex-1 flex flex-col min-h-0", mode === "single" && "max-md:pb-4")}
+          className={cn("flex-1 flex flex-col min-h-0 max-md:px-4 max-md:pt-4", mode === "single" && "max-md:pb-4")}
         >
           {!bggOnly && (
             <TabsList className="w-full">
@@ -766,7 +766,7 @@ export function GameSelectorDialog({
         </Tabs>
 
         {mode === "multi" && (
-          <div className="flex-shrink-0 border-t pt-3 space-y-2 max-md:-mx-4 max-md:px-4 max-md:pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          <div className="flex-shrink-0 border-t pt-3 space-y-2 max-md:px-4 max-md:pb-[max(0.75rem,env(safe-area-inset-bottom))]">
             {overSelectionLimit && (
               <p role="status" className="text-sm text-warning">
                 {BULK_GAME_LIMIT_MESSAGE}. Deselect some games to continue.
@@ -775,7 +775,8 @@ export function GameSelectorDialog({
             {selected.size > 0 && (
               <ul
                 aria-label="Selected games"
-                className="flex flex-wrap gap-1 max-h-20 overflow-y-auto"
+                // A phone on its side has no room for them beside the games
+                className="flex flex-wrap gap-1 max-h-20 overflow-y-auto max-md:[@media(max-height:500px)]:hidden"
               >
                 {Array.from(selected.values()).map((game) => (
                   <li key={game.id}>

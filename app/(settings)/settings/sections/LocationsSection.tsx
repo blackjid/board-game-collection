@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -284,32 +285,33 @@ export function LocationsSection() {
           </DialogHeader>
 
           <form onSubmit={onFormSubmit(handleSave)} className="grid gap-4">
-            <div className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="locationName">Name *</Label>
-                <Input
-                  id="locationName"
-                  maxLength={200}
-                  type="text"
-                  value={formData.name}
-                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                  placeholder="e.g., Home, Game Store, Coffee Shop"
-                />
+            <DialogBody>
+              <div className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="locationName">Name *</Label>
+                  <Input
+                    id="locationName"
+                    maxLength={200}
+                    type="text"
+                    value={formData.name}
+                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                    placeholder="e.g., Home, Game Store, Coffee Shop"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label>Location *</Label>
+                  <MapPicker
+                    latitude={formData.latitude}
+                    longitude={formData.longitude}
+                    onLocationSelect={handleLocationSelect}
+                    height="350px"
+                  />
+                </div>
+
+                <ErrorNote error={error} fallback="Failed to save location" />
               </div>
-
-              <div className="space-y-2">
-                <Label>Location *</Label>
-                <MapPicker
-                  latitude={formData.latitude}
-                  longitude={formData.longitude}
-                  onLocationSelect={handleLocationSelect}
-                  height="350px"
-                />
-              </div>
-
-              <ErrorNote error={error} fallback="Failed to save location" />
-            </div>
-
+            </DialogBody>
             <DialogFooter>
               <Button type="button" variant="ghost" onClick={() => setShowLocationModal(false)}>
                 Cancel
