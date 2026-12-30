@@ -195,7 +195,7 @@ body {
     line-height: 2.5rem;
   }
 
-  [data-sonner-toast][data-styled="true"] [data-button] {
+  [data-sonner-toaster] [data-sonner-toast][data-styled="true"] [data-button] {
     height: 2.5rem;
     padding-inline: 0.875rem;
     border-radius: 0.625rem;
