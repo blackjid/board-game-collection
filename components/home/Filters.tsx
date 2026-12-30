@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useMemo, useRef, useState } from "react";
+import { useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, ListFilter as ListFilterIcon, X } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogFooter,
   DialogHeader,
@@ -15,6 +16,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
+import { PHONE_HEADING, SEGMENT, SEGMENTS } from "@/components/ui/phone-form";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useSidebar } from "@/components/ui/sidebar";
 import { sortChoices, type SortProps } from "@/components/home/SortControl";
@@ -53,7 +55,7 @@ function FilterSelect({
   const id = useId();
   return (
     <div className="flex items-center justify-between gap-3">
-      <label htmlFor={id} className="shrink-0 text-sm font-medium">
+      <label htmlFor={id} className="shrink-0 text-sm font-medium max-md:text-[15px] max-md:font-normal">
         {label}
       </label>
       <select
@@ -83,7 +85,7 @@ function FilterCheck({
   onChange: (checked: boolean) => void;
 }) {
   return (
-    <Label className="flex h-12 items-center justify-between md:h-9">
+    <Label className="flex h-12 items-center justify-between max-md:text-[15px] max-md:font-normal md:h-9">
       {label}
       <Checkbox
         checked={checked}
@@ -94,42 +96,29 @@ function FilterCheck({
   );
 }
 
-/** One of a few values, all in sight; pressing the chosen one clears it */
-function FilterChips({
-  label,
-  value,
-  options,
-  onChange,
-}: {
+interface FilterChipsProps {
   label: string;
   value: string | null;
   options: Option[];
   onChange: (value: string | null) => void;
-}) {
+}
+
+/** One of a few values, all in sight; pressing the chosen one clears it */
+function FilterChips({ label, value, options, onChange }: FilterChipsProps) {
   const id = useId();
   return (
     <div role="group" aria-labelledby={id}>
       <p id={id} className="mb-2 text-sm font-medium">
         {label}
       </p>
-      <div
-        className={cn(
-          "flex flex-wrap gap-1 max-md:gap-1.5",
-          // Numbers stay on one row, also on the narrowest phone
-          options.every(([, text]) => text.length < 3) && "max-md:grid max-md:auto-cols-fr max-md:grid-flow-col"
-        )}
-      >
+      <div className="flex flex-wrap gap-1">
         {options.map(([optionValue, optionLabel]) => (
           <Button
             key={optionValue}
             size="sm"
             variant={value === optionValue ? "default" : "secondary"}
             aria-pressed={value === optionValue}
-            className={cn(
-              "h-11 px-2.5 max-md:min-w-0 max-md:grow max-md:rounded-lg md:h-[34px] md:min-w-[34px]",
-              // One amber button on a phone's screen: the one that shows the games
-              value === optionValue && "max-md:bg-foreground max-md:text-background"
-            )}
+            className="h-[34px] min-w-[34px] px-2.5"
             onClick={() => onChange(value === optionValue ? null : optionValue)}
           >
             {optionLabel}
@@ -139,6 +128,51 @@ function FilterChips({
     </div>
   );
 }
+
+/** The same on a phone, in the look of the play form */
+function PhoneChoice({ label, unit, value, options, onChange, className }: FilterChipsProps & { unit?: string; className?: string }) {
+  const id = useId();
+  return (
+    <section role="group" aria-labelledby={id} className="space-y-3">
+      <h3 id={id} className={PHONE_HEADING}>
+        {label} {unit && <span className="text-sm font-normal text-muted-foreground">{unit}</span>}
+      </h3>
+      <div className={cn(SEGMENTS, className)}>
+        {options.map(([optionValue, optionLabel]) => (
+          <button
+            key={optionValue}
+            type="button"
+            aria-pressed={value === optionValue}
+            className={SEGMENT}
+            onClick={() => onChange(value === optionValue ? null : optionValue)}
+          >
+            {optionLabel}
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function PhoneRows({ title, children }: { title: string; children: ReactNode }) {
+  const id = useId();
+  return (
+    <section aria-labelledby={id}>
+      <h3 id={id} className={cn(PHONE_HEADING, "pb-1")}>
+        {title}
+      </h3>
+      <div className="*:border-b *:border-border">{children}</div>
+    </section>
+  );
+}
+
+/** Under a heading that says minutes, so the four fit on one row */
+const PHONE_TIMES: Record<keyof typeof TIME_OPTIONS, string> = {
+  quick: "Up to 30",
+  medium: "31–60",
+  long: "61–120",
+  epic: "Over 120",
+};
 
 const TIME_CHIPS: Record<keyof typeof TIME_OPTIONS, string> = {
   quick: "Up to 30 min",
@@ -187,7 +221,8 @@ function FilterFields({
   canFilterPrevious,
   canFilterLent,
   onChange,
-}: Omit<FiltersProps, "matches">) {
+  phone = false,
+}: Omit<FiltersProps, "matches"> & { phone?: boolean }) {
   const names = useMemo(
     () => ({
       category: namesIn(games, "categories", filters.category),
@@ -197,27 +232,26 @@ function FilterFields({
     [games, filters.category, filters.mechanic, filters.designer]
   );
 
-  return (
-    <div className="space-y-4">
-      <FilterChips
-        label="Players"
-        value={filters.players}
-        options={PLAYER_OPTIONS.map((n) => [n, n])}
-        onChange={(players) => onChange({ players: players as ListFilters["players"] })}
-      />
-      <FilterChips
-        label="Time"
-        value={filters.time}
-        options={Object.entries(TIME_CHIPS)}
-        onChange={(time) => onChange({ time: time as ListFilters["time"] })}
-      />
-      <FilterChips
-        label="Weight"
-        value={filters.weight}
-        options={Object.entries(WEIGHT_OPTIONS).map(([value, { label }]) => [value, label.split(" (")[0]])}
-        onChange={(weight) => onChange({ weight: weight as ListFilters["weight"] })}
-      />
-      <div>
+  const players: FilterChipsProps = {
+    label: "Players",
+    value: filters.players,
+    options: PLAYER_OPTIONS.map((n) => [n, n]),
+    onChange: (players) => onChange({ players: players as ListFilters["players"] }),
+  };
+  const time: FilterChipsProps = {
+    label: "Time",
+    value: filters.time,
+    options: Object.entries(phone ? PHONE_TIMES : TIME_CHIPS),
+    onChange: (time) => onChange({ time: time as ListFilters["time"] }),
+  };
+  const weight: FilterChipsProps = {
+    label: "Weight",
+    value: filters.weight,
+    options: Object.entries(WEIGHT_OPTIONS).map(([value, { label }]) => [value, label.split(" (")[0]]),
+    onChange: (weight) => onChange({ weight: weight as ListFilters["weight"] }),
+  };
+  const rows = (
+    <>
         {(["category", "mechanic", "designer"] as const).map((key) => (
           <FilterSelect
             key={key}
@@ -242,7 +276,24 @@ function FilterFields({
         {canFilterPrevious && (
           <FilterCheck label="Previously owned" checked={filters.previous} onChange={(previous) => onChange({ previous })} />
         )}
-      </div>
+    </>
+  );
+
+  if (phone)
+    return (
+      <>
+        <PhoneChoice {...players} />
+        <PhoneChoice {...time} unit="minutes" />
+        <PhoneChoice {...weight} className="grid-flow-row grid-cols-2" />
+        <PhoneRows title="More filters">{rows}</PhoneRows>
+      </>
+    );
+  return (
+    <div className="space-y-4">
+      <FilterChips {...players} />
+      <FilterChips {...time} />
+      <FilterChips {...weight} />
+      <div>{rows}</div>
     </div>
   );
 }
@@ -252,9 +303,9 @@ function SortFields({ view, options, onChange, canGroup, largeCovers, onLargeCov
   const id = useId();
   const Direction = view.dir === "asc" ? ArrowUp : ArrowDown;
   return (
-    <div>
+    <PhoneRows title="Sort">
       <div className="flex items-center gap-3">
-        <label htmlFor={id} className="mr-auto shrink-0 text-sm font-medium">
+        <label htmlFor={id} className="mr-auto shrink-0 text-[15px]">
           Sort by
         </label>
         <select
@@ -274,7 +325,7 @@ function SortFields({ view, options, onChange, canGroup, largeCovers, onLargeCov
         </select>
         <Button
           variant="secondary"
-          className="h-11 px-3"
+          className="h-10 rounded-lg px-3"
           onClick={() => onChange({ dir: view.dir === "asc" ? "desc" : "asc" })}
         >
           <Direction className="size-4" aria-hidden />
@@ -296,7 +347,7 @@ function SortFields({ view, options, onChange, canGroup, largeCovers, onLargeCov
           <FilterCheck label="Larger covers" checked={largeCovers} onChange={onLargeCovers} />
         </div>
       )}
-    </div>
+    </PhoneRows>
   );
 }
 
@@ -349,9 +400,11 @@ export function FilterPopover({ sort, ...props }: FiltersProps & { sort: SortPro
               Filter and sort
             </DialogTitle>
           </DialogHeader>
-          <SortFields {...sort} />
-          <FilterFields {...props} />
-          <p className="text-xs text-muted-foreground">{note}</p>
+          <DialogBody className="gap-7!">
+            <FilterFields {...props} phone />
+            <SortFields {...sort} />
+            <p className="text-[13px] text-muted-foreground">{note}</p>
+          </DialogBody>
           <DialogFooter>{actions}</DialogFooter>
         </DialogContent>
       </Dialog>
@@ -375,10 +428,13 @@ export function FilterPopover({ sort, ...props }: FiltersProps & { sort: SortPro
 }
 
 export function unknownNote(unknown: number) {
-  return `${unknown} more left out: no data for ${unknown === 1 ? "it" : "them"} to filter on`;
+  return `${unknown} game${unknown === 1 ? "" : "s"} left out: no data for these filters`;
 }
 
-/** What is narrowing the list, how much is left, and a way out */
+/**
+ * What is narrowing the list, how much is left, and a way out. On a phone the
+ * search field has its own count and X, so a search alone needs no line
+ */
 export function FilterSummary({
   filters,
   matches,
@@ -386,6 +442,7 @@ export function FilterSummary({
   unknown,
   onChange,
   onClearAll,
+  searching,
 }: {
   filters: ListFilters;
   matches: number;
@@ -393,19 +450,25 @@ export function FilterSummary({
   unknown: number;
   onChange: (patch: Partial<ListFilters>) => void;
   onClearAll: () => void;
+  /** There is something in the search box */
+  searching: boolean;
 }) {
+  const chips = activeFilters(filters);
   return (
-    <div className={cn(pageWidth(), "flex flex-wrap items-center gap-2 pb-2 text-xs text-muted-foreground max-md:text-sm print:hidden")}>
-      <span role="status">
-        {matches} of {total} game{total !== 1 ? "s" : ""}
+    <div className={cn(pageWidth(), chips.length === 0 && "max-md:hidden", "flex flex-wrap items-center gap-2 pb-2 text-xs text-muted-foreground max-md:text-sm print:hidden")}>
+      <span role="status" className={cn(searching && "max-md:hidden")}>
+        {matches}
+        {/* The header has the total, and a phone little room */}
+        <span className="max-md:hidden">{` of ${total} game${total !== 1 ? "s" : ""}`}</span>
+        <span className="md:hidden">{` game${matches !== 1 ? "s" : ""}`}</span>
       </span>
-      {activeFilters(filters).map(({ key, label }) => (
+      {chips.map(({ key, label }) => (
         <Badge key={key} variant="secondary" className="max-md:h-10 max-md:gap-2 max-md:px-3.5 max-md:text-sm max-md:[&>svg]:size-4" render={<button type="button" aria-label={`Remove filter ${label}`} onClick={() => onChange({ [key]: NO_FILTERS[key] })} />}>
             {label}
             <X />
           </Badge>
       ))}
-      <Button variant="link" size="sm" className="h-auto px-1 text-xs max-md:h-10 max-md:text-sm" onClick={onClearAll}>
+      <Button variant="link" size="sm" className={cn("h-auto px-1 text-xs max-md:h-10 max-md:text-sm", chips.length < 2 && "max-md:hidden")} onClick={onClearAll}>
         Clear all
       </Button>
       {unknown > 0 && <span className="text-warning">{unknownNote(unknown)}</span>}

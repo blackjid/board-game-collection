@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -360,46 +361,47 @@ export function PlayersSection() {
           </DialogHeader>
 
           <form onSubmit={onFormSubmit(handleSavePlayer)} className="grid gap-4">
-            <div className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="displayName">Display Name *</Label>
-                <Input
-                  id="displayName"
-                  maxLength={100}
-                  type="text"
-                  value={playerFormData.displayName}
-                  onChange={(e) => setPlayerFormData({ ...playerFormData, displayName: e.target.value })}
-                  placeholder="John"
-                />
+            <DialogBody>
+              <div className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="displayName">Display Name *</Label>
+                  <Input
+                    id="displayName"
+                    maxLength={100}
+                    type="text"
+                    value={playerFormData.displayName}
+                    onChange={(e) => setPlayerFormData({ ...playerFormData, displayName: e.target.value })}
+                    placeholder="John"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="firstName">First Name (optional)</Label>
+                  <Input
+                    id="firstName"
+                    maxLength={100}
+                    type="text"
+                    value={playerFormData.firstName}
+                    onChange={(e) => setPlayerFormData({ ...playerFormData, firstName: e.target.value })}
+                    placeholder="John"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="lastName">Last Name (optional)</Label>
+                  <Input
+                    id="lastName"
+                    maxLength={100}
+                    type="text"
+                    value={playerFormData.lastName}
+                    onChange={(e) => setPlayerFormData({ ...playerFormData, lastName: e.target.value })}
+                    placeholder="Smith"
+                  />
+                </div>
+
+                <ErrorNote error={playerError} fallback="Failed to save player" />
               </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="firstName">First Name (optional)</Label>
-                <Input
-                  id="firstName"
-                  maxLength={100}
-                  type="text"
-                  value={playerFormData.firstName}
-                  onChange={(e) => setPlayerFormData({ ...playerFormData, firstName: e.target.value })}
-                  placeholder="John"
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="lastName">Last Name (optional)</Label>
-                <Input
-                  id="lastName"
-                  maxLength={100}
-                  type="text"
-                  value={playerFormData.lastName}
-                  onChange={(e) => setPlayerFormData({ ...playerFormData, lastName: e.target.value })}
-                  placeholder="Smith"
-                />
-              </div>
-
-              <ErrorNote error={playerError} fallback="Failed to save player" />
-            </div>
-
+            </DialogBody>
             <DialogFooter>
               <Button type="button" variant="ghost" onClick={() => setShowPlayerModal(false)}>
                 Cancel
@@ -422,27 +424,28 @@ export function PlayersSection() {
             </DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-2">
-            <Label htmlFor="mergeInto">Merge into</Label>
-            <Select
-              items={mergeOptions}
-              value={mergeTargetId || null}
-              onValueChange={(value) => setMergeTargetId(value ?? "")}
-            >
-              <SelectTrigger id="mergeInto" className="w-full">
-                <SelectValue placeholder="Choose a player" />
-              </SelectTrigger>
-              <SelectContent>
-                {mergeOptions.map((o) => (
-                  <SelectItem key={o.value} value={o.value}>
-                    {o.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <ErrorNote error={mergeError} fallback="Failed to merge players" />
-          </div>
-
+          <DialogBody>
+            <div className="space-y-2">
+              <Label htmlFor="mergeInto">Merge into</Label>
+              <Select
+                items={mergeOptions}
+                value={mergeTargetId || null}
+                onValueChange={(value) => setMergeTargetId(value ?? "")}
+              >
+                <SelectTrigger id="mergeInto" className="w-full">
+                  <SelectValue placeholder="Choose a player" />
+                </SelectTrigger>
+                <SelectContent>
+                  {mergeOptions.map((o) => (
+                    <SelectItem key={o.value} value={o.value}>
+                      {o.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <ErrorNote error={mergeError} fallback="Failed to merge players" />
+            </div>
+          </DialogBody>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setMergeSource(null)} disabled={merging}>
               Cancel

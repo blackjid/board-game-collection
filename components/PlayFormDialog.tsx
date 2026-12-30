@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -424,7 +425,8 @@ export function PlayFormDialog({
 
   const phoneForm = (
     <form onSubmit={handleSubmit} onChange={() => setTouched(true)} noValidate>
-      <div className="min-w-0 space-y-7 pb-2">
+      <DialogBody className="gap-7!">
+        {notice}
         <PhonePlayers
           players={validPlayers}
           recent={defaults?.recentPlayers ?? []}
@@ -499,7 +501,7 @@ export function PlayFormDialog({
             </div>
           )}
         </PhoneDetails>
-      </div>
+      </DialogBody>
 
       <DialogFooter>
         <div className="flex w-full min-w-0 flex-col gap-2">
@@ -563,7 +565,7 @@ export function PlayFormDialog({
           </DialogHeader>
         )}
 
-        {notice}
+        {!phone && notice}
 
         {phone ? phoneForm : (
         <form onSubmit={handleSubmit} noValidate className="contents">

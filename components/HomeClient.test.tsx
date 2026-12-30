@@ -619,7 +619,7 @@ describe("HomeClient filters", () => {
 
     expect(shown()).toEqual(["Azul"]);
     expect(screen.getByRole("status")).toHaveTextContent("1 of 3 games");
-    expect(screen.getByText(/1 more left out: no data/)).toBeInTheDocument();
+    expect(screen.getByText(/1 game left out: no data/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Remove filter Players: 2" }));
     expect(shown()).toEqual(["Azul", "Codenames", "Mystery"]);

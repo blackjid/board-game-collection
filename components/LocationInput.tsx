@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/popover";
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -455,21 +456,22 @@ export function LocationInput({
           </DialogHeader>
 
           <form onSubmit={(e) => onFormSubmit(handleSaveLocation)(e)} className="grid gap-4">
-            <div className="space-y-4 py-4">
-              <div className="space-y-2">
-                <Label htmlFor="location-name">Location Name</Label>
-                <Input
-                  id="location-name"
-                  maxLength={200}
-                  value={newLocationName}
-                  onChange={(e) => setNewLocationName(e.target.value)}
-                  placeholder="e.g., Home, Game Store, Friend's House"
-                  autoFocus
-                />
+            <DialogBody>
+              <div className="space-y-4 py-4">
+                <div className="space-y-2">
+                  <Label htmlFor="location-name">Location Name</Label>
+                  <Input
+                    id="location-name"
+                    maxLength={200}
+                    value={newLocationName}
+                    onChange={(e) => setNewLocationName(e.target.value)}
+                    placeholder="e.g., Home, Game Store, Friend's House"
+                    autoFocus
+                  />
+                </div>
+                <ErrorNote error={saveError} fallback="Failed to save location" />
               </div>
-              <ErrorNote error={saveError} fallback="Failed to save location" />
-            </div>
-
+            </DialogBody>
             <DialogFooter>
               <Button
                 type="button"

@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -84,7 +85,7 @@ export function ImageEditorDialog({ game, onClose, onSave }: ImageEditorProps) {
           </DialogDescription>
         </DialogHeader>
 
-        <div className="flex-1 overflow-y-auto space-y-6 py-4">
+        <DialogBody className="md:block md:flex-1 md:space-y-6 md:overflow-y-auto md:py-4">
           <ErrorNote error={loadError} fallback="Failed to load images" onRetry={() => void load()} />
           {availableImages === null && !loadError && (
             <p className="text-center text-sm text-muted-foreground">Loading images…</p>
@@ -128,9 +129,9 @@ export function ImageEditorDialog({ game, onClose, onSave }: ImageEditorProps) {
               </div>
             </div>
           )}
-        </div>
+        </DialogBody>
 
-        <ErrorNote error={error} fallback="Failed to save thumbnail" />
+        <ErrorNote error={error} fallback="Failed to save thumbnail" className="max-md:mx-4 max-md:mb-3" />
 
         <DialogFooter>
           <Button variant="ghost" onClick={onClose}>

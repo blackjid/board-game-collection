@@ -616,6 +616,7 @@ export function HomeClient({
           unknown={unknown}
           onChange={update}
           onClearAll={clearAll}
+          searching={view.q.trim() !== ""}
         />
       )}
 

@@ -28,6 +28,8 @@ function useKeyboardInset() {
 
 interface PhoneSearchProps {
   query: string;
+  /** How many games the search leaves */
+  matches: number;
   onQuery: (query: string) => void;
   /** The field is there, in place of the bar */
   open: boolean;
@@ -59,7 +61,7 @@ export function PhoneSearch({ open, onOpen, input, button, ...field }: PhoneSear
   );
 }
 
-function SearchField({ query, onQuery, onClose, input }: Pick<PhoneSearchProps, "query" | "onQuery" | "onClose" | "input">) {
+function SearchField({ query, matches, onQuery, onClose, input }: Pick<PhoneSearchProps, "query" | "matches" | "onQuery" | "onClose" | "input">) {
   const keyboard = useKeyboardInset();
   return (
     <div
@@ -84,9 +86,13 @@ function SearchField({ query, onQuery, onClose, input }: Pick<PhoneSearchProps, 
         }}
         className="h-full min-w-0 flex-1 bg-transparent text-base outline-none! placeholder:text-muted-foreground"
       />
+      {/* Always there, so that a screen reader hears it change */}
+      <span role="status" className="shrink-0 text-sm text-muted-foreground tabular-nums">
+        {query.trim() !== "" && (matches === 0 ? "No games" : `${matches} game${matches === 1 ? "" : "s"}`)}
+      </span>
       <Button
         variant="ghost"
-        className="size-11 rounded-full p-0"
+        className="-ml-1.5 size-11 rounded-full p-0"
         aria-label={query ? "Clear search" : "Close search"}
         onClick={onClose}
       >

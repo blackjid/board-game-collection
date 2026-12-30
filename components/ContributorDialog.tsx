@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -64,12 +65,14 @@ export function ContributorDialog({
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={onFormSubmit(handleSave)} className="space-y-4">
-          <ErrorNote error={error} fallback="Failed to update contributor. Please try again." />
-          <div className="space-y-2">
-            <Label>Contributor</Label>
-            <ContributorSelector value={contributor} onChange={setContributor} className="w-full max-md:h-11" />
-          </div>
+        <form onSubmit={onFormSubmit(handleSave)} className="grid min-w-0 gap-4">
+          <DialogBody>
+            <ErrorNote error={error} fallback="Failed to update contributor. Please try again." />
+            <div className="space-y-2">
+              <Label>Contributor</Label>
+              <ContributorSelector value={contributor} onChange={setContributor} className="w-full max-md:h-11" />
+            </div>
+          </DialogBody>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Cancel
