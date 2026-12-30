@@ -97,11 +97,12 @@ describe("where a loan shows", () => {
         game={azul}
         canEdit
         ownership={{ previouslyOwned: false, acquisitionDate: null, notes: null, contributor: null }}
-        loans={[loan, { ...loan, to: "Kim", returnedAt: "2026-12-20" }]}
+        loans={[loan, { ...loan, to: "Kim", returnedAt: "2026-12-20" }, { ...loan, to: "Lee", returnedAt: loan.lentAt }]}
       />
     );
     expect(screen.getByText(/Robin, since Dec 1, 2026/)).toBeInTheDocument();
     expect(screen.getByText("Kim, Dec 1, 2026 – Dec 20, 2026")).toBeInTheDocument();
+    expect(screen.getByText("Lee, Dec 1, 2026")).toBeInTheDocument();
   });
 
   it("is ended from the game page's menu", async () => {
