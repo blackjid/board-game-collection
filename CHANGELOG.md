@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.9.0](https://github.com/blackjid/board-game-collection/compare/v0.8.0...v0.9.0) (2026-12-30)
+
+
+### Features
+
+* account and settings in the bottom bar on phones ([#123](https://github.com/blackjid/board-game-collection/issues/123)) ([791c564](https://github.com/blackjid/board-game-collection/commit/791c564a8bde374ab7e18516e75d0739b988fbbf))
+* calmer covers, rows that scroll sideways and clearer words on phones ([#125](https://github.com/blackjid/board-game-collection/issues/125)) ([99f0835](https://github.com/blackjid/board-game-collection/commit/99f083512b48531fd1a47be57329e34d471fe665))
+* calmer search and filters on phones, dialogs that stay still ([#122](https://github.com/blackjid/board-game-collection/issues/122)) ([00a5696](https://github.com/blackjid/board-game-collection/commit/00a5696515671277c3553ac4054e8a9d1924d402))
+* filter and sort on a full screen on phones ([#118](https://github.com/blackjid/board-game-collection/issues/118)) ([391a4bc](https://github.com/blackjid/board-game-collection/commit/391a4bc646efb4fcf4370249b5a6edda7e79c0bc))
+* floating bar and search within thumb reach on phones ([#116](https://github.com/blackjid/board-game-collection/issues/116)) ([09f1f8b](https://github.com/blackjid/board-game-collection/commit/09f1f8b67251cfa0a9fbfcac35915c8eda23b5a6))
+* lists, menus and account made for phones ([#117](https://github.com/blackjid/board-game-collection/issues/117)) ([605a8d0](https://github.com/blackjid/board-game-collection/commit/605a8d0e55cdf8a0df3ef5e9e8f4367c69b444ad))
+* log a play in fewer taps on phones ([#120](https://github.com/blackjid/board-game-collection/issues/120)) ([b470c54](https://github.com/blackjid/board-game-collection/commit/b470c545beaf41941be388ebcabcf5ed23b30b1a))
+* More menu, one profile page and search on every tab on phones ([#126](https://github.com/blackjid/board-game-collection/issues/126)) ([c61e055](https://github.com/blackjid/board-game-collection/commit/c61e055bdfe1826f760e15fede8cca80685d501a))
+* one look for every dialog and field on phones ([#119](https://github.com/blackjid/board-game-collection/issues/119)) ([22ff0c0](https://github.com/blackjid/board-game-collection/commit/22ff0c0215879169598998541a2025445989fd70))
+
+
+### Fixes
+
+* open over plain http without crashing ([#121](https://github.com/blackjid/board-game-collection/issues/121)) ([efdf72c](https://github.com/blackjid/board-game-collection/commit/efdf72cfa3e7e5f6422531b95eedb27996788cae))
+
 ## [0.8.0](https://github.com/blackjid/board-game-collection/compare/v0.7.0...v0.8.0) (2026-12-29)
 
 
