@@ -912,11 +912,18 @@ Printing always uses the light theme (`app/globals.css`). Hide screen-only contr
   statistics, a game. `narrow` (776px): settings, profile. None: lists of games
   use the full width. Never add columns to fill a wide window. Page contents
   use `pageWidth()` too, so their edges line up with the header.
-- Phones (below `md`): `TabBar` has the sections (`nav-entries.ts`, shared with
-  the sidebar; none on a game or in the picker), and `sheetLabel` on `PageHeader`
-  puts a chevron by the title that opens the sidebar as a bottom sheet. Room for
-  the bar is `--tab-bar` (globals.css). A list page renders its own `TabBar`,
-  inside `ShareTokenProvider`: never build links from the URL's `?token=`.
+- Phones (below `md`): `TabBar` floats at the bottom with the sections
+  (`nav-entries.ts`, shared with the sidebar): places only, never actions. None on
+  a game, in the picker, or for visitors. Beside it a page may have one round
+  button (`data-bar-button`; search on lists of games, `PhoneSearch`), whose field
+  replaces the bar and stays above the keyboard. Both use the `glass` surface
+  (globals.css), for things that float over content on phones only. Room for them
+  is `--tab-bar`. A list's header buttons share one capsule. Rare actions, such as
+  "Pick from ...", are in the "..." menu.
+- `sheetLabel` on `PageHeader` puts a chevron by the title that opens the sidebar
+  as a bottom sheet. Never build links from the URL's `?token=`.
+- A phone change must leave desktop as it is: use `max-md:` classes, and compare
+  768px and wider before and after.
 - `PlayerTag`: a game's player counts (wording and rules: `playerTag()` in
   `lib/player-count.ts`).
 - `Rating`: the number in one of five colours (`--rating-1..5`,

@@ -39,8 +39,7 @@ export function MainLayoutClient({
           <OfflineSupport viewer={user?.id ?? null} />
           {children}
         </SidebarInset>
-        {/* A list page has its own, see TabBar */}
-        {!pathname.startsWith("/lists/") && <TabBar signedIn={!!user} />}
+        <TabBar signedIn={!!user} />
       </SidebarProvider>
     </ViewerContext.Provider>
   );

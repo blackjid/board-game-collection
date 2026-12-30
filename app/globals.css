@@ -76,26 +76,44 @@ body {
   }
 }
 
-/* Room for the phone's tab bar: under the content, under what gets focus, under toasts */
+/* What floats over the content on a phone: the bar, its round button, the search field */
+@utility glass {
+  background-color: var(--glass);
+  -webkit-backdrop-filter: blur(22px) saturate(1.5);
+  backdrop-filter: blur(22px) saturate(1.5);
+  box-shadow: inset 0 0 0 1px var(--glass-edge), 0 8px 28px rgb(0 0 0 / 0.22);
+}
+
+/* Room for the phone's bar: under the content, under what gets focus, under toasts */
 @media screen and (width < 48rem) {
-  html:has([data-tab-bar]) {
-    --tab-bar: calc(3.5rem + 1px + env(safe-area-inset-bottom));
+  :root {
+    --bar-height: 3.75rem;
+    --bar-gap: max(0.75rem, env(safe-area-inset-bottom));
+  }
+
+  html:has([data-tab-bar], [data-bar-button], [data-phone-search]) {
+    --tab-bar: calc(var(--bar-height) + var(--bar-gap) + 0.5rem);
     scroll-padding-bottom: var(--tab-bar);
   }
 
-  html:has([data-tab-bar]) [data-slot="sidebar-inset"] {
+  /* The search field takes its place */
+  html:has([data-phone-search]) [data-tab-bar] {
+    display: none;
+  }
+
+  html:has([data-tab-bar], [data-bar-button], [data-phone-search]) [data-slot="sidebar-inset"] {
     padding-bottom: var(--tab-bar);
   }
 
   /* A short page still ends at the bar, with nothing to scroll */
-  html:has([data-tab-bar]) [data-slot="sidebar-inset"] .min-h-screen {
+  html:has([data-tab-bar], [data-bar-button], [data-phone-search]) [data-slot="sidebar-inset"] .min-h-screen {
     min-height: calc(100svh - var(--tab-bar));
   }
 }
 
 @media screen and (width < 48rem) and (max-height: 640px) {
-  html:has([data-tab-bar]) {
-    --tab-bar: calc(2.75rem + 1px + env(safe-area-inset-bottom));
+  :root {
+    --bar-height: 3.25rem;
   }
 }
 
@@ -335,6 +353,9 @@ input[type="range"]::-moz-range-thumb {
   /* White for popovers */
   --popover: #ffffff;
   --popover-foreground: #0c0a09;
+  /* See-through, for what floats over covers on a phone */
+  --glass: rgb(255 255 255 / 0.86);
+  --glass-edge: rgb(0 0 0 / 0.08);
   /* Amber-700 as primary: white on amber-600 is only 3.2:1 */
   --primary: #b45309;
   --primary-foreground: #ffffff;
@@ -399,6 +420,8 @@ input[type="range"]::-moz-range-thumb {
     /* Stone-900 for popovers */
     --popover: #1c1917;
     --popover-foreground: #fafaf9;
+    --glass: rgb(38 34 32 / 0.84);
+    --glass-edge: rgb(255 255 255 / 0.08);
     /* Amber-600 as primary */
     --primary: #d97706;
     /* Dark text: white on amber-600 is only 3.2:1 */

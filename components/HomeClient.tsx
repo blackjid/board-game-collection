@@ -543,6 +543,7 @@ export function HomeClient({
           }
           onAddGames={canAddGames ? () => setListDialog("addGames") : undefined}
           pickHref={pickGameHref}
+          pickFrom={selectedCollection?.name ?? collectionName ?? "the collection"}
           showSignIn={isSharedView}
           onSelectAll={canManage && filteredAndSortedGames.length > 0 ? selectAll : undefined}
           matches={filteredAndSortedGames.length}

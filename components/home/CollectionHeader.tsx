@@ -24,6 +24,8 @@ import {
 } from "lucide-react";
 
 import { PageHeader } from "@/components/PageHeader";
+import { PhoneSearch } from "@/components/home/PhoneSearch";
+import { useSidebar } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -53,8 +55,8 @@ const VIEWS = [
 /** Whether the header has room for the view switch and "add games"; read when a menu opens */
 const isWide = () => window.matchMedia?.("(min-width: 1024px)").matches ?? false;
 const isPhone = () => window.matchMedia?.("(max-width: 639px)").matches ?? false;
-/** Where the tab bar is, which has "Pick" */
-const hasTabBar = () => window.matchMedia?.("(max-width: 767px)").matches ?? false;
+/** Where the header has no "Pick a game" button */
+const noPickButton = () => window.matchMedia?.("(max-width: 767px)").matches ?? false;
 
 interface CollectionHeaderProps {
   title: React.ReactNode;
@@ -73,6 +75,8 @@ interface CollectionHeaderProps {
   onAddGames?: () => void;
   /** Absent where there is nothing to play */
   pickHref?: string;
+  /** What it picks from, in the menu's words */
+  pickFrom: string;
   showSignIn: boolean;
   onSelectAll?: () => void;
   /** How many "Select all" selects */
@@ -102,11 +106,13 @@ function MoreItems({
   canDuplicate,
   matches,
   pickHref,
+  pickFrom,
   showSignIn,
   searching,
 }: CollectionHeaderProps & { searching: boolean }) {
   const narrow = !isWide();
   const phone = isPhone();
+  const pickHere = noPickButton();
   const groups = [
     controls && narrow && (
       <DropdownMenuRadioGroup
@@ -124,20 +130,18 @@ function MoreItems({
     ),
     // What the search box has pushed out of the header
     controls && (phone || (searching && narrow)) && <SortItems key="sort" {...controls.sort} />,
-    searching && narrow && [
-      pickHref && !hasTabBar() && (
-        <DropdownMenuLinkItem key="pick" render={<Link href={pickHref} />}>
-          <Play className="size-4" />
-          Pick a game
-        </DropdownMenuLinkItem>
-      ),
-      showSignIn && (
-        <DropdownMenuLinkItem key="login" render={<Link href="/login" />}>
-          <LogIn className="size-4" />
-          Sign In
-        </DropdownMenuLinkItem>
-      ),
-    ],
+    pickHref && (pickHere || (searching && narrow)) && (
+      <DropdownMenuLinkItem key="pick" render={<Link href={pickHref} />}>
+        <Play className="size-4 shrink-0" />
+        <span className="min-w-0 truncate">{pickHere ? `Pick from ${pickFrom}` : "Pick a game"}</span>
+      </DropdownMenuLinkItem>
+    ),
+    searching && narrow && showSignIn && (
+      <DropdownMenuLinkItem key="login" render={<Link href="/login" />}>
+        <LogIn className="size-4" />
+        Sign In
+      </DropdownMenuLinkItem>
+    ),
     ((onAddGames && narrow) || onSelectAll || printLabel) && [
       onAddGames && narrow && (
         <DropdownMenuItem key="add" onClick={onAddGames}>
@@ -206,11 +210,18 @@ export function CollectionHeader(props: CollectionHeaderProps) {
   const [searchOpen, setSearchOpen] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const openButton = useRef<HTMLButtonElement>(null);
+  const phoneInput = useRef<HTMLInputElement>(null);
+  const phoneButton = useRef<HTMLButtonElement>(null);
   const header = useRef<HTMLDivElement>(null);
-  // Below lg the box takes the title's place, once asked for
-  const searching = !!controls && (searchOpen || !!controls.query);
-  const hidden = searching && "max-lg:hidden";
+  const { isMobile } = useSidebar();
+  const wantsSearch = !!controls && (searchOpen || controls.query !== "");
+  // Below lg the box takes the title's place, once asked for. A phone has it at the bottom
+  const searching = wantsSearch && !isMobile;
+  const hidden = searching && "md:max-lg:hidden";
   const hasMenu = !!(controls || props.onListAction || props.printLabel);
+
+  // On a phone the buttons share one capsule, if there is any
+  const grouped = hasMenu || showSignIn || !!selection;
 
   const closeSearch = () => {
     controls?.onClearQuery();
@@ -230,7 +241,7 @@ export function CollectionHeader(props: CollectionHeaderProps) {
       was.selecting !== selecting
         ? find(selecting ? "Clear selection" : "More actions")
         : was.query && !query
-          ? () => (isWide() ? input : openButton).current
+          ? () => (isWide() ? input : isMobile ? phoneButton : openButton).current
           : null;
     if (!target) return;
     // After a closing menu has tried to restore it
@@ -238,7 +249,7 @@ export function CollectionHeader(props: CollectionHeaderProps) {
       if (document.activeElement === document.body) target()?.focus();
     });
     return () => clearTimeout(timer);
-  }, [selecting, query]);
+  }, [selecting, query, isMobile]);
 
   const bar = (
     <PageHeader
@@ -263,20 +274,18 @@ export function CollectionHeader(props: CollectionHeaderProps) {
       className={cn(
         selection && "bg-muted",
         props.narrowed && "print:[&_[data-count]]:hidden",
-        searching && "max-lg:[&_[data-page-title]]:min-w-0 max-lg:[&_[data-page-title]+div]:flex-1",
+        searching && "md:max-lg:[&_[data-page-title]]:min-w-0 md:max-lg:[&_[data-page-title]+div]:flex-1",
         // The box takes the title's place; how many are selected stays
         searching &&
           (selection
-            ? "max-lg:[&_[data-page-title]]:flex-none max-lg:[&_[data-page-title]]:basis-auto max-lg:[&_[data-word]]:sr-only"
-            : showSidebarTrigger
-              ? // A phone keeps the chevron: the way to the lists
-                "max-md:[&_[data-page-title]]:flex-none max-md:[&_[data-page-title]]:basis-auto [@media_screen]:max-md:[&_h1]:sr-only [@media_screen]:max-md:[&_[data-count]]:sr-only max-md:[&_[data-mark]]:hidden [@media_screen]:md:max-lg:[&_[data-page-title]]:sr-only"
-              : "[@media_screen]:max-lg:[&_[data-page-title]]:sr-only")
+            ? "md:max-lg:[&_[data-page-title]]:flex-none md:max-lg:[&_[data-page-title]]:basis-auto md:max-lg:[&_[data-word]]:sr-only"
+            : "[@media_screen]:md:max-lg:[&_[data-page-title]]:sr-only")
       )}
     >
+      <div className={cn("contents", grouped && "max-md:flex max-md:rounded-full max-md:border max-md:bg-card max-md:[&_button]:rounded-full")}>
       {controls && (
         <>
-          <div className={cn("relative min-w-0 lg:block lg:w-40 xl:mr-2 xl:w-64", searching ? "max-lg:flex-1" : "max-lg:hidden")}>
+          <div className={cn("relative min-w-0 max-md:hidden lg:block lg:w-40 xl:mr-2 xl:w-64", searching ? "md:max-lg:flex-1" : "max-lg:hidden")}>
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               ref={input}
@@ -308,7 +317,7 @@ export function CollectionHeader(props: CollectionHeaderProps) {
             <Button
               ref={openButton}
               variant="ghost"
-              className="size-10 md:size-9 lg:hidden"
+              className="size-9 max-md:hidden lg:hidden"
               aria-label="Open search"
               onClick={() => {
                 // Focused within the tap, or a phone opens no keyboard
@@ -328,7 +337,7 @@ export function CollectionHeader(props: CollectionHeaderProps) {
         <>
       {controls && (
         <>
-          <div className={cn("contents", searching && "max-lg:hidden")}>
+          <div className={cn("contents", searching && "md:max-lg:hidden")}>
             <SortMenu {...controls.sort} />
           </div>
           <div role="group" aria-label="View" className="mx-1 flex rounded-lg bg-muted p-0.5 max-lg:hidden">
@@ -376,7 +385,7 @@ export function CollectionHeader(props: CollectionHeaderProps) {
       {showSignIn && (
         <Button
           variant="outline"
-          className={cn("h-10 min-w-10 px-2 md:h-9 md:px-3", hidden)}
+          className={cn("h-10 min-w-10 px-2 max-md:rounded-full max-md:border-0 max-md:bg-transparent max-md:shadow-none md:h-9 md:px-3", hidden)}
           render={<Link href="/login" />}
         >
           <LogIn className="size-4" />
@@ -397,6 +406,7 @@ export function CollectionHeader(props: CollectionHeaderProps) {
       )}
         </>
       )}
+      </div>
     </PageHeader>
   );
 
@@ -406,6 +416,21 @@ export function CollectionHeader(props: CollectionHeaderProps) {
         {bar}
       </div>
       {selection && <SelectionNotes {...selection} />}
+      {controls && (
+        <PhoneSearch
+          query={controls.query}
+          onQuery={(q) => {
+            // Stays open when emptied, also when the query came with the URL
+            setSearchOpen(true);
+            controls.onQuery(q);
+          }}
+          open={wantsSearch && !!isMobile}
+          onOpen={() => setSearchOpen(true)}
+          onClose={closeSearch}
+          input={phoneInput}
+          button={phoneButton}
+        />
+      )}
     </>
   );
 }
