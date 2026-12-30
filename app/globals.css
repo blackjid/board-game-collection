@@ -139,6 +139,27 @@ body {
   }
 }
 
+/*
+ * Installed on an iPhone or iPad the app is drawn behind the clock and the
+ * battery. Whatever is at the top of the screen leaves this much free; it is 0
+ * in a browser.
+ */
+:root {
+  --safe-top: env(safe-area-inset-top, 0px);
+}
+
+/* The line is on top of the header, which keeps its own room for when it sticks */
+[data-slot="connection-line"] {
+  position: relative;
+  z-index: 31;
+  padding-top: calc(0.5rem + var(--safe-top));
+
+  & ~ * [data-slot="page-header"],
+  & ~ [data-slot="page-header"] {
+    margin-top: calc(-1 * var(--safe-top));
+  }
+}
+
 /* Room for the phone's bar: under the content, under what gets focus, under toasts */
 @media screen and (width < 48rem) {
   :root {
@@ -208,7 +229,7 @@ body {
  */
 @media screen and (width < 48rem) {
   :is([data-slot="dialog-content"], [data-slot="alert-dialog-content"]):not([data-full]) {
-    max-height: calc(100dvh - 2rem);
+    max-height: calc(100dvh - 2 * max(1rem, var(--safe-top)));
     padding: 1.25rem;
     overflow-y: auto;
     border-radius: 1.25rem;
@@ -272,7 +293,7 @@ body {
     background-color: var(--background);
 
     > [data-slot="dialog-close"] {
-      top: max(0.625rem, env(safe-area-inset-top));
+      top: calc(0.625rem + var(--safe-top));
       right: auto;
       left: 0.5rem;
 
@@ -310,10 +331,10 @@ body {
 
     [data-slot="dialog-header"] {
       flex-shrink: 0;
-      min-height: 3.75rem;
+      min-height: calc(3.75rem + var(--safe-top));
       justify-content: center;
       gap: 0.125rem;
-      padding: max(0.75rem, env(safe-area-inset-top)) 1rem 0.75rem 3.5rem;
+      padding: calc(0.75rem + var(--safe-top)) 1rem 0.75rem 3.5rem;
       border-bottom: 1px solid var(--border);
     }
 

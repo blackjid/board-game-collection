@@ -354,7 +354,7 @@ export function PlaysClient({
             {view === "list" && (
               <aside
                 aria-label="Calendar"
-                className="sticky top-20 hidden w-[308px] shrink-0 pt-1 text-sm lg:block print:hidden"
+                className="sticky top-[calc(5rem+var(--safe-top))] hidden w-[308px] shrink-0 pt-1 text-sm lg:block print:hidden"
               >
                 <PlayCalendar
                   summary={summary}

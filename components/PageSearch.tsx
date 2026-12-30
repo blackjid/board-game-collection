@@ -77,7 +77,7 @@ export function PageSearch({ withPlays }: { withPlays: boolean }) {
           role="region"
           aria-label="Games found"
           onKeyDown={(e) => e.key === "Escape" && close()}
-          className="fixed inset-0 z-30 overflow-y-auto overscroll-contain bg-background px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[calc(var(--tab-bar)+1rem)] md:hidden print:hidden"
+          className="fixed inset-0 z-32 overflow-y-auto overscroll-contain bg-background px-4 pt-[calc(1rem+var(--safe-top))] pb-[calc(var(--tab-bar)+1rem)] md:hidden print:hidden"
         >
           <p role="status" className="sr-only">
             {games && query.trim() && `${found.length} ${found.length === 1 ? "game" : "games"}`}

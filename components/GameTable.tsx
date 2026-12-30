@@ -55,7 +55,7 @@ const HEAD = cn(CELL, "bg-background text-[13px] font-medium text-muted-foregrou
 // Below the page header. Only where nothing scrolls sideways: a scrolling box
 // would hold the head itself
 const STICKY_HEAD =
-  "min-[85rem]:[&_thead_th]:sticky min-[85rem]:[&_thead_th]:top-16 min-[85rem]:[&_thead_th]:z-20 print:[&_thead_th]:static";
+  "min-[85rem]:[&_thead_th]:sticky min-[85rem]:[&_thead_th]:top-[calc(4rem+var(--safe-top))] min-[85rem]:[&_thead_th]:z-20 print:[&_thead_th]:static";
 const ON_HOVER =
   "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 has-data-popup-open:opacity-100 [@media(hover:none)]:opacity-100";
 

@@ -156,6 +156,7 @@ export function OfflineSupport({ viewer }: { viewer: string | null }) {
   return (
     <p
       role="status"
+      data-slot="connection-line"
       className="flex items-center justify-center gap-2 bg-muted px-4 py-2 text-center text-sm text-muted-foreground print:hidden"
     >
       <CloudOff className="size-4 shrink-0" aria-hidden />
