@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.11.0](https://github.com/blackjid/board-game-collection/compare/v0.10.0...v0.11.0) (2026-12-30)
+
+
+### Features
+
+* import old plays from BoardGameGeek ([#132](https://github.com/blackjid/board-game-collection/issues/132)) ([c02d702](https://github.com/blackjid/board-game-collection/commit/c02d702de75273cc79fd776a4db1e067633c902d))
+* one game card and one short menu on phone and desktop ([#131](https://github.com/blackjid/board-game-collection/issues/131)) ([b598ae8](https://github.com/blackjid/board-game-collection/commit/b598ae8d7870d85dcf4b93319fc2a4cdf3b51a68))
+
 ## [0.10.0](https://github.com/blackjid/board-game-collection/compare/v0.9.0...v0.10.0) (2026-12-30)
 
 
