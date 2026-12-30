@@ -6,13 +6,9 @@ import { Search, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 
-/**
- * How much of the window the on-screen keyboard covers: fixed elements stay under it.
- * `pushed`: an iPhone moved the page up to make room, and the header is out of sight
- */
+/** How much of the window the on-screen keyboard covers: fixed elements stay under it */
 function useKeyboard() {
   const [inset, setInset] = useState(0);
-  const [pushed, setPushed] = useState(false);
   useEffect(() => {
     const viewport = window.visualViewport;
     if (!viewport) return;
@@ -20,7 +16,6 @@ function useKeyboard() {
       // Zoomed in, the difference is not the keyboard
       const zoomed = viewport.scale > 1.01;
       setInset(zoomed ? 0 : Math.max(0, Math.round(window.innerHeight - viewport.height - viewport.offsetTop)));
-      setPushed(!zoomed && viewport.offsetTop > 24);
     };
     measure();
     viewport.addEventListener("resize", measure);
@@ -30,13 +25,11 @@ function useKeyboard() {
       viewport.removeEventListener("scroll", measure);
     };
   }, []);
-  return { inset, pushed };
+  return inset;
 }
 
 interface PhoneSearchProps {
   query: string;
-  /** How many games are left, as the header says it */
-  count: string;
   onQuery: (query: string) => void;
   /** The field is there, in place of the bar */
   open: boolean;
@@ -68,8 +61,8 @@ export function PhoneSearch({ open, onOpen, input, button, ...field }: PhoneSear
   );
 }
 
-function SearchField({ query, count, onQuery, onClose, input }: Pick<PhoneSearchProps, "query" | "count" | "onQuery" | "onClose" | "input">) {
-  const { inset, pushed } = useKeyboard();
+function SearchField({ query, onQuery, onClose, input }: Pick<PhoneSearchProps, "query" | "onQuery" | "onClose" | "input">) {
+  const inset = useKeyboard();
   return (
     <div
       role="search"
@@ -93,10 +86,6 @@ function SearchField({ query, count, onQuery, onClose, input }: Pick<PhoneSearch
         }}
         className="h-full min-w-0 flex-1 bg-transparent text-base outline-none! placeholder:text-muted-foreground"
       />
-      {pushed && query.trim() !== "" && (
-        // The header says it to screen readers
-        <span aria-hidden className="shrink-0 text-sm text-muted-foreground tabular-nums">{count}</span>
-      )}
       <Button
         variant="ghost"
         className="-ml-1.5 size-11 rounded-full p-0"

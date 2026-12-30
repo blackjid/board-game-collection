@@ -107,7 +107,7 @@ export function GameCard({
         </div>
       </div>
 
-      <div className={cn("flex items-baseline gap-2.5 pt-2.5", action && "[@media_screen]:max-md:pr-4")}>
+      <div className={cn("flex items-baseline gap-2.5 pt-2.5 max-md:gap-1.5", action && "[@media_screen]:max-md:pr-4")}>
         <h2
           className="min-w-0 flex-1 text-sm font-semibold leading-snug print:text-[8px]"
           title={game.name}

@@ -258,16 +258,8 @@ export function CollectionHeader(props: CollectionHeaderProps) {
     <PageHeader
       title={title}
       count={
-        selection ? undefined : props.narrowed ? (
-          <>
-            {/* The one place a phone says it, for a search and for filters */}
-            <span className="md:hidden print:hidden">{countOf(props.matches, count)}</span>
-            <span className="max-md:hidden">{count}</span>
-          </>
-        ) : (
-          // A phone gives it in the list of lists
-          <span className="[@media_screen]:max-md:hidden">{count}</span>
-        )
+        // A phone gives it in the list of lists, never here
+        selection ? undefined : <span className="[@media_screen]:max-md:hidden">{count}</span>
       }
       mark={!selection && props.locked && <LockedIcon />}
       showSidebarTrigger={showSidebarTrigger && !selection}
@@ -435,7 +427,6 @@ export function CollectionHeader(props: CollectionHeaderProps) {
       {controls && (
         <PhoneSearch
           query={controls.query}
-          count={countOf(props.matches, count)}
           onQuery={(q) => {
             // Stays open when emptied, also when the query came with the URL
             setSearchOpen(true);

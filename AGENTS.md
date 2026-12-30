@@ -939,10 +939,10 @@ Printing always uses the light theme (`app/globals.css`). Hide screen-only contr
   (40 and 44px on a phone). `size="sm"` stays 32px: give it `max-md:h-10` when it
   is not in a table or a dense row.
 - Filter and order are one full screen on a phone (`FilterPopover`), so the "..."
-  menu there has no sorting. How many games a search or the filters leave
-  is said once, beside the title ("3 of 96", `countOf`), and only then: the total
-  alone is in the list of lists. The line under the title (`FilterSummary`) has
-  the filters only.
+  menu there has no sorting. No count of games is shown on the page, not
+  even for a search or filters: it is in the list of lists and on the filter
+  screen's button, and a screen reader hears it. The line under the title
+  (`FilterSummary`) has the filters only.
 - What may not fit a phone's width and need not be seen all at once (filters, chosen
   games, winners) is one `scroll-row` (globals.css), from edge to edge: it scrolls
   sideways and fades where there is more. What is filled in, as people in a form, wraps.
