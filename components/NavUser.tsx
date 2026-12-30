@@ -20,7 +20,7 @@ import {
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
 import { useLogOut } from "@/lib/use-log-out";
-import { cn } from "@/lib/utils";
+import { cn, displayInitial, displayNameOf } from "@/lib/utils";
 
 export interface NavUserProps {
   user: {
@@ -50,8 +50,8 @@ export function NavUser({ user }: NavUserProps) {
     );
   }
 
-  const displayName = user.name || user.email.split("@")[0];
-  const initials = displayName.charAt(0).toUpperCase();
+  const displayName = displayNameOf(user);
+  const initials = displayInitial(user);
 
   return (
     <SidebarMenu>

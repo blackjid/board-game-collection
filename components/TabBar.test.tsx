@@ -3,17 +3,19 @@ import { render, screen } from "@testing-library/react";
 import { TabBar } from "./TabBar";
 import { ViewerContext } from "@/lib/signed-in";
 
-const at = vi.hoisted(() => ({ path: "/" }));
+const at = vi.hoisted(() => ({ path: "/", query: "" }));
 vi.mock("next/navigation", () => ({
   usePathname: () => at.path,
+  useSearchParams: () => new URLSearchParams(at.query),
 }));
 
+const ann = { name: "Ann", email: "a@b.c" };
 const tabs = (path: string, signedIn: boolean) => {
-  at.path = path;
-  render(<TabBar signedIn={signedIn} />);
+  [at.path, at.query = ""] = path.split("?");
+  render(<TabBar user={signedIn ? ann : null} />);
   return screen
     .queryAllByRole("link")
-    .map((link) => [link.textContent, link.getAttribute("href"), link.getAttribute("aria-current")]);
+    .map((link) => [link.lastChild?.textContent, link.getAttribute("href"), link.getAttribute("aria-current")]);
 };
 
 describe("TabBar", () => {
@@ -22,6 +24,7 @@ describe("TabBar", () => {
       ["Games", "/", null],
       ["Plays", "/plays", null],
       ["Stats", "/stats", "true"],
+      ["Account", "/account", null],
     ]);
     expect(screen.getByRole("navigation", { name: "Main" })).toBeInTheDocument();
   });
@@ -30,8 +33,22 @@ describe("TabBar", () => {
     expect(tabs("/lists/party", true)[0]).toEqual(["Games", "/", "true"]);
   });
 
-  it("is not there for a visitor, who has one section", () => {
-    expect(tabs("/", false)).toEqual([]);
+  it("has the games and the account for a visitor", () => {
+    expect(tabs("/", false)).toEqual([
+      ["Games", "/", "page"],
+      ["Account", "/account", null],
+    ]);
+  });
+
+  it("is not there for who came by a share link", () => {
+    expect(tabs("/lists/party?token=abc", false)).toEqual([]);
+    expect(tabs("/lists/party?token=abc", true)).toHaveLength(4);
+  });
+
+  it.each(["/profile", "/settings"])("counts %s as part of the account", (path) => {
+    expect(tabs(path, true)[3]).toEqual(["Account", "/account", "true"]);
+    // The letter in the avatar is not part of the name
+    expect(screen.getByRole("link", { name: "Account" })).toBeInTheDocument();
   });
 
   it.each(["/game/13", "/pick", "/pick/lists/party", "/pick/session/ABC123"])("is not on %s", (path) => {
@@ -44,7 +61,7 @@ describe("TabBar", () => {
       localStorage.setItem("waiting-plays", JSON.stringify(plays));
       const { unmount } = render(
         <ViewerContext.Provider value={viewer}>
-          <TabBar signedIn />
+          <TabBar user={ann} />
         </ViewerContext.Provider>
       );
       const name = screen.getByRole("link", { name: /^Plays/ }).textContent;

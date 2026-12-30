@@ -33,7 +33,7 @@ test("on a phone, search and Pick are within reach", async ({ page }) => {
   await signIn(page);
   await page.goto("/");
   const bar = page.getByRole("navigation", { name: "Main" });
-  await expect(bar.getByRole("link")).toHaveText(["Games", "Plays", "Stats"]);
+  await expect(bar.getByRole("link")).toHaveText(["Games", "Plays", "Stats", /Account$/]);
 
   await page.getByRole("button", { name: "Open search" }).click();
   await expect(bar).toBeHidden();
@@ -48,7 +48,7 @@ test("on a phone, search and Pick are within reach", async ({ page }) => {
   await expect(page).toHaveURL(/\/pick$/);
 });
 
-test("on a phone, lists, filters and the account open from the header", async ({ page }) => {
+test("on a phone, lists and filters open from the header, the account from the bar", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page);
   await page.goto("/");
@@ -65,13 +65,19 @@ test("on a phone, lists, filters and the account open from the header", async ({
   await expect(page).toHaveURL(/sort=rating/);
   await expect(page.getByRole("button", { name: "Remove filter Players: 5" })).toBeVisible();
 
-  // The last item of every section's menu
-  await page.goto("/stats");
-  await page.getByRole("button", { name: "More actions" }).click();
-  await page.getByRole("menuitem", { name: "Account and settings" }).click();
+  const account = page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Account" });
+  await account.click();
   await expect(page).toHaveURL(/\/account$/);
   await page.getByRole("link", { name: "Settings", exact: true }).click();
   await expect(page).toHaveURL(/\/settings$/);
-  await page.getByRole("link", { name: "Account", exact: true }).click();
+  await account.click();
   await expect(page).toHaveURL(/\/account$/);
+});
+
+test("on a phone, a visitor finds the way to sign in", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Account" }).click();
+  await page.getByRole("main").getByRole("link", { name: "Sign In" }).click();
+  await expect(page).toHaveURL(/\/login/);
 });

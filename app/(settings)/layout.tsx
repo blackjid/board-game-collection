@@ -26,7 +26,10 @@ export default async function SettingsLayout({
   }
 
   return (
-    <SettingsLayoutClient viewer={currentUser.id} sidebarOpen={await getSidebarOpen()}>
+    <SettingsLayoutClient
+      viewer={{ id: currentUser.id, name: currentUser.name, email: currentUser.email }}
+      sidebarOpen={await getSidebarOpen()}
+    >
       <BaseUrlProvider value={getBaseUrl()}>{children}</BaseUrlProvider>
     </SettingsLayoutClient>
   );

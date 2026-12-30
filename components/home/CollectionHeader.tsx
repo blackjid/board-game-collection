@@ -23,7 +23,6 @@ import {
   X,
 } from "lucide-react";
 
-import { AccountItem, AccountMenu } from "@/components/AccountMenu";
 import { PageHeader } from "@/components/PageHeader";
 import { PhoneSearch } from "@/components/home/PhoneSearch";
 import { useSidebar } from "@/components/ui/sidebar";
@@ -403,12 +402,9 @@ export function CollectionHeader(props: CollectionHeaderProps) {
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-56 max-md:w-66">
             <MoreItems {...props} searching={searching} />
-            {/* A share link has no way into the rest of the app */}
-            {showSidebarTrigger && <AccountItem />}
           </DropdownMenuContent>
         </DropdownMenu>
       )}
-      {!hasMenu && showSidebarTrigger && <AccountMenu />}
         </>
       )}
     </PageHeader>

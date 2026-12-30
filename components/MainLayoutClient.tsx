@@ -39,7 +39,7 @@ export function MainLayoutClient({
           <OfflineSupport viewer={user?.id ?? null} />
           {children}
         </SidebarInset>
-        <TabBar signedIn={!!user} />
+        <TabBar user={user} />
       </SidebarProvider>
     </ViewerContext.Provider>
   );

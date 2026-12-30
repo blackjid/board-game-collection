@@ -1,27 +1,47 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
+import { CircleUserRound } from "lucide-react";
 
 import { WaitingBadge } from "@/components/WaitingBadge";
 import { navEntries } from "@/components/nav-entries";
-import { cn } from "@/lib/utils";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { cn, displayInitial } from "@/lib/utils";
 
 /**
  * The sections, floating at the bottom of a phone. globals.css keeps room for it
- * (data-tab-bar). Places only, never actions. A game has its own action down
- * there, and the picker is full screen: neither has it. Visitors have one
- * section, so no bar.
+ * (data-tab-bar). Places only, never actions; the last is the account, with the
+ * settings. A game has its own action down there, and the picker is full screen:
+ * neither has it.
  */
-export function TabBar({ signedIn }: { signedIn: boolean }) {
+export function TabBar({ user }: { user: { name: string | null; email: string } | null }) {
   const pathname = usePathname();
-  if (!signedIn || /^\/(game|pick)(\/|$)/.test(pathname)) return null;
+  const token = useSearchParams().get("token");
+  // A share link has no way into the rest of the app
+  if ((!user && token) || /^\/(game|pick)(\/|$)/.test(pathname)) return null;
 
-  // A list is one of the collection's
-  const entries = navEntries(signedIn, pathname).map((entry) => ({
-    ...entry,
-    active: entry.active || (entry.href === "/" && pathname.startsWith("/lists/")),
-  }));
+  const entries = [
+    ...navEntries(!!user, pathname).map(({ href, short, Icon, active }) => ({
+      href,
+      short,
+      icon: <Icon className="size-5" aria-hidden />,
+      // A list is one of the collection's
+      active: active || (href === "/" && pathname.startsWith("/lists/")),
+    })),
+    {
+      href: "/account",
+      short: "Account",
+      icon: user ? (
+        <Avatar className="size-5" aria-hidden>
+          <AvatarFallback className="bg-foreground/20 text-[11px] font-semibold">{displayInitial(user)}</AvatarFallback>
+        </Avatar>
+      ) : (
+        <CircleUserRound className="size-5" aria-hidden />
+      ),
+      active: /^\/(account|profile|settings)(\/|$)/.test(pathname),
+    },
+  ];
 
   return (
     <div
@@ -32,9 +52,12 @@ export function TabBar({ signedIn }: { signedIn: boolean }) {
       {/* Leaves the corner to the page's round button */}
       <nav
         aria-label="Main"
-        className="glass pointer-events-auto mr-[4.5rem] flex h-(--bar-height) max-w-60 rounded-full p-1"
+        className={cn(
+          "glass pointer-events-auto mr-[4.5rem] flex h-(--bar-height) rounded-full p-1",
+          user ? "max-w-76" : "max-w-40"
+        )}
       >
-        {entries.map(({ href, short, Icon, active }) => (
+        {entries.map(({ href, short, icon, active }) => (
           <Link
             key={short}
             href={href}
@@ -44,7 +67,7 @@ export function TabBar({ signedIn }: { signedIn: boolean }) {
               active ? "bg-foreground/12 text-foreground" : "text-foreground/80"
             )}
           >
-            <Icon className="size-5" aria-hidden />
+            {icon}
             {short}
             {href === "/plays" && <WaitingBadge compact className="absolute top-1 left-[calc(50%+0.375rem)]" />}
           </Link>

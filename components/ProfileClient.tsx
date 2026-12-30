@@ -25,11 +25,15 @@ interface ProfileClientProps {
   otherSessions: number;
 }
 
+/** On a phone no boxes: groups with a line between them, as on the settings */
+const FLAT =
+  "max-md:space-y-0 max-md:**:data-[slot=card]:gap-4 max-md:**:data-[slot=card]:rounded-none max-md:**:data-[slot=card]:border-x-0 max-md:**:data-[slot=card]:border-b-0 max-md:**:data-[slot=card]:bg-transparent max-md:**:data-[slot=card]:shadow-none max-md:**:data-[slot=card-header]:px-0 max-md:**:data-[slot=card-content]:px-0";
+
 export function ProfileClient({ userId, name, email, otherSessions }: ProfileClientProps) {
   return (
     <>
       <PageHeader title="Profile" width="narrow" phoneBack={{ href: "/account", label: "Account" }} />
-      <main className={cn(pageWidth("narrow"), "space-y-6 pt-2 pb-8")}>
+      <main className={cn(pageWidth("narrow"), "space-y-6 pt-2 pb-8", FLAT)}>
         <NameForm name={name} email={email} />
         <OfflineCopyCard userId={userId} />
         <PasswordForm email={email} />
@@ -79,7 +83,7 @@ function NameForm({ name: savedName, email }: { name: string | null; email: stri
     <Card>
       <CardHeader>
         <CardTitle>
-          <h2>Account</h2>
+          <h2>Name and email</h2>
         </CardTitle>
       </CardHeader>
       <CardContent>
