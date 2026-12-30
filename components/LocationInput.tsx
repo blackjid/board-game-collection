@@ -446,7 +446,7 @@ export function LocationInput({
 
       {/* Save Location Dialog */}
       <Dialog open={showSaveDialog} onOpenChange={setShowSaveDialog}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent fullOnPhone className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Save Location</DialogTitle>
             <DialogDescription>

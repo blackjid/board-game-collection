@@ -116,7 +116,7 @@ export function SortMenu(props: SortProps) {
         <span className="hidden xl:inline">{SORT_LABELS[sort]}</span>
         <Direction className="hidden size-3.5 text-muted-foreground xl:inline" />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-56">
+      <DropdownMenuContent align="end" className="w-56 max-md:w-66">
         <SortItems {...props} />
       </DropdownMenuContent>
     </DropdownMenu>

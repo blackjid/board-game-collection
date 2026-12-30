@@ -923,9 +923,14 @@ Printing always uses the light theme (`app/globals.css`). Hide screen-only contr
 - A button at the top of a phone never opens something at the bottom: short
   choices open under it. Menus, selects and pickers share one phone look
   (`components/ui/phone-menu.ts`, 44px rows): change it there, never per menu.
-- Long forms take `fullOnPhone` on `DialogContent`: the whole screen on a phone,
-  X at the left, `DialogHeader` and `DialogFooter` always in sight. Put its fields
-  in a `form` or straight in the content, not in a scroll box of their own.
+- Dialogs on a phone get their look from `app/globals.css`, never per dialog. One
+  that asks or informs is a card in the middle. One with fields takes
+  `fullOnPhone` on `DialogContent`: the whole screen, X at the left,
+  `DialogHeader` and `DialogFooter` always in sight. Put its fields in a `form` or
+  straight in the content, not in a scroll box of their own.
+- Buttons and fields take their height from `--button-height` and `--field-height`
+  (40 and 44px on a phone). `size="sm"` stays 32px: give it `max-md:h-10` when it
+  is not in a table or a dense row.
 - Filter and order are one full screen on a phone (`FilterPopover`), so the "..."
   menu there has no sorting.
 - Account: `/account` has on a phone what the sidebar's foot has on wider windows.

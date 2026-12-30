@@ -59,7 +59,7 @@ export function LendDialog({
 
   return (
     <Dialog open onOpenChange={(open) => !open && !saving && onClose()}>
-      <DialogContent className="wrap-anywhere sm:max-w-md">
+      <DialogContent fullOnPhone className="wrap-anywhere sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{loan ? "Edit loan" : `Lend ${game.name}`}</DialogTitle>
           <DialogDescription>
@@ -76,7 +76,7 @@ export function LendDialog({
               required
               value={player}
               onChange={setPlayer}
-              className="h-10 w-full"
+              className="h-10 max-md:h-11 w-full"
             />
           </div>
           <div className="space-y-1.5">
@@ -84,7 +84,7 @@ export function LendDialog({
             <Input
               id="loan-day"
               type="date"
-              className="h-10 w-44"
+              className="h-10 max-md:h-11 w-44"
               value={lentAt}
               onChange={(e) => setLentAt(e.target.value)}
             />
@@ -95,7 +95,7 @@ export function LendDialog({
             </Label>
             <Input
               id="loan-note"
-              className="h-10"
+              className="h-10 max-md:h-11"
               maxLength={500}
               value={note}
               onChange={(e) => setNote(e.target.value)}

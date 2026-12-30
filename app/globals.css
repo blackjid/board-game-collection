@@ -117,6 +117,171 @@ body {
   }
 }
 
+/* Buttons and fields: large enough for a finger on a phone. A size set on one still wins. */
+:root {
+  --button-height: 2.25rem;
+  --field-height: 2.25rem;
+}
+
+@media screen and (width < 48rem) {
+  :root {
+    --button-height: 2.5rem;
+    --field-height: 2.75rem;
+  }
+
+  .leaflet-container .leaflet-bar.leaflet-bar a {
+    width: 2.5rem;
+    height: 2.5rem;
+    line-height: 2.5rem;
+  }
+
+  [data-sonner-toast] [data-button] {
+    height: 2.25rem;
+    padding-inline: 0.875rem;
+    border-radius: 0.625rem;
+  }
+}
+
+/*
+ * Every dialog on a phone. What asks or informs is a card in the middle; what
+ * has fields (fullOnPhone) takes the screen, so the keyboard hides no button.
+ */
+@media screen and (width < 48rem) {
+  :is([data-slot="dialog-content"], [data-slot="alert-dialog-content"]):not([data-full]) {
+    max-height: calc(100dvh - 2rem);
+    padding: 1.25rem;
+    overflow-y: auto;
+    border-radius: 1.25rem;
+    background-color: var(--card);
+  }
+
+  [data-slot="dialog-close"]:has(> svg) {
+    position: absolute;
+    top: 0.625rem;
+    right: 0.625rem;
+    z-index: 20;
+    display: flex;
+    width: 2.5rem;
+    height: 2.5rem;
+    align-items: center;
+    justify-content: center;
+    border-radius: 9999px;
+  }
+
+  :is([data-slot="dialog-header"], [data-slot="alert-dialog-header"]) {
+    text-align: left;
+  }
+
+  [data-slot="dialog-header"] {
+    padding-right: 2.25rem;
+  }
+
+  /* Side by side; one that does not fit goes under the main one, the last */
+  :is([data-slot="dialog-footer"], [data-slot="alert-dialog-footer"]) {
+    flex-flow: row wrap-reverse;
+    gap: 0.5rem;
+
+    button {
+      height: 2.75rem;
+      flex: 1 1 auto;
+      border-radius: 0.75rem;
+      font-size: 0.9375rem;
+    }
+
+    button:is([data-variant="ghost"], [data-variant="outline"], [data-slot="alert-dialog-cancel"]) {
+      border-color: transparent;
+      background-color: var(--secondary);
+      box-shadow: none;
+    }
+  }
+
+  [data-slot="dialog-content"][data-full] {
+    inset: 0;
+    display: block;
+    width: auto;
+    max-width: none;
+    height: auto;
+    max-height: none;
+    padding: 0;
+    overflow: hidden;
+    translate: none;
+    border: 0;
+    border-radius: 0;
+    background-color: var(--background);
+
+    > [data-slot="dialog-close"] {
+      top: max(0.625rem, env(safe-area-inset-top));
+      right: auto;
+      left: 0.5rem;
+
+      > svg {
+        width: 1.25rem;
+        height: 1.25rem;
+      }
+    }
+
+    [data-slot="dialog-scroll"],
+    [data-slot="dialog-scroll"] > form {
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+
+    [data-slot="dialog-scroll"] {
+      height: 100%;
+      padding-inline: 1rem;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      /* A field that gets the focus stays clear of both */
+      scroll-padding-block: 4.75rem 5.5rem;
+
+      > form {
+        flex: 1 0 auto;
+      }
+    }
+
+    [data-slot="dialog-header"],
+    [data-slot="dialog-footer"] {
+      position: sticky;
+      z-index: 10;
+      flex-shrink: 0;
+      margin-inline: -1rem;
+      background-color: var(--background);
+    }
+
+    [data-slot="dialog-header"] {
+      top: 0;
+      min-height: 3.75rem;
+      justify-content: center;
+      gap: 0.125rem;
+      padding: max(0.75rem, env(safe-area-inset-top)) 1rem 0.75rem 3.5rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    [data-slot="dialog-footer"] {
+      bottom: 0;
+      flex-flow: row nowrap;
+      margin-top: auto;
+      margin-bottom: 0;
+      padding: 0.75rem 1rem max(0.75rem, env(safe-area-inset-bottom));
+      border-top: 1px solid var(--border);
+
+      button {
+        height: 3rem;
+        flex: none;
+      }
+
+      button:last-child {
+        flex: 1;
+      }
+
+      button:is([data-variant="ghost"], [data-variant="outline"]) {
+        background-color: transparent;
+      }
+    }
+  }
+}
+
 @media print {
   /* Reset page margins for maximum content */
   @page {

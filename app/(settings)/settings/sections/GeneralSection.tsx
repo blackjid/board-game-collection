@@ -134,7 +134,7 @@ export function GeneralSection() {
               value={collectionNameInput}
               onChange={(e) => setCollectionNameInput(e.target.value)}
               placeholder="My Board Game Collection"
-              className="min-w-0 max-md:h-10 sm:w-56"
+              className="min-w-0 sm:w-56"
             />
             <Button type="submit" variant="outline" className="max-md:h-10" disabled={saving || !hasChanges}>
               {saving ? "Saving..." : "Save"}

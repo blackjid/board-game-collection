@@ -165,7 +165,7 @@ export function AddGamesToListDialog({
         // Esc, X and overlay clicks would lose the result of a running request
         onOpenChange={(isOpen) => !isSubmitting && onOpenChange(isOpen)}
       >
-        <DialogContent className="sm:max-w-md">
+        <DialogContent fullOnPhone className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Add Games to &quot;{listName}&quot;</DialogTitle>
             <DialogDescription>

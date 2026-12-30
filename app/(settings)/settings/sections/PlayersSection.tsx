@@ -349,7 +349,7 @@ export function PlayersSection() {
 
       {/* Player Modal */}
       <Dialog open={showPlayerModal} onOpenChange={setShowPlayerModal}>
-        <DialogContent>
+        <DialogContent fullOnPhone>
           <DialogHeader>
             <DialogTitle>
               {editingPlayer ? "Edit Player" : "Create Player"}
@@ -414,7 +414,7 @@ export function PlayersSection() {
 
       {/* Merge Modal */}
       <Dialog open={!!mergeSource} onOpenChange={(open) => !open && !merging && setMergeSource(null)}>
-        <DialogContent>
+        <DialogContent fullOnPhone>
           <DialogHeader>
             <DialogTitle>Merge {mergeSource && playerLabel(mergeSource)}</DialogTitle>
             <DialogDescription>

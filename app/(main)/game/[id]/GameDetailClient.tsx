@@ -219,7 +219,7 @@ export function GameDetailClient({ game, parent = { label: "Games", href: "/" },
               <ListPlus className="size-4" />
               <span className="max-md:sr-only">Add to list</span>
             </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-56">
+          <DropdownMenuContent align="end" className="w-56 max-md:w-66">
             {lists.length === 0 ? (
               <div className="px-2 py-3 text-sm text-muted-foreground text-center">
                 No lists yet

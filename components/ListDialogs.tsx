@@ -61,7 +61,7 @@ const FOOTER = "[&>button]:h-10 sm:[&>button]:h-9";
 
 function DialogActions({ children }: { children: React.ReactNode }) {
   return (
-    <div className="sticky -bottom-6 z-10 -mx-6 -mb-6 grid gap-3 bg-card px-6 py-4">
+    <div className="sticky -bottom-6 z-10 -mx-6 -mb-6 grid gap-3 bg-card px-6 py-4 max-md:contents">
       {children}
     </div>
   );
@@ -86,7 +86,7 @@ function NameFields({
         <Label htmlFor={`${idPrefix}-name`}>Name</Label>
         <Input
           id={`${idPrefix}-name`}
-          className="h-10"
+          className="h-10 max-md:h-11"
           maxLength={100}
           value={name}
           onChange={(e) => onName(e.target.value)}
@@ -99,7 +99,7 @@ function NameFields({
         </Label>
         <Input
           id={`${idPrefix}-description`}
-          className="h-10"
+          className="h-10 max-md:h-11"
           maxLength={2000}
           value={description}
           onChange={(e) => onDescription(e.target.value)}
@@ -209,7 +209,7 @@ export function CreateListDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={DIALOG}>
+      <DialogContent fullOnPhone className={DIALOG}>
         <DialogHeader>
           <DialogTitle className="text-xl">New list</DialogTitle>
         </DialogHeader>
@@ -342,7 +342,7 @@ export function EditListDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={DIALOG}>
+      <DialogContent fullOnPhone className={DIALOG}>
         <DialogHeader>
           <DialogTitle className="text-xl">Edit list</DialogTitle>
         </DialogHeader>
@@ -501,7 +501,7 @@ export function DuplicateListDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={SMALL_DIALOG}>
+      <DialogContent fullOnPhone className={SMALL_DIALOG}>
         <DialogHeader>
           <DialogTitle className="text-xl">Duplicate list</DialogTitle>
           <DialogDescription>
@@ -514,7 +514,7 @@ export function DuplicateListDialog({
             <Label htmlFor="duplicate-name">New list name</Label>
             <Input
               id="duplicate-name"
-              className="h-10"
+              className="h-10 max-md:h-11"
               maxLength={100}
               value={name}
               onChange={(e) => setName(e.target.value)}
@@ -696,7 +696,7 @@ export function ShareListDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className={DIALOG} initialFocus={checkedRef}>
+      <DialogContent fullOnPhone className={DIALOG} initialFocus={checkedRef}>
         <DialogHeader>
           <DialogTitle className="text-xl">Share &quot;{list?.name}&quot;</DialogTitle>
         </DialogHeader>
@@ -754,7 +754,7 @@ export function ShareListDialog({
               aria-label={current === "public" ? "Public link" : "Share link"}
               readOnly
               onFocus={(e) => e.target.select()}
-              className="h-10 min-w-0 font-mono"
+              className="h-10 max-md:h-11 min-w-0 font-mono"
             />
           )}
           {url && copy === "failed" && (
@@ -774,9 +774,9 @@ export function ShareListDialog({
                   {copy === "done" ? "Copied" : "Copy link"}
                 </Button>
               ) : (
-                <span />
+                <span className="max-md:hidden" />
               )}
-              <span className="flex gap-2">
+              <span className="flex gap-2 max-md:contents">
                 {dirty && (
                   <Button
                     type="button"

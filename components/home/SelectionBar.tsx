@@ -129,7 +129,7 @@ export function SelectionActions(props: SelectionProps) {
         >
           <MoreVertical className="size-[18px]" />
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-56">
+        <DropdownMenuContent align="end" className="w-56 max-md:w-66">
           <MoreItems {...props} />
         </DropdownMenuContent>
       </DropdownMenu>

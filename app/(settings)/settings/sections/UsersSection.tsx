@@ -373,7 +373,7 @@ export function UsersSection() {
 
       {/* User Modal */}
       <Dialog open={showUserModal} onOpenChange={setShowUserModal}>
-        <DialogContent>
+        <DialogContent fullOnPhone>
           <DialogHeader>
             <DialogTitle>
               {editingUser ? "Edit User" : "Create User"}
@@ -434,7 +434,7 @@ export function UsersSection() {
                   }
                   disabled={editingUser?.id === currentUser?.id}
                 >
-                  <SelectTrigger id="role">
+                  <SelectTrigger id="role" className="max-md:w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
