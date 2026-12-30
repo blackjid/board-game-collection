@@ -1,0 +1,15 @@
+/*
+ * The one look of menus and pickers on a phone: a rounded, see-through surface
+ * with rows for a finger. Wider windows keep the classes these are added to.
+ */
+export const PHONE_SURFACE = "max-md:glass max-md:rounded-2xl max-md:border-0"
+export const PHONE_MENU = `${PHONE_SURFACE} max-md:min-w-52 max-md:p-1.5`
+export const PHONE_ITEM =
+  "max-md:min-h-11 max-md:gap-3 max-md:rounded-xl max-md:px-3 max-md:text-[15px] max-md:focus:bg-foreground/10"
+/** Rows with a mark before the text */
+export const PHONE_MARKED_ITEM = `${PHONE_ITEM} max-md:pl-9 max-md:[&>span:first-child]:left-3`
+export const PHONE_SEPARATOR = "max-md:mx-1.5 max-md:my-1.5 max-md:bg-foreground/12"
+
+/** How far a menu stays from the window's edge; read when it opens */
+export const edgeGap = () =>
+  typeof window !== "undefined" && window.matchMedia?.("(max-width: 767px)")?.matches ? 8 : 0

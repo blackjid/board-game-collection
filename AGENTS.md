@@ -918,10 +918,17 @@ Printing always uses the light theme (`app/globals.css`). Hide screen-only contr
   button (`data-bar-button`; search on lists of games, `PhoneSearch`), whose field
   replaces the bar and stays above the keyboard. Both use the `glass` surface
   (globals.css), for things that float over content on phones only. Room for them
-  is `--tab-bar`. A list's header buttons share one capsule. Rare actions, such as
+  is `--tab-bar`. `PageHeader` puts its controls in one capsule. Rare actions, such as
   "Pick from ...", are in the "..." menu.
+- A button at the top of a phone never opens something at the bottom: short
+  choices open under it. Menus, selects and pickers share one phone look
+  (`components/ui/phone-menu.ts`, 44px rows): change it there, never per menu.
+- Account: `/account` has on a phone what the sidebar's foot has on wider windows.
+  It is the last item (`AccountItem`) of the "..." menu of Games, Plays and
+  Statistics; `AccountMenu` is that menu for a section with nothing else in it.
+  Pages opened from it take `phoneBack`.
 - `sheetLabel` on `PageHeader` puts a chevron by the title that opens the sidebar
-  as a bottom sheet. Never build links from the URL's `?token=`.
+  as a panel under it. Never build links from the URL's `?token=`.
 - A phone change must leave desktop as it is: use `max-md:` classes, and compare
   768px and wider before and after.
 - `PlayerTag`: a game's player counts (wording and rules: `playerTag()` in

@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { BoardGameGeekSection } from "./BoardGameGeekSection";
 import { failure, response, stubBrowser, stubFetch } from "@/test/http";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ usePathname: () => "/settings", useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 
 const game = (id: string, name: string) => ({ id, name, yearPublished: 2020, isExpansion: false });

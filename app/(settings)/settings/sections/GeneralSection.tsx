@@ -6,50 +6,19 @@ import { useTheme } from "next-themes";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ErrorNote } from "@/components/ErrorNote";
+import { ThemeChoice, themeHelp } from "@/components/ThemeChoice";
 import { useBaseUrl } from "@/components/BaseUrlProvider";
 import { apiFetch } from "@/lib/api-client";
-import { cn, onFormSubmit } from "@/lib/utils";
+import { onFormSubmit } from "@/lib/utils";
 import { SettingGroup, SettingsPage } from "../SettingsPage";
 
 interface Settings {
   collectionName: string | null;
 }
 
-const THEMES = [
-  { value: "light", label: "Light", help: "Always light on this device." },
-  { value: "dark", label: "Dark", help: "Always dark on this device." },
-  { value: "system", label: "System", help: "Follows this device." },
-];
-
 function ThemeSetting() {
-  const { theme, setTheme } = useTheme();
-  return (
-    <SettingGroup
-      title="Theme"
-      help={THEMES.find((t) => t.value === theme)?.help}
-      control={
-        <div role="group" aria-label="Theme" className="flex rounded-lg bg-muted p-0.5">
-          {THEMES.map(({ value, label }) => (
-            <Button
-              key={value}
-              variant="ghost"
-              size="sm"
-              aria-pressed={theme === value}
-              onClick={() => setTheme(value)}
-              className={cn(
-                "px-3 max-md:h-10",
-                theme === value
-                  ? "bg-background shadow-sm ring-1 ring-input hover:bg-background dark:hover:bg-background"
-                  : "text-muted-foreground"
-              )}
-            >
-              {label}
-            </Button>
-          ))}
-        </div>
-      }
-    />
-  );
+  const { theme } = useTheme();
+  return <SettingGroup title="Theme" help={themeHelp(theme)} control={<ThemeChoice />} />;
 }
 
 /** The home page is public: its address is all there is to share */

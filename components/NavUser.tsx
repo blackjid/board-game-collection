@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { roleLabel } from "@/lib/roles";
-import { useRouter } from "next/navigation";
 import { LogIn, LogOut, UserRound } from "lucide-react";
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -19,10 +18,8 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
-  useSidebar,
 } from "@/components/ui/sidebar";
-import { apiFetch } from "@/lib/api-client";
-import { toastError } from "@/lib/toast-error";
+import { useLogOut } from "@/lib/use-log-out";
 import { cn } from "@/lib/utils";
 
 export interface NavUserProps {
@@ -37,15 +34,14 @@ export interface NavUserProps {
 const ROW = "h-10 gap-2.5 rounded-lg px-2.5 font-medium text-muted-foreground";
 
 export function NavUser({ user }: NavUserProps) {
-  const router = useRouter();
-  const { isMobile, setOpenMobile } = useSidebar();
+  const logOut = useLogOut();
 
   // Show login button when not authenticated
   if (!user) {
     return (
       <SidebarMenu>
         <SidebarMenuItem>
-          <SidebarMenuButton className={ROW} render={<Link href="/login" onClick={() => isMobile && setOpenMobile(false)} />}>
+          <SidebarMenuButton className={ROW} render={<Link href="/login" />}>
               <LogIn />
               <span>Sign In</span>
             </SidebarMenuButton>
@@ -56,19 +52,6 @@ export function NavUser({ user }: NavUserProps) {
 
   const displayName = user.name || user.email.split("@")[0];
   const initials = displayName.charAt(0).toUpperCase();
-
-  const handleLogout = async () => {
-    try {
-      await apiFetch("/api/auth/logout", { method: "POST" });
-    } catch (error) {
-      toastError(error, "Sign out failed");
-      return;
-    }
-    router.refresh();
-    if (isMobile) {
-      setOpenMobile(false);
-    }
-  };
 
   return (
     <SidebarMenu>
@@ -82,7 +65,7 @@ export function NavUser({ user }: NavUserProps) {
             </DropdownMenuTrigger>
           <DropdownMenuContent
             className="w-(--anchor-width) min-w-64 rounded-lg"
-            side={isMobile ? "top" : "right"}
+            side="right"
             align="end"
             sideOffset={4}
           >
@@ -103,11 +86,11 @@ export function NavUser({ user }: NavUserProps) {
               </div>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
-            <DropdownMenuLinkItem render={<Link href="/profile" onClick={() => isMobile && setOpenMobile(false)} />}>
+            <DropdownMenuLinkItem render={<Link href="/profile" />}>
                 <UserRound className="size-4" />
                 Profile
               </DropdownMenuLinkItem>
-            <DropdownMenuItem onClick={handleLogout}>
+            <DropdownMenuItem onClick={logOut}>
               <LogOut className="size-4" />
               Log out
             </DropdownMenuItem>

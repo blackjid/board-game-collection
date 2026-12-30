@@ -15,6 +15,7 @@ import { gameData } from "@/test/factories";
 import { failure, response, stubBrowser, stubFetch } from "@/test/http";
 const router = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
 vi.mock("next/navigation", async () => ({
+  usePathname: () => "/settings",
   useRouter: () => router,
   useSearchParams: (await import("@/test/search-params")).useSearchParams,
 }));

@@ -52,12 +52,13 @@ function SheetContent({
   side = "right",
   ...props
 }: SheetPrimitive.Popup.Props & {
-  side?: "top" | "right" | "bottom" | "left"
+  /** "title": a panel right under the page's title, for a phone */
+  side?: "top" | "right" | "bottom" | "left" | "title"
 }) {
   const focus = useInitialFocus()
   return (
     <SheetPortal>
-      <SheetOverlay />
+      <SheetOverlay className={cn(side === "title" && "bg-black/25")} />
       <SheetPrimitive.Popup
         data-slot="sheet-content"
         {...focus}
@@ -71,6 +72,9 @@ function SheetContent({
             "data-closed:slide-out-to-top data-open:slide-in-from-top inset-x-0 top-0 h-auto border-b",
           side === "bottom" &&
             "data-closed:slide-out-to-bottom data-open:slide-in-from-bottom inset-x-0 bottom-0 h-auto border-t",
+          side === "title" &&
+            // --panel-top is the header's end, set when it opens (PageHeader)
+            "max-md:glass data-closed:fade-out-0 data-open:fade-in-0 data-closed:zoom-out-95 data-open:zoom-in-95 top-[calc(var(--panel-top,4rem)-0.25rem)] left-2 max-h-[calc(100dvh-var(--panel-top,4rem)-0.5rem)] w-72 max-w-[calc(100vw-1rem)] origin-top-left overflow-hidden rounded-2xl data-closed:duration-150 data-open:duration-200",
           className
         )}
         {...props}

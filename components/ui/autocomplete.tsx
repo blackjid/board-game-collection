@@ -131,11 +131,11 @@ function Autocomplete({
       <div
         ref={root}
         data-slot="autocomplete"
-        className="bg-popover text-popover-foreground flex h-full w-full flex-col overflow-hidden rounded-md"
+        className="bg-popover text-popover-foreground max-md:rounded-2xl max-md:bg-transparent flex h-full w-full flex-col overflow-hidden rounded-md"
       >
         <div
           data-slot="autocomplete-input-wrapper"
-          className="flex h-9 items-center gap-2 border-b px-3"
+          className="max-md:border-foreground/12 flex h-9 items-center gap-2 border-b px-3 max-md:h-12 max-md:px-4"
         >
           <SearchIcon className="size-4 shrink-0 opacity-50" />
           <AutocompletePrimitive.Input
@@ -166,7 +166,7 @@ function Autocomplete({
               <AutocompletePrimitive.Group
                 key={row.heading ?? row.actions[0]?.id ?? index}
                 data-slot="autocomplete-group"
-                className="text-foreground overflow-hidden p-1"
+                className="text-foreground overflow-hidden p-1 max-md:p-1.5"
               >
                 {row.heading && (
                   <AutocompletePrimitive.GroupLabel
@@ -188,7 +188,7 @@ function Autocomplete({
                     onPointerMove={() => {
                       if (action.id !== active) moveTo(action.id, true)
                     }}
-                    className="data-highlighted:bg-accent data-highlighted:text-accent-foreground [&_svg:not([class*='text-'])]:text-muted-foreground relative flex cursor-default items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-hidden select-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
+                    className="data-highlighted:bg-accent data-highlighted:text-accent-foreground [&_svg:not([class*='text-'])]:text-muted-foreground relative flex cursor-default items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-hidden select-none max-md:min-h-11 max-md:gap-3 max-md:rounded-xl max-md:px-3 max-md:text-[15px] max-md:data-highlighted:bg-foreground/10 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
                   >
                     {action.content}
                   </AutocompletePrimitive.Item>
