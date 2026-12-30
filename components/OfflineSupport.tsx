@@ -24,9 +24,10 @@ const RETRY_MS = 60_000;
 
 function useServiceWorker(viewer: string | null) {
   useEffect(() => {
-    // Only in a secure context: a plain http address has none
+    // Only in a secure context: a plain http address has none. Not `!serviceWorker`:
+    // Turbopack takes it for always there, and drops the check
+    if (!("serviceWorker" in navigator)) return;
     const { serviceWorker } = navigator;
-    if (!serviceWorker) return;
     if (process.env.NODE_ENV !== "production") {
       // One left by a production build on this port would serve its old files
       void serviceWorker.getRegistrations().then((all) => all.forEach((one) => one.unregister()));
