@@ -1,15 +1,16 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { TabBar } from "./TabBar";
 import { ViewerContext } from "@/lib/signed-in";
 
 const at = vi.hoisted(() => ({ path: "/", query: "" }));
 vi.mock("next/navigation", () => ({
   usePathname: () => at.path,
+  useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
   useSearchParams: () => new URLSearchParams(at.query),
 }));
 
-const ann = { name: "Ann", email: "a@b.c" };
+const ann = { name: "Ann", email: "a@b.c", role: "admin" };
 const tabs = (path: string, signedIn: boolean) => {
   [at.path, at.query = ""] = path.split("?");
   render(<TabBar user={signedIn ? ann : null} />);
@@ -24,7 +25,6 @@ describe("TabBar", () => {
       ["Games", "/", null],
       ["Plays", "/plays", null],
       ["Stats", "/stats", "true"],
-      ["Account", "/account", null],
     ]);
     expect(screen.getByRole("navigation", { name: "Main" })).toBeInTheDocument();
   });
@@ -33,22 +33,31 @@ describe("TabBar", () => {
     expect(tabs("/lists/party", true)[0]).toEqual(["Games", "/", "true"]);
   });
 
-  it("has the games and the account for a visitor", () => {
+  it("has the games and More for a visitor", () => {
     expect(tabs("/", false)).toEqual([
       ["Games", "/", "page"],
-      ["Account", "/account", null],
     ]);
   });
 
   it("is not there for who came by a share link", () => {
     expect(tabs("/lists/party?token=abc", false)).toEqual([]);
-    expect(tabs("/lists/party?token=abc", true)).toHaveLength(4);
+    expect(tabs("/lists/party?token=abc", true)).toHaveLength(3);
   });
 
-  it.each(["/profile", "/settings"])("counts %s as part of the account", (path) => {
-    expect(tabs(path, true)[3]).toEqual(["Account", "/account", "true"]);
-    // The letter in the avatar is not part of the name
-    expect(screen.getByRole("link", { name: "Account" })).toBeInTheDocument();
+  it.each([["/profile", "true"], ["/settings", "true"], ["/plays", null]])("on %s, More is the current place: %s", (path, current) => {
+    tabs(path, true);
+    expect(screen.getByRole("button", { name: "More" }).getAttribute("aria-current")).toBe(current);
+  });
+
+  it("has a search on every page that has none of its own", () => {
+    const has = (path: string) => {
+      tabs(path, true);
+      const found = screen.queryByRole("button", { name: "Open search" }) !== null;
+      cleanup();
+      return found;
+    };
+    expect(["/plays", "/stats", "/profile", "/settings"].map(has)).toEqual([true, true, true, true]);
+    expect(["/", "/lists/party", "/game/13"].map(has)).toEqual([false, false, false]);
   });
 
   it.each(["/game/13", "/pick", "/pick/lists/party", "/pick/session/ABC123"])("is not on %s", (path) => {

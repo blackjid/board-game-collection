@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
-import { AccountClient } from "./AccountClient";
+import { MoreMenu } from "./MoreMenu";
 import { MainLayoutClient } from "./MainLayoutClient";
 import { PageHeader } from "./PageHeader";
 import { HomeClient } from "./HomeClient";
@@ -169,36 +169,36 @@ describe("a phone's filters", () => {
   });
 });
 
-describe("the account on a phone", () => {
+describe("the More menu on a phone", () => {
   beforeEach(() => {
     stubBrowser();
     vi.stubGlobal("innerWidth", 390);
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it("shows each person only what they can open", () => {
-    const page = (user: React.ComponentProps<typeof AccountClient>["user"]) =>
-      render(
-        <SidebarProvider>
-          <AccountClient user={user} />
-        </SidebarProvider>
-      );
+  it("shows each person only what they can open", async () => {
+    const open = async (user: React.ComponentProps<typeof MoreMenu>["user"]) => {
+      const view = render(<MoreMenu user={user} active={false} className="" />);
+      fireEvent.click(screen.getByRole("button", { name: "More" }));
+      await screen.findByRole("menu");
+      return view;
+    };
     const links = () =>
-      within(screen.getByRole("main")).queryAllByRole("link").map((link) => link.getAttribute("href"));
+      screen.getAllByRole("menuitem").map((item) => item.getAttribute("href")).filter(Boolean);
 
-    const admin = page({ name: "Ann", email: "a@b.c", role: "admin" });
+    const admin = await open({ name: "Ann", email: "a@b.c", role: "admin" });
     expect(links()).toEqual(["/profile", "/settings"]);
-    expect(screen.getByRole("button", { name: "Sign out" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Sign out" })).toBeInTheDocument();
     admin.unmount();
 
-    const member = page({ name: null, email: "bo@b.c", role: "user" });
+    const member = await open({ name: null, email: "bo@b.c", role: "user" });
     expect(links()).toEqual(["/profile"]);
     expect(screen.getByText("bo")).toBeInTheDocument();
     member.unmount();
 
-    page(null);
+    await open(null);
     expect(links()).toEqual(["/login"]);
-    expect(screen.queryByRole("button", { name: "Sign out" })).not.toBeInTheDocument();
-    expect(screen.getByRole("group", { name: "Theme" })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Sign out" })).not.toBeInTheDocument();
+    expect(screen.getAllByRole("menuitemradio")).toHaveLength(3);
   });
 });

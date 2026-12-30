@@ -139,6 +139,7 @@ const publicHandlers = [
   "games/[id] GET", // filtered
   "lists/[slug]/pick GET", // filtered
   "pick GET", // filtered
+  "search GET", // filtered
   "pick/sessions/[code] GET",
   "pick/sessions/[code]/results GET",
   "auth/login POST",
