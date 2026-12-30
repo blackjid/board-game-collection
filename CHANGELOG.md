@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.10.0](https://github.com/blackjid/board-game-collection/compare/v0.9.0...v0.10.0) (2026-12-30)
+
+
+### Features
+
+* Settings front page and small refinements on phones ([#128](https://github.com/blackjid/board-game-collection/issues/128)) ([58e886d](https://github.com/blackjid/board-game-collection/commit/58e886dce1a5efc297851cadf4c7df1af068e8d5))
+
+
+### Fixes
+
+* header no longer sits under the clock in the installed app ([#130](https://github.com/blackjid/board-game-collection/issues/130)) ([b29a243](https://github.com/blackjid/board-game-collection/commit/b29a243aa1f85a460033ac24dce9a6fcf182eccc))
+* menus opened from the keyboard no longer scroll the page ([#127](https://github.com/blackjid/board-game-collection/issues/127)) ([4984b65](https://github.com/blackjid/board-game-collection/commit/4984b65ede8817f80fc05d0f2ef7f823454175dc))
+
 ## [0.9.0](https://github.com/blackjid/board-game-collection/compare/v0.8.0...v0.9.0) (2026-12-30)
 
 
