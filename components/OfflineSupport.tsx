@@ -10,7 +10,7 @@ import { updateOfflineCopy } from "@/lib/offline-copy";
 import { sendWaitingPlays, useWaitingPlays } from "@/lib/waiting-plays";
 
 /** Kept on the device without having been opened */
-const VISITOR_PAGES = ["/", "/pick", "/api/pick"];
+const VISITOR_PAGES = ["/", "/account", "/pick", "/api/pick"];
 const SIGNED_IN_PAGES = [
   ...VISITOR_PAGES,
   "/plays",

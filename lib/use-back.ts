@@ -8,7 +8,7 @@ export interface BackTarget {
   label: string;
 }
 
-const SECTIONS: Record<string, string> = { "/": "Games", "/plays": "Plays", "/stats": "Statistics" };
+const SECTIONS: Record<string, string> = { "/": "Games", "/plays": "Plays", "/stats": "Statistics", "/account": "Account" };
 
 /** The parts of the Navigation API used here; older browsers have none of it */
 interface HistoryEntry {

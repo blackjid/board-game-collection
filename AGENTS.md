@@ -913,8 +913,9 @@ Printing always uses the light theme (`app/globals.css`). Hide screen-only contr
   use the full width. Never add columns to fill a wide window. Page contents
   use `pageWidth()` too, so their edges line up with the header.
 - Phones (below `md`): `TabBar` floats at the bottom with the sections
-  (`nav-entries.ts`, shared with the sidebar): places only, never actions. None on
-  a game, in the picker, or for visitors. Beside it a page may have one round
+  (`nav-entries.ts`, shared with the sidebar) and the account: places only, never
+  actions. Visitors have it too (Games, Account); it is not there on a game, in the
+  picker, or for who came by a share link. Beside it a page may have one round
   button (`data-bar-button`; search on lists of games, `PhoneSearch`), whose field
   replaces the bar and stays above the keyboard. Both use the `glass` surface
   (globals.css), for things that float over content on phones only. Room for them
@@ -935,10 +936,10 @@ Printing always uses the light theme (`app/globals.css`). Hide screen-only contr
 - Filter and order are one full screen on a phone (`FilterPopover`), so the "..."
   menu there has no sorting. A search shows its count in the field; the line at the
   top (`FilterSummary`) is for filters only.
-- Account: `/account` has on a phone what the sidebar's foot has on wider windows.
-  It is the last item (`AccountItem`) of the "..." menu of Games, Plays and
-  Statistics; `AccountMenu` is that menu for a section with nothing else in it.
-  Pages opened from it take `phoneBack`.
+- Account: `/account`, the last place in the `TabBar`, has on a phone what the
+  sidebar's foot has on wider windows: profile, settings, theme, install, sign in
+  and out. Pages opened from it take `phoneBack`. The "..." menu at the top is about
+  the list or page on screen only: nothing about the app goes there.
 - `sheetLabel` on `PageHeader` puts a chevron by the title that opens the sidebar
   as a panel under it. Never build links from the URL's `?token=`.
 - A phone change must leave desktop as it is: use `max-md:` classes, and compare
@@ -954,7 +955,7 @@ Printing always uses the light theme (`app/globals.css`). Hide screen-only contr
 
 ### Installing and Offline
 
-- `public/sw.js` keeps the pages and covers someone opened, and shows them when the server fails or takes over 5s. `/`, `/plays` and `/pick` are kept without being opened (`components/OfflineSupport.tsx`, which also shows the offline line). It runs in production builds only: test with `e2e/offline.spec.ts`.
+- `public/sw.js` keeps the pages and covers someone opened, and shows them when the server fails or takes over 5s. `/`, `/account`, `/plays` and `/pick` are kept without being opened (`components/OfflineSupport.tsx`, which also shows the offline line). It runs in production builds only: test with `e2e/offline.spec.ts`.
 - Saved pages are private data. They are erased on sign in, sign out and when the viewer changes; URLs with `?token=` are never saved. Keep it so.
 - A new page that should open offline goes in `SAVED_PAGES`; the query parameters its server code reads go in `SERVER_PARAMS`. Raise `VERSION` when the format of what is saved changes.
 - Don't enable Next's `experimental.useOffline`: it holds navigations until the network returns, so the saved page would never open.

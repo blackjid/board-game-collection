@@ -7,6 +7,7 @@ import { MainLayoutClient } from "./MainLayoutClient";
 const pathname = vi.hoisted(() => ({ current: "/" }));
 vi.mock("next/navigation", () => ({
   usePathname: () => pathname.current,
+  useSearchParams: () => new URLSearchParams(),
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
 }));
 

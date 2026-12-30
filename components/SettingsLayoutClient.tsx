@@ -7,8 +7,8 @@ import { TabBar } from "@/components/TabBar";
 import { ViewerContext } from "@/lib/signed-in";
 
 interface SettingsLayoutClientProps {
-  /** The signed-in user's id */
-  viewer: string;
+  /** The signed-in user */
+  viewer: { id: string; name: string | null; email: string };
   sidebarOpen?: boolean;
   children: React.ReactNode;
 }
@@ -24,8 +24,8 @@ export function SettingsLayoutClient({
       <SettingsSidebar />
       <SidebarInset id="content" tabIndex={-1} className="min-w-0">{children}</SidebarInset>
       {/* Admins only here */}
-      <ViewerContext.Provider value={viewer}>
-        <TabBar signedIn />
+      <ViewerContext.Provider value={viewer.id}>
+        <TabBar user={viewer} />
       </ViewerContext.Provider>
     </SidebarProvider>
   );

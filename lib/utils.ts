@@ -28,3 +28,9 @@ export function onFormSubmit(save: () => unknown) {
     void save();
   };
 }
+
+export const displayNameOf = (user: { name: string | null; email: string }) => user.name || user.email.split("@")[0];
+
+/** What stands in an avatar */
+export const displayInitial = (user: { name: string | null; email: string }) =>
+  displayNameOf(user).charAt(0).toUpperCase();

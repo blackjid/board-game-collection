@@ -18,7 +18,12 @@ interface Settings {
 
 function ThemeSetting() {
   const { theme } = useTheme();
-  return <SettingGroup title="Theme" help={themeHelp(theme)} control={<ThemeChoice />} />;
+  return (
+    // On a phone it is on the account page, one step before this one
+    <div className="max-md:hidden">
+      <SettingGroup title="Theme" help={themeHelp(theme)} control={<ThemeChoice />} />
+    </div>
+  );
 }
 
 /** The home page is public: its address is all there is to share */

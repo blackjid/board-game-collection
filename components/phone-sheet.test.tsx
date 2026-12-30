@@ -1,13 +1,11 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { AccountClient } from "./AccountClient";
-import { AccountMenu } from "./AccountMenu";
 import { MainLayoutClient } from "./MainLayoutClient";
 import { PageHeader } from "./PageHeader";
 import { HomeClient } from "./HomeClient";
 import { SidebarProvider } from "./ui/sidebar";
 import { gameData } from "@/test/factories";
-import { ViewerContext } from "@/lib/signed-in";
 import { stubBrowser } from "@/test/http";
 import type { SidebarCollection } from "@/lib/collections";
 
@@ -177,24 +175,6 @@ describe("the account on a phone", () => {
     vi.stubGlobal("innerWidth", 390);
   });
   afterEach(() => vi.unstubAllGlobals());
-
-  const show = (viewer: string | null) =>
-    render(
-      <ViewerContext value={viewer}>
-        <SidebarProvider>
-          <AccountMenu />
-        </SidebarProvider>
-      </ViewerContext>
-    );
-
-  it.each([
-    ["u", "Account and settings"],
-    [null, "App settings"],
-  ])("is in the menu (viewer %s)", async (viewer, name) => {
-    show(viewer);
-    fireEvent.click(screen.getByRole("button", { name: "More actions" }));
-    expect(await screen.findByRole("menuitem", { name })).toHaveAttribute("href", "/account");
-  });
 
   it("shows each person only what they can open", () => {
     const page = (user: React.ComponentProps<typeof AccountClient>["user"]) =>
