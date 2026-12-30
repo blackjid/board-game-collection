@@ -2,6 +2,7 @@ import { XMLParser, XMLValidator } from "fast-xml-parser";
 import { decode } from "html-entities";
 import { BggError } from "./errors";
 import { RequestQueue } from "./request-queue";
+import { parseScore } from "../play-result";
 import type { PlayerCountPoll } from "../player-count";
 import type {
   BggClient,
@@ -9,6 +10,8 @@ import type {
   BggGameDetails,
   BggCollection,
   BggCollectionItem,
+  BggPlay,
+  BggPlayLog,
   BggSearchHit,
   BggHotItem,
 } from "./types";
@@ -20,6 +23,8 @@ import type {
 const BGG_API_BASE = "https://boardgamegeek.com/xmlapi2";
 const DEFAULT_RATE_LIMIT_MS = 500; // 2 requests per second (500ms delay between requests)
 const MAX_THINGS_PER_REQUEST = 20; // BGG limits to 20 items per thing request
+const PLAYS_PER_PAGE = 100;
+const MAX_PLAYS_PER_ENTRY = 100;
 const MAX_RETRIES = 4; // 429, 5xx and network errors
 const MAX_QUEUED_RETRIES = 8; // 202: BGG queues collection exports (~1 minute total)
 const RETRY_DELAY_MS = 2000;
@@ -124,6 +129,57 @@ function parseRetryAfter(retryAfter: string | null): number | null {
   }
 
   return null;
+}
+
+interface PlayEntry {
+  "@_id": string;
+  "@_date"?: string;
+  "@_quantity"?: string;
+  "@_length"?: string;
+  "@_incomplete"?: string;
+  "@_location"?: string;
+  item?: { "@_objectid"?: string; "@_name"?: string; subtypes?: { subtype?: Subtype | Subtype[] } | "" }[];
+  comments?: string;
+  players?: { player?: PlayEntryPlayer | PlayEntryPlayer[] } | "";
+}
+type Subtype = { "@_value"?: string };
+type PlayEntryPlayer = { "@_name"?: string; "@_username"?: string; "@_score"?: string; "@_win"?: string };
+
+/** What other apps sign the plays they send to BGG with */
+const APP_TAGS = /#(BGGCatalog|bgstats)\b/gi;
+
+function parsePlay(entry: PlayEntry): BggPlay | null {
+  const item = entry.item?.[0];
+  const gameId = item?.["@_objectid"];
+  if (!entry["@_id"] || !gameId) return null;
+  const text = (value: string | undefined, max: number) =>
+    decodeHtmlEntities(value ?? "").trim().slice(0, max);
+
+  const date = entry["@_date"] ?? "";
+  const subtypes = [(item.subtypes || undefined)?.subtype ?? []].flat();
+  return {
+    id: entry["@_id"],
+    // "0000-00-00" when it has none
+    date: /^[1-9]\d{3}-\d\d-\d\d$/.test(date) && !Number.isNaN(Date.parse(date)) ? date : null,
+    quantity: Math.min(Math.max(Math.trunc(Number(entry["@_quantity"])) || 1, 1), MAX_PLAYS_PER_ENTRY),
+    minutes: knownNumber(entry["@_length"]),
+    incomplete: entry["@_incomplete"] === "1",
+    location: text(entry["@_location"], 200) || null,
+    comments: text(entry.comments, 5000).replace(APP_TAGS, "").trim() || null,
+    game: {
+      id: gameId,
+      name: text(item["@_name"], 300) || `Game ${gameId}`,
+      isExpansion: subtypes.some((subtype) => subtype["@_value"] === "boardgameexpansion"),
+    },
+    players: [(entry.players || undefined)?.player ?? []].flat().flatMap((player) => {
+      const name = text(player["@_name"], 100) || text(player["@_username"], 100);
+      // Scores are free text there, some apps send "null"
+      const score = parseScore(player["@_score"] ?? "");
+      return name
+        ? [{ name, score: Number.isNaN(score) ? null : score, isWinner: player["@_win"] === "1" }]
+        : [];
+    }),
+  };
 }
 
 /** The suggested_numplayers poll; null when nobody has voted */
@@ -277,17 +333,13 @@ export class XmlApi2Client implements BggClient {
     return (await this.fetchList<T>(url, deadline, urgent)).items;
   }
 
-  /** As fetchItems, with whether BGG sent as many items as it said */
-  private async fetchList<T>(
-    url: string,
-    deadline = Date.now() + CALL_BUDGET_MS,
-    urgent = false
-  ): Promise<{ items: T[]; complete: boolean }> {
+  /** Fetch a URL and return its parsed XML document, or throw what BGG says is wrong */
+  private async fetchXml<T>(url: string, deadline: number, urgent: boolean): Promise<T> {
     const xmlString = await this.fetchWithRetry(url, deadline, urgent);
 
-    let data: {
-      items?: { item?: T[] | T; "@_totalitems"?: string };
+    let data: T & {
       errors?: { error?: { message?: unknown } | { message?: unknown }[] };
+      div?: unknown;
     };
     try {
       // The parser accepts truncated documents, so validate first
@@ -301,14 +353,29 @@ export class XmlApi2Client implements BggClient {
       throw new BggError("BGG_UPSTREAM", message, undefined, true);
     }
 
-    if (data.errors) {
-      const first = [data.errors.error].flat()[0];
-      const message = String(first?.message ?? "unknown error");
-      if (/invalid username/i.test(message)) {
+    // The play log says it in a <div>, with status 200
+    if (data.errors || data.div) {
+      const first = data.errors ? [data.errors.error].flat()[0]?.message : JSON.stringify(data.div);
+      const message = String(first ?? "unknown error");
+      if (/invalid (username|object or user)/i.test(message)) {
         throw new BggError("BGG_INVALID_USER", "BoardGameGeek does not know that username");
       }
       throw new BggError("BGG_UPSTREAM", `BoardGameGeek error: ${message}`, undefined, true);
     }
+    return data;
+  }
+
+  /** As fetchItems, with whether BGG sent as many items as it said */
+  private async fetchList<T>(
+    url: string,
+    deadline = Date.now() + CALL_BUDGET_MS,
+    urgent = false
+  ): Promise<{ items: T[]; complete: boolean }> {
+    const data = await this.fetchXml<{ items?: { item?: T[] | T; "@_totalitems"?: string } }>(
+      url,
+      deadline,
+      urgent
+    );
 
     // An empty <items></items> parses to "", so test for the key, not the value
     if (data.items === undefined) {
@@ -545,6 +612,29 @@ export class XmlApi2Client implements BggClient {
 
     // A game dropped here would read as sold too
     return { games, complete: complete && games.length === items.length };
+  }
+
+  /** Everything a user logged that is public, page by page */
+  async getPlays(username: string): Promise<BggPlayLog> {
+    // An entry logged meanwhile moves the pages: each one counts once
+    const entries = new Map<string, PlayEntry>();
+    for (let page = 1; ; page++) {
+      const url = `${BGG_API_BASE}/plays?username=${encodeURIComponent(username)}&page=${page}`;
+      const { plays } = await this.fetchXml<{
+        plays?: { play?: PlayEntry | PlayEntry[]; "@_total"?: string };
+      }>(url, Date.now() + CALL_BUDGET_MS, false);
+      if (plays === undefined) {
+        const message = "BoardGameGeek returned an unexpected response";
+        throw new BggError("BGG_UPSTREAM", message, undefined, true);
+      }
+      const sent = [plays.play ?? []].flat();
+      for (const entry of sent) entries.set(entry["@_id"], entry);
+      const total = Number(plays["@_total"]) || 0;
+      if (sent.length === 0 || page * PLAYS_PER_PAGE >= total) {
+        const parsed = [...entries.values()].flatMap((entry) => parsePlay(entry) ?? []);
+        return { plays: parsed, complete: parsed.length >= total };
+      }
+    }
   }
 
   /**

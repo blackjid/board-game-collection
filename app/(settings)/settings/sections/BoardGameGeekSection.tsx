@@ -6,7 +6,6 @@ import { AlertTriangle, CheckCircle, Loader2, Search } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ErrorNote } from "@/components/ErrorNote";
@@ -18,6 +17,8 @@ import { MAX_BULK_GAMES, updateListGames } from "@/lib/collection-requests";
 import { toastError } from "@/lib/toast-error";
 import { onFormSubmit } from "@/lib/utils";
 import { SettingGroup, SettingsPage } from "../SettingsPage";
+import { ImportChecklist } from "./ImportChecklist";
+import { ImportPlays } from "./ImportPlays";
 
 interface CollectionStatus {
   collectionId: string | null;
@@ -28,65 +29,13 @@ interface CollectionStatus {
 
 type ListedGame = BggComparison["missing"][number];
 
-const count = (n: number) => `${n} game${n !== 1 ? "s" : ""}`;
+const listed = ({ id, name, yearPublished }: ListedGame) => ({
+  id,
+  label: name,
+  detail: yearPublished && `(${yearPublished})`,
+});
 
-function GameChecklist({
-  title,
-  hint,
-  games,
-  selected,
-  disabled,
-  onChange,
-}: {
-  title: string;
-  hint: string;
-  games: ListedGame[];
-  selected: Set<string>;
-  disabled: boolean;
-  /** Tick or untick these */
-  onChange: (ids: string[], ticked: boolean) => void;
-}) {
-  if (games.length === 0) return null;
-  const ticked = games.filter((game) => selected.has(game.id)).length;
-  return (
-    <fieldset className="space-y-2" disabled={disabled}>
-      <legend className="text-sm font-medium text-foreground">
-        {title} ({games.length})
-      </legend>
-      <p className="text-xs text-muted-foreground">{hint}</p>
-      <div className="border-y">
-        <label className="flex items-center gap-3 border-b border-border px-3 py-2 max-md:min-h-10 text-sm text-muted-foreground cursor-pointer">
-          <Checkbox
-            checked={ticked === games.length}
-            indeterminate={ticked > 0 && ticked < games.length}
-            disabled={disabled}
-            onCheckedChange={() => onChange(games.map((g) => g.id), ticked < games.length)}
-          />
-          Select all
-        </label>
-        <ul className="max-h-80 overflow-y-auto py-1">
-          {games.map((game) => (
-            <li key={game.id}>
-              <label className="flex items-center gap-3 px-3 py-1.5 max-md:min-h-10 text-sm cursor-pointer hover:bg-muted/50">
-                <Checkbox
-                  checked={selected.has(game.id)}
-                  disabled={disabled}
-                  onCheckedChange={(checked) => onChange([game.id], checked === true)}
-                />
-                <span className="min-w-0 break-words">
-                  {game.name}
-                  {game.yearPublished && (
-                    <span className="text-muted-foreground"> ({game.yearPublished})</span>
-                  )}
-                </span>
-              </label>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </fieldset>
-  );
-}
+const count = (n: number) => `${n} game${n !== 1 ? "s" : ""}`;
 
 /**
  * The collection lives in the app. BoardGameGeek is asked only from here, and
@@ -122,7 +71,7 @@ export function BoardGameGeekSection() {
   }, [loadStatus, queue.queued]);
 
   const description =
-    "Your collection is kept in this app. BoardGameGeek supplies game details, and games to import when you ask.";
+    "Your collection is kept in this app. BoardGameGeek supplies game details, and games and plays to import when you ask.";
 
   if (!status) {
     return (
@@ -277,18 +226,18 @@ export function BoardGameGeekSection() {
               </p>
             ) : (
               <>
-                <GameChecklist
+                <ImportChecklist
                   title="Missing here"
                   hint="On BoardGameGeek, but not in your collection."
-                  games={comparison.missing}
+                  items={comparison.missing.map(listed)}
                   selected={selected}
                   disabled={adding}
                   onChange={tick}
                 />
-                <GameChecklist
+                <ImportChecklist
                   title="Previously owned here"
                   hint="You marked these as no longer owned. Tick one only if you have it again."
-                  games={comparison.previouslyOwned}
+                  items={comparison.previouslyOwned.map(listed)}
                   selected={selected}
                   disabled={adding}
                   onChange={tick}
@@ -305,6 +254,9 @@ export function BoardGameGeekSection() {
           </div>
         )}
       </SettingGroup>
+
+      {/* Another account starts over */}
+      <ImportPlays key={username.trim()} username={username.trim()} onImported={() => void queue.refresh()} />
 
       <SettingGroup
         title="Game details"

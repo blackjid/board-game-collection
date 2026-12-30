@@ -3,7 +3,7 @@ import prisma from "@/lib/prisma";
 import { denyUnlessAdmin } from "@/lib/api-auth";
 import { apiRoute, check, isText, readJson } from "@/lib/api-route";
 import { compareWithBgg } from "@/lib/bgg-import";
-import { BggError, bggErrorStatus } from "@/lib/bgg/errors";
+import { bggErrorResponse } from "@/lib/bgg-response";
 import { getPrimaryCollection } from "@/lib/collections";
 import { OWNED } from "@/lib/ownership";
 
@@ -44,11 +44,6 @@ export const POST = apiRoute("Failed to check BoardGameGeek", async (request: Ne
     await prisma.collection.updateMany({ where: { isPrimary: true }, data: { bggUsername: username } });
     return NextResponse.json(comparison);
   } catch (error) {
-    if (!(error instanceof BggError)) throw error;
-    console.error(`[Import] Could not fetch the collection of "${username}":`, error);
-    return NextResponse.json(
-      { error: error.message, code: error.code },
-      { status: bggErrorStatus(error.code) }
-    );
+    return bggErrorResponse(error, `fetch the collection of "${username}"`);
   }
 });
