@@ -74,7 +74,7 @@ export function PageHeader({
     // Printed pages keep the title (globals.css)
     <header
       data-slot="page-header"
-      className={cn("sticky top-0 z-30 bg-background print:static", !title && "print:hidden", className)}
+      className={cn("sticky top-0 z-30 bg-background pt-(--safe-top) print:static", !title && "print:hidden", className)}
     >
       <div className={cn(pageWidth(width), "flex min-h-16 flex-wrap items-center gap-2 py-3")}>
         {/* Where the sidebar is on screen, it has its own. Phones have the tab bar and the title */}

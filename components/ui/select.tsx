@@ -6,7 +6,7 @@ import { CheckIcon, ChevronDownIcon, ChevronUpIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import { BACKDROP_LAYER } from "@/components/ui/backdrop-layer"
-import { PHONE_ITEM, PHONE_SEPARATOR, PHONE_SURFACE } from "@/components/ui/phone-menu"
+import { PHONE_ITEM, PHONE_SEPARATOR, PHONE_SURFACE, safeTop } from "@/components/ui/phone-menu"
 
 // Pass `items` (value and label), or the trigger shows the raw value
 function Select<Value>({
@@ -72,7 +72,11 @@ function SelectContent({
   return (
     <SelectPrimitive.Portal className={BACKDROP_LAYER}>
       {/* The popup lies over the trigger, selected item on the value */}
-      <SelectPrimitive.Positioner className="isolate z-50" align={align}>
+      <SelectPrimitive.Positioner
+        className="isolate z-50"
+        align={align}
+        collisionPadding={{ top: 5 + safeTop(), right: 5, bottom: 5, left: 5 }}
+      >
         <SelectPrimitive.Popup
           data-slot="select-content"
           className={cn(

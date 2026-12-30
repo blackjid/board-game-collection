@@ -13,8 +13,17 @@ export const PHONE_SEPARATOR = "max-md:mx-1.5 max-md:my-1.5 max-md:bg-foreground
 const isPhone = () =>
   typeof window !== "undefined" && !!window.matchMedia?.("(max-width: 767px)")?.matches
 
-/** How far a menu stays from the window's edge; read when it opens */
-export const edgeGap = () => (isPhone() ? 8 : 0)
+/** Behind the clock and the battery, where the app is installed (--safe-top, globals.css) */
+export const safeTop = () =>
+  typeof window === "undefined"
+    ? 0
+    : parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--safe-top")) || 0
+
+/** How far a menu stays from the window's edges; read when it opens */
+export const edgeGap = () => {
+  const gap = isPhone() ? 8 : 0
+  return { top: gap + safeTop(), right: gap, bottom: gap, left: gap }
+}
 
 /**
  * Where a menu goes that has no room beside its button. On a phone it moves over
@@ -23,4 +32,4 @@ export const edgeGap = () => (isPhone() ? 8 : 0)
 export const makeRoom = () =>
   isPhone() ? ({ side: "shift", align: "shift" } as const) : ({ side: "flip", align: "shift" } as const)
 /** Goes with makeRoom: as tall as the window lets it be */
-export const PHONE_TALL = "max-md:max-h-[calc(100dvh-1rem)]"
+export const PHONE_TALL = "max-md:max-h-[calc(100dvh-1rem-var(--safe-top))]"

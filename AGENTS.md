@@ -963,6 +963,9 @@ Printing always uses the light theme (`app/globals.css`). Hide screen-only contr
   names what goes ("Delete Ann?") and says what stays.
 - `sheetLabel` on `PageHeader` puts a chevron by the title that opens the sidebar
   as a panel under it. Never build links from the URL's `?token=`.
+- Installed on an iPhone or iPad, the app is drawn behind the clock and battery: what
+  touches the top of the screen leaves `--safe-top` free (globals.css; 0 in a browser).
+  `e2e/installed.spec.ts` checks it with a pretend status bar.
 - A phone change must leave desktop as it is: use `max-md:` classes, and compare
   768px and wider before and after.
 - `PlayerTag`: a game's player counts (wording and rules: `playerTag()` in

@@ -151,7 +151,7 @@ function PlayRow({
   return (
     <li
       {...(firstOfDay && { id: dayId(day), tabIndex: -1 })}
-      className="scroll-mt-20 md:rounded-[10px]"
+      className="scroll-mt-[calc(5rem+var(--safe-top))] md:rounded-[10px]"
     >
       <ContextMenu>
         <ContextMenuTrigger className="group flex items-start gap-3 rounded-[10px] py-3 hover:bg-card @md:items-center @md:gap-[18px] @md:px-3">
