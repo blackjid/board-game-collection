@@ -924,7 +924,11 @@ Printing always uses the light theme (`app/globals.css`). Hide screen-only contr
   "Pick from ...", are in the "..." menu.
 - A button at the top of a phone never opens something at the bottom: short
   choices open under it. Menus, selects and pickers share one phone look
-  (`components/ui/phone-menu.ts`, 44px rows): change it there, never per menu.
+  (`components/ui/phone-menu.ts`, 44px rows): change it there, never per menu. A menu
+  shows all its rows without scrolling: with no room beside its button it covers it
+  (`makeRoom`).
+- On a phone's shelf a game has its name (two lines), rating and "..." below the
+  cover, nothing over it. Players and time are in the list view and on the game.
 - Dialogs on a phone get their look from `app/globals.css`, never per dialog. One
   that asks or informs is a card in the middle. One with fields takes
   `fullOnPhone` on `DialogContent`: the whole screen, X at the left,
@@ -936,8 +940,9 @@ Printing always uses the light theme (`app/globals.css`). Hide screen-only contr
   is not in a table or a dense row.
 - Filter and order are one full screen on a phone (`FilterPopover`), so the "..."
   menu there has no sorting. How many games a search or the filters leave
-  is said once, beside the title ("3 of 96", `countOf`); the line under it
-  (`FilterSummary`) has the filters only.
+  is said once, beside the title ("3 of 96", `countOf`), and only then: the total
+  alone is in the list of lists. The line under the title (`FilterSummary`) has
+  the filters only.
 - What may not fit a phone's width and need not be seen all at once (filters, chosen
   games, winners) is one `scroll-row` (globals.css), from edge to edge: it scrolls
   sideways and fades where there is more. What is filled in, as people in a form, wraps.

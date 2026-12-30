@@ -264,7 +264,10 @@ export function CollectionHeader(props: CollectionHeaderProps) {
             <span className="md:hidden print:hidden">{countOf(props.matches, count)}</span>
             <span className="max-md:hidden">{count}</span>
           </>
-        ) : count
+        ) : (
+          // A phone gives it in the list of lists
+          <span className="[@media_screen]:max-md:hidden">{count}</span>
+        )
       }
       mark={!selection && props.locked && <LockedIcon />}
       showSidebarTrigger={showSidebarTrigger && !selection}
