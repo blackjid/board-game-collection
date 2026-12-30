@@ -6,7 +6,7 @@ const NEW_GAME = { id: "900099", name: "Paper Lighthouse", yearPublished: 2024 }
 
 /** From the "..." in the game page's header */
 async function collectionAction(page: Page, name: string) {
-  await page.getByRole("button", { name: "Collection actions" }).click();
+  await page.getByRole("button", { name: "Game actions" }).click();
   await page.getByRole("menuitem", { name }).click();
 }
 
@@ -51,9 +51,9 @@ test("a collection manager adds, retires and removes games", async ({ page, newP
 
   // Sold, then bought again
   await card.click();
-  await collectionAction(kim, "Remove from collection");
+  await collectionAction(kim, "No longer owned");
   await expect(kim.getByText("Previously owned", { exact: true })).toBeVisible();
-  await collectionAction(kim, "I own this again");
+  await collectionAction(kim, "Own again");
   await expect(kim.getByText("Previously owned", { exact: true })).toHaveCount(0);
 
   // A mistake after all

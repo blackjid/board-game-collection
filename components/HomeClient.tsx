@@ -22,16 +22,12 @@ import { apiFetch, settleEach } from "@/lib/api-client";
 import { toastError } from "@/lib/toast-error";
 import { setListLocked, updateListGames } from "@/lib/collection-requests";
 import { AddGamesToListDialog } from "@/components/AddGamesToListDialog";
-import { DeleteGameDialog } from "@/components/DeleteGameDialog";
-import { LendDialog } from "@/components/LendDialog";
-import { returnGame } from "@/lib/return-game";
-import { removeFromCollection } from "@/lib/remove-from-collection";
+import { useGameActions } from "@/components/useGameActions";
 import { canManageCollection } from "@/lib/roles";
 import { AddToListDialog } from "@/components/home/AddToListDialog";
 import { HomeFooter } from "@/components/home/HomeFooter";
 import { ListManagementDialogs, type ListDialog } from "@/components/home/ListManagementDialogs";
 import { Shelf, RowList, type SharedRowProps } from "@/components/home/GameViews";
-import { ImageEditorDialog } from "@/components/home/ImageEditorDialog";
 import { Onboarding } from "@/components/home/Onboarding";
 import { QueueBanner } from "@/components/home/QueueBanner";
 import { useExpansions } from "@/lib/use-expansions";
@@ -134,8 +130,7 @@ export function HomeClient({
 
   // Admin list management state
   const [listDialog, setListDialog] = useState<ListDialog | null>(null);
-  const [lendingGame, setLendingGame] = useState<GameListData | null>(null);
-  const [deletingGame, setDeletingGame] = useState<GameListData | null>(null);
+  const [gameActions, gameDialogs] = useGameActions();
   // Whose contributor is being changed: one game, or the selected ones
   const [contributorFor, setContributorFor] = useState<GameListData | "selection" | null>(null);
 
@@ -147,7 +142,6 @@ export function HomeClient({
 
   // Admin game management state
   const [scrapingIds, setScrapingIds] = useState<Set<string>>(new Set());
-  const [selectedGameForImages, setSelectedGameForImages] = useState<GameListData | null>(null);
 
   // Collections for "Add to List" feature
   const [collections, setCollections] = useState<CollectionSummary[]>([]);
@@ -439,35 +433,26 @@ export function HomeClient({
     await fetchCollections();
   };
 
-  const handleRemoveFromCollection = useStableCallback((game: GameListData) =>
-    void removeFromCollection(game, () => router.refresh())
-  );
-
-  const handleReturn = useStableCallback((game: GameListData) =>
-    void returnGame(game, () => router.refresh())
-  );
-
   const selecting = canManage && actionIds.length + hiddenSelected > 0;
 
   // Rows are memoized: their callbacks must keep their identity
   const rowProps: SharedRowProps = {
+    ...gameActions,
     canManage,
     selecting,
     onSelect: toggleGameSelection,
     onLogPlay: setLoggingGame,
     onToggleVisibility: useStableCallback(handleShowInCollection),
     onScrape: useStableCallback(handleScrape),
-    onEditImages: setSelectedGameForImages,
     onAddToList: useStableCallback((id: string) => openAddToListDialog([id])),
     onRemoveFromList: useStableCallback(handleRemoveFromList),
     onEditContributor: setContributorFor,
     showRemoveFromList: !!isViewingList && !isLocked,
     hasManualLists,
     showContributorEdit: hasContributors,
-    onLend: setLendingGame,
-    onReturn: handleReturn,
-    onRemoveFromCollection: selectedCollection ? undefined : handleRemoveFromCollection,
-    onDeleteGame: selectedCollection ? undefined : setDeletingGame,
+    // In a list, "Remove" is about that list
+    onRemoveFromCollection: selectedCollection ? undefined : gameActions.onRemoveFromCollection,
+    onDeleteGame: selectedCollection ? undefined : gameActions.onDeleteGame,
   };
 
   // To the list on screen or, on the home page, to the collection
@@ -546,7 +531,6 @@ export function HomeClient({
           }
           onAddGames={canAddGames ? () => setListDialog("addGames") : undefined}
           pickHref={games.length > 0 ? pickGameHref : undefined}
-          pickFrom={selectedCollection?.name ?? collectionName ?? "the collection"}
           showSignIn={isSharedView}
           onSelectAll={canManage && filteredAndSortedGames.length > 0 ? selectAll : undefined}
           matches={filteredAndSortedGames.length}
@@ -567,7 +551,6 @@ export function HomeClient({
                   locked: isLocked,
                   hasManualLists,
                   onSelectAll: selectAll,
-                  matches: filteredAndSortedGames.length,
                   onScrape: handleBulkScrape,
                   onAddToList: () => openAddToListDialog(actionIds),
                   onChangeContributor: () => setContributorFor("selection"),
@@ -705,7 +688,7 @@ export function HomeClient({
               onSort={handleTableSort}
               onToggleVisibility={handleShowInCollection}
               onScrape={handleScrape}
-              onEditImages={setSelectedGameForImages}
+              onEditImages={rowProps.onEditImages}
               onAddToList={(id) => openAddToListDialog([id])}
               onRemoveFromList={handleRemoveFromList}
               onEditContributor={setContributorFor}
@@ -718,6 +701,9 @@ export function HomeClient({
               showContributorEdit={hasContributors}
               onLend={rowProps.onLend}
               onReturn={rowProps.onReturn}
+              onEditLoan={rowProps.onEditLoan}
+              onEditDetails={rowProps.onEditDetails}
+              onOwnAgain={rowProps.onOwnAgain}
               onRemoveFromCollection={rowProps.onRemoveFromCollection}
               onDeleteGame={rowProps.onDeleteGame}
             />
@@ -750,18 +736,7 @@ export function HomeClient({
         />
       )}
 
-      {lendingGame && (
-        <LendDialog game={lendingGame} onClose={() => setLendingGame(null)} onSaved={() => router.refresh()} />
-      )}
-
-      {deletingGame && (
-        <DeleteGameDialog
-          game={deletingGame}
-          owned={!deletingGame.previouslyOwned}
-          onClose={() => setDeletingGame(null)}
-          onDeleted={() => router.refresh()}
-        />
-      )}
+      {gameDialogs}
 
       {confirmDialog}
 
@@ -774,15 +749,6 @@ export function HomeClient({
           gameImage={loggingGame.selectedThumbnail || loggingGame.thumbnail || loggingGame.image}
           availableExpansions={loggingExpansions}
           onPlayLogged={() => router.refresh()}
-        />
-      )}
-
-      {/* Image Editor Dialog */}
-      {selectedGameForImages && (
-        <ImageEditorDialog
-          game={selectedGameForImages}
-          onClose={() => setSelectedGameForImages(null)}
-          onSave={() => router.refresh()}
         />
       )}
 

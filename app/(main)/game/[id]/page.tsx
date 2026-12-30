@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { cache } from "react";
 import { notFound } from "next/navigation";
+import { toListGame } from "@/lib/game-data";
 import { getGameById } from "@/lib/games";
 import { getListsOfGame, getManualLists, getSharedList } from "@/lib/collections";
 import { getCurrentUser } from "@/lib/auth";
@@ -76,6 +77,7 @@ export default async function GameDetailPage({ params, searchParams }: PageProps
   ]);
 
   const openLoan = loans.find((loan) => !loan.returnedAt);
+  const owned = !!ownership && !ownership.previouslyOwned;
 
   return (
     <ShareTokenProvider token={currentUser ? null : (token ?? null)}>
@@ -109,7 +111,16 @@ export default async function GameDetailPage({ params, searchParams }: PageProps
         lentTo={openLoan?.to}
         ownershipMenu={
           canManage && (
-            <OwnershipMenu game={{ id: game.id, name: game.name }} ownership={ownership} loan={openLoan} />
+            <OwnershipMenu
+              game={{
+                ...toListGame(game),
+                // Owned means in the primary collection here, not in any list
+                collections: owned ? game.collections : [],
+                previouslyOwned: ownership?.previouslyOwned,
+                lentTo: openLoan?.to,
+              }}
+              copy={{ ownership, loan: openLoan ?? null }}
+            />
           )
         }
       />

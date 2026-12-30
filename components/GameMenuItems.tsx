@@ -10,6 +10,7 @@ import {
   Library,
   ListPlus,
   MoreVertical,
+  Pencil,
   RefreshCw,
   Trash2,
   Undo2,
@@ -48,9 +49,14 @@ export interface GameMenuProps {
   /** For owned games: who has it, or that it is back */
   onLend?: (game: GameListData) => void;
   onReturn?: (game: GameListData) => void;
-  /** Home page only: take an owned game out of the main collection */
+  onEditLoan?: (game: GameListData) => void;
+  /** For the collection's copy, also one no longer owned: day and notes */
+  onEditDetails?: (game: GameListData) => void;
+  /** For a game once owned: it is back in the collection */
+  onOwnAgain?: (game: GameListData) => void;
+  /** Not in a list, which has its own "Remove": an owned game leaves the collection */
   onRemoveFromCollection?: (game: GameListData) => void;
-  /** Home page only: erase a game with its plays */
+  /** Not in a list: erase a game with its plays */
   onDeleteGame?: (game: GameListData) => void;
   isScraping?: boolean;
   isInQueue?: boolean;
@@ -61,7 +67,10 @@ export interface GameMenuProps {
   showContributorEdit?: boolean;
 }
 
-/** A game row's actions, for its kebab menu or, `asContext`, its right-click menu */
+/**
+ * A game's actions, the same ones in the same order wherever the game is: for
+ * its kebab menu or, `asContext`, its right-click menu. Labels are two or three words
+ */
 export function GameMenuItems({
   asContext = false,
   game,
@@ -76,6 +85,9 @@ export function GameMenuItems({
   onEditContributor,
   onLend,
   onReturn,
+  onEditLoan,
+  onEditDetails,
+  onOwnAgain,
   onRemoveFromCollection,
   onDeleteGame,
   isScraping = false,
@@ -89,6 +101,7 @@ export function GameMenuItems({
   const Separator = asContext ? ContextMenuSeparator : DropdownMenuSeparator;
   // In a collection
   const isVisible = game.collections && game.collections.length > 0;
+  const owned = isOwned(game);
 
   return (
     <>
@@ -106,7 +119,7 @@ export function GameMenuItems({
         </Item>
       )}
 
-      {onToggleVisibility && !isVisible && (
+      {onToggleVisibility && !isVisible && !game.previouslyOwned && (
         <Item onClick={() => onToggleVisibility(game)} className="gap-2">
           <Library className="size-4" />
           Add to collection
@@ -123,16 +136,30 @@ export function GameMenuItems({
       {onReturn && game.lentTo ? (
         <Item onClick={() => onReturn(game)} className="gap-2">
           <Undo2 className="size-4" />
-          Mark as returned
+          Returned
         </Item>
       ) : (
         onLend &&
-        isOwned(game) && (
+        owned && (
           <Item onClick={() => onLend(game)} className="gap-2">
             <HandHelping className="size-4" />
             Lend
           </Item>
         )
+      )}
+
+      {onEditLoan && game.lentTo && (
+        <Item onClick={() => onEditLoan(game)} className="gap-2">
+          <HandHelping className="size-4" />
+          Edit loan
+        </Item>
+      )}
+
+      {onEditDetails && (owned || game.previouslyOwned) && (
+        <Item onClick={() => onEditDetails(game)} className="gap-2">
+          <Pencil className="size-4" />
+          Edit details
+        </Item>
       )}
 
       {onEditImages && (
@@ -145,7 +172,7 @@ export function GameMenuItems({
       {onScrape && (
         <Item onClick={() => onScrape(game.id)} disabled={isScraping || isInQueue} className="gap-2">
           <RefreshCw className={cn("size-4", isScraping && "animate-spin")} />
-          {isScraping ? "Refreshing..." : isPending ? "Queued" : "Refresh details"}
+          {isScraping ? "Refreshing..." : isPending ? "Queued" : "Refresh"}
         </Item>
       )}
 
@@ -161,7 +188,7 @@ export function GameMenuItems({
         className="gap-2"
       >
         <ExternalLink className="size-4" />
-        View on BoardGameGeek
+        View on BGG
       </Item>
 
       {showRemoveFromList && onRemoveFromList && (
@@ -177,12 +204,21 @@ export function GameMenuItems({
         </>
       )}
 
-      {((onRemoveFromCollection && !game.previouslyOwned) || onDeleteGame) && <Separator />}
+      {((onOwnAgain && game.previouslyOwned) || (onRemoveFromCollection && owned) || onDeleteGame) && (
+        <Separator />
+      )}
 
-      {onRemoveFromCollection && !game.previouslyOwned && (
+      {onOwnAgain && game.previouslyOwned && (
+        <Item onClick={() => onOwnAgain(game)} className="gap-2">
+          <Undo2 className="size-4" />
+          Own again
+        </Item>
+      )}
+
+      {onRemoveFromCollection && owned && (
         <Item onClick={() => onRemoveFromCollection(game)} className="gap-2">
           <Archive className="size-4" />
-          Remove from collection
+          No longer owned
         </Item>
       )}
 
@@ -202,14 +238,14 @@ export function GameMenuItems({
 /** The kebab button with a game's actions */
 export function GameKebab({
   className,
-  variant = "ghost",
+  label = "Open menu",
   ...menu
-}: GameMenuProps & { className?: string; variant?: "ghost" | "secondary" }) {
+}: GameMenuProps & { className?: string; label?: string }) {
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger render={<Button variant={variant} size="sm" className={cn("size-8 p-0", className)} onClick={(e) => e.stopPropagation()} />}>
+      <DropdownMenuTrigger render={<Button variant="ghost" size="sm" className={cn("size-8 p-0", className)} onClick={(e) => e.stopPropagation()} />}>
           <MoreVertical className="size-4" />
-          <span className="sr-only">Open menu</span>
+          <span className="sr-only">{label}</span>
         </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56 max-md:w-66">
         <GameMenuItems {...menu} />
