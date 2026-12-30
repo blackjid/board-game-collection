@@ -419,6 +419,7 @@ export function GameDetailClient({ game, parent = { label: "Games", href: "/" },
         onOpenChange={setShowLogPlayDialog}
         gameId={game.id}
         gameName={game.name}
+        gameImage={game.selectedThumbnail || game.thumbnail || game.image}
         prefill={prefill}
         onPlayLogged={() => {
           router.refresh();

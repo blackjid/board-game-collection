@@ -17,6 +17,7 @@ interface LogPlayDialogProps {
   onOpenChange: (open: boolean) => void;
   gameId: string;
   gameName: string;
+  gameImage?: string | null;
   onPlayLogged?: () => void;
   /** There is no connection: the play is sent later */
   onPlayWaiting?: () => void;
@@ -32,6 +33,7 @@ export function LogPlayDialog({
   onOpenChange,
   gameId,
   gameName,
+  gameImage,
   onPlayLogged,
   onPlayWaiting,
   availableExpansions = [],
@@ -87,6 +89,9 @@ export function LogPlayDialog({
       onOpenChange={onOpenChange}
       title={`Log Play - ${gameName}`}
       description="Record your game session"
+      gameName={gameName}
+      gameImage={gameImage}
+      phoneTitle="Log a play"
       submitLabel="Log Play"
       savingLabel="Logging..."
       errorFallback="Failed to log play"

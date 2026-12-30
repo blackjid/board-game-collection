@@ -243,7 +243,7 @@ export function PlaysClient({ plays: initialPlays }: Props) {
 
 ### Play Form and Signed-in UI
 
-- Logging and editing a play share one form, `components/PlayFormDialog.tsx`; `LogPlayDialog` and `EditPlayDialog` only supply its start values and save.
+- Logging and editing a play share one form, `components/PlayFormDialog.tsx`; `LogPlayDialog` and `EditPlayDialog` only supply its start values and save. It holds all state and rules; on a phone only the layout differs (`PlayFormPhone.tsx`: people are chips, a summary stands over the button). A new field goes in both layouts.
 - Client UI for signed-in users only asks `useSignedIn()` (`lib/signed-in.ts`), so visitors get no dead buttons. It is not a security check: the API still authorizes.
 
 ### API Route Pattern

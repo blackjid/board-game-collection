@@ -108,7 +108,7 @@ export function ExpansionSelector({
               onChange={(e) => setFilter(e.target.value)}
               // It only filters: Enter must not submit the form around it
               onKeyDown={(e) => e.key === "Enter" && e.preventDefault()}
-              className="pl-8 h-8 text-sm"
+              className="pl-8 h-8 text-sm max-md:h-11 max-md:text-base"
             />
           </div>
           <Button
@@ -116,7 +116,7 @@ export function ExpansionSelector({
             variant="ghost"
             size="sm"
             onClick={toggleAll}
-            className="shrink-0 text-xs"
+            className="shrink-0 text-xs max-md:h-10 max-md:text-sm"
           >
             {allFilteredSelected ? "Deselect all" : "Select all"}
           </Button>
@@ -124,7 +124,7 @@ export function ExpansionSelector({
       )}
 
       {/* Expansion list */}
-      <div className="grid gap-2 max-h-48 overflow-y-auto">
+      <div className="grid gap-2 md:max-h-48 overflow-y-auto">
         {filteredExpansions.map((expansion) => {
           const isSelected = selectedIds.includes(expansion.id);
 
@@ -132,7 +132,7 @@ export function ExpansionSelector({
             <label
               key={expansion.id}
               className={cn(
-                "flex items-center gap-3 p-2 rounded-lg border cursor-pointer transition-colors",
+                "flex min-w-0 items-center gap-3 p-2 rounded-lg border cursor-pointer transition-colors",
                 isSelected
                   ? "border-primary bg-primary/5"
                   : "border-transparent bg-muted/30 hover:bg-muted/50"
@@ -200,7 +200,7 @@ export function ExpansionSelector({
   // Collapsible version
   return (
     <Collapsible open={isOpen} onOpenChange={setIsOpen}>
-      <CollapsibleTrigger render={<button type="button" className="w-full flex items-center justify-between py-2 hover:opacity-80 transition-opacity" />}>
+      <CollapsibleTrigger render={<button type="button" className="w-full flex items-center justify-between py-2 max-md:min-h-12 hover:opacity-80 transition-opacity" />}>
           <span className="flex items-center gap-2">
             <Package className="size-4 text-muted-foreground" />
             <span className="font-medium">{label}</span>
