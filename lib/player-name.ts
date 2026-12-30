@@ -20,3 +20,9 @@ export function playerMatchesQuery(
     normalizeForSearch(player.lastName ?? "").includes(normalizedQuery)
   );
 }
+
+/** "Nacho (Ignacio Gómez)": the full name only where it says something new */
+export function playerWithFullName(player: { displayName: string; firstName: string | null; lastName: string | null }): string {
+  const full = [player.firstName, player.lastName].filter(Boolean).join(" ");
+  return full && playerNameKey(full) !== playerNameKey(player.displayName) ? `${player.displayName} (${full})` : player.displayName;
+}

@@ -630,6 +630,7 @@ export function PlayFormDialog({
                       playerId={player.playerId}
                       isGuest={player.isGuest}
                       label={player.label}
+                      exclude={players.map((p) => p.playerId)}
                       onChange={(name, playerId, isGuest) =>
                         updatePlayer(player.id, { name, playerId, isGuest, label: undefined, choices: undefined })
                       }
@@ -722,13 +723,13 @@ export function PlayFormDialog({
 
             {/* Location */}
             <div className="space-y-2">
-              <Label>Location (optional)</Label>
+              <Label>Location <span className="font-normal text-muted-foreground">(optional)</span></Label>
               {locationField}
             </div>
 
             {/* Duration */}
             <div className="space-y-2">
-              <Label htmlFor="duration">Duration (optional)</Label>
+              <Label htmlFor="duration">Duration <span className="font-normal text-muted-foreground">(optional)</span></Label>
               <div className="flex items-center gap-2">
                 <Input
                   id="duration"
@@ -745,7 +746,7 @@ export function PlayFormDialog({
 
             {/* Notes */}
             <div className="space-y-2">
-              <Label htmlFor="notes">Notes (optional)</Label>
+              <Label htmlFor="notes">Notes <span className="font-normal text-muted-foreground">(optional)</span></Label>
               <Input
                 id="notes"
                 maxLength={5000}

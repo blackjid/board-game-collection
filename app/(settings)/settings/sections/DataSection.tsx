@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
-import { AlertTriangle, Download } from "lucide-react";
+import { AlertTriangle, ChevronDown, Download } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { downloadFile, exportUrl } from "@/lib/download";
@@ -102,15 +102,21 @@ export function DataSection() {
             removed from the copy, so everyone signs in again after a restore.
           </span>
         </p>
-        <p className="text-sm text-muted-foreground break-words">
-          To restore: stop the app and rename <code>games.db</code> in the data
+        <details className="group text-sm text-muted-foreground">
+          <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-md font-medium text-foreground max-md:min-h-10 [&::-webkit-details-marker]:hidden">
+            How to restore it
+            <ChevronDown className="size-4 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden />
+          </summary>
+          <p className="mt-2 break-words">
+          Stop the app and rename <code>games.db</code> in the data
           directory to <code>games.db.old</code> (keep it until the restore
           works). Put this file there as <code>games.db</code> with the same
           owner (<code>chown --reference=games.db.old games.db</code>), delete
           any <code>games.db-wal</code>, <code>games.db-shm</code> and{" "}
           <code>games.db-journal</code>, then start the same app version or a
           newer one.
-        </p>
+          </p>
+        </details>
       </SettingGroup>
     </SettingsPage>
   );

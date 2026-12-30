@@ -200,7 +200,7 @@ export function GameDetailClient({ game, parent = { label: "Games", href: "/" },
     router.refresh();
   };
 
-  // Only base games can be logged; visitors get "Let's Play!"
+  // Only base games can be logged; visitors get "Let's play!"
   const hasPlayButton = !isLoggedIn || !game.isExpansion;
   const availableExpansions = game.expansions
     .filter((e) => e.inCollection)
@@ -261,7 +261,7 @@ export function GameDetailClient({ game, parent = { label: "Games", href: "/" },
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={() => setShowCreateListDialog(true)}>
               <Plus className="size-4" />
-              Create new list
+              New list
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -281,7 +281,7 @@ export function GameDetailClient({ game, parent = { label: "Games", href: "/" },
           // On a phone it sits at the bottom, within reach
           className="max-md:fixed max-md:inset-x-4 max-md:bottom-[max(1rem,env(safe-area-inset-bottom))] max-md:h-12 max-md:text-base max-md:shadow-lg"
         >
-          {isLoggedIn ? "Log a play" : "Let's Play!"}
+          {isLoggedIn ? "Log play" : "Let's play!"}
         </Button>
       )}
 
@@ -453,8 +453,7 @@ export function GameDetailClient({ game, parent = { label: "Games", href: "/" },
           <AlertDialogHeader>
             <AlertDialogTitle>Delete play?</AlertDialogTitle>
             <AlertDialogDescription>
-              This will permanently delete this play log. This action cannot be
-              undone.
+              It cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <ErrorNote error={deleteError} fallback="Failed to delete play" />

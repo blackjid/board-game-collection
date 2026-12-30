@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Download, LogIn, Plus } from "lucide-react";
+import { Dices, Download, LogIn, Plus } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 
@@ -16,7 +16,7 @@ export function Onboarding({
 }) {
   return (
     <div className="text-center py-16 sm:py-24">
-      <div className="text-7xl sm:text-8xl mb-6">🎲</div>
+      <Dices className="mx-auto mb-6 size-16 text-muted-foreground/50" aria-hidden />
       <h2 className="text-2xl sm:text-3xl font-bold text-foreground mb-3">No games yet</h2>
       <p className="text-muted-foreground mb-8 max-w-md mx-auto">
         {!loggedIn

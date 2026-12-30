@@ -15,7 +15,8 @@ import type { PlayerSearchResult } from "@/types/player";
 import type { PrefillPlayer } from "@/types/play";
 import { ErrorNote } from "@/components/ErrorNote";
 import { apiFetch } from "@/lib/api-client";
-import { playerMatchesQuery, playerNameKey } from "@/lib/player-name";
+import { useFrequentPlayers } from "@/lib/use-frequent-players";
+import { playerMatchesQuery, playerNameKey, playerWithFullName } from "@/lib/player-name";
 
 // ============================================================================
 // Types
@@ -32,6 +33,8 @@ interface PlayerInputProps {
   className?: string;
   /** Called with who is chosen, in place of `onChange`, which is then only for typing */
   onPick?: (player: PrefillPlayer) => void;
+  /** Players chosen already: not offered before something is typed */
+  exclude?: (string | null | undefined)[];
   /** What the button says, in place of the value */
   children?: ReactNode;
   "aria-label"?: string;
@@ -50,11 +53,13 @@ export function PlayerInput({
   placeholder = "Player name",
   className,
   onPick,
+  exclude = [],
   children,
   "aria-label": ariaLabel,
 }: PlayerInputProps) {
   const [open, setOpen] = useState(false);
   const [players, setPlayers] = useState<PlayerSearchResult[]>([]);
+  const frequent = useFrequentPlayers(open);
   // The query `players` answers
   const [searched, setSearched] = useState("");
   const [loading, setLoading] = useState(false);
@@ -144,14 +149,6 @@ export function PlayerInput({
     (searched === value &&
       !players.some((p) => playerNameKey(p.displayName) === playerNameKey(value)));
 
-  // Format player display name with details
-  const formatPlayerDisplay = (player: PlayerSearchResult) => {
-    if (player.firstName || player.lastName) {
-      return `${player.displayName} (${[player.firstName, player.lastName].filter(Boolean).join(" ")})`;
-    }
-    return player.displayName;
-  };
-
   // Get display label based on player type
   const getTypeLabel = () => {
     if (playerId) return null; // Linked to existing player - no label needed
@@ -160,6 +157,8 @@ export function PlayerInput({
   };
 
   const typeLabel = getTypeLabel();
+  const typed = !!value.trim();
+  const offered = typed ? players : frequent.filter((p) => !exclude.includes(p.id));
 
   return (
     <Popover
@@ -208,11 +207,11 @@ export function PlayerInput({
               onRetry={() => void searchPlayers(value)}
               className="m-2"
             />,
-            !loading && players.length > 0 && {
-              heading: "Existing players",
-              actions: players.map((player) => ({
+            !loading && offered.length > 0 && {
+              heading: typed ? "Existing players" : "Players",
+              actions: offered.map((player) => ({
                 id: player.id,
-                stale: searched !== value,
+                stale: typed && searched !== value,
                 onSelect: () => handleSelectPlayer(player),
                 content: (
                   <>
@@ -222,12 +221,12 @@ export function PlayerInput({
                         playerId === player.id ? "opacity-100" : "opacity-0"
                       )}
                     />
-                    {formatPlayerDisplay(player)}
+                    {playerWithFullName(player)}
                   </>
                 ),
               })),
             },
-            !!value.trim() && {
+            typed && {
               heading: "Add player",
               actions: [
                 ...(canCreate
@@ -264,7 +263,11 @@ export function PlayerInput({
 }
 
 /** A button that searches for a player to add, new ones and guests too */
-export function AddPlayer({ onPick, children }: { onPick: (player: PrefillPlayer) => void; children: ReactNode }) {
+export function AddPlayer({
+  onPick,
+  exclude,
+  children,
+}: Required<Pick<PlayerInputProps, "onPick" | "exclude" | "children">>) {
   const [query, setQuery] = useState("");
   return (
     <PlayerInput
@@ -274,6 +277,7 @@ export function AddPlayer({ onPick, children }: { onPick: (player: PrefillPlayer
         onPick(player);
         setQuery("");
       }}
+      exclude={exclude}
       aria-label="Add player"
       className="h-11 justify-center rounded-full border-transparent bg-secondary px-4 text-[15px] font-medium shadow-none dark:bg-secondary"
     >

@@ -91,7 +91,7 @@ export function LogPlayDialog({
       description="Record your game session"
       gameName={gameName}
       gameImage={gameImage}
-      phoneTitle="Log a play"
+      phoneTitle="Log play"
       submitLabel="Log play"
       savingLabel="Logging..."
       errorFallback="Failed to log play"

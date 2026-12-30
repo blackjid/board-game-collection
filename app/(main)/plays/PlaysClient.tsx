@@ -305,7 +305,7 @@ export function PlaysClient({
         <ViewSwitch view={view} disabled={filtering.pending} />
         <Button size="sm" onClick={() => setShowGameSelector(true)} className="max-md:size-10">
           <Plus className="size-4 md:hidden" aria-hidden />
-          <span className="max-md:sr-only">Log a play</span>
+          <span className="max-md:sr-only">Log play</span>
         </Button>
       </PageHeader>
 
@@ -395,9 +395,8 @@ export function PlaysClient({
           <AlertDialogHeader>
             <AlertDialogTitle>Delete play?</AlertDialogTitle>
             <AlertDialogDescription>
-              This will permanently delete this play log for{" "}
-              <strong>{deletingPlay?.game?.name || "this game"}</strong>. This
-              action cannot be undone.
+              The play of <strong>{deletingPlay?.game?.name || "this game"}</strong> cannot be
+              brought back.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <ErrorNote error={deleteError} fallback="Failed to delete play" />
@@ -419,7 +418,7 @@ export function PlaysClient({
         open={showGameSelector}
         onOpenChange={setShowGameSelector}
         mode="single"
-        title="Log a play"
+        title="Log play"
         description="Choose a game to log a play session"
         collectionGames={games}
         previousGames={previousGames}

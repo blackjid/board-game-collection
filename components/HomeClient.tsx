@@ -2,7 +2,7 @@
 
 import { useState, useMemo, useCallback, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, Zap } from "lucide-react";
+import { PackageOpen, Plus, SearchX, Zap } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -545,7 +545,7 @@ export function HomeClient({
               : null
           }
           onAddGames={canAddGames ? () => setListDialog("addGames") : undefined}
-          pickHref={pickGameHref}
+          pickHref={games.length > 0 ? pickGameHref : undefined}
           pickFrom={selectedCollection?.name ?? collectionName ?? "the collection"}
           showSignIn={isSharedView}
           onSelectAll={canManage && filteredAndSortedGames.length > 0 ? selectAll : undefined}
@@ -638,7 +638,7 @@ export function HomeClient({
         ) : games.length === 0 && selectedCollection ? (
           // Empty collection state
           <div className="text-center py-16">
-            <div className="text-5xl mb-4">📦</div>
+            <PackageOpen className="mx-auto mb-4 size-12 text-muted-foreground/50" aria-hidden />
             <h2 className="text-xl font-bold text-foreground mb-2">This list is empty</h2>
             <p className="text-muted-foreground mb-4">
               {isAutomaticList
@@ -657,7 +657,7 @@ export function HomeClient({
         ) : filteredAndSortedGames.length === 0 ? (
           // Nothing matches the search and filters
           <div className="text-center py-16">
-            <div className="text-5xl mb-4">🔍</div>
+            <SearchX className="mx-auto mb-4 size-12 text-muted-foreground/50" aria-hidden />
             <h2 className="text-xl font-bold text-foreground mb-2">No games found</h2>
             <p className="text-muted-foreground mb-4">
               {filterCount === 0

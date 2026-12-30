@@ -204,7 +204,7 @@ export function AddGamesToListDialog({
                   open={showContributorSection}
                   onOpenChange={setShowContributorSection}
                 >
-                  <CollapsibleTrigger render={<Button variant="ghost" size="sm" className="flex w-full justify-between px-0 hover:bg-transparent" />}>
+                  <CollapsibleTrigger render={<Button variant="ghost" size="sm" className="flex w-full justify-between px-0! hover:bg-transparent max-md:h-11" />}>
                       <span className="text-sm text-muted-foreground">
                         {contributor
                           ? `Contributor: ${contributor.displayName}`
@@ -263,6 +263,7 @@ export function AddGamesToListDialog({
       bggOnly={isPrimary || isWishlist}
       existingGameIds={existingGameIds}
       existingLabel={isPrimary ? "In collection" : "In list"}
+      hasNextStep={showContributor}
       initialSelected={selectedGames}
       onSelect={handleGamesSelected}
     />

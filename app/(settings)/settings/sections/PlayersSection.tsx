@@ -28,7 +28,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { onFormSubmit } from "@/lib/utils";
+import { counted, onFormSubmit } from "@/lib/utils";
 import type { PlayerData } from "@/types/player";
 import { ErrorNote } from "@/components/ErrorNote";
 import { useConfirm } from "@/components/useConfirm";
@@ -145,17 +145,17 @@ export function PlayersSection() {
     }
   };
 
-  const handleDeletePlayer = async (playerId: string) => {
+  const handleDeletePlayer = async (player: PlayerData) => {
     const confirmed = await confirm({
-      title: "Delete player?",
-      description: "Are you sure you want to delete this player? This will not delete associated plays.",
+      title: `Delete ${player.displayName}?`,
+      description: "The plays stay, with the name.",
       confirmLabel: "Delete",
       destructive: true,
     });
     if (!confirmed) return;
 
     try {
-      await apiFetch(`/api/players/${playerId}`, { method: "DELETE" });
+      await apiFetch(`/api/players/${player.id}`, { method: "DELETE" });
       await fetchPlayers();
     } catch (error) {
       toastError(error, "Failed to delete player");
@@ -220,8 +220,8 @@ export function PlayersSection() {
   // Bulk actions
   const handleBulkDelete = async () => {
     const confirmed = await confirm({
-      title: "Delete players?",
-      description: `Are you sure you want to delete ${selectedCount} player(s)? This will not delete associated plays.`,
+      title: `Delete ${counted(selectedCount, "player")}?`,
+      description: "Their plays stay, with the names.",
       confirmLabel: "Delete",
       destructive: true,
     });
@@ -244,7 +244,7 @@ export function PlayersSection() {
     return (
       <SettingsPage title="Players" description={description}>
         {loading ? (
-          <p className="py-12 text-center text-muted-foreground">Loading players...</p>
+          <p className="appear-late py-12 text-center text-muted-foreground">Loading players...</p>
         ) : (
           <ErrorNote
             error={loadError}
@@ -333,7 +333,7 @@ export function PlayersSection() {
               <Separator />
               <Item
                 className="text-destructive focus:text-destructive"
-                onClick={() => handleDeletePlayer(player.id)}
+                onClick={() => handleDeletePlayer(player)}
               >
                 <Trash2 className="size-4" />
                 Delete
@@ -356,7 +356,7 @@ export function PlayersSection() {
               {editingPlayer ? "Edit player" : "Add player"}
             </DialogTitle>
             <DialogDescription>
-              {editingPlayer ? "Update player information" : "Add a new player to the registry"}
+              {editingPlayer ? "Change what they are called." : "Someone to choose when you log a play."}
             </DialogDescription>
           </DialogHeader>
 
@@ -376,7 +376,7 @@ export function PlayersSection() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="firstName">First name (optional)</Label>
+                  <Label htmlFor="firstName">First name <span className="font-normal text-muted-foreground">(optional)</span></Label>
                   <Input
                     id="firstName"
                     maxLength={100}
@@ -388,7 +388,7 @@ export function PlayersSection() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="lastName">Last name (optional)</Label>
+                  <Label htmlFor="lastName">Last name <span className="font-normal text-muted-foreground">(optional)</span></Label>
                   <Input
                     id="lastName"
                     maxLength={100}

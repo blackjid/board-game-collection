@@ -105,7 +105,7 @@ function LoginContent() {
           <p className="mt-2 text-muted-foreground text-sm">
             {isFirstUser
               ? "Create your admin account to get started"
-              : "Sign in to access the admin panel"}
+              : "Sign in to log plays and see your statistics"}
           </p>
         </div>
 
@@ -117,7 +117,7 @@ function LoginContent() {
               <div>
                 <Label
                   htmlFor="name" className="mb-1.5">
-                  Name (optional)
+                  Name <span className="font-normal text-muted-foreground">(optional)</span>
                 </Label>
                 <Input
                   id="name"
@@ -164,7 +164,6 @@ function LoginContent() {
                 required
                 minLength={mode === "register" ? MIN_PASSWORD_LENGTH : undefined}
                 className="h-12 px-4"
-                placeholder="••••••••"
               />
             </div>
 

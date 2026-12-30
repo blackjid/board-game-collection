@@ -535,8 +535,8 @@ describe("HomeClient shared view", () => {
     renderWithSidebar(
       <ShareTokenProvider token="tok">
         <HomeClient
-          games={[]}
-          totalGames={0}
+          games={[toListGame(gameData({ id: "1", name: "Azul" }))]}
+          totalGames={1}
           collectionName="Party"
           currentUser={null}
           isSharedView
@@ -547,7 +547,7 @@ describe("HomeClient shared view", () => {
             description: null,
             type: "manual",
             isPrimary: false,
-            gameCount: 0,
+            gameCount: 1,
           }}
         />
       </ShareTokenProvider>

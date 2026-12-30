@@ -44,11 +44,6 @@ describe("TabBar", () => {
     expect(tabs("/lists/party?token=abc", true)).toHaveLength(3);
   });
 
-  it.each([["/profile", "true"], ["/settings", "true"], ["/plays", null]])("on %s, More is the current place: %s", (path, current) => {
-    tabs(path, true);
-    expect(screen.getByRole("button", { name: "More" }).getAttribute("aria-current")).toBe(current);
-  });
-
   it("has a search on every page that has none of its own", () => {
     const has = (path: string) => {
       tabs(path, true);
@@ -56,11 +51,11 @@ describe("TabBar", () => {
       cleanup();
       return found;
     };
-    expect(["/plays", "/stats", "/profile", "/settings"].map(has)).toEqual([true, true, true, true]);
+    expect(["/plays", "/stats", "/players/1"].map(has)).toEqual([true, true, true]);
     expect(["/", "/lists/party", "/game/13"].map(has)).toEqual([false, false, false]);
   });
 
-  it.each(["/game/13", "/pick", "/pick/lists/party", "/pick/session/ABC123"])("is not on %s", (path) => {
+  it.each(["/game/13", "/profile", "/settings", "/pick", "/pick/lists/party", "/pick/session/ABC123"])("is not on %s", (path) => {
     expect(tabs(path, true)).toEqual([]);
   });
 

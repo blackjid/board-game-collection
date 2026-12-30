@@ -12,6 +12,8 @@ export interface SavedLocationData {
   longitude: number;
   createdAt: Date | string;
   updatedAt: Date | string;
+  /** Only in lists */
+  playCount?: number;
 }
 
 export interface CreateSavedLocationInput {

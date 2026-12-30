@@ -128,7 +128,7 @@ function SwitchField({
     <div className="flex min-h-11 items-center justify-between gap-4">
       <div>
         <Label htmlFor={id}>{label}</Label>
-        <p id={`${id}-help`} className="text-[13px] text-muted-foreground">
+        <p id={`${id}-help`} className="mt-1 text-[13px] text-muted-foreground">
           {help}
         </p>
       </div>

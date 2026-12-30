@@ -60,9 +60,8 @@ export function SettingsPage({
         count={selected ? undefined : count}
         className={selected && "bg-muted"}
         showSidebarTrigger={!selected}
-        phoneBack={selected ? undefined : { href: "/", label: "Games" }}
+        phoneBack={selected ? undefined : { href: "/settings", label: "Settings" }}
         backWithin={/^\/settings/}
-        sheetLabel={selected ? undefined : "Show settings sections"}
         leading={
           selected && (
             <Button
@@ -121,6 +120,8 @@ export const focusList = () => listFocusTarget()?.focus();
 
 interface SettingGroupProps {
   title: string;
+  /** A short value: beside the title on phones too */
+  inline?: boolean;
   help?: React.ReactNode;
   /** At the right of the title; under it on phones */
   control?: React.ReactNode;
@@ -129,10 +130,16 @@ interface SettingGroupProps {
 }
 
 /** One setting or group of them, between thin lines */
-export function SettingGroup({ title, help, control, children }: SettingGroupProps) {
+export function SettingGroup({ title, inline, help, control, children }: SettingGroupProps) {
   return (
-    <section className="space-y-4 border-t py-5">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-8">
+    // Under the title alone a phone needs no line
+    <section className="space-y-4 border-t py-5 max-md:first:border-t-0 max-md:first:pt-2">
+      <div
+        className={cn(
+          "flex gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-8",
+          inline ? "items-center justify-between" : "flex-col"
+        )}
+      >
         <div className="min-w-0 sm:flex-1">
           <h2 className="text-[15px] font-medium">{title}</h2>
           {help && <p className="mt-1 text-sm text-muted-foreground">{help}</p>}

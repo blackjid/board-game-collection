@@ -81,6 +81,19 @@ describe("useBack", () => {
     expect(traverseTo).toHaveBeenCalledWith("k0");
   });
 
+  it("goes one level up, or to the page that led straight here", () => {
+    const up = { href: "/settings", label: "Settings" };
+    visited("/stats", "/settings", "/settings?section=data");
+    const { unmount } = render(<Back to={up} within={/^\/settings/} />);
+    expect(screen.getByRole("link", { name: "Settings" })).toHaveAttribute("href", "/settings");
+    click();
+    expect(traverseTo).toHaveBeenCalledWith("k1");
+    unmount();
+    visited("/stats", "/settings?section=data");
+    render(<Back to={up} within={/^\/settings/} />);
+    expect(screen.getByRole("link", { name: "Statistics" })).toBeInTheDocument();
+  });
+
   it("uses the fallback for a page opened from outside, and its label for the same page", () => {
     visited("/game/1");
     const list = { href: "/lists/party?token=t", label: "Party games" };

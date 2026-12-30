@@ -13,8 +13,9 @@ interface LoadMoreProps {
   onLoadMore: () => void;
 }
 
-/** "Showing 100 of 240 plays" with a button for the next page */
+/** "Showing 100 of 240 plays" with a button for the next page; nothing once all are there */
 export function LoadMore({ shown, total, noun, hasMore, loading, error, onLoadMore }: LoadMoreProps) {
+  if (!hasMore && !error) return null;
   return (
     <div className="pt-4 flex flex-col items-center gap-2 text-sm text-muted-foreground">
       <span>

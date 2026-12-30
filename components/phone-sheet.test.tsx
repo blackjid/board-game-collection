@@ -178,7 +178,7 @@ describe("the More menu on a phone", () => {
 
   it("shows each person only what they can open", async () => {
     const open = async (user: React.ComponentProps<typeof MoreMenu>["user"]) => {
-      const view = render(<MoreMenu user={user} active={false} className="" />);
+      const view = render(<MoreMenu user={user} className="" />);
       fireEvent.click(screen.getByRole("button", { name: "More" }));
       await screen.findByRole("menu");
       return view;

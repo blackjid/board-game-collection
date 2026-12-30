@@ -3,7 +3,7 @@ import { expect, signIn, test } from "./fixtures";
 test("a signed-in user logs a play and finds it again", async ({ page }) => {
   await signIn(page);
   await page.goto("/game/900001");
-  await page.getByRole("button", { name: "Log a play" }).click();
+  await page.getByRole("button", { name: "Log play" }).click();
 
   const dialog = page.getByRole("dialog", { name: "Log play - Lantern Harbor" });
   await dialog.getByRole("combobox").filter({ hasText: "Player 1 name" }).click();
@@ -24,9 +24,9 @@ test("on a phone, people are added with a tap and the scores name the winner", a
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page);
   await page.goto("/game/900001");
-  await page.getByRole("button", { name: "Log a play" }).click();
+  await page.getByRole("button", { name: "Log play" }).click();
 
-  const dialog = page.getByRole("dialog", { name: "Log a play" });
+  const dialog = page.getByRole("dialog", { name: "Log play" });
   for (const name of ["Olga", "Piet"]) {
     await dialog.getByRole("combobox", { name: "Add player" }).click();
     await page.getByPlaceholder("Search players...").fill(name);

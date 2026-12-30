@@ -151,6 +151,11 @@ body {
     scroll-padding-bottom: var(--tab-bar);
   }
 
+  /* A game's button at the bottom: messages stay above it */
+  html:has([data-fixed-action]) {
+    --tab-bar: calc(3rem + max(1rem, env(safe-area-inset-bottom)));
+  }
+
   /* The search field takes its place */
   html:has([data-phone-search]) [data-tab-bar] {
     display: none;
@@ -190,8 +195,8 @@ body {
     line-height: 2.5rem;
   }
 
-  [data-sonner-toast] [data-button] {
-    height: 2.25rem;
+  [data-sonner-toast][data-styled="true"] [data-button] {
+    height: 2.5rem;
     padding-inline: 0.875rem;
     border-radius: 0.625rem;
   }
@@ -706,4 +711,15 @@ input[type="range"]::-moz-range-thumb {
 [class*="space-y-"] > :has(~ :is(input[aria-hidden="true"], [data-base-ui-focus-guard])):not(:has(~ :not([aria-hidden="true"], [aria-owns]))),
 [class*="space-y-"] > :is([data-base-ui-focus-guard], [aria-owns]) {
   margin-block-end: 0;
+}
+
+/* "Loading ..." only when it takes a while: no flash of words on a quick answer */
+.appear-late {
+  animation: appear 0.2s 0.4s both;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
 }

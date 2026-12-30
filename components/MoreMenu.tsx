@@ -37,7 +37,7 @@ const THEMES = [
  * The last place in a phone's bar: what is about the reader and the app, as the
  * sidebar's foot on wider windows. New pages without a place of their own go here.
  */
-export function MoreMenu({ user, active, className }: { user: BarUser | null; active: boolean; className: string }) {
+export function MoreMenu({ user, className }: { user: BarUser | null; className: string }) {
   const { theme, setTheme } = useTheme();
   const app = useInstallApp();
   const logOut = useLogOut();
@@ -45,7 +45,7 @@ export function MoreMenu({ user, active, className }: { user: BarUser | null; ac
   return (
     <>
       <DropdownMenu>
-        <DropdownMenuTrigger aria-current={active ? "true" : undefined} className={className}>
+        <DropdownMenuTrigger className={className}>
           <MoreVertical className="size-5" aria-hidden />
           More
         </DropdownMenuTrigger>
