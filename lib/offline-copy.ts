@@ -71,7 +71,7 @@ async function ask<T>(type: string, data: object = {}, timeout = 60_000): Promis
     timer = setTimeout(() => reject(new ApiError("Saving for offline use is not available right now.", 0)), timeout);
   });
   const answer = async () => {
-    if (!navigator.serviceWorker) throw new ApiError("This browser cannot save the app for offline use.", 0);
+    if (!("serviceWorker" in navigator)) throw new ApiError("This browser cannot save the app for offline use.", 0);
     const { active } = await navigator.serviceWorker.ready;
     const { port1, port2 } = new MessageChannel();
     const reply = new Promise<T>((resolve) => {
@@ -166,7 +166,7 @@ export async function setOfflineCopy(userId: string, on: boolean) {
   changed();
   if (!on) {
     set({ copy: null, error: null });
-    if (navigator.serviceWorker) await ask("forget", {}, 10_000);
+    if ("serviceWorker" in navigator) await ask("forget", {}, 10_000);
     return;
   }
   // Or the browser may drop it when space runs out

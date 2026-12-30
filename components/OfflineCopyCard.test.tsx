@@ -177,7 +177,7 @@ describe("OfflineCopyCard", () => {
   });
 
   it("says so when the browser has no service worker", async () => {
-    Object.defineProperty(navigator, "serviceWorker", { configurable: true, value: undefined });
+    Reflect.deleteProperty(navigator, "serviceWorker");
     render(<OfflineCopyCard userId="u1" />);
     fireEvent.click(toggle());
     expect(await screen.findByText(/cannot save the app for offline use/)).toBeInTheDocument();
