@@ -8,6 +8,7 @@ import { response, stubBrowser, stubFetch } from "@/test/http";
 const { search, replace } = vi.hoisted(() => ({ search: { value: "" }, replace: vi.fn() }));
 
 vi.mock("next/navigation", () => ({
+  usePathname: () => "/settings",
   useRouter: () => ({ replace }),
   useSearchParams: () => new URLSearchParams(search.value),
 }));

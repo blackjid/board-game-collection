@@ -60,6 +60,8 @@ export function SettingsPage({
         count={selected ? undefined : count}
         className={selected && "bg-muted"}
         showSidebarTrigger={!selected}
+        phoneBack={selected ? undefined : { href: "/account", label: "Account" }}
+        backWithin={/^\/settings/}
         sheetLabel={selected ? undefined : "Show settings sections"}
         leading={
           selected && (

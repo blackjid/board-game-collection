@@ -100,7 +100,8 @@ function SharedIcon({ list }: { list: SidebarCollection }) {
 export function AppSidebar({ collections, user }: AppSidebarProps) {
   const pathname = usePathname();
   const router = useRouter();
-  // On a phone this is the sheet of lists, under the title: the tab bar has the sections
+  // On a phone this is the panel of lists under the title: the tab bar has the
+  // sections, and the account has its own page
   const { isMobile, setOpenMobile } = useSidebar();
   const [showCreateDialog, setShowCreateDialog] = useState(false);
   const [showEditDialog, setShowEditDialog] = useState(false);
@@ -161,7 +162,7 @@ export function AppSidebar({ collections, user }: AppSidebarProps) {
     router.refresh();
   };
 
-  // A new list is opened: the phone's sheet must not stay over it
+  // A new list is opened: the phone's panel must not stay over it
   const handleListCreated = ({ slug }: { slug: string | null }) => {
     setOpenMobile(false);
     router.push(`/lists/${slug}`);
@@ -336,7 +337,8 @@ export function AppSidebar({ collections, user }: AppSidebarProps) {
           </SidebarGroup>
         </SidebarContent>
 
-        <SidebarFooter className="gap-0.5 px-3 pb-3.5 max-md:border-t max-md:pb-[max(0.875rem,env(safe-area-inset-bottom))]">
+        {!isMobile && (
+        <SidebarFooter className="gap-0.5 px-3 pb-3.5">
           <InstallApp />
           {isAdmin && (
             <SidebarMenu>
@@ -348,13 +350,14 @@ export function AppSidebar({ collections, user }: AppSidebarProps) {
               </SidebarMenuItem>
             </SidebarMenu>
           )}
-          <div className="flex items-center gap-1 [&>button]:size-10 md:[&>button]:size-9">
+          <div className="flex items-center gap-1 [&>button]:size-9">
             <div className="min-w-0 flex-1">
               <NavUser user={user} />
             </div>
             <ThemeSwitcher />
           </div>
         </SidebarFooter>
+        )}
       </Sidebar>
 
       {/* Dialogs */}

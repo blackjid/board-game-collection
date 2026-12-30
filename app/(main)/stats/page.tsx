@@ -4,6 +4,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { getStats } from "@/lib/stats";
 import { pageWidth } from "@/lib/page-width";
 import { cn } from "@/lib/utils";
+import { AccountMenu } from "@/components/AccountMenu";
 import { PageHeader } from "@/components/PageHeader";
 import { StatsView } from "@/components/StatsView";
 import { YearPicker } from "@/components/YearPicker";
@@ -29,6 +30,7 @@ export default async function StatsPage({
     <div className="flex-1 min-w-0 min-h-screen bg-background">
       <PageHeader title="Statistics" width="capped">
         {stats.recap && <YearPicker years={stats.years} selected={stats.recap.year} />}
+        <AccountMenu />
       </PageHeader>
       <main className={cn(pageWidth("capped"), "pt-4 pb-14")}>
         <StatsView stats={stats} />

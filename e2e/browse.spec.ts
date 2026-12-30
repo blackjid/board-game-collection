@@ -47,3 +47,22 @@ test("on a phone, search and Pick are within reach", async ({ page }) => {
   await page.getByRole("menuitem", { name: /^Pick from / }).click();
   await expect(page).toHaveURL(/\/pick$/);
 });
+
+test("on a phone, lists open under the title and the account has its own page", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Show lists" }).click();
+  await page.getByRole("dialog", { name: "Lists" }).getByRole("link", { name: /^All games/ }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  // The last item of every section's menu
+  await page.goto("/stats");
+  await page.getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("menuitem", { name: "Account and settings" }).click();
+  await expect(page).toHaveURL(/\/account$/);
+  await page.getByRole("link", { name: "Settings", exact: true }).click();
+  await expect(page).toHaveURL(/\/settings$/);
+  await page.getByRole("link", { name: "Account", exact: true }).click();
+  await expect(page).toHaveURL(/\/account$/);
+});

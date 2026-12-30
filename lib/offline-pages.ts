@@ -11,7 +11,7 @@ export interface OfflinePages {
 }
 
 const PAGES = [
-  "/", "/plays", "/stats", "/pick",
+  "/", "/plays", "/stats", "/account", "/pick",
   "/api/pick", "/api/plays/defaults", "/api/players", "/api/locations",
 ];
 

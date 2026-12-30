@@ -12,7 +12,6 @@ import { Input } from "@/components/ui/input"
 import { Separator } from "@/components/ui/separator"
 import {
   Sheet,
-  SheetClose,
   SheetContent,
   SheetHeader,
   SheetTitle,
@@ -159,7 +158,7 @@ function Sidebar({
   mobileTitle = "Sidebar",
   ...props
 }: React.ComponentProps<"div"> & {
-  /** Names the sheet it is on a phone */
+  /** Names the panel it is on a phone */
   mobileTitle?: string
   side?: "left" | "right"
   variant?: "sidebar" | "floating" | "inset"
@@ -167,7 +166,6 @@ function Sidebar({
 }) {
   const { isMobile, state, openMobile, setOpenMobile } = useSidebar()
   const ref = React.useRef<HTMLDivElement>(null)
-  const pullStart = React.useRef<number | null>(null)
   const previousState = React.useRef(state)
 
   // Collapsing or expanding hides one trigger: keyboard focus goes to the other
@@ -202,7 +200,7 @@ function Sidebar({
     )
   }
 
-  // A phone has it as a sheet from the bottom, opened by the page's title
+  // A phone has it as a panel under the page's title, which opens it
   if (isMobile) {
     return (
       <Sheet open={openMobile} onOpenChange={setOpenMobile} {...props}>
@@ -210,33 +208,14 @@ function Sidebar({
           data-sidebar="sidebar"
           data-slot="sidebar"
           data-mobile="true"
-          className="bg-card text-card-foreground max-h-[85dvh] gap-0 rounded-t-[20px] p-0 [&>button:last-child]:hidden"
-          side="bottom"
+          // Tap beside it to close; the X is for screen readers
+          className="text-card-foreground gap-0 p-0 [&>button:last-child]:sr-only"
+          side="title"
         >
           <SheetHeader className="sr-only">
             <SheetTitle>{mobileTitle}</SheetTitle>
           </SheetHeader>
-          {/* Tap it or pull it down */}
-          <SheetClose
-            aria-label="Close"
-            className="flex h-10 w-full shrink-0 touch-none items-center justify-center rounded-t-[20px]"
-            onPointerDown={(e) => {
-              pullStart.current = e.clientY
-              // A mouse leaves the handle before it lets go
-              e.currentTarget.setPointerCapture?.(e.pointerId)
-            }}
-            onPointerUp={(e) => {
-              if (pullStart.current !== null && e.clientY - pullStart.current > 30) setOpenMobile(false)
-              pullStart.current = null
-            }}
-            onPointerCancel={() => (pullStart.current = null)}
-          >
-            <span className="bg-input h-1 w-9 rounded-full" />
-          </SheetClose>
-          {/* Held sideways there is no room to pin the foot: all of it scrolls */}
-          <div className="short:overflow-y-auto short:*:shrink-0 short:[&>[data-sidebar=content]]:overflow-visible flex min-h-0 w-full flex-col">
-            {children}
-          </div>
+          <div className="flex min-h-0 w-full flex-col py-1.5">{children}</div>
         </SheetContent>
       </Sheet>
     )

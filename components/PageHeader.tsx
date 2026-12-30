@@ -9,15 +9,16 @@ import { useBack, type BackTarget } from "@/lib/use-back";
 import { cn } from "@/lib/utils";
 
 /** Its arrow lines up with the content where nothing is before it */
-function BackLink({ to, titled, flush }: { to: BackTarget; titled: boolean; flush: boolean }) {
-  const { href, label, onClick } = useBack(to);
+function BackLink({ to, within, titled, flush, className }: { to: BackTarget; within?: RegExp; titled: boolean; flush: boolean; className?: string }) {
+  const { href, label, onClick } = useBack(to, within);
   return (
     <Link
       href={href}
       onClick={onClick}
       className={cn(
         "inline-flex h-10 min-w-10 items-center justify-center gap-2 rounded-lg px-2 text-sm font-medium hover:bg-muted print:hidden max-md:-ml-2 md:h-9 md:px-3",
-        flush && "md:-ml-3"
+        flush && "md:-ml-3",
+        className
       )}
     >
       <ArrowLeft className="size-4" aria-hidden />
@@ -35,11 +36,15 @@ interface PageHeaderProps {
   mark?: React.ReactNode;
   /** Where back leads for a reader who came from outside the app (lib/use-back.ts) */
   back?: BackTarget;
+  /** The same for phones only: wider windows have the sidebar */
+  phoneBack?: BackTarget;
+  /** Pages that belong together: back leaves all of them */
+  backWithin?: RegExp;
   /** Before the title, e.g. the X that ends a selection */
   leading?: React.ReactNode;
   /** False where there is no way into the sidebar, as for share-link visitors */
   showSidebarTrigger?: boolean;
-  /** On a phone, a chevron by the title opens the sidebar's sheet; this names it */
+  /** On a phone, a chevron by the title opens the sidebar as a panel under it; this names it */
   sheetLabel?: string;
   /** See lib/page-width.ts: give the content the same */
   width?: PageWidth;
@@ -54,6 +59,8 @@ export function PageHeader({
   count,
   mark,
   back,
+  phoneBack,
+  backWithin,
   leading,
   showSidebarTrigger = true,
   sheetLabel,
@@ -77,8 +84,9 @@ export function PageHeader({
           />
         )}
         {back && (
-          <BackLink to={back} titled={!!title} flush={state === "expanded" || !showSidebarTrigger} />
+          <BackLink to={back} within={backWithin} titled={!!title} flush={state === "expanded" || !showSidebarTrigger} />
         )}
+        {phoneBack && <BackLink to={phoneBack} within={backWithin} titled flush={false} className="md:hidden" />}
         {leading && <div className="flex shrink-0 items-center print:hidden">{leading}</div>}
         {title && (
           // A small basis: a long title is cut short before the controls wrap
@@ -102,11 +110,15 @@ export function PageHeader({
                 aria-label={sheetLabel}
                 aria-haspopup="dialog"
                 aria-expanded={openMobile}
-                onClick={() => setOpenMobile(true)}
-                // Stretched over the title: all of it opens the sheet
+                onClick={(event) => {
+                  const end = event.currentTarget.closest("header")!.getBoundingClientRect().bottom;
+                  document.documentElement.style.setProperty("--panel-top", `${end}px`);
+                  setOpenMobile(true);
+                }}
+                // Stretched over the title: all of it opens the panel
                 className="flex size-10 shrink-0 items-center justify-center rounded-lg after:absolute after:inset-0 md:hidden print:hidden"
               >
-                <ChevronDown className="size-[18px]" aria-hidden />
+                <ChevronDown className={cn("size-[18px] transition-transform", openMobile && "rotate-180")} aria-hidden />
               </button>
             )}
             </div>
@@ -114,7 +126,10 @@ export function PageHeader({
           </div>
         )}
         {children && (
-          <div className="ml-auto flex min-w-0 items-center gap-1 md:gap-2 print:hidden">{children}</div>
+          // On a phone they share one capsule
+          <div className="ml-auto flex min-w-0 items-center max-md:rounded-full max-md:border max-md:bg-card max-md:not-has-[a,button]:hidden md:gap-2 max-md:[&_a]:rounded-full max-md:[&_button]:rounded-full print:hidden">
+            {children}
+          </div>
         )}
       </div>
     </header>

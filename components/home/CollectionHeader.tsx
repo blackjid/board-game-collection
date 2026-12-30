@@ -23,6 +23,7 @@ import {
   X,
 } from "lucide-react";
 
+import { AccountItem, AccountMenu } from "@/components/AccountMenu";
 import { PageHeader } from "@/components/PageHeader";
 import { PhoneSearch } from "@/components/home/PhoneSearch";
 import { useSidebar } from "@/components/ui/sidebar";
@@ -120,9 +121,16 @@ function MoreItems({
         aria-label="View"
         value={controls.viewMode}
         onValueChange={(mode) => controls.onViewMode(mode as ViewMode)}
+        className="max-md:grid max-md:grid-cols-3 max-md:gap-1"
       >
-        {VIEWS.map(({ mode, label }) => (
-          <DropdownMenuRadioItem key={mode} value={mode}>
+        {VIEWS.map(({ mode, label, Icon }) => (
+          <DropdownMenuRadioItem
+            key={mode}
+            value={mode}
+            // On a phone the three are side by side, the chosen one tinted
+            className="max-md:min-h-15 max-md:flex-col max-md:justify-center max-md:gap-1 max-md:px-0 max-md:text-xs max-md:font-medium max-md:data-checked:bg-foreground/12 max-md:[&>span:first-child]:hidden"
+          >
+            <Icon className="size-5 md:hidden" aria-hidden />
             {label}
           </DropdownMenuRadioItem>
         ))}
@@ -220,9 +228,6 @@ export function CollectionHeader(props: CollectionHeaderProps) {
   const hidden = searching && "md:max-lg:hidden";
   const hasMenu = !!(controls || props.onListAction || props.printLabel);
 
-  // On a phone the buttons share one capsule, if there is any
-  const grouped = hasMenu || showSignIn || !!selection;
-
   const closeSearch = () => {
     controls?.onClearQuery();
     setSearchOpen(false);
@@ -257,7 +262,7 @@ export function CollectionHeader(props: CollectionHeaderProps) {
       count={selection ? undefined : count}
       mark={!selection && props.locked && <LockedIcon />}
       showSidebarTrigger={showSidebarTrigger && !selection}
-      // Who gets the sidebar gets the sheet
+      // Who gets the sidebar gets the panel
       sheetLabel={showSidebarTrigger && !selection ? "Show lists" : undefined}
       leading={
         selection && (
@@ -282,7 +287,6 @@ export function CollectionHeader(props: CollectionHeaderProps) {
             : "[@media_screen]:md:max-lg:[&_[data-page-title]]:sr-only")
       )}
     >
-      <div className={cn("contents", grouped && "max-md:flex max-md:rounded-full max-md:border max-md:bg-card max-md:[&_button]:rounded-full")}>
       {controls && (
         <>
           <div className={cn("relative min-w-0 max-md:hidden lg:block lg:w-40 xl:mr-2 xl:w-64", searching ? "md:max-lg:flex-1" : "max-lg:hidden")}>
@@ -399,14 +403,16 @@ export function CollectionHeader(props: CollectionHeaderProps) {
           >
             <MoreVertical className="size-[18px]" />
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-56">
+          <DropdownMenuContent align="end" className="w-56 max-md:w-66">
             <MoreItems {...props} searching={searching} />
+            {/* A share link has no way into the rest of the app */}
+            {showSidebarTrigger && <AccountItem />}
           </DropdownMenuContent>
         </DropdownMenu>
       )}
+      {!hasMenu && showSidebarTrigger && <AccountMenu />}
         </>
       )}
-      </div>
     </PageHeader>
   );
 

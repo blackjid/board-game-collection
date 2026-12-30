@@ -28,7 +28,7 @@ interface ProfileClientProps {
 export function ProfileClient({ userId, name, email, otherSessions }: ProfileClientProps) {
   return (
     <>
-      <PageHeader title="Profile" width="narrow" />
+      <PageHeader title="Profile" width="narrow" phoneBack={{ href: "/account", label: "Account" }} />
       <main className={cn(pageWidth("narrow"), "space-y-6 pt-2 pb-8")}>
         <NameForm name={name} email={email} />
         <OfflineCopyCard userId={userId} />

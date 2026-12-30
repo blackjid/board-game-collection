@@ -83,8 +83,8 @@ export function SettingsSidebar() {
 
   return (
     <Sidebar mobileTitle="Settings sections">
-      {/* The way back to the app */}
-      <SidebarHeader className="group/header flex-row items-center gap-1 px-3 pt-3.5 pb-2">
+      {/* The way back to the app; on a phone it is in the page's header */}
+      <SidebarHeader className="group/header flex-row items-center gap-1 px-3 pt-3.5 pb-2 max-md:hidden">
         <SidebarMenu className="min-w-0 flex-1">
           <SidebarMenuItem>
             <SidebarMenuButton className={NAV_ITEM} render={
@@ -105,7 +105,7 @@ export function SettingsSidebar() {
         <SidebarHeaderButtons />
       </SidebarHeader>
 
-      <SidebarContent className="gap-0 max-md:pb-[max(0.875rem,env(safe-area-inset-bottom))]" role="navigation" aria-label="Settings">
+      <SidebarContent className="gap-0" role="navigation" aria-label="Settings">
         {SETTINGS_GROUPS.map((group) => (
           <SidebarGroup key={group.label} className="px-3 py-0">
             <SidebarGroupLabel className={GROUP_LABEL}>{group.label}</SidebarGroupLabel>

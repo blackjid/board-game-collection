@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Dices, Download, List, Plus, Route } from "lucide-react";
+import { Dices, Download, List, MoreVertical, Plus, Route } from "lucide-react";
 import { usePagedPlays } from "@/lib/use-paged-plays";
 import { LoadMore } from "@/components/LoadMore";
 
@@ -15,6 +15,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { downloadFile, exportUrl } from "@/lib/download";
+import { AccountItem } from "@/components/AccountMenu";
 import { PageHeader } from "@/components/PageHeader";
 import { EditPlayDialog } from "@/components/EditPlayDialog";
 import { LogPlayDialog } from "@/components/LogPlayDialog";
@@ -279,10 +280,13 @@ export function PlaysClient({
         {/* The collection too: members cannot open Settings */}
         <DropdownMenu>
           <DropdownMenuTrigger
-            render={<Button variant="ghost" size="sm" className="max-lg:min-w-10 max-md:h-10" />}
+            render={<Button variant="ghost" size="sm" className="max-lg:min-w-10 max-md:order-last max-md:h-10" />}
           >
-            <Download className="size-4 lg:hidden" aria-hidden />
-            <span className="max-lg:sr-only">Export</span>
+            <MoreVertical className="size-[18px] md:hidden" aria-hidden />
+            <Download className="size-4 max-md:hidden lg:hidden" aria-hidden />
+            <span className="max-lg:sr-only">
+              Export<span className="md:hidden"> and more</span>
+            </span>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             {(total > 0 || filtered) && (
@@ -299,6 +303,7 @@ export function PlaysClient({
             )}
             <DropdownMenuItem onClick={() => download("collection", "csv")}>Collection as CSV</DropdownMenuItem>
             <DropdownMenuItem onClick={() => download("collection", "json")}>Collection as JSON</DropdownMenuItem>
+            <AccountItem />
           </DropdownMenuContent>
         </DropdownMenu>
         <ViewSwitch view={view} disabled={filtering.pending} />
