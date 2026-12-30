@@ -83,7 +83,7 @@ describe("failed changes", () => {
     fireEvent.click(await screen.findByRole("button", { name: "More actions" }));
     fireEvent.click(await screen.findByRole("menuitem", { name: "Select all" }));
     fireEvent.click(screen.getByRole("button", { name: "Actions" }));
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Delete Selected" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Delete selected" }));
     click("Delete");
 
     await waitFor(() =>
@@ -102,7 +102,7 @@ describe("failed changes", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: "Add player" }));
     fireEvent.change(screen.getByLabelText(/display name/i), { target: { value: "Ana" } });
-    click(/^(Create|Add|Save)$/);
+    click(/^(Create|Add player|Save)$/);
 
     expect(await alertText()).toContain("Duplicate name");
     expect(screen.getByRole("dialog")).toBeInTheDocument();
@@ -122,7 +122,7 @@ describe("failed changes", () => {
     fireEvent.click(await screen.findByRole("button", { name: "More actions" }));
     fireEvent.click(await screen.findByRole("menuitem", { name: "Select all" }));
     fireEvent.click(screen.getByRole("button", { name: "Actions" }));
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Delete Selected" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Delete selected" }));
     expect(screen.getByRole("alertdialog")).toHaveTextContent(
       '3 logged play(s) will be kept and shown as logged by "Deleted user".'
     );
@@ -144,7 +144,7 @@ describe("failed changes", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: "More actions" }));
     fireEvent.click(await screen.findByRole("menuitem", { name: "Select all" }));
-    click("Delete Selected");
+    click("Delete selected");
     click("Delete");
 
     await waitFor(() =>
@@ -169,7 +169,7 @@ describe("failed changes", () => {
     render(<SessionsSection />, { wrapper: SidebarProvider });
 
     fireEvent.click(await screen.findByRole("checkbox", { name: "Select session ABC" }));
-    click("Delete 1 Selected");
+    click("Delete 1 selected");
     click(/^Delete( \d+)?( Sessions?)?$/);
 
     expect(await alertText()).toContain("Could not delete");

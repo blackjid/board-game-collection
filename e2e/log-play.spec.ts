@@ -5,13 +5,13 @@ test("a signed-in user logs a play and finds it again", async ({ page }) => {
   await page.goto("/game/900001");
   await page.getByRole("button", { name: "Log a play" }).click();
 
-  const dialog = page.getByRole("dialog", { name: "Log Play - Lantern Harbor" });
+  const dialog = page.getByRole("dialog", { name: "Log play - Lantern Harbor" });
   await dialog.getByRole("combobox").filter({ hasText: "Player 1 name" }).click();
   await page.getByPlaceholder("Search players...").fill("Nora");
   await page.getByRole("option", { name: 'Create "Nora" as tracked player' }).click();
   await dialog.getByRole("button", { name: "Nora won" }).click();
   await dialog.getByLabel("Notes (optional)").fill("Decided on the last turn");
-  await dialog.getByRole("button", { name: "Log Play" }).click();
+  await dialog.getByRole("button", { name: "Log play" }).click();
   await expect(dialog).toBeHidden();
 
   await page.goto("/plays");
@@ -36,7 +36,7 @@ test("on a phone, people are added with a tap and the scores name the winner", a
   await dialog.getByLabel("Score of Olga").fill("41");
   await dialog.getByLabel("Score of Piet").fill("38");
   await expect(dialog.getByText("2 players, Olga won")).toBeVisible();
-  await dialog.getByRole("button", { name: "Log Play" }).click();
+  await dialog.getByRole("button", { name: "Log play" }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByText("Olga").first()).toBeVisible();
 });

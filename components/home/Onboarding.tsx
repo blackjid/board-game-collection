@@ -30,13 +30,13 @@ export function Onboarding({
         {!loggedIn && (
           <Button size="lg" render={<Link href="/login" />}>
             <LogIn className="size-5" />
-            Sign In
+            Sign in
           </Button>
         )}
         {onAddGames && (
           <Button size="lg" onClick={onAddGames}>
             <Plus className="size-5" />
-            Add Games
+            Add games
           </Button>
         )}
         {isAdmin && (

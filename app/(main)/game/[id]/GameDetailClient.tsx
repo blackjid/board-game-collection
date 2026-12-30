@@ -261,7 +261,7 @@ export function GameDetailClient({ game, parent = { label: "Games", href: "/" },
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={() => setShowCreateListDialog(true)}>
               <Plus className="size-4" />
-              Create New List
+              Create new list
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -451,7 +451,7 @@ export function GameDetailClient({ game, parent = { label: "Games", href: "/" },
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete Play?</AlertDialogTitle>
+            <AlertDialogTitle>Delete play?</AlertDialogTitle>
             <AlertDialogDescription>
               This will permanently delete this play log. This action cannot be
               undone.

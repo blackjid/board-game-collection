@@ -67,7 +67,7 @@ const settle = () => act(async () => {});
 beforeEach(() => stubBrowser());
 afterEach(() => vi.unstubAllGlobals());
 
-describe("prefill in the Log Play dialog", () => {
+describe("prefill in the Log play dialog", () => {
   it("fills in a session's players and makes the user choose an ambiguous name", async () => {
     const fetchMock = stub({
       sessionPlayers: [ann, pili, { name: "Zoe", playerId: null, isGuest: true }],
@@ -76,12 +76,12 @@ describe("prefill in the Log Play dialog", () => {
     await screen.findByText("Which Pili?");
     expect(fetchMock.mock.calls.map(([url]) => url)).toContain("/api/plays/defaults?sessionCode=ABC123");
 
-    click("Log Play");
+    click("Log play");
     expect(await screen.findByRole("alert")).toHaveTextContent('Choose who "Pili" is');
     expect(posted(fetchMock)).toEqual([]);
 
     click(/Pili Bravo · 1 play$/);
-    click("Log Play");
+    click("Log play");
     await waitFor(() => expect(posted(fetchMock)).toHaveLength(1));
     const [body] = posted(fetchMock);
     expect(body.sessionCode).toBe("ABC123");
@@ -115,7 +115,7 @@ describe("prefill in the Log Play dialog", () => {
     stub({ sessionPlayers: [ann], loggedGameIds: ["g"] });
     open({ sessionCode: "ABC123" });
     expect(await screen.findByRole("status")).toHaveTextContent("already logged");
-    expect(screen.getByRole("button", { name: "Log Play" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Log play" })).toBeDisabled();
   });
 
   it("submits with Enter, as a form", async () => {
@@ -206,9 +206,9 @@ describe("play again", () => {
 
     playAgainOf("Azul");
     await settle();
-    expect(screen.getByText("Log Play - Azul")).toBeInTheDocument();
+    expect(screen.getByText("Log play - Azul")).toBeInTheDocument();
     expect(rows()).toEqual(["Pili Bravo", "ZoeGuest"]);
-    click("Log Play");
+    click("Log play");
 
     await waitFor(() => expect(posted(fetchMock)).toHaveLength(1));
     const [body] = posted(fetchMock);
@@ -270,7 +270,7 @@ describe("Log this play", () => {
 
     click("Log this play");
     fireEvent.click(await screen.findByRole("button", { name: "Same group as last time" }));
-    click("Log Play");
+    click("Log play");
 
     expect(await screen.findByRole("button", { name: "Play logged" })).toBeDisabled();
     expect(router.refresh).toHaveBeenCalled();
@@ -433,7 +433,7 @@ describe("the plays page", () => {
     click("Log a play");
     click("Pick Other");
     await settle();
-    expect(screen.getByText("Log Play - Other")).toBeInTheDocument();
+    expect(screen.getByText("Log play - Other")).toBeInTheDocument();
     expect(rows()).toEqual(["Player 1 name"]);
   });
 
@@ -445,7 +445,7 @@ describe("the plays page", () => {
     playAgainOf("Azul");
     await settle();
     expect(screen.getByRole("checkbox", { name: /Sold/ })).toBeChecked();
-    fireEvent.click(screen.getAllByRole("button", { name: "Log Play" }).at(-1)!);
+    fireEvent.click(screen.getAllByRole("button", { name: "Log play" }).at(-1)!);
     await waitFor(() => expect(posted(fetchMock)).toHaveLength(1));
     expect(posted(fetchMock)[0].expansionIds).toEqual(["x"]);
   });
@@ -458,9 +458,9 @@ describe("the form", () => {
     await screen.findByRole("button", { name: "Same group as last time" });
     type(0, "zoe ");
     fireEvent.click(screen.getByTitle("Mark as winner"));
-    click("Add Player");
+    click("Add player");
     type(1, "Max");
-    click("Add Player");
+    click("Add player");
 
     click("Same group as last time");
 

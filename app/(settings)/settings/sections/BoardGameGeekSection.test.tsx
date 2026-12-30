@@ -35,7 +35,7 @@ const show = (routes: Record<string, Response> = {}) => {
       .map(([, init]) => JSON.parse(String(init?.body ?? "null")));
 };
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
-const check = async () => fireEvent.click(await screen.findByRole("button", { name: "Find Missing Games" }));
+const check = async () => fireEvent.click(await screen.findByRole("button", { name: "Find missing games" }));
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -135,7 +135,7 @@ describe("BoardGameGeekSection", () => {
       "GET /api/collection/import": response({ ...status, withoutDetails: 2 }),
     });
     expect(await screen.findByText("2 of 5 games without details.")).toBeInTheDocument();
-    click("Fetch Missing Details");
+    click("Fetch missing details");
     await waitFor(() => expect(sent("POST /api/games/scrape-active")).toHaveLength(1));
   });
 });

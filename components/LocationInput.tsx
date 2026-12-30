@@ -391,7 +391,7 @@ export function LocationInput({
                   </div>
                 ),
                 !loading && matches.length > 0 && {
-                  heading: "Saved Locations",
+                  heading: "Saved locations",
                   actions: matches.map((location) => ({
                     id: location.id,
                     onSelect: () => handleSelectLocation(location),
@@ -449,7 +449,7 @@ export function LocationInput({
       <Dialog open={showSaveDialog} onOpenChange={setShowSaveDialog}>
         <DialogContent fullOnPhone className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Save Location</DialogTitle>
+            <DialogTitle>Save location</DialogTitle>
             <DialogDescription>
               Give this location a name so you can easily select it next time.
             </DialogDescription>
@@ -459,7 +459,7 @@ export function LocationInput({
             <DialogBody>
               <div className="space-y-4 py-4">
                 <div className="space-y-2">
-                  <Label htmlFor="location-name">Location Name</Label>
+                  <Label htmlFor="location-name">Location name</Label>
                   <Input
                     id="location-name"
                     maxLength={200}
@@ -493,7 +493,7 @@ export function LocationInput({
                     Saving...
                   </>
                 ) : (
-                  "Save Location"
+                  "Save location"
                 )}
               </Button>
             </DialogFooter>

@@ -69,7 +69,7 @@ export const loginHref = () =>
 /** What to tell the user. Strings are our own validation messages. */
 export function errorMessage(error: unknown, fallback = "Something went wrong"): string {
   if (typeof error === "string") return error;
-  if (isSessionExpired(error)) return "Your session has expired. Log in again to continue.";
+  if (isSessionExpired(error)) return "Your session has expired. Sign in again to continue.";
   return error instanceof ApiError ? error.message : fallback;
 }
 

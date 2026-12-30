@@ -31,7 +31,7 @@ function BackLink({ to, within, titled, flush, className }: { to: BackTarget; wi
 interface PageHeaderProps {
   /** The page's h1. Left out where the content has its own, as on a game */
   title?: React.ReactNode;
-  count?: number;
+  count?: React.ReactNode;
   /** A small icon after the title, never cut off with it */
   mark?: React.ReactNode;
   /** Where back leads for a reader who came from outside the app (lib/use-back.ts) */
@@ -122,7 +122,7 @@ export function PageHeader({
               </button>
             )}
             </div>
-            {count !== undefined && <span data-count className="text-sm text-muted-foreground">{count}</span>}
+            {count !== undefined && <span data-count className="shrink-0 text-sm text-muted-foreground tabular-nums">{count}</span>}
           </div>
         )}
         {children && (

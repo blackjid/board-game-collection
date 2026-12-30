@@ -44,8 +44,8 @@ export interface GameTableProps {
   queuedIds?: Set<string>;
   showRemoveFromList?: boolean;
   hasManualLists?: boolean;
-  showInCollectionColumn?: boolean; // Show "In Collection" column for list views
-  showContributorEdit?: boolean; // Show "Change Contributor" menu item
+  showInCollectionColumn?: boolean; // Show "In collection" column for list views
+  showContributorEdit?: boolean; // Show "Change contributor" menu item
 }
 
 // On paper the columns size themselves and the name takes the rest
@@ -181,7 +181,7 @@ export function GameTable({
               <SortableHead {...sort} label="Contributor" field="contributor" className="w-28" />
             )}
             {showOwned && (
-              <SortableHead {...sort} label="In Collection" field="inCollection" className="w-36" />
+              <SortableHead {...sort} label="In collection" field="inCollection" className="w-36" />
             )}
             {canManage && (
               <th scope="col" className={cn(HEAD, "w-14 print:hidden")}>

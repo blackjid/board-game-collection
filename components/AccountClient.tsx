@@ -55,7 +55,7 @@ export function AccountClient({ user }: { user: { name: string | null; email: st
             </p>
             <Button className="h-12 w-full rounded-xl text-[15px]" render={<Link href="/login" />}>
               <LogIn aria-hidden />
-              Sign In
+              Sign in
             </Button>
           </div>
         )}
@@ -80,7 +80,7 @@ export function AccountClient({ user }: { user: { name: string | null; email: st
         {user && (
           <button type="button" onClick={logOut} className={cn(ROW, "mt-5 border-0")}>
             <LogOut aria-hidden />
-            Log out
+            Sign out
           </button>
         )}
       </main>

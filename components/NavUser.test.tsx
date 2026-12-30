@@ -20,7 +20,7 @@ describe("NavUser", () => {
       </SidebarProvider>
     );
     fireEvent.click(screen.getByRole("button", { name: /ann/i }));
-    expect(await screen.findByRole("menuitem", { name: "Log out" })).toBeInTheDocument();
+    expect(await screen.findByRole("menuitem", { name: "Sign out" })).toBeInTheDocument();
     expect(screen.getByRole("menuitem", { name: "Profile" })).toHaveAttribute("href", "/profile");
   });
 });

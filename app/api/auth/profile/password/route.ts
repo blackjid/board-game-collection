@@ -44,5 +44,5 @@ export const POST = apiRoute(
     );
     return response;
   },
-  "Your password was changed elsewhere while saving. Log in again."
+  "Your password was changed elsewhere while saving. Sign in again."
 );

@@ -32,9 +32,9 @@ describe("PlayersSection", () => {
     render(<PlayersSection />, { wrapper: SidebarProvider });
 
     await openMenu("Edit");
-    fireEvent.change(screen.getByLabelText("First Name (optional)"), { target: { value: "" } });
-    fireEvent.change(screen.getByLabelText("Last Name (optional)"), { target: { value: " " } });
-    fireEvent.click(screen.getByRole("button", { name: "Update" }));
+    fireEvent.change(screen.getByLabelText("First name (optional)"), { target: { value: "" } });
+    fireEvent.change(screen.getByLabelText("Last name (optional)"), { target: { value: " " } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
     await waitFor(() => expect(calls(fetchMock, "PATCH")).toHaveLength(1));
     expect(JSON.parse(String(calls(fetchMock, "PATCH")[0][1]?.body))).toEqual({

@@ -82,7 +82,7 @@ describe("list dialogs", () => {
     click("Delete list");
 
     expect(await alertText()).toContain("session has expired");
-    expect(screen.getByRole("link", { name: "Log in" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute(
       "href",
       "/login?redirect=%2F"
     );
@@ -175,7 +175,7 @@ describe("contributor and player pickers", () => {
 
     // The dialog focuses its first tab a frame after opening, and a focused tab is
     // selected. fireEvent.click moves no focus, so it must not come first
-    await waitFor(() => expect(screen.getByRole("tab", { name: "From Collection" })).toHaveFocus());
+    await waitFor(() => expect(screen.getByRole("tab", { name: "From collection" })).toHaveFocus());
     fireEvent.click(screen.getByRole("tab", { name: "Search BGG" }));
     const search = screen.getByLabelText("Search BoardGameGeek");
     type(search, "azul");
@@ -214,7 +214,7 @@ describe("LogPlayDialog", () => {
     fireEvent.click(screen.getByText("Player 1 name"));
     type(screen.getByPlaceholderText("Search players..."), "Ana");
     fireEvent.click(await screen.findByText(/as tracked player/));
-    click("Log Play");
+    click("Log play");
     expect(await screen.findByText("No space")).toBeInTheDocument();
     expect(screen.getAllByRole("combobox")[0]).toHaveTextContent("Ana");
 
@@ -259,8 +259,8 @@ describe("LocationInput", () => {
     render(<LocationInput value="" onChange={vi.fn()} />);
 
     fireEvent.click(screen.getByTitle("Use current location"));
-    type(await screen.findByLabelText("Location Name"), "Home");
-    click("Save Location");
+    type(await screen.findByLabelText("Location name"), "Home");
+    click("Save location");
 
     expect(await alertText()).toContain("Name taken");
     expect(screen.getByRole("dialog")).toBeInTheDocument();

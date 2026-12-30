@@ -6,15 +6,22 @@ import { Search, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 
-/** How much of the window the on-screen keyboard covers: fixed elements stay under it */
-function useKeyboardInset() {
+/**
+ * How much of the window the on-screen keyboard covers: fixed elements stay under it.
+ * `pushed`: an iPhone moved the page up to make room, and the header is out of sight
+ */
+function useKeyboard() {
   const [inset, setInset] = useState(0);
+  const [pushed, setPushed] = useState(false);
   useEffect(() => {
     const viewport = window.visualViewport;
     if (!viewport) return;
-    const measure = () =>
+    const measure = () => {
       // Zoomed in, the difference is not the keyboard
-      setInset(viewport.scale > 1.01 ? 0 : Math.max(0, Math.round(window.innerHeight - viewport.height - viewport.offsetTop)));
+      const zoomed = viewport.scale > 1.01;
+      setInset(zoomed ? 0 : Math.max(0, Math.round(window.innerHeight - viewport.height - viewport.offsetTop)));
+      setPushed(!zoomed && viewport.offsetTop > 24);
+    };
     measure();
     viewport.addEventListener("resize", measure);
     viewport.addEventListener("scroll", measure);
@@ -23,13 +30,13 @@ function useKeyboardInset() {
       viewport.removeEventListener("scroll", measure);
     };
   }, []);
-  return inset;
+  return { inset, pushed };
 }
 
 interface PhoneSearchProps {
   query: string;
-  /** How many games the search leaves */
-  matches: number;
+  /** How many games are left, as the header says it */
+  count: string;
   onQuery: (query: string) => void;
   /** The field is there, in place of the bar */
   open: boolean;
@@ -61,13 +68,13 @@ export function PhoneSearch({ open, onOpen, input, button, ...field }: PhoneSear
   );
 }
 
-function SearchField({ query, matches, onQuery, onClose, input }: Pick<PhoneSearchProps, "query" | "matches" | "onQuery" | "onClose" | "input">) {
-  const keyboard = useKeyboardInset();
+function SearchField({ query, count, onQuery, onClose, input }: Pick<PhoneSearchProps, "query" | "count" | "onQuery" | "onClose" | "input">) {
+  const { inset, pushed } = useKeyboard();
   return (
     <div
       role="search"
       data-phone-search
-      style={keyboard ? { bottom: keyboard + 8 } : undefined}
+      style={inset ? { bottom: inset + 8 } : undefined}
       className="glass fixed inset-x-4 bottom-(--bar-gap) z-40 flex h-(--bar-height) items-center gap-2.5 rounded-full pr-2 pl-5 has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-ring md:hidden print:hidden"
     >
       <Search className="size-5 shrink-0 text-muted-foreground" aria-hidden />
@@ -86,10 +93,10 @@ function SearchField({ query, matches, onQuery, onClose, input }: Pick<PhoneSear
         }}
         className="h-full min-w-0 flex-1 bg-transparent text-base outline-none! placeholder:text-muted-foreground"
       />
-      {/* Always there, so that a screen reader hears it change */}
-      <span role="status" className="shrink-0 text-sm text-muted-foreground tabular-nums">
-        {query.trim() !== "" && (matches === 0 ? "No games" : `${matches} game${matches === 1 ? "" : "s"}`)}
-      </span>
+      {pushed && query.trim() !== "" && (
+        // The header says it to screen readers
+        <span aria-hidden className="shrink-0 text-sm text-muted-foreground tabular-nums">{count}</span>
+      )}
       <Button
         variant="ghost"
         className="-ml-1.5 size-11 rounded-full p-0"

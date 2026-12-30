@@ -56,12 +56,12 @@ type SessionPage = Page<SessionData> & {
 const PAGE_SIZE = 50;
 
 const TYPE_OPTIONS = [
-  { value: "all", label: "All Types" },
+  { value: "all", label: "All types" },
   { value: "solo", label: "Solo" },
   { value: "collaborative", label: "Collaborative" },
 ];
 const STATUS_OPTIONS = [
-  { value: "all", label: "All Status" },
+  { value: "all", label: "All status" },
   { value: "completed", label: "Completed" },
   { value: "active", label: "Active" },
   { value: "cancelled", label: "Cancelled" },
@@ -267,12 +267,12 @@ export function SessionsSection() {
             variant="destructive"
             size="sm"
             className="max-sm:w-10"
-            aria-label={`Delete ${selectedIds.size} Selected`}
+            aria-label={`Delete ${selectedIds.size} selected`}
             onClick={() => askToDelete([...selectedIds])}
             disabled={deleting}
           >
             <Trash2 className="size-4" />
-            <span className="max-sm:hidden">Delete {selectedIds.size} Selected</span>
+            <span className="max-sm:hidden">Delete {selectedIds.size} selected</span>
           </Button>
         ),
       }}
@@ -448,7 +448,7 @@ export function SessionsSection() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-destructive">
               <AlertTriangle className="size-5" />
-              Delete Sessions
+              Delete sessions
             </DialogTitle>
             <DialogDescription className="pt-2">
               Are you sure you want to delete{" "}

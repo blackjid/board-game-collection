@@ -226,9 +226,9 @@ function LoginContent() {
                   {mode === "register" ? "Creating account..." : "Signing in..."}
                 </>
               ) : mode === "register" ? (
-                "Create Admin Account"
+                "Create admin account"
               ) : (
-                "Sign In"
+                "Sign in"
               )}
             </Button>
           </form>

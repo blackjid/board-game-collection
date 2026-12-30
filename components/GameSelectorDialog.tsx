@@ -93,6 +93,8 @@ interface GameSelectorDialogProps {
   description?: string;
   collectionGames?: GameOption[];
   existingGameIds?: Set<string>;
+  /** What a game that cannot be chosen again says */
+  existingLabel?: string;
   /** Single mode: found by the filter only, and badged */
   previousGames?: GameOption[];
   /** Only search BoardGameGeek: adding to the collection itself */
@@ -110,10 +112,11 @@ export function GameSelectorDialog({
   onOpenChange,
   mode,
   onSelect,
-  title = "Select Games",
+  title = "Select games",
   description = "Choose games from your collection or search BoardGameGeek.",
   collectionGames: providedGames,
   existingGameIds = new Set(),
+  existingLabel = "In list",
   initialSelected,
   previousGames = [],
   bggOnly = false,
@@ -345,7 +348,7 @@ export function GameSelectorDialog({
           {!bggOnly && (
             <TabsList className="w-full">
               <TabsTrigger value="collection" className="flex-1">
-                From Collection
+                From collection
               </TabsTrigger>
               <TabsTrigger value="bgg" className="flex-1">
                 Search BGG
@@ -418,7 +421,7 @@ export function GameSelectorDialog({
                         className={cn(
                           "relative flex flex-col items-center p-2 rounded-lg border transition-colors text-left cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
                           inExisting
-                            ? "opacity-50 cursor-not-allowed bg-muted"
+                            ? "cursor-not-allowed bg-muted text-muted-foreground"
                             : isSelected
                             ? "border-primary bg-primary/10"
                             : "hover:bg-muted/50 border-transparent"
@@ -440,7 +443,7 @@ export function GameSelectorDialog({
                         </div>
 
                         {/* Thumbnail */}
-                        <div className="w-16 h-16 rounded bg-muted overflow-hidden mb-2">
+                        <div className={cn("w-16 h-16 rounded bg-muted overflow-hidden mb-2", inExisting && "opacity-50")}>
                           {thumbnail ? (
                             <Image
                               src={thumbnail}
@@ -460,6 +463,7 @@ export function GameSelectorDialog({
                         <span className="text-xs font-medium text-center line-clamp-2 w-full">
                           {game.name}
                         </span>
+                        {inExisting && <span className="text-xs">{existingLabel}</span>}
                         {game.isExpansion && (
                           <Badge variant="secondary" className="text-[9px] mt-1">
                             Exp
@@ -662,7 +666,7 @@ export function GameSelectorDialog({
                         className={cn(
                           "p-3 grid grid-cols-[auto_48px_1fr] items-center gap-3 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
                           inExisting
-                            ? "opacity-50 cursor-not-allowed"
+                            ? "cursor-not-allowed text-muted-foreground"
                             : "cursor-pointer hover:bg-muted/50",
                           isSelected && "bg-primary/10"
                         )}
@@ -685,7 +689,7 @@ export function GameSelectorDialog({
                         </div>
 
                         {/* Thumbnail */}
-                        <div className="w-12 h-12 rounded bg-muted overflow-hidden">
+                        <div className={cn("w-12 h-12 rounded bg-muted overflow-hidden", inExisting && "opacity-50")}>
                           {game.thumbnail ? (
                             <Image
                               src={game.thumbnail}
@@ -712,9 +716,9 @@ export function GameSelectorDialog({
                                 Exp
                               </Badge>
                             )}
-                            {game.isInMainCollection && (
+                            {(inExisting || game.isInMainCollection) && (
                               <Badge variant="outline" className="text-[10px] shrink-0">
-                                Owned
+                                {inExisting ? existingLabel : "Owned"}
                               </Badge>
                             )}
                           </div>
@@ -776,44 +780,42 @@ export function GameSelectorDialog({
               <ul
                 aria-label="Selected games"
                 // A phone on its side has no room for them beside the games
-                className="flex flex-wrap gap-1 max-h-20 overflow-y-auto max-md:[@media(max-height:500px)]:hidden"
+                className="max-md:scroll-row max-md:-mx-4 max-md:px-4 md:flex md:flex-wrap md:gap-1 md:max-h-20 md:overflow-y-auto max-md:[@media(max-height:500px)]:hidden"
               >
                 {Array.from(selected.values()).map((game) => (
                   <li key={game.id}>
-                    <Badge variant="secondary" className="gap-1">
-                      {game.name}
-                      <button
-                        type="button"
-                        aria-label={`Remove ${game.name}`}
-                        onClick={() => toggleSelection(game)}
-                        className="pointer-events-auto rounded-sm hover:text-destructive"
-                      >
-                        <X className="size-3" />
-                      </button>
+                    <Badge
+                      variant="secondary"
+                      className="hover:text-destructive max-md:h-10 max-md:gap-2 max-md:px-3.5 max-md:text-sm max-md:[&>svg]:size-4"
+                      render={<button type="button" aria-label={`Remove ${game.name}`} onClick={() => toggleSelection(game)} />}
+                    >
+                      <span className="max-w-56 truncate">{game.name}</span>
+                      <X />
                     </Badge>
                   </li>
                 ))}
               </ul>
             )}
             <div className="flex items-center justify-between">
-              <span className="text-sm text-muted-foreground">
+              {/* On a phone the button has the count, and the X at the top cancels */}
+              <span className="text-sm text-muted-foreground max-md:hidden">
                 {selected.size > 0
                   ? `${selected.size} game${selected.size !== 1 ? "s" : ""} selected`
                   : activeTab === "bgg"
                   ? "Search and add games from BGG"
                   : `${selectableCount} game${selectableCount !== 1 ? "s" : ""} available`}
               </span>
-              <div className="flex gap-2">
-                <Button variant="ghost" onClick={() => onOpenChange(false)}>
+              <div className="flex gap-2 max-md:flex-1">
+                <Button variant="ghost" className="max-md:hidden" onClick={() => onOpenChange(false)}>
                   Cancel
                 </Button>
                 <Button
                   onClick={handleMultiSelectConfirm}
                   disabled={selected.size === 0 || overSelectionLimit}
+                  className="max-md:h-12 max-md:flex-1 max-md:rounded-xl max-md:text-[15px]"
                 >
-                  <Plus className="size-4 mr-2" />
-                  Add {selected.size > 0 ? selected.size : ""} Game
-                  {selected.size !== 1 ? "s" : ""}
+                  <Plus className="size-4 md:mr-2" />
+                  {selected.size === 0 ? "Add games" : `Add ${selected.size} game${selected.size !== 1 ? "s" : ""}`}
                 </Button>
               </div>
             </div>

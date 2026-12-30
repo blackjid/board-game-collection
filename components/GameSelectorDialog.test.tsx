@@ -33,14 +33,14 @@ it("blocks confirmation above the bulk limit until the selection fits", () => {
   );
 
   expect(screen.getByRole("status")).toHaveTextContent("At most 2 games at a time");
-  const blocked = screen.getByRole("button", { name: "Add 3 Games" });
+  const blocked = screen.getByRole("button", { name: "Add 3 games" });
   expect(blocked).toBeDisabled();
   fireEvent.click(blocked);
   expect(onSelect).not.toHaveBeenCalled();
 
   fireEvent.click(screen.getByRole("button", { name: "Remove Cascadia" }));
   expect(screen.queryByRole("status")).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Add 2 Games" }));
+  fireEvent.click(screen.getByRole("button", { name: "Add 2 games" }));
   expect(onSelect).toHaveBeenCalledWith(initialSelected.slice(0, 2));
 });
 

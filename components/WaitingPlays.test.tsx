@@ -61,11 +61,11 @@ describe("WaitingPlays", () => {
     render(<WaitingPlays userId="u1" />);
     fireEvent.click(screen.getByRole("button", { name: "Edit play of Azul" }));
 
-    const dialog = await screen.findByRole("dialog", { name: "Edit Play - Azul" });
+    const dialog = await screen.findByRole("dialog", { name: "Edit play - Azul" });
     expect(within(dialog).getByLabelText("Duration (optional)")).toHaveValue(45);
     expect(within(dialog).getByRole("button", { name: "Zoe is a guest" })).toHaveAttribute("aria-pressed", "true");
     fireEvent.change(within(dialog).getByLabelText("Notes (optional)"), { target: { value: "By the lake" } });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Save Changes" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save changes" }));
 
     await waitFor(() => expect(kept()[0]).toMatchObject({ edited: true, values: { notes: "By the lake" } }));
     expect(kept()[0].refused).toBeUndefined();

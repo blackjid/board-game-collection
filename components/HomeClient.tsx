@@ -616,7 +616,6 @@ export function HomeClient({
           unknown={unknown}
           onChange={update}
           onClearAll={clearAll}
-          searching={view.q.trim() !== ""}
         />
       )}
 
@@ -651,7 +650,7 @@ export function HomeClient({
             {canAddGames && (
               <Button onClick={() => setListDialog("addGames")} className="gap-2">
                 <Plus className="size-4" />
-                Add Games
+                Add games
               </Button>
             )}
           </div>

@@ -251,7 +251,7 @@ describe("picker keyboard", () => {
       press(input, "ArrowDown");
       scrolled.length = 0;
       press(input, "ArrowUp");
-      expect(scrolled).toEqual(["Existing Players", "Ana"]);
+      expect(scrolled).toEqual(["Existing players", "Ana"]);
     } finally {
       Element.prototype.scrollIntoView = original;
     }

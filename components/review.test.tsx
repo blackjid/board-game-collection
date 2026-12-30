@@ -37,7 +37,7 @@ it("cannot run a bulk delete twice", async () => {
   fireEvent.click(await screen.findByRole("menuitem", { name: "Select all" }));
   const run = async () => {
     fireEvent.click(screen.getByRole("button", { name: "Actions" }));
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Delete Selected" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Delete selected" }));
     click("Delete");
     await act(async () => {});
   };
@@ -62,7 +62,7 @@ it("keeps only the failed rows selected after a bulk delete", async () => {
   fireEvent.click(await screen.findByRole("button", { name: "More actions" }));
   fireEvent.click(await screen.findByRole("menuitem", { name: "Select all" }));
   fireEvent.click(screen.getByRole("button", { name: "Actions" }));
-  fireEvent.click(await screen.findByRole("menuitem", { name: "Delete Selected" }));
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Delete selected" }));
   click("Delete");
   await waitFor(() => expect(screen.queryByText("Ana")).toBeNull());
   expect(screen.getByText(/selected/).textContent).toBe("1 selected");
@@ -117,7 +117,7 @@ it("LogPlayDialog cannot be closed while saving", async () => {
   fireEvent.click(screen.getByText("Player 1 name"));
   fireEvent.change(screen.getByPlaceholderText("Search players..."), { target: { value: "Ana" } });
   fireEvent.keyDown(document.activeElement!, { key: "Escape" });
-  click("Log Play");
+  click("Log play");
   await act(async () => {});
 
   expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();

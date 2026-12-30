@@ -163,7 +163,7 @@ describe("HomeClient", () => {
     it("asks visitors to sign in", () => {
       empty(null, null);
       expect(screen.getByText("No games yet")).toBeInTheDocument();
-      expect(screen.getByRole("link", { name: "Sign In" })).toHaveAttribute("href", "/login");
+      expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/login");
       expect(screen.queryByRole("link", { name: /Import/ })).not.toBeInTheDocument();
     });
 
@@ -174,13 +174,13 @@ describe("HomeClient", () => {
         "/settings?section=boardgamegeek"
       );
       // In the header and here
-      fireEvent.click(screen.getAllByRole("button", { name: "Add Games" })[1]);
+      fireEvent.click(screen.getAllByRole("button", { name: "Add games" })[1]);
       expect(await screen.findByLabelText("Search BoardGameGeek")).toBeInTheDocument();
     });
 
     it("offers a manager no import: settings are closed to them", () => {
       empty({ ...mockAdminUser, role: "manager" }, "main");
-      expect(screen.getAllByRole("button", { name: "Add Games" })).toHaveLength(2);
+      expect(screen.getAllByRole("button", { name: "Add games" })).toHaveLength(2);
       expect(screen.queryByRole("link", { name: /Import/ })).not.toBeInTheDocument();
     });
   });
@@ -505,7 +505,7 @@ describe("HomeClient for a collection manager", () => {
 
   it("adds games from BoardGameGeek to the collection", async () => {
     renderWithSidebar(view("manager"));
-    fireEvent.click(screen.getAllByRole("button", { name: "Add Games" })[0]);
+    fireEvent.click(screen.getAllByRole("button", { name: "Add games" })[0]);
 
     // Straight to the search: the collection is what is being added to
     const search = await screen.findByLabelText("Search BoardGameGeek");
@@ -526,7 +526,7 @@ describe("HomeClient for a collection manager", () => {
 
   it("offers a plain user no way to add", () => {
     renderWithSidebar(view("user"));
-    expect(screen.queryByRole("button", { name: "Add Games" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add games" })).not.toBeInTheDocument();
   });
 });
 
@@ -618,7 +618,8 @@ describe("HomeClient filters", () => {
     renderWithSidebar(view(null));
 
     expect(shown()).toEqual(["Azul"]);
-    expect(screen.getByRole("status")).toHaveTextContent("1 of 3 games");
+    // One for phones, one for wider windows
+    for (const status of screen.getAllByRole("status")) expect(status).toHaveTextContent("1 of 3 games");
     expect(screen.getByText(/1 game left out: no data/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Remove filter Players: 2" }));
@@ -1000,7 +1001,7 @@ describe("HomeClient on a locked list", () => {
   it("offers no way to add or remove games, and one step to unlock", async () => {
     show(true);
     expect(screen.getByRole("img", { name: "Locked" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Add Games" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add games" })).not.toBeInTheDocument();
 
     const items = await menu("More actions");
     expect(items).not.toContain("Add games");
@@ -1032,7 +1033,7 @@ describe("HomeClient on a locked list", () => {
   it("says so when it is empty", () => {
     show(true, []);
     expect(screen.getByText("It is locked. Unlock it to add games.")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Add Games" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add games" })).not.toBeInTheDocument();
   });
 
   it("offers to lock an open list", async () => {

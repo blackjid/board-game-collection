@@ -46,7 +46,7 @@ export function AddToListDialog({
             <div className="size-12 rounded-full bg-primary/20 flex items-center justify-center">
               <FolderPlus className="size-6 text-primary" />
             </div>
-            Add to List
+            Add to list
           </DialogTitle>
           <DialogDescription>
             Add {gameCount} game{gameCount !== 1 ? "s" : ""} to a list

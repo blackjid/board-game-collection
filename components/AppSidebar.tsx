@@ -229,11 +229,11 @@ export function AppSidebar({ collections, user }: AppSidebarProps) {
             <ContextMenuContent>
               <ContextMenuItem onClick={() => handleEdit(collection)}>
                 <Pencil className="size-4" />
-                Edit List
+                Edit list
               </ContextMenuItem>
               <ContextMenuItem onClick={() => handleShare(collection)}>
                 <Share2 className="size-4" />
-                Share List
+                Share list
                 {collection.shareToken && (
                   <LinkIcon className="size-3 ml-auto text-muted-foreground" />
                 )}
@@ -241,13 +241,13 @@ export function AppSidebar({ collections, user }: AppSidebarProps) {
               {collection.type === "manual" && !collection.isWishlist && (
                 <ContextMenuItem onClick={() => handleDuplicate(collection)}>
                   <FolderHeart className="size-4" />
-                  Duplicate List
+                  Duplicate list
                 </ContextMenuItem>
               )}
               {collection.type === "manual" && (
                 <ContextMenuItem onClick={() => void handleToggleLock(collection)}>
                   {collection.isLocked ? <LockOpen className="size-4" /> : <Lock className="size-4" />}
-                  {collection.isLocked ? "Unlock List" : "Lock List"}
+                  {collection.isLocked ? "Unlock list" : "Lock list"}
                 </ContextMenuItem>
               )}
               <ContextMenuSeparator />
@@ -257,7 +257,7 @@ export function AppSidebar({ collections, user }: AppSidebarProps) {
                 className="text-destructive focus:text-destructive"
               >
                 <Trash2 className="size-4" />
-                Delete List
+                Delete list
                 {collection.isLocked && <span className="ml-auto text-xs text-muted-foreground">Unlock first</span>}
               </ContextMenuItem>
             </ContextMenuContent>

@@ -188,7 +188,7 @@ describe("the account on a phone", () => {
 
     const admin = page({ name: "Ann", email: "a@b.c", role: "admin" });
     expect(links()).toEqual(["/profile", "/settings"]);
-    expect(screen.getByRole("button", { name: "Log out" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Sign out" })).toBeInTheDocument();
     admin.unmount();
 
     const member = page({ name: null, email: "bo@b.c", role: "user" });
@@ -198,7 +198,7 @@ describe("the account on a phone", () => {
 
     page(null);
     expect(links()).toEqual(["/login"]);
-    expect(screen.queryByRole("button", { name: "Log out" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Sign out" })).not.toBeInTheDocument();
     expect(screen.getByRole("group", { name: "Theme" })).toBeInTheDocument();
   });
 });

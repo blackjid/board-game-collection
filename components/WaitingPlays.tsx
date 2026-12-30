@@ -27,11 +27,11 @@ function EditWaitingPlay({ play, onClose }: { play: WaitingPlay; onClose: () => 
     <PlayFormDialog
       open
       onOpenChange={(open) => !open && onClose()}
-      title={`Edit Play - ${play.gameName}`}
+      title={`Edit play - ${play.gameName}`}
       description="It has not been sent yet"
       gameName={play.gameName}
       phoneTitle="Edit play, not sent yet"
-      submitLabel="Save Changes"
+      submitLabel="Save changes"
       savingLabel="Saving..."
       errorFallback="Failed to change the play"
       start={() => ({

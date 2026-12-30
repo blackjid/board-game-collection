@@ -381,7 +381,7 @@ describe("list page", () => {
 
   it("404s private lists and keeps their name out of the metadata", async () => {
     await expect(render("secret")).rejects.toThrow("NOT_FOUND");
-    const hidden = { title: "List Not Found" };
+    const hidden = { title: "List not found" };
     expect(await app.listPage.generateMetadata(props("secret"))).toEqual(hidden);
     expect(await app.listPage.generateMetadata(props("shared", "nope"))).toEqual(hidden);
   });

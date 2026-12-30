@@ -278,7 +278,7 @@ export function UsersSection() {
               <DropdownMenuSeparator />
               <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={handleBulkDelete}>
                 <Trash2 className="size-4" />
-                Delete Selected
+                Delete selected
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -377,7 +377,7 @@ export function UsersSection() {
         <DialogContent fullOnPhone>
           <DialogHeader>
             <DialogTitle>
-              {editingUser ? "Edit User" : "Create User"}
+              {editingUser ? "Edit user" : "Add user"}
             </DialogTitle>
             <DialogDescription>
               {editingUser ? "Update user information" : "Add a new user to the system"}
@@ -415,7 +415,7 @@ export function UsersSection() {
 
                 <div className="space-y-2">
                   <Label htmlFor="password">
-                    {editingUser ? "New Password (leave blank to keep current)" : "Password"}
+                    {editingUser ? "New password (leave blank to keep current)" : "Password"}
                   </Label>
                   <Input
                     id="password"
@@ -459,7 +459,7 @@ export function UsersSection() {
                 Cancel
               </Button>
               <Button type="submit" disabled={savingUser}>
-                {savingUser ? "Saving..." : editingUser ? "Update" : "Create"}
+                {savingUser ? "Saving..." : editingUser ? "Save" : "Add user"}
               </Button>
             </DialogFooter>
           </form>

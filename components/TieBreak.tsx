@@ -24,7 +24,7 @@ export function TieBreak({
 }) {
   const [busy, setBusy] = useState(false);
   const { status, gameIds, voterIds, votedPlayerIds, winnerId, counts } = tieBreak;
-  const name = (id: string) => games.find((g) => g.id === id)?.name ?? "Unknown Game";
+  const name = (id: string) => games.find((g) => g.id === id)?.name ?? "Unknown game";
   const voted = votedPlayerIds.includes(playerId);
   // Visitors, and players who never swiped, only watch
   const mayVote = voterIds.includes(playerId);

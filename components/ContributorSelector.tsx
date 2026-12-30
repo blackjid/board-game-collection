@@ -221,7 +221,7 @@ export function ContributorSelector({
               })),
             },
             !!searchValue.trim() && {
-              heading: "Create New",
+              heading: "Create new",
               actions: [
                 {
                   id: "create",

@@ -84,6 +84,61 @@ body {
   box-shadow: inset 0 0 0 1px var(--glass-edge), 0 8px 28px rgb(0 0 0 / 0.22);
 }
 
+/* A row that scrolls sideways where it does not fit, fading at an end that has more.
+   Never for what must all be seen at once, as in a form */
+@property --fade-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --fade-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes scroll-row {
+  0% {
+    --fade-start: 0px;
+    --fade-end: 2rem;
+  }
+  10%, 90% {
+    --fade-start: 2rem;
+    --fade-end: 2rem;
+  }
+  100% {
+    --fade-start: 2rem;
+    --fade-end: 0px;
+  }
+}
+
+@utility scroll-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-padding-inline: 2rem;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+
+  & > * {
+    flex-shrink: 0;
+  }
+
+  /* With nothing to scroll the animation does not run, and nothing fades */
+  @supports (animation-timeline: scroll()) {
+    mask-image: linear-gradient(to right, transparent, #000 var(--fade-start), #000 calc(100% - var(--fade-end)), transparent);
+    animation: scroll-row linear;
+    animation-timeline: scroll(self inline);
+  }
+}
+
 /* Room for the phone's bar: under the content, under what gets focus, under toasts */
 @media screen and (width < 48rem) {
   :root {

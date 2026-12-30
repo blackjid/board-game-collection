@@ -95,7 +95,7 @@ export function LocationsSection() {
     }
 
     if (formData.latitude === null || formData.longitude === null) {
-      setError("Please select a location on the map");
+      setError("Mark the place on the map, or use your location");
       return;
     }
 
@@ -206,12 +206,12 @@ export function LocationsSection() {
             variant="outline"
             size="sm"
             className="text-destructive hover:text-destructive max-sm:w-10"
-            aria-label="Delete Selected"
+            aria-label="Delete selected"
             onClick={handleBulkDelete}
             disabled={bulkRunning}
           >
             <Trash2 className="size-4" />
-            <span className="max-sm:hidden">Delete Selected</span>
+            <span className="max-sm:hidden">Delete selected</span>
           </Button>
         ),
       }}
@@ -275,12 +275,12 @@ export function LocationsSection() {
         <DialogContent fullOnPhone className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>
-              {editingLocation ? "Edit Location" : "Add Location"}
+              {editingLocation ? "Edit location" : "Add location"}
             </DialogTitle>
             <DialogDescription>
               {editingLocation
-                ? "Update the location name or position"
-                : "Add a new location by clicking on the map or using your current location"}
+                ? "Change its name, or its place on the map."
+                : "Give it a name and mark its place on the map."}
             </DialogDescription>
           </DialogHeader>
 
@@ -288,7 +288,7 @@ export function LocationsSection() {
             <DialogBody>
               <div className="space-y-4">
                 <div className="space-y-2">
-                  <Label htmlFor="locationName">Name *</Label>
+                  <Label htmlFor="locationName">Name</Label>
                   <Input
                     id="locationName"
                     maxLength={200}
@@ -300,7 +300,7 @@ export function LocationsSection() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label>Location *</Label>
+                  <Label>Place on the map</Label>
                   <MapPicker
                     latitude={formData.latitude}
                     longitude={formData.longitude}
@@ -317,7 +317,7 @@ export function LocationsSection() {
                 Cancel
               </Button>
               <Button type="submit" disabled={saving}>
-                {saving ? "Saving..." : editingLocation ? "Update" : "Create"}
+                {saving ? "Saving..." : editingLocation ? "Save" : "Add location"}
               </Button>
             </DialogFooter>
           </form>

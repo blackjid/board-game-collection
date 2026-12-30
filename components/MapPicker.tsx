@@ -200,7 +200,7 @@ export function MapPicker({
       },
       (error) => {
         console.error("Geolocation error:", error);
-        toast.error("Unable to get your location. Please select on the map.");
+        toast.error("Unable to get your location. Mark it on the map.");
         setGettingLocation(false);
       },
       { enableHighAccuracy: true, timeout: 10000 }
@@ -223,9 +223,10 @@ export function MapPicker({
 
   return (
     <div className="space-y-2">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-3">
         <div className="text-sm text-muted-foreground">
-          Click on the map to select a location
+          <span className="md:hidden">Tap</span>
+          <span className="max-md:hidden">Click</span> the map to {position ? "move" : "place"} the pin
         </div>
         <Button
           type="button"
@@ -240,7 +241,7 @@ export function MapPicker({
           ) : (
             <Crosshair className="size-4" />
           )}
-          Use My Location
+          Use my location
         </Button>
       </div>
 

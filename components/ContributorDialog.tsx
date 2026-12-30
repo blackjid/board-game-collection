@@ -61,7 +61,7 @@ export function ContributorDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent fullOnPhone className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Change Contributor</DialogTitle>
+          <DialogTitle>Change contributor</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
 

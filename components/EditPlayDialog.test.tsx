@@ -99,7 +99,7 @@ describe("EditPlayDialog", () => {
       />
     );
 
-    expect(screen.getByText("Edit Play - Test Game")).toBeInTheDocument();
+    expect(screen.getByText("Edit play - Test Game")).toBeInTheDocument();
     expect(screen.getByText("Update your game session details")).toBeInTheDocument();
     expect(screen.getByText("Players *")).toBeInTheDocument();
     expect(screen.getByLabelText("Date")).toBeInTheDocument();

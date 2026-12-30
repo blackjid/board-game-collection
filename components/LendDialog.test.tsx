@@ -107,7 +107,7 @@ describe("where a loan shows", () => {
   it("is ended from the game page's menu", async () => {
     render(<OwnershipMenu game={azul} loan={loan} ownership={null} />);
     fireEvent.click(screen.getByRole("button", { name: "Collection actions" }));
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Mark as Returned" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Mark as returned" }));
     await waitFor(() => expect(sent()).toEqual(["PATCH", "/api/games/1/loan", { returnedAt: localToday() }]));
   });
 

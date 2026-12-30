@@ -697,7 +697,7 @@ export function PlayFormDialog({
                   className="w-full"
                 >
                   <Plus className="size-4 mr-2" />
-                  Add Player
+                  Add player
                 </Button>
               </div>
             </div>

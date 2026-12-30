@@ -170,7 +170,7 @@ describe("pick pages", () => {
     });
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Down");
-    expect(screen.queryByText("List Not Found")).not.toBeInTheDocument();
+    expect(screen.queryByText("List not found")).not.toBeInTheDocument();
   });
 
   it("shows why joining failed", async () => {

@@ -87,7 +87,7 @@ describe("SessionsSection", () => {
       pickOption(await screen.findByRole("option", { name }));
     };
 
-    await pick("All Types");
+    await pick("All types");
     expect(screen.getByText("OLD")).toBeInTheDocument();
 
     await pick("Solo");

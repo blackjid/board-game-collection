@@ -6,7 +6,7 @@ export function toastError(error: unknown, title: string) {
   if (isSessionExpired(error)) {
     toast.error("Your session has expired", {
       id: "session-expired",
-      action: { label: "Log in", onClick: () => window.location.assign(loginHref()) },
+      action: { label: "Sign in", onClick: () => window.location.assign(loginHref()) },
     });
     return;
   }
