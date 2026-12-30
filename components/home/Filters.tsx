@@ -1,24 +1,40 @@
 "use client";
 
-import { useId, useMemo, useState } from "react";
-import { ListFilter as ListFilterIcon, X } from "lucide-react";
+import { useId, useMemo, useRef, useState } from "react";
+import { ArrowDown, ArrowUp, ListFilter as ListFilterIcon, X } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { useSidebar } from "@/components/ui/sidebar";
+import { sortChoices, type SortProps } from "@/components/home/SortControl";
 import { pageWidth } from "@/lib/page-width";
 import type { GameListData } from "@/lib/game-data";
 import {
   AGE_OPTIONS,
   NO_FILTERS,
   PLAYER_OPTIONS,
+  SORT_LABELS,
   TIME_OPTIONS,
   WEIGHT_OPTIONS,
+  naturalDirection,
   type ListFilters,
+  type SortKey,
 } from "@/lib/list-view";
 import { cn } from "@/lib/utils";
+
+const SELECT =
+  "h-12 min-w-0 max-w-[60%] cursor-pointer truncate rounded-md bg-transparent text-right text-base text-muted-foreground hover:text-foreground md:h-9 md:text-sm [&>option]:bg-popover [&>option]:text-popover-foreground";
 
 type Option = [value: string, label: string];
 
@@ -44,7 +60,7 @@ function FilterSelect({
         id={id}
         value={value ?? ""}
         onChange={(e) => onChange(e.target.value || null)}
-        className="h-10 min-w-0 max-w-[60%] cursor-pointer truncate rounded-md bg-transparent text-right text-base text-muted-foreground hover:text-foreground sm:h-9 sm:text-sm [&>option]:bg-popover [&>option]:text-popover-foreground"
+        className={SELECT}
       >
         <option value="">Any</option>
         {options.map(([optionValue, optionLabel]) => (
@@ -54,6 +70,27 @@ function FilterSelect({
         ))}
       </select>
     </div>
+  );
+}
+
+function FilterCheck({
+  label,
+  checked,
+  onChange,
+}: {
+  label: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  return (
+    <Label className="flex h-12 items-center justify-between md:h-9">
+      {label}
+      <Checkbox
+        checked={checked}
+        onCheckedChange={(value) => onChange(value === true)}
+        className="size-[18px] max-md:size-6 max-md:rounded-md"
+      />
+    </Label>
   );
 }
 
@@ -75,14 +112,24 @@ function FilterChips({
       <p id={id} className="mb-2 text-sm font-medium">
         {label}
       </p>
-      <div className="flex flex-wrap gap-1">
+      <div
+        className={cn(
+          "flex flex-wrap gap-1 max-md:gap-1.5",
+          // Numbers stay on one row, also on the narrowest phone
+          options.every(([, text]) => text.length < 3) && "max-md:grid max-md:auto-cols-fr max-md:grid-flow-col"
+        )}
+      >
         {options.map(([optionValue, optionLabel]) => (
           <Button
             key={optionValue}
             size="sm"
             variant={value === optionValue ? "default" : "secondary"}
             aria-pressed={value === optionValue}
-            className="h-10 min-w-10 px-2.5 sm:h-[34px] sm:min-w-[34px]"
+            className={cn(
+              "h-11 px-2.5 max-md:min-w-0 max-md:grow max-md:rounded-lg md:h-[34px] md:min-w-[34px]",
+              // One amber button on a phone's screen: the one that shows the games
+              value === optionValue && "max-md:bg-foreground max-md:text-background"
+            )}
             onClick={() => onChange(value === optionValue ? null : optionValue)}
           >
             {optionLabel}
@@ -187,80 +234,141 @@ function FilterFields({
           onChange={(age) => onChange({ age: age === null ? null : Number(age) })}
         />
         {canSeePlays && (
-          <Label className="flex h-10 items-center justify-between sm:h-9">
-            Never played
-            <Checkbox
-              checked={filters.neverPlayed}
-              onCheckedChange={(checked) => onChange({ neverPlayed: checked === true })}
-              className="size-[18px]"
-            />
-          </Label>
+          <FilterCheck label="Never played" checked={filters.neverPlayed} onChange={(neverPlayed) => onChange({ neverPlayed })} />
         )}
         {canFilterLent && (
-          <Label className="flex h-10 items-center justify-between sm:h-9">
-            Lent out
-            <Checkbox
-              checked={filters.lent}
-              onCheckedChange={(checked) => onChange({ lent: checked === true })}
-              className="size-[18px]"
-            />
-          </Label>
+          <FilterCheck label="Lent out" checked={filters.lent} onChange={(lent) => onChange({ lent })} />
         )}
         {canFilterPrevious && (
-          <Label className="flex h-10 items-center justify-between sm:h-9">
-            Previously owned
-            <Checkbox
-              checked={filters.previous}
-              onCheckedChange={(checked) => onChange({ previous: checked === true })}
-              className="size-[18px]"
-            />
-          </Label>
+          <FilterCheck label="Previously owned" checked={filters.previous} onChange={(previous) => onChange({ previous })} />
         )}
       </div>
     </div>
   );
 }
 
-/** The filter button and its panel */
-export function FilterPopover(props: FiltersProps) {
+/** The order, on a phone: wider windows have a menu for it (SortMenu) */
+function SortFields({ view, options, onChange, canGroup, largeCovers, onLargeCovers }: SortProps) {
+  const id = useId();
+  const Direction = view.dir === "asc" ? ArrowUp : ArrowDown;
+  return (
+    <div>
+      <div className="flex items-center gap-3">
+        <label htmlFor={id} className="mr-auto shrink-0 text-sm font-medium">
+          Sort by
+        </label>
+        <select
+          id={id}
+          value={view.sort}
+          onChange={(e) => {
+            const sort = e.target.value as SortKey;
+            onChange({ sort, dir: naturalDirection(sort) });
+          }}
+          className={SELECT}
+        >
+          {sortChoices(view.sort, options).map((sort) => (
+            <option key={sort} value={sort}>
+              {SORT_LABELS[sort]}
+            </option>
+          ))}
+        </select>
+        <Button
+          variant="secondary"
+          className="h-11 px-3"
+          onClick={() => onChange({ dir: view.dir === "asc" ? "desc" : "asc" })}
+        >
+          <Direction className="size-4" aria-hidden />
+          <span>
+            <span className="sr-only">Order:</span> {view.dir === "asc" ? "Ascending" : "Descending"}
+          </span>
+        </Button>
+      </div>
+      {canGroup && (
+        <FilterCheck
+          label="Group by base game"
+          checked={view.grouped}
+          onChange={(grouped) => onChange({ grouped })}
+        />
+      )}
+      {largeCovers !== null && (
+        // The narrowest always show two covers to a row
+        <div className="max-sm:hidden">
+          <FilterCheck label="Larger covers" checked={largeCovers} onChange={onLargeCovers} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** The filter button and its panel; on a phone a full screen, with the order too */
+export function FilterPopover({ sort, ...props }: FiltersProps & { sort: SortProps }) {
   const [open, setOpen] = useState(false);
+  const { isMobile } = useSidebar();
+  const title = useRef<HTMLHeadingElement>(null);
   const count = activeFilters(props.filters).length;
+
+  const trigger = (
+    <Button
+      variant="ghost"
+      className="max-md:relative h-10 min-w-10 px-2 md:h-9 xl:px-3"
+      aria-label={count ? `Filters (${count})` : isMobile ? "Filters and order" : "Filters"}
+      title="Filter"
+    />
+  );
+  const face = (
+    <>
+      <ListFilterIcon className="size-4" />
+      <span className="hidden xl:inline">Filter</span>
+      {count > 0 && (
+        <span className="rounded-full bg-primary px-1.5 text-xs font-semibold text-primary-foreground max-md:absolute max-md:-top-0.5 max-md:right-0">
+          {count}
+        </span>
+      )}
+    </>
+  );
+  const note = "Games with no data for a filter are left out.";
+  const actions = (
+    <>
+      <Button variant="ghost" disabled={!count} onClick={() => props.onChange(NO_FILTERS)}>
+        Clear
+      </Button>
+      <Button onClick={() => setOpen(false)}>
+        Show {props.matches} game{props.matches !== 1 ? "s" : ""}
+      </Button>
+    </>
+  );
+
+  if (isMobile) {
+    return (
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogTrigger render={trigger}>{face}</DialogTrigger>
+        {/* Not on the first field, as a form: nothing has to be filled in */}
+        <DialogContent fullOnPhone initialFocus={title} aria-describedby={undefined}>
+          <DialogHeader>
+            <DialogTitle ref={title} tabIndex={-1} className="outline-none!">
+              Filter and sort
+            </DialogTitle>
+          </DialogHeader>
+          <SortFields {...sort} />
+          <FilterFields {...props} />
+          <p className="text-xs text-muted-foreground">{note}</p>
+          <DialogFooter>{actions}</DialogFooter>
+        </DialogContent>
+      </Dialog>
+    );
+  }
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger
-        render={
-          <Button
-            variant="ghost"
-            className="h-10 min-w-10 px-2 md:h-9 xl:px-3"
-            aria-label={count ? `Filters (${count})` : "Filters"}
-            title="Filter"
-          />
-        }
-      >
-        <ListFilterIcon className="size-4" />
-        <span className="hidden xl:inline">Filter</span>
-        {count > 0 && (
-          <span className="rounded-full bg-primary px-1.5 text-xs font-semibold text-primary-foreground">
-            {count}
-          </span>
-        )}
-      </PopoverTrigger>
+      <PopoverTrigger render={trigger}>{face}</PopoverTrigger>
       <PopoverContent
         align="end"
         aria-label="Filters"
         className="max-h-(--available-height) w-[min(21.25rem,calc(100vw-1rem))] overflow-y-auto rounded-xl p-3"
       >
         <FilterFields {...props} />
-        <p className="mt-3 text-xs text-muted-foreground">Games with no data for a filter are left out.</p>
-        <div className="mt-3 flex justify-between gap-2 border-t border-border pt-3">
-          <Button variant="ghost" disabled={!count} onClick={() => props.onChange(NO_FILTERS)}>
-            Clear
-          </Button>
-          <Button onClick={() => setOpen(false)}>
-            Show {props.matches} game{props.matches !== 1 ? "s" : ""}
-          </Button>
-        </div>
+        <p className="mt-3 text-xs text-muted-foreground">{note}</p>
+        <div className="mt-3 flex justify-between gap-2 border-t border-border pt-3">{actions}</div>
       </PopoverContent>
     </Popover>
   );
@@ -287,17 +395,17 @@ export function FilterSummary({
   onClearAll: () => void;
 }) {
   return (
-    <div className={cn(pageWidth(), "flex flex-wrap items-center gap-2 pb-2 text-xs text-muted-foreground print:hidden")}>
+    <div className={cn(pageWidth(), "flex flex-wrap items-center gap-2 pb-2 text-xs text-muted-foreground max-md:text-sm print:hidden")}>
       <span role="status">
         {matches} of {total} game{total !== 1 ? "s" : ""}
       </span>
       {activeFilters(filters).map(({ key, label }) => (
-        <Badge key={key} variant="secondary" render={<button type="button" aria-label={`Remove filter ${label}`} onClick={() => onChange({ [key]: NO_FILTERS[key] })} />}>
+        <Badge key={key} variant="secondary" className="max-md:h-10 max-md:gap-2 max-md:px-3.5 max-md:text-sm max-md:[&>svg]:size-4" render={<button type="button" aria-label={`Remove filter ${label}`} onClick={() => onChange({ [key]: NO_FILTERS[key] })} />}>
             {label}
             <X />
           </Badge>
       ))}
-      <Button variant="link" size="sm" className="h-auto px-1 text-xs" onClick={onClearAll}>
+      <Button variant="link" size="sm" className="h-auto px-1 text-xs max-md:h-10 max-md:text-sm" onClick={onClearAll}>
         Clear all
       </Button>
       {unknown > 0 && <span className="text-warning">{unknownNote(unknown)}</span>}

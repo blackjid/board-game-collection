@@ -36,11 +36,15 @@ export interface SortProps {
   onLargeCovers: (large: boolean) => void;
 }
 
+/** What a view can be sorted by */
+export function sortChoices(chosen: SortKey, options: ViewOptions) {
+  // A table header may have chosen something the menu doesn't offer
+  const choices = CHOICES.includes(chosen) ? CHOICES : [...CHOICES, chosen];
+  return choices.filter((sort) => sortAllowed(sort, options));
+}
+
 /** Order, direction and how the games are laid out, for any dropdown menu */
 export function SortItems({ view, options, onChange, canGroup, largeCovers, onLargeCovers }: SortProps) {
-  // A table header may have chosen something the menu doesn't offer
-  const choices = CHOICES.includes(view.sort) ? CHOICES : [...CHOICES, view.sort];
-
   return (
     <>
       <DropdownMenuRadioGroup
@@ -54,13 +58,11 @@ export function SortItems({ view, options, onChange, canGroup, largeCovers, onLa
         <DropdownMenuLabel className="text-[13px] font-normal text-muted-foreground">
           Sort by
         </DropdownMenuLabel>
-        {choices
-          .filter((sort) => sortAllowed(sort, options))
-          .map((sort) => (
-            <DropdownMenuRadioItem key={sort} value={sort}>
-              {SORT_LABELS[sort]}
-            </DropdownMenuRadioItem>
-          ))}
+        {sortChoices(view.sort, options).map((sort) => (
+          <DropdownMenuRadioItem key={sort} value={sort}>
+            {SORT_LABELS[sort]}
+          </DropdownMenuRadioItem>
+        ))}
       </DropdownMenuRadioGroup>
       <DropdownMenuSeparator />
       <DropdownMenuRadioGroup
@@ -81,9 +83,7 @@ export function SortItems({ view, options, onChange, canGroup, largeCovers, onLa
         </DropdownMenuCheckboxItem>
       )}
       {largeCovers !== null && (
-        // Phones always show two covers to a row
         <DropdownMenuCheckboxItem
-          className="max-sm:hidden"
           checked={largeCovers}
           onCheckedChange={onLargeCovers}
         >
@@ -94,6 +94,7 @@ export function SortItems({ view, options, onChange, canGroup, largeCovers, onLa
   );
 }
 
+/** Not on a phone: there the order is with the filters */
 export function SortMenu(props: SortProps) {
   const { sort, dir } = props.view;
   const Direction = dir === "asc" ? ArrowUp : ArrowDown;
@@ -105,7 +106,7 @@ export function SortMenu(props: SortProps) {
         render={
           <Button
             variant="ghost"
-            className="h-9 min-w-10 gap-1.5 px-2 max-sm:hidden xl:px-3"
+            className="h-9 min-w-10 gap-1.5 px-2 max-md:hidden xl:px-3"
             aria-label={label}
             title={label}
           />

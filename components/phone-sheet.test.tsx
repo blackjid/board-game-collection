@@ -12,10 +12,10 @@ import { stubBrowser } from "@/test/http";
 import type { SidebarCollection } from "@/lib/collections";
 
 vi.mock("./ThemeSwitcher", () => ({ ThemeSwitcher: () => <button>Toggle theme</button> }));
-vi.mock("next/navigation", () => ({
+vi.mock("next/navigation", async () => ({
   usePathname: () => "/",
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: (await import("@/test/search-params")).useSearchParams,
 }));
 
 describe("the phone's panel of lists", () => {
@@ -125,6 +125,49 @@ describe("a phone's search", () => {
     show(games);
     fireEvent.click(screen.getByRole("button", { name: "More actions" }));
     expect(await screen.findByRole("menuitem", { name: "Pick from Our games" })).toHaveAttribute("href", "/pick");
+  });
+});
+
+describe("a phone's filters", () => {
+  beforeEach(() => {
+    stubBrowser();
+    vi.stubGlobal("innerWidth", 390);
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("are a dialog with the order too, which is not in the menu", async () => {
+    render(
+      <SidebarProvider>
+        <HomeClient
+          games={[
+            gameData({ id: "1", name: "Azul", minPlayers: 2, maxPlayers: 4 }),
+            gameData({ id: "2", name: "Dixit", minPlayers: 3, maxPlayers: 6 }),
+          ]}
+          totalGames={2}
+          collectionName="Our games"
+          currentUser={null}
+          selectedCollection={null}
+          initialViewMode="card"
+          initialCardSize={4}
+        />
+      </SidebarProvider>
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Filters and order" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Filter and sort" }));
+
+    fireEvent.click(within(dialog.getByRole("group", { name: "Players" })).getByRole("button", { name: "6" }));
+    fireEvent.click(dialog.getByRole("button", { name: "Order: Ascending" }));
+    expect(dialog.getByRole("button", { name: "Order: Descending" })).toBeInTheDocument();
+    fireEvent.change(dialog.getByRole("combobox", { name: "Sort by" }), { target: { value: "rating" } });
+    expect(window.location.search).toContain("sort=rating");
+
+    fireEvent.click(dialog.getByRole("button", { name: "Show 1 game" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(screen.queryByText("Azul")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "More actions" }));
+    await screen.findByRole("menu");
+    expect(screen.queryByRole("menuitemradio", { name: "Rating" })).not.toBeInTheDocument();
   });
 });
 

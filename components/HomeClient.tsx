@@ -478,6 +478,15 @@ export function HomeClient({
     void fetchQueueStatus();
   };
 
+  const sort = {
+    view,
+    options: viewOptions,
+    onChange: update,
+    canGroup: viewMode !== "table",
+    largeCovers: viewMode === "card" ? largeCovers : null,
+    onLargeCovers: (large: boolean) => setCardSize(large ? 4 : 6),
+  };
+
   const printTitle = (
     <>
       {printName}
@@ -526,16 +535,10 @@ export function HomeClient({
                       canFilterPrevious={canFilterPrevious}
                       canFilterLent={canFilterLent}
                       onChange={update}
+                      sort={sort}
                     />
                   ),
-                  sort: {
-                    view,
-                    options: viewOptions,
-                    onChange: update,
-                    canGroup: viewMode !== "table",
-                    largeCovers: viewMode === "card" ? largeCovers : null,
-                    onLargeCovers: (large) => setCardSize(large ? 4 : 6),
-                  },
+                  sort,
                   viewMode,
                   onViewMode: setViewMode,
                 }
