@@ -1,9 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { MainLayoutClient } from "./MainLayoutClient";
 import { PageHeader } from "./PageHeader";
 import { HomeClient } from "./HomeClient";
 import { SidebarProvider } from "./ui/sidebar";
+import { gameData } from "@/test/factories";
 import { stubBrowser } from "@/test/http";
 import type { SidebarCollection } from "@/lib/collections";
 
@@ -63,5 +64,64 @@ describe("the phone's sheet", () => {
     );
 
     expect(screen.queryByRole("button", { name: "Show lists" })).not.toBeInTheDocument();
+  });
+});
+
+describe("a phone's search", () => {
+  beforeEach(() => {
+    stubBrowser();
+    vi.stubGlobal("innerWidth", 390);
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  const games = ["Azul", "Catan"].map((name, i) => gameData({ id: String(i), name }));
+  const show = (list: typeof games) =>
+    render(
+      <SidebarProvider>
+        <HomeClient
+          games={list}
+          totalGames={list.length}
+          collectionName="Our games"
+          currentUser={null}
+          selectedCollection={null}
+          initialViewMode="card"
+          initialCardSize={4}
+        />
+      </SidebarProvider>
+    );
+
+  // The header has one too, for wider windows: CSS shows one of them
+  const phoneButton = () => document.querySelector<HTMLElement>("[data-bar-button]")!;
+
+  it("takes the bar's place, focused, and gives the focus back", async () => {
+    show(games);
+    fireEvent.click(phoneButton());
+    const search = within(screen.getByRole("search"));
+    const field = search.getByRole("textbox", { name: "Search games" });
+    expect(field).toHaveFocus();
+
+    fireEvent.change(field, { target: { value: "cat" } });
+    expect(screen.queryByText("Azul")).not.toBeInTheDocument();
+    expect(screen.getAllByText("Catan")).not.toHaveLength(0);
+
+    fireEvent.click(search.getByRole("button", { name: "Clear search" }));
+    expect(screen.getAllByText("Azul")).not.toHaveLength(0);
+    await waitFor(() => expect(phoneButton()).toHaveFocus());
+  });
+
+  it("is not there with nothing to search", () => {
+    show([]);
+    expect(phoneButton()).toBeNull();
+  });
+
+  it("says in the menu what Pick picks from", async () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query.includes("max-width"),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+    show(games);
+    fireEvent.click(screen.getByRole("button", { name: "More actions" }));
+    expect(await screen.findByRole("menuitem", { name: "Pick from Our games" })).toHaveAttribute("href", "/pick");
   });
 });

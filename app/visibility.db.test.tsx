@@ -370,17 +370,13 @@ describe("list page", () => {
   async function render(slug: string, token?: string) {
     const element = (await app.listPage.default(props(slug, token))) as ReactElement<{
       token: string | null;
-      // The list, then the phone's tab bar, which builds links from the token above
-      children: [
-        ReactElement<{
-          games: Game[];
-          isSharedView: boolean;
-          selectedCollection: { shareToken: string | null };
-        }>,
-        ReactElement,
-      ];
+      children: ReactElement<{
+        games: Game[];
+        isSharedView: boolean;
+        selectedCollection: { shareToken: string | null };
+      }>;
     }>;
-    return { token: element.props.token, ...element.props.children[0].props };
+    return { token: element.props.token, ...element.props.children.props };
   }
 
   it("404s private lists and keeps their name out of the metadata", async () => {
@@ -476,8 +472,8 @@ describe("play data", () => {
       (await app.listPage.default({
         params: Promise.resolve({ slug }),
         searchParams: Promise.resolve({ token }),
-      })) as ReactElement<{ children: [ReactElement<{ games: Listed[] }>, ReactElement] }>
-    ).props.children[0].props.games;
+      })) as ReactElement<{ children: ReactElement<{ games: Listed[] }> }>
+    ).props.children.props.games;
 
   it.each([
     ["home", () => home()],

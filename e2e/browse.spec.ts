@@ -1,5 +1,5 @@
 import { GAMES } from "./data";
-import { expect, test } from "./fixtures";
+import { expect, signIn, test } from "./fixtures";
 
 test("a visitor searches, filters and opens a game", async ({ page }) => {
   await page.goto("/");
@@ -26,4 +26,24 @@ test("a visitor searches, filters and opens a game", async ({ page }) => {
   await page.getByRole("link", { name: "Signal Peak" }).first().click();
   await expect(page).toHaveURL(/\/game\/900005/);
   await expect(page.getByRole("heading", { name: "Signal Peak" }).first()).toBeVisible();
+});
+
+test("on a phone, search and Pick are within reach", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+  await page.goto("/");
+  const bar = page.getByRole("navigation", { name: "Main" });
+  await expect(bar.getByRole("link")).toHaveText(["Games", "Plays", "Stats"]);
+
+  await page.getByRole("button", { name: "Open search" }).click();
+  await expect(bar).toBeHidden();
+  await expect(page.getByRole("textbox", { name: "Search games" })).toBeFocused();
+  await page.keyboard.type("orchard");
+  await expect(page.getByRole("link", { name: "Lantern Harbor" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Clear search" }).click();
+  await expect(bar).toBeVisible();
+
+  await page.getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("menuitem", { name: /^Pick from / }).click();
+  await expect(page).toHaveURL(/\/pick$/);
 });
