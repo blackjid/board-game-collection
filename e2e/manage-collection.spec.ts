@@ -20,7 +20,7 @@ test("a collection manager adds, retires and removes games", async ({ page, newP
   await page.getByLabel("Password").fill(MANAGER.password);
   await page.getByRole("combobox", { name: "Role" }).click();
   await page.getByRole("option", { name: "Collection manager" }).click();
-  await page.getByRole("button", { name: "Create", exact: true }).click();
+  await page.getByRole("button", { name: "Add user", exact: true }).click();
   await expect(page.getByText(MANAGER.name)).toBeVisible();
 
   const kim = await newPlayer();
@@ -40,26 +40,26 @@ test("a collection manager adds, retires and removes games", async ({ page, newP
   await expect(kim.getByText("You need an admin account to open that page.")).toBeVisible();
 
   // Added: on the home page at once, before it has details
-  await kim.getByRole("button", { name: "Add Games" }).click();
+  await kim.getByRole("button", { name: "Add games" }).click();
   await kim.getByLabel("Search BoardGameGeek").fill("paper");
   await kim.getByLabel("Search BoardGameGeek").press("Enter");
   await kim.getByText(NEW_GAME.name).click();
-  await kim.getByRole("button", { name: "Add 1 Game" }).click();
+  await kim.getByRole("button", { name: "Add 1 game" }).click();
   await expect(kim.getByRole("dialog")).toHaveCount(0);
   const card = kim.getByRole("link", { name: new RegExp(NEW_GAME.name) });
   await expect(card).toBeVisible();
 
   // Sold, then bought again
   await card.click();
-  await collectionAction(kim, "Remove from Collection");
+  await collectionAction(kim, "Remove from collection");
   await expect(kim.getByText("Previously owned", { exact: true })).toBeVisible();
-  await collectionAction(kim, "I Own This Again");
+  await collectionAction(kim, "I own this again");
   await expect(kim.getByText("Previously owned", { exact: true })).toHaveCount(0);
 
   // A mistake after all
-  await collectionAction(kim, "Delete Game");
+  await collectionAction(kim, "Delete game");
   await expect(kim.getByText(/cannot be undone/)).toBeVisible();
-  await kim.getByRole("button", { name: "Delete Game" }).click();
+  await kim.getByRole("button", { name: "Delete game" }).click();
   await expect(kim).toHaveURL("/");
   await expect(kim.getByText("Lantern Harbor").first()).toBeVisible();
   await expect(kim.getByText(NEW_GAME.name)).toHaveCount(0);
@@ -85,7 +85,7 @@ test("an admin imports chosen games from BoardGameGeek", async ({ page }) => {
 
   await page.goto("/settings?section=boardgamegeek");
   await page.getByLabel("BoardGameGeek username").fill("someone");
-  await page.getByRole("button", { name: "Find Missing Games" }).click();
+  await page.getByRole("button", { name: "Find missing games" }).click();
   await page.getByRole("checkbox", { name: /Velvet Comet/ }).click();
   await page.getByRole("button", { name: "Add 1 game" }).click();
   await expect(page.getByText("Copper Orchard")).toHaveCount(0);

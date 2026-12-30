@@ -97,7 +97,7 @@ export function ImageEditorDialog({ game, onClose, onSave }: ImageEditorProps) {
           ) : (
             <div>
               <h3 className="text-base font-semibold text-foreground mb-3">
-                Cover Images
+                Cover images
                 <span className="text-muted-foreground font-normal ml-2 text-sm">
                   (Select as thumbnail)
                 </span>

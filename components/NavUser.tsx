@@ -43,7 +43,7 @@ export function NavUser({ user }: NavUserProps) {
         <SidebarMenuItem>
           <SidebarMenuButton className={ROW} render={<Link href="/login" />}>
               <LogIn />
-              <span>Sign In</span>
+              <span>Sign in</span>
             </SidebarMenuButton>
         </SidebarMenuItem>
       </SidebarMenu>
@@ -92,7 +92,7 @@ export function NavUser({ user }: NavUserProps) {
               </DropdownMenuLinkItem>
             <DropdownMenuItem onClick={logOut}>
               <LogOut className="size-4" />
-              Log out
+              Sign out
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

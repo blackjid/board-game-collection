@@ -431,9 +431,13 @@ export function unknownNote(unknown: number) {
   return `${unknown} game${unknown === 1 ? "" : "s"} left out: no data for these filters`;
 }
 
+/** The one way to say how much a search or the filters leave */
+export const countOf = (matches: number, total: number) => `${matches} of ${total}`;
+
 /**
  * What is narrowing the list, how much is left, and a way out. On a phone the
- * search field has its own count and X, so a search alone needs no line
+ * header has the count, so this is one line of filters that scrolls sideways,
+ * and a search alone needs no line
  */
 export function FilterSummary({
   filters,
@@ -442,7 +446,6 @@ export function FilterSummary({
   unknown,
   onChange,
   onClearAll,
-  searching,
 }: {
   filters: ListFilters;
   matches: number;
@@ -450,28 +453,25 @@ export function FilterSummary({
   unknown: number;
   onChange: (patch: Partial<ListFilters>) => void;
   onClearAll: () => void;
-  /** There is something in the search box */
-  searching: boolean;
 }) {
   const chips = activeFilters(filters);
   return (
-    <div className={cn(pageWidth(), chips.length === 0 && "max-md:hidden", "flex flex-wrap items-center gap-2 pb-2 text-xs text-muted-foreground max-md:text-sm print:hidden")}>
-      <span role="status" className={cn(searching && "max-md:hidden")}>
-        {matches}
-        {/* The header has the total, and a phone little room */}
-        <span className="max-md:hidden">{` of ${total} game${total !== 1 ? "s" : ""}`}</span>
-        <span className="md:hidden">{` game${matches !== 1 ? "s" : ""}`}</span>
+    <div className={cn(pageWidth(), chips.length === 0 && "max-md:hidden", "pb-2 text-xs text-muted-foreground max-md:text-sm md:flex md:flex-wrap md:items-center md:gap-2 print:hidden")}>
+      <span role="status" className="max-md:hidden">
+        {countOf(matches, total)} game{total !== 1 ? "s" : ""}
       </span>
-      {chips.map(({ key, label }) => (
-        <Badge key={key} variant="secondary" className="max-md:h-10 max-md:gap-2 max-md:px-3.5 max-md:text-sm max-md:[&>svg]:size-4" render={<button type="button" aria-label={`Remove filter ${label}`} onClick={() => onChange({ [key]: NO_FILTERS[key] })} />}>
+      <div className="max-md:scroll-row max-md:-mx-4 max-md:px-4 md:contents">
+        {chips.map(({ key, label }) => (
+          <Badge key={key} variant="secondary" className="max-md:h-10 max-md:gap-2 max-md:px-3.5 max-md:text-sm max-md:[&>svg]:size-4" render={<button type="button" aria-label={`Remove filter ${label}`} onClick={() => onChange({ [key]: NO_FILTERS[key] })} />}>
             {label}
             <X />
           </Badge>
-      ))}
-      <Button variant="link" size="sm" className={cn("h-auto px-1 text-xs max-md:h-10 max-md:text-sm", chips.length < 2 && "max-md:hidden")} onClick={onClearAll}>
-        Clear all
-      </Button>
-      {unknown > 0 && <span className="text-warning">{unknownNote(unknown)}</span>}
+        ))}
+        <Button variant="link" size="sm" className={cn("h-auto px-1 text-xs max-md:h-10 max-md:px-2 max-md:text-sm", chips.length < 2 && "max-md:hidden")} onClick={onClearAll}>
+          Clear all
+        </Button>
+      </div>
+      {unknown > 0 && <span className="text-warning max-md:mt-1 max-md:block">{unknownNote(unknown)}</span>}
     </div>
   );
 }

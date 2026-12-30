@@ -118,8 +118,8 @@ export function DeleteGameDialog({
               {deleting
                 ? "Deleting..."
                 : deletion?.plays
-                  ? `Delete Game and ${count(deletion.plays, "Play")}`
-                  : "Delete Game"}
+                  ? `Delete game and ${count(deletion.plays, "play")}`
+                  : "Delete game"}
             </Button>
           )}
         </AlertDialogFooter>

@@ -110,7 +110,7 @@ export function OwnershipPanel({
               onClick={() => void change(`/api/games/${game.id}`, { isActive: true })}
             >
               <Plus className="size-4" />
-              Add to Collection
+              Add to collection
             </Button>
           )}
         </div>
@@ -282,11 +282,11 @@ export function OwnershipMenu({
             <>
               <DropdownMenuItem onClick={() => void returnGame(game, () => router.refresh())}>
                 <Undo2 className="size-4" />
-                Mark as Returned
+                Mark as returned
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => setDialog("lend")}>
                 <HandHelping className="size-4" />
-                Edit Loan
+                Edit loan
               </DropdownMenuItem>
               <DropdownMenuSeparator />
             </>
@@ -303,7 +303,7 @@ export function OwnershipMenu({
             <>
               <DropdownMenuItem onClick={() => setDialog("edit")}>
                 <Pencil className="size-4" />
-                Edit Collection Details
+                Edit collection details
               </DropdownMenuItem>
               {ownership.previouslyOwned ? (
                 <DropdownMenuItem
@@ -311,12 +311,12 @@ export function OwnershipMenu({
                   onClick={() => void change(`/api/games/${game.id}/ownership`, { owned: true })}
                 >
                   <Undo2 className="size-4" />
-                  I Own This Again
+                  I own this again
                 </DropdownMenuItem>
               ) : (
                 <DropdownMenuItem onClick={() => void removeFromCollection(game, () => router.refresh())}>
                   <Archive className="size-4" />
-                  Remove from Collection
+                  Remove from collection
                 </DropdownMenuItem>
               )}
               <DropdownMenuSeparator />
@@ -327,7 +327,7 @@ export function OwnershipMenu({
             className="text-destructive focus:text-destructive"
           >
             <Trash2 className="size-4" />
-            Delete Game
+            Delete game
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>

@@ -43,20 +43,20 @@ describe("AddGamesToListDialog", () => {
     it("should render dialog when open", async () => {
       render(<AddGamesToListDialog {...defaultProps} />);
 
-      expect(screen.getByText('Add Games to "My List"')).toBeInTheDocument();
+      expect(screen.getByText('Add games to "My List"')).toBeInTheDocument();
       expect(screen.getByText("Select games from your collection or search BoardGameGeek.")).toBeInTheDocument();
     });
 
     it("should not render when closed", () => {
       render(<AddGamesToListDialog {...defaultProps} open={false} />);
 
-      expect(screen.queryByText('Add Games to "My List"')).not.toBeInTheDocument();
+      expect(screen.queryByText('Add games to "My List"')).not.toBeInTheDocument();
     });
 
     it("should show tab navigation", async () => {
       render(<AddGamesToListDialog {...defaultProps} />);
 
-      expect(screen.getByRole("tab", { name: "From Collection" })).toBeInTheDocument();
+      expect(screen.getByRole("tab", { name: "From collection" })).toBeInTheDocument();
       expect(screen.getByRole("tab", { name: "Search BGG" })).toBeInTheDocument();
     });
   });
@@ -301,7 +301,7 @@ describe("AddGamesToListDialog selection", () => {
   const pickTwoFromTwoSearches = async () => {
     // The dialog focuses its first tab a frame after opening, and a focused tab is
     // selected. fireEvent.click moves no focus, so it must not come first
-    await waitFor(() => expect(screen.getByRole("tab", { name: "From Collection" })).toHaveFocus());
+    await waitFor(() => expect(screen.getByRole("tab", { name: "From collection" })).toHaveFocus());
     fireEvent.click(screen.getByRole("tab", { name: "Search BGG" }));
     await searchAndTick("azul", "Azul");
     await searchAndTick("brass", "Brass");
@@ -316,7 +316,7 @@ describe("AddGamesToListDialog selection", () => {
     expect(chosen).toHaveTextContent("Brass");
     expect(posts()).toHaveLength(0);
 
-    fireEvent.click(screen.getByRole("button", { name: "Add 2 Games" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add 2 games" }));
     await waitFor(() => expect(props.onOpenChange).toHaveBeenCalledWith(false));
     expect(added()).toEqual([["/api/collections/list-1/games/bulk", ["10", "20"]]]);
   });
@@ -325,14 +325,14 @@ describe("AddGamesToListDialog selection", () => {
     fails = true;
     render(<AddGamesToListDialog {...props} />);
     await pickTwoFromTwoSearches();
-    fireEvent.click(screen.getByRole("button", { name: "Add 2 Games" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add 2 games" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("boom");
     expect(props.onOpenChange).not.toHaveBeenCalled();
 
     fails = false;
     mockFetch.mockClear();
-    fireEvent.click(screen.getByRole("button", { name: "Add 2 Games" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add 2 games" }));
 
     await waitFor(() => expect(props.onOpenChange).toHaveBeenCalledWith(false));
     expect(added()).toEqual([["/api/collections/list-1/games/bulk", ["10", "20"]]]);
@@ -342,7 +342,7 @@ describe("AddGamesToListDialog selection", () => {
     render(<AddGamesToListDialog {...props} />);
     await pickTwoFromTwoSearches();
     mockFetch.mockImplementation(() => new Promise(() => {}));
-    fireEvent.click(screen.getByRole("button", { name: "Add 2 Games" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add 2 games" }));
 
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
     fireEvent.click(screen.getByRole("button", { name: "Close" }));

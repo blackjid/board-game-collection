@@ -11,7 +11,9 @@ import {
   PHONE_MARKED_ITEM,
   PHONE_MENU,
   PHONE_SEPARATOR,
+  PHONE_TALL,
   edgeGap,
+  makeRoom,
 } from "@/components/ui/phone-menu"
 
 function DropdownMenu({
@@ -57,13 +59,14 @@ function DropdownMenuContent({
         side={side}
         sideOffset={sideOffset}
         collisionPadding={edgeGap()}
-        collisionAvoidance={{ side: "flip", align: "shift" }}
+        collisionAvoidance={makeRoom()}
       >
         <DropdownMenuPrimitive.Popup
           data-slot="dropdown-menu-content"
           className={cn(
             "bg-popover text-popover-foreground data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0 data-closed:zoom-out-95 data-open:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 z-50 max-h-(--available-height) min-w-[8rem] origin-(--transform-origin) overflow-x-hidden overflow-y-auto rounded-md border p-1 shadow-md outline-none",
             PHONE_MENU,
+            PHONE_TALL,
             className
           )}
           {...props}

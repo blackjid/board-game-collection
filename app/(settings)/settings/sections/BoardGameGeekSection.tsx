@@ -249,7 +249,7 @@ export function BoardGameGeekSection() {
           </div>
           <Button type="submit" className="max-md:h-10" disabled={busy || !username.trim()}>
             {checking ? <Loader2 className="size-4 animate-spin" /> : <Search className="size-4" />}
-            {checking ? "Checking..." : "Find Missing Games"}
+            {checking ? "Checking..." : "Find missing games"}
           </Button>
         </form>
 
@@ -328,7 +328,7 @@ export function BoardGameGeekSection() {
               className="max-md:h-10"
               onClick={() => void queueRequest("/api/games/scrape-active", "Failed to fetch details")}
             >
-              Fetch Missing Details
+              Fetch missing details
             </Button>
           )}
         </div>

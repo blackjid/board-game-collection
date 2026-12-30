@@ -143,14 +143,14 @@ describe("GameTable", () => {
   });
 
   describe("admin features", () => {
-    it("should hide In Collection column by default", () => {
+    it("should hide In collection column by default", () => {
       const games = [createMockGame()];
       render(<GameTable games={games} canManage={true} />);
 
       expect(screen.queryByRole("button", { name: /in collection/i })).not.toBeInTheDocument();
     });
 
-    it("should show In Collection column when enabled", () => {
+    it("should show In collection column when enabled", () => {
       const games = [createMockGame({ isInPrimaryCollection: true })];
       render(<GameTable games={games} canManage={true} showInCollectionColumn={true} />);
 

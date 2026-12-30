@@ -108,7 +108,7 @@ function PlayRow({
   actions: PlayActions;
 }) {
   const day = dayKey(play.playedAt);
-  const name = play.game?.name || "Unknown Game";
+  const name = play.game?.name || "Unknown game";
   const expansions = play.expansionsUsed.map((e) => e.name);
   const meta = [play.location, play.duration && `${play.duration} min`].filter(Boolean).join(", ");
   const expansionNote = expansions.length > 0 && (

@@ -42,7 +42,7 @@ describe("AppSidebar", () => {
     fireEvent.click(await screen.findByRole("menuitem", { name }));
   };
 
-  it("opens Edit List with the list's description", async () => {
+  it("opens Edit list with the list's description", async () => {
     render(view(null));
     await openMenuItem(/edit list/i);
 
@@ -62,7 +62,7 @@ describe("AppSidebar", () => {
     expect(screen.getByRole("img", { name: "Locked" })).toBeInTheDocument();
     fireEvent.contextMenu(screen.getByRole("link", { name: /party/i }));
 
-    expect(await screen.findByRole("menuitem", { name: "Unlock List" })).toBeInTheDocument();
+    expect(await screen.findByRole("menuitem", { name: "Unlock list" })).toBeInTheDocument();
     expect(screen.getByRole("menuitem", { name: /delete list/i })).toHaveAttribute("aria-disabled", "true");
   });
 

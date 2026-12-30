@@ -101,7 +101,7 @@ function Space({
   colors: Map<string, string>;
   dimmed: boolean;
 }) {
-  const name = play.game?.name || "Unknown Game";
+  const name = play.game?.name || "Unknown game";
   const day = dayKey(play.playedAt);
   const winners = play.players.filter((p) => p.isWinner);
   const names = winners.map((p) => p.label ?? p.name).join(", ");
@@ -192,7 +192,7 @@ export function PlayTimeline({
           <div
             role="group"
             aria-labelledby="timeline-wins"
-            className="relative -m-1 flex min-w-0 flex-1 gap-1 overflow-x-auto scroll-px-1 p-1 sm:flex-wrap"
+            className="relative -m-1 flex min-w-0 flex-1 gap-1 p-1 max-sm:scroll-row max-sm:-mr-4 sm:flex-wrap"
           >
             {winners.map((winner) => (
               <button

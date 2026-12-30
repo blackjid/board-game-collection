@@ -55,7 +55,7 @@ describe("the play form on a phone", () => {
     fireEvent.change(screen.getByLabelText("Score of Bob"), { target: { value: "30" } });
     expect(screen.getByText("2 players, Bob won")).toBeInTheDocument();
 
-    click("Log Play");
+    click("Log play");
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
     expect(saved()[0].players).toMatchObject([
       { name: "Ann", playerId: "1", isWinner: false, score: 12 },
@@ -70,7 +70,7 @@ describe("the play form on a phone", () => {
     click("Cat");
     expect(screen.queryByLabelText("Score of Cat")).toBeNull();
     expect(screen.getByText("Choose at least one player")).toBeInTheDocument();
-    expect(button("Log Play")).toBeDisabled();
+    expect(button("Log play")).toBeDisabled();
   });
 
   it("adds a new player and a guest by name", async () => {
@@ -83,7 +83,7 @@ describe("the play form on a phone", () => {
     await add("Nora", /Create "Nora"/);
     await add("Zed", /"Zed" as guest/);
     expect(button("Zed Guest")).toHaveAttribute("aria-pressed", "true");
-    click("Log Play");
+    click("Log play");
     await waitFor(() => expect(saved()).toHaveLength(1));
     expect(saved()[0].players).toMatchObject([
       { name: "Nora", track: true },
@@ -98,7 +98,7 @@ describe("the play form on a phone", () => {
     ];
     open({ sessionPlayers: [{ name: "Max", playerId: null, isGuest: false, choices }] });
     await screen.findByText("Which Max?");
-    click("Log Play");
+    click("Log play");
     expect(screen.getByRole("alert")).toHaveTextContent('Choose who "Max" is');
     click(/^Max B\./);
     expect(screen.queryByText("Which Max?")).toBeNull();

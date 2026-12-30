@@ -209,7 +209,7 @@ export function PlayerInput({
               className="m-2"
             />,
             !loading && players.length > 0 && {
-              heading: "Existing Players",
+              heading: "Existing players",
               actions: players.map((player) => ({
                 id: player.id,
                 stale: searched !== value,
@@ -228,7 +228,7 @@ export function PlayerInput({
               })),
             },
             !!value.trim() && {
-              heading: "Add Player",
+              heading: "Add player",
               actions: [
                 ...(canCreate
                   ? [

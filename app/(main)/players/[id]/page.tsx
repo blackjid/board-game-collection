@@ -19,7 +19,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   // Names are for signed-in users only
   if (!(await getCurrentUser())) return { title: "Player" };
   const stats = await loadStats((await params).id);
-  return { title: stats ? stats.name : "Player Not Found" };
+  return { title: stats ? stats.name : "Player not found" };
 }
 
 export default async function PlayerPage({ params }: PageProps) {

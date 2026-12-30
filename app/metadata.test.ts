@@ -66,7 +66,7 @@ afterEach(() => vi.unstubAllEnvs());
 describe("game metadata", () => {
   it("tells an anonymous viewer nothing about a hidden game", async () => {
     const metadata = await forGame();
-    expect(metadata).toEqual({ title: "Game Not Found" });
+    expect(metadata).toEqual({ title: "Game not found" });
     expectHidden(await forGame("wrong-token"));
   });
 

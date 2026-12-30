@@ -25,6 +25,7 @@ import {
 
 import { PageHeader } from "@/components/PageHeader";
 import { PhoneSearch } from "@/components/home/PhoneSearch";
+import { countOf } from "@/components/home/Filters";
 import { useSidebar } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -144,7 +145,7 @@ function MoreItems({
     searching && narrow && showSignIn && (
       <DropdownMenuLinkItem key="login" render={<Link href="/login" />}>
         <LogIn className="size-4" />
-        Sign In
+        Sign in
       </DropdownMenuLinkItem>
     ),
     ((onAddGames && narrow) || onSelectAll || printLabel) && [
@@ -256,7 +257,10 @@ export function CollectionHeader(props: CollectionHeaderProps) {
   const bar = (
     <PageHeader
       title={title}
-      count={selection ? undefined : count}
+      count={
+        // A phone gives it in the list of lists, never here
+        selection ? undefined : <span className="[@media_screen]:max-md:hidden">{count}</span>
+      }
       mark={!selection && props.locked && <LockedIcon />}
       showSidebarTrigger={showSidebarTrigger && !selection}
       // Who gets the sidebar gets the panel
@@ -368,7 +372,7 @@ export function CollectionHeader(props: CollectionHeaderProps) {
           variant="ghost"
           className="size-9 max-lg:hidden"
           onClick={onAddGames}
-          aria-label="Add Games"
+          aria-label="Add games"
           title="Add games"
         >
           <Plus className="size-[18px]" />
@@ -390,7 +394,7 @@ export function CollectionHeader(props: CollectionHeaderProps) {
           render={<Link href="/login" />}
         >
           <LogIn className="size-4" />
-          <span className="max-md:sr-only">Sign In</span>
+          <span className="max-md:sr-only">Sign in</span>
         </Button>
       )}
       {hasMenu && (
@@ -415,11 +419,14 @@ export function CollectionHeader(props: CollectionHeaderProps) {
       <div ref={header} className="contents">
         {bar}
       </div>
+      {/* Always there, so that a screen reader hears it change. Wider windows have FilterSummary's */}
+      <p role="status" className="sr-only md:hidden print:hidden">
+        {props.narrowed && !selection && `${countOf(props.matches, count)} games`}
+      </p>
       {selection && <SelectionNotes {...selection} />}
       {controls && (
         <PhoneSearch
           query={controls.query}
-          matches={props.matches}
           onQuery={(q) => {
             // Stays open when emptied, also when the query came with the URL
             setSearchOpen(true);

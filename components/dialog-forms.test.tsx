@@ -86,7 +86,7 @@ describe("Enter in a dialog", () => {
     );
 
     fireEvent.click(screen.getByTitle(/current location/i));
-    const name = await screen.findByLabelText("Location Name");
+    const name = await screen.findByLabelText("Location name");
     type(name, "Home");
     pressEnter(name);
 

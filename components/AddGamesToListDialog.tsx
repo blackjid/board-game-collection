@@ -169,7 +169,7 @@ export function AddGamesToListDialog({
       >
         <DialogContent fullOnPhone className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Add Games to &quot;{listName}&quot;</DialogTitle>
+            <DialogTitle>Add games to &quot;{listName}&quot;</DialogTitle>
             <DialogDescription>
               {selectedGames.length} game{selectedGames.length !== 1 ? "s" : ""} selected
             </DialogDescription>
@@ -179,7 +179,7 @@ export function AddGamesToListDialog({
             <div className="space-y-4 md:py-4">
               {/* Selected games summary */}
               <div className="space-y-2">
-                <Label>Selected Games</Label>
+                <Label>Selected games</Label>
                 <div className="max-h-40 overflow-y-auto rounded-md border border-border bg-muted/50 p-2">
                   <ul className="space-y-1 text-sm">
                     {selectedGames.map((game) => (
@@ -238,7 +238,7 @@ export function AddGamesToListDialog({
             <Button onClick={handleConfirm} disabled={isSubmitting}>
               {isSubmitting
                 ? "Adding..."
-                : `Add ${selectedGames.length} Game${selectedGames.length !== 1 ? "s" : ""}`}
+                : `Add ${selectedGames.length} game${selectedGames.length !== 1 ? "s" : ""}`}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -252,7 +252,7 @@ export function AddGamesToListDialog({
       open={open && step === "select-games"}
       onOpenChange={handleGameSelectorOpenChange}
       mode="multi"
-      title={`Add Games to "${listName}"`}
+      title={`Add games to "${listName}"`}
       description={
         isPrimary
           ? "Find the games you own on BoardGameGeek."
@@ -262,6 +262,7 @@ export function AddGamesToListDialog({
       }
       bggOnly={isPrimary || isWishlist}
       existingGameIds={existingGameIds}
+      existingLabel={isPrimary ? "In collection" : "In list"}
       initialSelected={selectedGames}
       onSelect={handleGamesSelected}
     />

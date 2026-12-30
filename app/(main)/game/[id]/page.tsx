@@ -37,7 +37,7 @@ export async function generateMetadata({ params, searchParams }: PageProps): Pro
   const { token } = await searchParams;
   const { game } = await loadGame(id, token);
 
-  if (!game) return { title: "Game Not Found" };
+  if (!game) return { title: "Game not found" };
 
   return pageMetadata({
     title: game.name,

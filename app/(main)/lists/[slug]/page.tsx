@@ -28,7 +28,7 @@ export async function generateMetadata({ params, searchParams }: PageProps): Pro
   const { token } = await searchParams;
   const { collection } = await loadList(slug, token);
 
-  if (!collection) return { title: "List Not Found" };
+  if (!collection) return { title: "List not found" };
 
   return pageMetadata({
     title: collection.name,

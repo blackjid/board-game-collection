@@ -87,12 +87,12 @@ export function LogPlayDialog({
     <PlayFormDialog
       open={open}
       onOpenChange={onOpenChange}
-      title={`Log Play - ${gameName}`}
+      title={`Log play - ${gameName}`}
       description="Record your game session"
       gameName={gameName}
       gameImage={gameImage}
       phoneTitle="Log a play"
-      submitLabel="Log Play"
+      submitLabel="Log play"
       savingLabel="Logging..."
       errorFallback="Failed to log play"
       start={() => ({

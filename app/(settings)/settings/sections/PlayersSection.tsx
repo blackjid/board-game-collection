@@ -279,7 +279,7 @@ export function PlayersSection() {
             <DropdownMenuContent align="end">
               <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={handleBulkDelete}>
                 <Trash2 className="size-4" />
-                Delete Selected
+                Delete selected
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -353,7 +353,7 @@ export function PlayersSection() {
         <DialogContent fullOnPhone>
           <DialogHeader>
             <DialogTitle>
-              {editingPlayer ? "Edit Player" : "Create Player"}
+              {editingPlayer ? "Edit player" : "Add player"}
             </DialogTitle>
             <DialogDescription>
               {editingPlayer ? "Update player information" : "Add a new player to the registry"}
@@ -364,7 +364,7 @@ export function PlayersSection() {
             <DialogBody>
               <div className="space-y-4">
                 <div className="space-y-2">
-                  <Label htmlFor="displayName">Display Name *</Label>
+                  <Label htmlFor="displayName">Display name</Label>
                   <Input
                     id="displayName"
                     maxLength={100}
@@ -376,7 +376,7 @@ export function PlayersSection() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="firstName">First Name (optional)</Label>
+                  <Label htmlFor="firstName">First name (optional)</Label>
                   <Input
                     id="firstName"
                     maxLength={100}
@@ -388,7 +388,7 @@ export function PlayersSection() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="lastName">Last Name (optional)</Label>
+                  <Label htmlFor="lastName">Last name (optional)</Label>
                   <Input
                     id="lastName"
                     maxLength={100}
@@ -407,7 +407,7 @@ export function PlayersSection() {
                 Cancel
               </Button>
               <Button type="submit" disabled={savingPlayer}>
-                {savingPlayer ? "Saving..." : editingPlayer ? "Update" : "Create"}
+                {savingPlayer ? "Saving..." : editingPlayer ? "Save" : "Add player"}
               </Button>
             </DialogFooter>
           </form>

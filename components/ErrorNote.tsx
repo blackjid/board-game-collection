@@ -32,7 +32,7 @@ export function ErrorNote({ error, fallback, onRetry, className }: ErrorNoteProp
           <>
             {" "}
             <a href={loginHref()} className="underline font-medium">
-              Log in
+              Sign in
             </a>
           </>
         )}

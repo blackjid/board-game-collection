@@ -329,7 +329,7 @@ export function PlaysClient({
             ) : (
               <Button onClick={() => setShowGameSelector(true)}>
                 <Plus className="size-4" />
-                Log Your First Play
+                Log your first play
               </Button>
             )}
           </div>
@@ -393,7 +393,7 @@ export function PlaysClient({
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete Play?</AlertDialogTitle>
+            <AlertDialogTitle>Delete play?</AlertDialogTitle>
             <AlertDialogDescription>
               This will permanently delete this play log for{" "}
               <strong>{deletingPlay?.game?.name || "this game"}</strong>. This
@@ -419,7 +419,7 @@ export function PlaysClient({
         open={showGameSelector}
         onOpenChange={setShowGameSelector}
         mode="single"
-        title="Log a Play"
+        title="Log a play"
         description="Choose a game to log a play session"
         collectionGames={games}
         previousGames={previousGames}

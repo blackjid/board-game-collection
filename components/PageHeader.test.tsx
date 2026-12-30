@@ -15,7 +15,7 @@ const view = (header: React.ReactNode) =>
     </SidebarProvider>
   );
 
-const triggers = () => screen.queryAllByRole("button", { name: "Toggle Sidebar" });
+const triggers = () => screen.queryAllByRole("button", { name: "Toggle sidebar" });
 
 describe("PageHeader", () => {
   beforeEach(() => stubBrowser());

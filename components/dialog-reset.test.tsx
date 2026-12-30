@@ -23,7 +23,7 @@ const play = (id: string, notes: string) =>
     players: [{ name: "Ana", playerId: null, isWinner: false }],
   }) as unknown as GamePlayData;
 
-describe("Edit Play", () => {
+describe("Edit play", () => {
   it("keeps typing across re-renders, and starts over for another play or a reopen", () => {
     vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => {})));
     const first = play("1", "first");

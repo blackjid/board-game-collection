@@ -302,6 +302,7 @@ await apiFetch(`/api/x/${id}`, { method: "DELETE" }); // inside try/catch
 - A 401 shows "session expired" with a login link (handled by both helpers)
 - Typed BGG errors go through `explainBggError`
 - No success toasts for trivial actions
+- Words on screen are in sentence case ("Log play", "Sign in" / "Sign out"). A dialog's button says what its title says ("Add player"), or "Save" for an edit. Only optional fields are marked
 - Don't add a `loading.tsx` (or Suspense boundary) above a page that calls `notFound()`: Next streams a 200 instead of a 404
 
 ---
@@ -376,7 +377,7 @@ All game lists use a single `Collection` model. **The app owns what the collecti
 
 - Every query of what a collection holds now must use `OWNED` (or `NOT_PREVIOUSLY_OWNED` for lists not built from links) from `lib/ownership.ts`
 - Removing by hand from the primary collection keeps a link that has a date or notes, as previously owned
-- Two separate actions, never one dialog with a choice: "Remove from Collection" is reversible, so it happens at once with an Undo toast (`lib/remove-from-collection.ts`); "Delete Game" is red, lists what is erased and cannot be undone (`DeleteGameDialog`, `lib/delete-game.ts`). A collection manager cannot delete a game with plays someone else logged
+- Two separate actions, never one dialog with a choice: "Remove from collection" is reversible, so it happens at once with an Undo toast (`lib/remove-from-collection.ts`); "Delete game" is red, lists what is erased and cannot be undone (`DeleteGameDialog`, `lib/delete-game.ts`). A collection manager cannot delete a game with plays someone else logged
 - The home page shows every game of the primary collection, with details or not (`homeGamesWhere`)
 - On the game page, `OwnershipPanel` only shows the record; its actions are in the header's "..." (`OwnershipMenu`)
 - Hand-made lists keep such a game (and count it): its cover alone is faded (`coverFade`, `components/GameFlags.tsx`), always with the words "Previously owned". A game never owned gets neither
@@ -923,7 +924,11 @@ Printing always uses the light theme (`app/globals.css`). Hide screen-only contr
   "Pick from ...", are in the "..." menu.
 - A button at the top of a phone never opens something at the bottom: short
   choices open under it. Menus, selects and pickers share one phone look
-  (`components/ui/phone-menu.ts`, 44px rows): change it there, never per menu.
+  (`components/ui/phone-menu.ts`, 44px rows): change it there, never per menu. A menu
+  shows all its rows without scrolling: with no room beside its button it covers it
+  (`makeRoom`).
+- On a phone's shelf a game has its name (two lines), rating and "..." in one row
+  below the cover, nothing over it. Players and time are in the list view and on the game.
 - Dialogs on a phone get their look from `app/globals.css`, never per dialog. One
   that asks or informs is a card in the middle. One with fields takes
   `fullOnPhone` on `DialogContent`: the whole screen, X at the left,
@@ -934,8 +939,13 @@ Printing always uses the light theme (`app/globals.css`). Hide screen-only contr
   (40 and 44px on a phone). `size="sm"` stays 32px: give it `max-md:h-10` when it
   is not in a table or a dense row.
 - Filter and order are one full screen on a phone (`FilterPopover`), so the "..."
-  menu there has no sorting. A search shows its count in the field; the line at the
-  top (`FilterSummary`) is for filters only.
+  menu there has no sorting. No count of games is shown on the page, not
+  even for a search or filters: it is in the list of lists and on the filter
+  screen's button, and a screen reader hears it. The line under the title
+  (`FilterSummary`) has the filters only.
+- What may not fit a phone's width and need not be seen all at once (filters, chosen
+  games, winners) is one `scroll-row` (globals.css), from edge to edge: it scrolls
+  sideways and fades where there is more. What is filled in, as people in a form, wraps.
 - Account: `/account`, the last place in the `TabBar`, has on a phone what the
   sidebar's foot has on wider windows: profile, settings, theme, install, sign in
   and out. Pages opened from it take `phoneBack`. The "..." menu at the top is about

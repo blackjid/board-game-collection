@@ -38,7 +38,7 @@ const ON_HOVER =
 const ON_TOUCH =
   "[@media(hover:none)]:pointer-events-auto [@media(hover:none)]:opacity-100";
 const QUIET =
-  "[@media(hover:none)]:bg-transparent [@media(hover:none)]:shadow-none [@media(hover:none)]:[&_svg]:size-6 [@media(hover:none)]:[&_svg]:rounded-full [@media(hover:none)]:[&_svg]:bg-background/75 [@media(hover:none)]:[&_svg]:p-1";
+  "[@media(hover:none)]:bg-transparent [@media(hover:none)]:shadow-none [@media(hover:none)]:[&_svg]:size-6 [@media(hover:none)]:[&_svg]:rounded-full [@media(hover:none)]:[&_svg]:bg-background/75 [@media(hover:none)]:[&_svg]:p-1 max-md:bg-transparent max-md:text-muted-foreground max-md:shadow-none max-md:[&_svg]:bg-transparent";
 
 const ShelfCard = memo(function ShelfCard({
   sizes,

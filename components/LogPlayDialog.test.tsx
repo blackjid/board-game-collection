@@ -73,7 +73,7 @@ describe("LogPlayDialog", () => {
       />
     );
 
-    expect(screen.getByText("Log Play - Test Game")).toBeInTheDocument();
+    expect(screen.getByText("Log play - Test Game")).toBeInTheDocument();
     expect(screen.getByText("Record your game session")).toBeInTheDocument();
     expect(screen.getByText("Players *")).toBeInTheDocument();
     expect(screen.getByLabelText("Date")).toBeInTheDocument();

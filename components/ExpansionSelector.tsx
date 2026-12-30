@@ -42,7 +42,7 @@ export function ExpansionSelector({
   availableExpansions,
   selectedIds,
   onChange,
-  label = "Expansions Used",
+  label = "Expansions used",
   collapsible = true,
   defaultOpen = false,
 }: ExpansionSelectorProps) {
