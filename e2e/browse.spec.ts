@@ -96,3 +96,26 @@ test("on a phone, a visitor finds the way to sign in", async ({ page }) => {
   await page.getByRole("menuitem", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/login/);
 });
+
+test("a menu opened from the keyboard leaves the page where it is", async ({ page }) => {
+  await signIn(page);
+  const scrollTop = () => page.evaluate(() => Math.round(window.scrollY));
+
+  for (const size of [{ width: 390, height: 500 }, { width: 1280, height: 400 }]) {
+    await page.setViewportSize(size);
+    await page.goto("/");
+    await page.evaluate(() => window.scrollTo(0, 20));
+    await page
+      .getByRole("button", { name: "More actions" })
+      .evaluate((element) => element.focus({ preventScroll: true }));
+    expect(await scrollTop()).toBe(20);
+
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("menu").locator(":focus")).toBeVisible();
+    expect(await scrollTop()).toBe(20);
+
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    expect(await scrollTop()).toBe(20);
+  }
+});
