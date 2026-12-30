@@ -25,7 +25,7 @@ export function SettingsLayoutClient({
       <SidebarInset id="content" tabIndex={-1} className="min-w-0">{children}</SidebarInset>
       {/* Admins only here */}
       <ViewerContext.Provider value={viewer.id}>
-        <TabBar user={viewer} />
+        <TabBar user={{ ...viewer, role: "admin" }} />
       </ViewerContext.Provider>
     </SidebarProvider>
   );

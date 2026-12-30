@@ -18,9 +18,9 @@ const SLOW_MS = 5000;
 /** How long a copy made in the background is good enough */
 const FRESH_MS = 10 * 60 * 1000;
 
-const SAVED_PAGES = /^\/(|plays|stats|account|pick|game\/[^/]+|players\/[^/]+|lists\/[^/]+|pick\/lists\/[^/]+)$/;
+const SAVED_PAGES = /^\/(|plays|stats|pick|game\/[^/]+|players\/[^/]+|lists\/[^/]+|pick\/lists\/[^/]+)$/;
 /** The picker's games, and what the play form offers */
-const SAVED_DATA = /^\/api\/(pick|lists\/[^/]+\/pick|plays\/defaults|players|locations|games\/\d+)$/;
+const SAVED_DATA = /^\/api\/(pick|search|lists\/[^/]+\/pick|plays\/defaults|players|locations|games\/\d+)$/;
 /** What the server reads of a page's query. The rest only changes the view */
 const SERVER_PARAMS = { "/plays": ["game", "player"], "/stats": ["year"] };
 const SESSION_CHANGE = /^\/api\/auth\/(login|logout|register)$/;

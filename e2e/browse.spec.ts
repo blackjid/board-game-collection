@@ -33,7 +33,8 @@ test("on a phone, search and Pick are within reach", async ({ page }) => {
   await signIn(page);
   await page.goto("/");
   const bar = page.getByRole("navigation", { name: "Main" });
-  await expect(bar.getByRole("link")).toHaveText(["Games", "Plays", "Stats", /Account$/]);
+  await expect(bar.getByRole("link")).toHaveText(["Games", "Plays", "Stats"]);
+  await expect(bar.getByRole("button", { name: "More" })).toBeVisible();
 
   await page.getByRole("button", { name: "Open search" }).click();
   await expect(bar).toBeHidden();
@@ -48,7 +49,7 @@ test("on a phone, search and Pick are within reach", async ({ page }) => {
   await expect(page).toHaveURL(/\/pick$/);
 });
 
-test("on a phone, lists and filters open from the header, the account from the bar", async ({ page }) => {
+test("on a phone, lists and filters open from the header, More from the bar", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page);
   await page.goto("/");
@@ -65,19 +66,33 @@ test("on a phone, lists and filters open from the header, the account from the b
   await expect(page).toHaveURL(/sort=rating/);
   await expect(page.getByRole("button", { name: "Remove filter Players: 5" })).toBeVisible();
 
-  const account = page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Account" });
-  await account.click();
-  await expect(page).toHaveURL(/\/account$/);
-  await page.getByRole("link", { name: "Settings", exact: true }).click();
+  const more = page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "More" });
+  await more.click();
+  await page.getByRole("menuitem", { name: "Settings" }).click();
   await expect(page).toHaveURL(/\/settings$/);
-  await account.click();
-  await expect(page).toHaveURL(/\/account$/);
+  await more.click();
+  await page.getByRole("menuitem", { name: "Profile" }).click();
+  await expect(page).toHaveURL(/\/profile$/);
+});
+
+test("on a phone, any page can search the games", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+  await page.goto("/stats");
+  await page.getByRole("button", { name: "Open search" }).click();
+  const found = page.getByRole("region", { name: "Games found" }).getByRole("link");
+  await expect(found.first()).toBeVisible();
+  await page.getByRole("button", { name: "Close search" }).click();
+  await expect(page).toHaveURL(/\/stats$/);
+  await page.getByRole("button", { name: "Open search" }).click();
+  await found.first().click();
+  await expect(page).toHaveURL(/\/game\//);
 });
 
 test("on a phone, a visitor finds the way to sign in", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
-  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Account" }).click();
-  await page.getByRole("main").getByRole("link", { name: "Sign in" }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "More" }).click();
+  await page.getByRole("menuitem", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/login/);
 });

@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { ErrorNote } from "@/components/ErrorNote";
 import { OfflineCopyCard } from "@/components/OfflineCopyCard";
 import { PageHeader } from "@/components/PageHeader";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -16,12 +17,14 @@ import { useSyncedState } from "@/lib/hooks";
 import { MIN_PASSWORD_LENGTH } from "@/lib/password-policy";
 import { pageWidth } from "@/lib/page-width";
 import { toastError } from "@/lib/toast-error";
-import { cn } from "@/lib/utils";
+import { roleLabel } from "@/lib/roles";
+import { cn, displayInitial, displayNameOf } from "@/lib/utils";
 
 interface ProfileClientProps {
   userId: string;
   name: string | null;
   email: string;
+  role: string;
   otherSessions: number;
 }
 
@@ -29,11 +32,22 @@ interface ProfileClientProps {
 const FLAT =
   "max-md:space-y-0 max-md:**:data-[slot=card]:gap-4 max-md:**:data-[slot=card]:rounded-none max-md:**:data-[slot=card]:border-x-0 max-md:**:data-[slot=card]:border-b-0 max-md:**:data-[slot=card]:bg-transparent max-md:**:data-[slot=card]:shadow-none max-md:**:data-[slot=card-header]:px-0 max-md:**:data-[slot=card-content]:px-0";
 
-export function ProfileClient({ userId, name, email, otherSessions }: ProfileClientProps) {
+export function ProfileClient({ userId, name, email, role, otherSessions }: ProfileClientProps) {
   return (
     <>
-      <PageHeader title="Profile" width="narrow" phoneBack={{ href: "/account", label: "Account" }} />
+      <PageHeader title="Profile" width="narrow" phoneBack={{ href: "/", label: "Games" }} />
       <main className={cn(pageWidth("narrow"), "space-y-6 pt-2 pb-8", FLAT)}>
+        <div className="flex items-center gap-3.5 max-md:pb-5">
+          <Avatar className="size-13">
+            <AvatarFallback className="bg-foreground/12 text-xl font-semibold">
+              {displayInitial({ name, email })}
+            </AvatarFallback>
+          </Avatar>
+          <div className="min-w-0">
+            <p className="truncate text-lg font-semibold">{displayNameOf({ name, email })}</p>
+            <p className="truncate text-sm text-muted-foreground">{roleLabel(role)}</p>
+          </div>
+        </div>
         <NameForm name={name} email={email} />
         <OfflineCopyCard userId={userId} />
         <PasswordForm email={email} />

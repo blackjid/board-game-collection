@@ -14,7 +14,7 @@ const click = (name: string) => fireEvent.click(screen.getByRole("button", { nam
 const renderPage = (otherSessions = 0) =>
   render(
     <SidebarProvider>
-      <ProfileClient userId="u1" name="Ann" email="ann@x.com" otherSessions={otherSessions} />
+      <ProfileClient userId="u1" name="Ann" email="ann@x.com" role="user" otherSessions={otherSessions} />
     </SidebarProvider>
   );
 

@@ -11,8 +11,8 @@ export interface OfflinePages {
 }
 
 const PAGES = [
-  "/", "/plays", "/stats", "/account", "/pick",
-  "/api/pick", "/api/plays/defaults", "/api/players", "/api/locations",
+  "/", "/plays", "/stats", "/pick",
+  "/api/pick", "/api/search", "/api/plays/defaults", "/api/players", "/api/locations",
 ];
 
 // Any other size is answered with these when offline. The widths are Next's own

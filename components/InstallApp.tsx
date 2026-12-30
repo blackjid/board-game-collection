@@ -56,7 +56,7 @@ export function useInstallApp() {
   };
 }
 
-/** The sidebar's entry; a phone has it on the account page */
+/** The sidebar's entry; a phone has it in the bar's "More" */
 export function InstallApp() {
   const app = useInstallApp();
   if (!app) return null;
