@@ -255,19 +255,20 @@ async function unloggedSessionId(tx: Prisma.TransactionClient, code: string, gam
   return session.id;
 }
 
-/**
- * Create a new game play record
- */
-export async function createGamePlay(
+/** Create a play within a transaction. `bggPlayId` is where an imported one comes from */
+export async function createPlay(
+  tx: Prisma.TransactionClient,
   userId: string,
-  input: CreateGamePlayInput
-): Promise<GamePlayData> {
-  const play = await prisma.$transaction(async (tx) => tx.gamePlay.create({
+  input: CreateGamePlayInput,
+  bggPlayId: string | null = null
+) {
+  return tx.gamePlay.create({
     data: {
       pickSessionId: input.sessionCode
         ? await unloggedSessionId(tx, input.sessionCode, input.gameId)
         : null,
       clientId: input.clientId || null,
+      bggPlayId,
       gameId: input.gameId,
       loggedById: userId,
       playedAt: input.playedAt ? parsePlayedAt(input.playedAt) : new Date(),
@@ -286,9 +287,17 @@ export async function createGamePlay(
         : undefined,
     },
     include: playInclude,
-  }));
+  });
+}
 
-  return transformGamePlay(play);
+/**
+ * Create a new game play record
+ */
+export async function createGamePlay(
+  userId: string,
+  input: CreateGamePlayInput
+): Promise<GamePlayData> {
+  return transformGamePlay(await prisma.$transaction((tx) => createPlay(tx, userId, input)));
 }
 
 /** The play this user already logged under a device's id */

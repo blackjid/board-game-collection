@@ -62,6 +62,28 @@ export interface BggCollection {
   complete: boolean;
 }
 
+/** An entry of a user's play log. It can stand for several plays */
+export interface BggPlay {
+  id: string;
+  /** YYYY-MM-DD; null when the entry has no day */
+  date: string | null;
+  /** How many plays it stands for: 1 or more */
+  quantity: number;
+  minutes: number | null;
+  incomplete: boolean;
+  location: string | null;
+  comments: string | null;
+  game: { id: string; name: string; isExpansion: boolean };
+  /** Those with a name */
+  players: { name: string; score: number | null; isWinner: boolean }[];
+}
+
+export interface BggPlayLog {
+  plays: BggPlay[];
+  /** False when BGG sent fewer entries than it said */
+  complete: boolean;
+}
+
 /**
  * Search result from BGG
  */
@@ -101,6 +123,9 @@ export interface BggClient {
    * Get a user's owned collection
    */
   getCollection(username: string): Promise<BggCollection>;
+
+  /** Everything a user logged that is public, the latest first */
+  getPlays(username: string): Promise<BggPlayLog>;
 
   /**
    * Every game whose name has all the words, each once, in alphabetical order.

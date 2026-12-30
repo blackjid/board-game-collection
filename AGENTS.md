@@ -386,6 +386,8 @@ All game lists use a single `Collection` model. **The app owns what the collecti
 
 **Importing from BoardGameGeek** (Settings → BoardGameGeek, admins): `compareWithBgg` (`lib/bgg-import.ts`) only lists what is missing here. The ticked games are added through the same bulk route as everywhere else. Never add, rename or remove a game because of what a BGG account lists.
 
+**Importing plays** (same page, admins): `lib/bgg-plays.ts` previews the public play log of an account, then reads it again and saves only the ticked entries, in one transaction. `GamePlay.bggPlayId` keeps an entry from being imported twice; an entry with a quantity becomes that many plays ("123", "123-2"). An imported player row keeps the name BGG had, which is how the next import knows who it was. Its games are added without owning them.
+
 These columns are unused, kept so an older version still runs on the database: `Collection.syncSchedule`, `autoScrapeNewGames`, `lastSyncedAt`, `lastAttemptAt`, `nextAttemptAt`, `syncFailureCount`, `heldRemovals`, `tracksRemovals`, `CollectionGame.addedBy` and the `SyncLog` table.
 
 **Smart lists** (`type: "automatic"`) store no games: one rule per list, in

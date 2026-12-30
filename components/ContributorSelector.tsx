@@ -36,6 +36,8 @@ interface ContributorSelectorProps {
   id?: string;
   /** Someone has to be chosen: no "Not specified" */
   required?: boolean;
+  /** What nobody chosen means */
+  noneLabel?: string;
   /** Whether the selector is disabled */
   disabled?: boolean;
 }
@@ -50,6 +52,7 @@ export function ContributorSelector({
   className,
   id,
   required = false,
+  noneLabel = "Not specified",
   disabled = false,
 }: ContributorSelectorProps) {
   const [open, setOpen] = useState(false);
@@ -147,14 +150,14 @@ export function ContributorSelector({
   const offered = searchValue.trim() ? players : frequent;
 
   // Display text for the button
-  const displayText = value ? value.displayName : required ? "Choose a person" : "Not specified";
+  const displayText = value ? value.displayName : required ? "Choose a person" : noneLabel;
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger render={<Button id={id} variant="outline" role="combobox" aria-expanded={open} disabled={disabled} className={cn("justify-between font-normal", className)} />}>
-          <span className="flex items-center gap-2">
-            <User className="size-4 text-muted-foreground" />
-            {displayText}
+          <span className="flex min-w-0 items-center gap-2">
+            <User className="size-4 shrink-0 text-muted-foreground" />
+            <span className="truncate">{displayText}</span>
           </span>
           <ChevronsUpDown className="ml-2 size-4 shrink-0 opacity-50" />
         </PopoverTrigger>
@@ -179,7 +182,7 @@ export function ContributorSelector({
                         )}
                       />
                       <User className="mr-2 size-4" />
-                      Not specified
+                      {noneLabel}
                     </>
                   ),
                 },

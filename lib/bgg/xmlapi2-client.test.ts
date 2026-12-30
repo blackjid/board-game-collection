@@ -225,6 +225,66 @@ describe("lib/bgg/xmlapi2-client", () => {
   });
 
   // ============================================================================
+  // Play log
+  // ============================================================================
+
+  describe("getPlays", () => {
+    const log = (total: number, plays: string) =>
+      createMockResponse(200, `<?xml version="1.0" encoding="utf-8"?><plays username="u" total="${total}" page="1">${plays}</plays>`);
+    const play = (id: number, attributes = 'date="2023-02-15" quantity="1" length="0" incomplete="0"', rest = "") =>
+      `<play id="${id}" ${attributes}><item name="Bohnanza" objecttype="thing" objectid="11"><subtypes><subtype value="boardgame" /></subtypes></item>${rest}</play>`;
+
+    it("reads what the entries say", async () => {
+      vi.mocked(global.fetch).mockResolvedValue(
+        log(2, play(1, 'date="2023-02-15" quantity="3" length="62" incomplete="1" location="Caf&#233;"',
+          `<comments>Fun! #BGGCatalog</comments><players>
+            <player username="" name="Ann" score="12" win="1" />
+            <player username="" name="Bob" score="null" win="0" />
+            <player username="cy" name="" score="" win="0" />
+            <player username="" name="" score="" win="0" /></players>`) +
+          play(2, 'date="0000-00-00" quantity="0" length="0" incomplete="0" location=""'))
+      );
+
+      const { plays, complete } = await client.getPlays("a b");
+
+      expect(global.fetch).toHaveBeenCalledWith(expect.stringContaining("plays?username=a%20b&page=1"), expect.anything());
+      expect(complete).toBe(true);
+      expect(plays).toEqual([
+        {
+          id: "1", date: "2023-02-15", quantity: 3, minutes: 62, incomplete: true, location: "Café", comments: "Fun!",
+          game: { id: "11", name: "Bohnanza", isExpansion: false },
+          players: [
+            { name: "Ann", score: 12, isWinner: true },
+            { name: "Bob", score: null, isWinner: false },
+            { name: "cy", score: null, isWinner: false },
+          ],
+        },
+        expect.objectContaining({ id: "2", date: null, quantity: 1, minutes: null, location: null, comments: null, players: [] }),
+      ]);
+    });
+
+    it("reads every page, and says when some are missing", async () => {
+      const page = (from: number, n: number) => Array.from({ length: n }, (_, i) => play(from + i)).join("");
+      vi.mocked(global.fetch)
+        .mockResolvedValueOnce(log(103, page(1, 100)))
+        .mockResolvedValueOnce(log(103, page(100, 2)));
+      const { plays, complete } = await client.getPlays("u");
+      expect(plays).toHaveLength(101);
+      expect(complete).toBe(false);
+    });
+
+    it("knows an empty log from an unknown user", async () => {
+      vi.mocked(global.fetch).mockResolvedValueOnce(log(0, ""));
+      expect(await client.getPlays("u")).toEqual({ plays: [], complete: true });
+
+      vi.mocked(global.fetch).mockResolvedValueOnce(
+        createMockResponse(200, `<?xml version="1.0" encoding="utf-8"?><div class='messagebox error'>Invalid object or user</div>`)
+      );
+      await expect(client.getPlays("nobody")).rejects.toMatchObject({ code: "BGG_INVALID_USER" });
+    });
+  });
+
+  // ============================================================================
   // suggested_numplayers poll
   // ============================================================================
 
