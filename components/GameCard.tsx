@@ -21,7 +21,7 @@ interface GameCardProps {
   expanded?: boolean;
   onToggleExpansions?: (gameId: string) => void;
   selectedExpansions?: number;
-  /** The card's menu: over the cover's top corner, on a phone under the rating */
+  /** The card's menu: over the cover's top corner, on a phone beside the rating */
   action?: React.ReactNode;
   /** Grouped view: what an expansion without its base game still needs */
   requires?: string[];
@@ -100,42 +100,39 @@ export function GameCard({
               ))}
           </div>
           {action && (
-            <div className="absolute right-0 top-0 z-10 max-md:-right-3 max-md:top-[calc(100cqw+1.75rem)] print:hidden">
+            <div className="absolute right-0 top-0 z-10 max-md:-right-4 max-md:top-[100cqw] print:hidden">
               {action}
             </div>
           )}
         </div>
       </div>
 
-      {/* On a phone as tall as the menu beside it, at least */}
-      <div className={cn(action && "[@media_screen]:max-md:min-h-15")}>
-        <div className="flex items-baseline gap-2.5 pt-2.5">
-          <h2
-            className="min-w-0 flex-1 text-sm font-semibold leading-snug print:text-[8px]"
-            title={game.name}
-          >
-            <Link
-              href={gameHref(game.id)}
-              className="block truncate outline-none [@media_screen]:max-md:line-clamp-2 [@media_screen]:max-md:whitespace-normal [@media_screen]:max-md:break-words after:absolute after:inset-0 after:rounded-md focus-visible:after:ring-2 focus-visible:after:ring-ring print:whitespace-normal"
-            >
-              {game.name}
-            </Link>
-          </h2>
-          <Rating value={game.rating} className="text-sm print:text-[7px]" />
-        </div>
-        <div
-          className={cn(
-            "mt-1.5 flex h-[22px] items-center gap-2.5 overflow-hidden whitespace-nowrap text-[13px] text-muted-foreground max-md:mt-0.5 print:gap-1 print:text-[7px]",
-            !game.isInPrimaryCollection && "[@media_screen]:max-md:hidden"
-          )}
+      <div className={cn("flex items-baseline gap-2.5 pt-2.5", action && "[@media_screen]:max-md:pr-4")}>
+        <h2
+          className="min-w-0 flex-1 text-sm font-semibold leading-snug print:text-[8px]"
+          title={game.name}
         >
-          {/* A phone keeps to the name and the rating: players and time are in the list and on the game */}
-          <PlayerTag game={game} className="relative z-10 shrink-0 [@media_screen]:max-md:hidden print:h-auto print:text-[7px]" />
-          {time && <span className="truncate [@media_screen]:max-md:hidden">{time} min</span>}
-          <InCollectionMark game={game} />
-        </div>
-        <GameFlags game={game} requires={requires} className="mt-1 max-md:pr-7 print:text-[7px]" />
+          <Link
+            href={gameHref(game.id)}
+            className="block truncate outline-none [@media_screen]:max-md:line-clamp-2 [@media_screen]:max-md:whitespace-normal [@media_screen]:max-md:break-words after:absolute after:inset-0 after:rounded-md focus-visible:after:ring-2 focus-visible:after:ring-ring print:whitespace-normal"
+          >
+            {game.name}
+          </Link>
+        </h2>
+        <Rating value={game.rating} className="text-sm print:text-[7px]" />
       </div>
+      <div
+        className={cn(
+          "mt-1.5 flex h-[22px] items-center gap-2.5 overflow-hidden whitespace-nowrap text-[13px] text-muted-foreground max-md:mt-0.5 print:gap-1 print:text-[7px]",
+          !game.isInPrimaryCollection && "[@media_screen]:max-md:hidden"
+        )}
+      >
+        {/* A phone keeps to the name and the rating: players and time are in the list and on the game */}
+        <PlayerTag game={game} className="relative z-10 shrink-0 [@media_screen]:max-md:hidden print:h-auto print:text-[7px]" />
+        {time && <span className="truncate [@media_screen]:max-md:hidden">{time} min</span>}
+        <InCollectionMark game={game} />
+      </div>
+      <GameFlags game={game} requires={requires} className="mt-1 print:text-[7px]" />
     </article>
   );
 }

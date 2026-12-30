@@ -927,8 +927,8 @@ Printing always uses the light theme (`app/globals.css`). Hide screen-only contr
   (`components/ui/phone-menu.ts`, 44px rows): change it there, never per menu. A menu
   shows all its rows without scrolling: with no room beside its button it covers it
   (`makeRoom`).
-- On a phone's shelf a game has its name (two lines), rating and "..." below the
-  cover, nothing over it. Players and time are in the list view and on the game.
+- On a phone's shelf a game has its name (two lines), rating and "..." in one row
+  below the cover, nothing over it. Players and time are in the list view and on the game.
 - Dialogs on a phone get their look from `app/globals.css`, never per dialog. One
   that asks or informs is a card in the middle. One with fields takes
   `fullOnPhone` on `DialogContent`: the whole screen, X at the left,
