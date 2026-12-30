@@ -81,9 +81,11 @@ interface GameDetailClientProps {
   ownership?: React.ReactNode;
   /** For those who may edit it: see OwnershipMenu */
   ownershipMenu?: React.ReactNode;
+  /** Who has the game, while it is lent out */
+  lentTo?: string;
 }
 
-export function GameDetailClient({ game, parent = { label: "Games", href: "/" }, currentUser, lists: allLists, plays: initialPlays, stats, ownership, ownershipMenu }: GameDetailClientProps) {
+export function GameDetailClient({ game, parent = { label: "Games", href: "/" }, currentUser, lists: allLists, plays: initialPlays, stats, ownership, ownershipMenu, lentTo }: GameDetailClientProps) {
   const router = useRouter();
   // A wishlist takes no owned game
   const owned = !!game.collections?.some((c) => c.isPrimary);
@@ -200,7 +202,7 @@ export function GameDetailClient({ game, parent = { label: "Games", href: "/" },
     router.refresh();
   };
 
-  // Only base games can be logged; visitors get "Let's Play!"
+  // Only base games can be logged; visitors get "Let's play!"
   const hasPlayButton = !isLoggedIn || !game.isExpansion;
   const availableExpansions = game.expansions
     .filter((e) => e.inCollection)
@@ -261,7 +263,7 @@ export function GameDetailClient({ game, parent = { label: "Games", href: "/" },
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={() => setShowCreateListDialog(true)}>
               <Plus className="size-4" />
-              Create new list
+              New list
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -281,7 +283,7 @@ export function GameDetailClient({ game, parent = { label: "Games", href: "/" },
           // On a phone it sits at the bottom, within reach
           className="max-md:fixed max-md:inset-x-4 max-md:bottom-[max(1rem,env(safe-area-inset-bottom))] max-md:h-12 max-md:text-base max-md:shadow-lg"
         >
-          {isLoggedIn ? "Log a play" : "Let's Play!"}
+          {isLoggedIn ? "Log play" : "Let's play!"}
         </Button>
       )}
 
@@ -314,7 +316,7 @@ export function GameDetailClient({ game, parent = { label: "Games", href: "/" },
       </PageHeader>
 
       <div className={cn(pageWidth("capped"), "pb-14")}>
-        <GameHero game={game} image={mainImage} canFilterHome={canFilterHome} />
+        <GameHero game={game} image={mainImage} canFilterHome={canFilterHome} lentTo={lentTo} />
 
         {/* One column until lg, read in the order shown */}
         <div className="flex flex-col gap-10 lg:flex-row lg:gap-14">
@@ -453,8 +455,7 @@ export function GameDetailClient({ game, parent = { label: "Games", href: "/" },
           <AlertDialogHeader>
             <AlertDialogTitle>Delete play?</AlertDialogTitle>
             <AlertDialogDescription>
-              This will permanently delete this play log. This action cannot be
-              undone.
+              It cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <ErrorNote error={deleteError} fallback="Failed to delete play" />

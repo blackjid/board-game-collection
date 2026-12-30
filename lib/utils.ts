@@ -34,3 +34,6 @@ export const displayNameOf = (user: { name: string | null; email: string }) => u
 /** What stands in an avatar */
 export const displayInitial = (user: { name: string | null; email: string }) =>
   displayNameOf(user).charAt(0).toUpperCase();
+
+/** "1 play", "2 plays" */
+export const counted = (count: number, noun: string) => `${count} ${noun}${count === 1 ? "" : "s"}`

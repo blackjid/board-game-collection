@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import dynamic from "next/dynamic";
-import { MapPin, Crosshair, Loader2 } from "lucide-react";
+import { Crosshair, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useStableCallback } from "@/lib/hooks";
 import { toast } from "sonner";
@@ -255,14 +255,10 @@ export function MapPicker({
         />
       </div>
 
-      {position && (
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <MapPin className="size-4" />
-          <span>
-            Selected: {position[0].toFixed(6)}, {position[1].toFixed(6)}
-          </span>
-        </div>
-      )}
+      {/* The pin shows it to everyone else */}
+      <p role="status" className="sr-only">
+        {position ? `Selected: ${position[0].toFixed(4)}, ${position[1].toFixed(4)}` : ""}
+      </p>
     </div>
   );
 }

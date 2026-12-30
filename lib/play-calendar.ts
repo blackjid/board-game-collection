@@ -81,7 +81,7 @@ export async function getPlaySummary(filters: PlayFilters = {}): Promise<PlaySum
         wins: plays.size,
         color: order.indexOf(id),
       }))
-      .sort((a, b) => a.name.localeCompare(b.name)),
+      .sort((a, b) => b.wins - a.wins || a.name.localeCompare(b.name)),
     leaders,
   };
 }

@@ -145,7 +145,7 @@ function Autocomplete({
             }
             autoCorrect="off"
             spellCheck={false}
-            className="placeholder:text-muted-foreground flex h-10 w-full bg-transparent py-3 text-base md:text-sm outline-none focus-visible:outline-none focus:outline-none ring-0 focus-visible:ring-0 focus:ring-0"
+            className="placeholder:text-muted-foreground flex h-10 w-full bg-transparent py-3 text-base md:text-sm outline-none! ring-0"
             onKeyDown={handleKeyDown}
             {...inputProps}
           />

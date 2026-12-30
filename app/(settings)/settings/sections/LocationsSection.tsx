@@ -15,7 +15,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { onFormSubmit } from "@/lib/utils";
+import { counted, onFormSubmit } from "@/lib/utils";
 import { MapPicker } from "@/components/MapPicker";
 import type { SavedLocationData } from "@/types/play";
 import { ErrorNote } from "@/components/ErrorNote";
@@ -123,17 +123,17 @@ export function LocationsSection() {
     }
   };
 
-  const handleDelete = async (locationId: string) => {
+  const handleDelete = async (location: SavedLocationData) => {
     const confirmed = await confirm({
-      title: "Delete location?",
-      description: "Are you sure you want to delete this location?",
+      title: `Delete ${location.name}?`,
+      description: "Plays there keep its name.",
       confirmLabel: "Delete",
       destructive: true,
     });
     if (!confirmed) return;
 
     try {
-      await apiFetch(`/api/locations/${locationId}`, { method: "DELETE" });
+      await apiFetch(`/api/locations/${location.id}`, { method: "DELETE" });
       await fetchLocations();
     } catch (error) {
       toastError(error, "Failed to delete location");
@@ -143,8 +143,8 @@ export function LocationsSection() {
   // Bulk actions
   const handleBulkDelete = async () => {
     const confirmed = await confirm({
-      title: "Delete locations?",
-      description: `Are you sure you want to delete ${selectedCount} location(s)?`,
+      title: `Delete ${counted(selectedCount, "location")}?`,
+      description: "Plays there keep the name.",
       confirmLabel: "Delete",
       destructive: true,
     });
@@ -175,7 +175,7 @@ export function LocationsSection() {
     return (
       <SettingsPage title="Locations" description={description}>
         {loading ? (
-          <p className="py-12 text-center text-muted-foreground">Loading locations...</p>
+          <p className="appear-late py-12 text-center text-muted-foreground">Loading locations...</p>
         ) : (
           <ErrorNote
             error={loadError}
@@ -233,10 +233,10 @@ export function LocationsSection() {
             </span>
           }
           name={<span className="truncate">{location.name}</span>}
-          details={
-            <p className="truncate">
-              {location.latitude.toFixed(4)}, {location.longitude.toFixed(4)}
-            </p>
+          meta={
+            location.playCount !== undefined && (
+              <span className="tabular-nums">{counted(location.playCount, "play")}</span>
+            )
           }
           select={{
             label: `Select ${location.name}`,
@@ -255,7 +255,7 @@ export function LocationsSection() {
               <Separator />
               <Item
                 className="text-destructive focus:text-destructive"
-                onClick={() => handleDelete(location.id)}
+                onClick={() => handleDelete(location)}
               >
                 <Trash2 className="size-4" />
                 Delete

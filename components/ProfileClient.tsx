@@ -131,7 +131,7 @@ function NameForm({ name: savedName, email }: { name: string | null; email: stri
             />
           </div>
           <ErrorNote error={error} />
-          <Button type="submit" disabled={saving}>
+          <Button type="submit" disabled={saving || name.trim() === (savedName ?? "")}>
             {saving ? "Saving..." : "Save name"}
           </Button>
         </form>

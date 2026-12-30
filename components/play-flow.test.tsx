@@ -430,7 +430,7 @@ describe("the plays page", () => {
     playAgainOf("Azul");
     await settle();
     click("Cancel");
-    click("Log a play");
+    click("Log play");
     click("Pick Other");
     await settle();
     expect(screen.getByText("Log play - Other")).toBeInTheDocument();

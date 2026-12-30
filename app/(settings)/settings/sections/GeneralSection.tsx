@@ -19,7 +19,7 @@ interface Settings {
 function ThemeSetting() {
   const { theme } = useTheme();
   return (
-    // On a phone it is on the account page, one step before this one
+    // On a phone it is in the "More" menu, one step before this one
     <div className="max-md:hidden">
       <SettingGroup title="Theme" help={themeHelp(theme)} control={<ThemeChoice />} />
     </div>
@@ -109,7 +109,7 @@ export function GeneralSection() {
     return (
       <SettingsPage title="General">
         {loading ? (
-          <p className="py-12 text-center text-muted-foreground">Loading settings...</p>
+          <p className="appear-late py-12 text-center text-muted-foreground">Loading settings...</p>
         ) : (
           <ErrorNote
             error={loadError}

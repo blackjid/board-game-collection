@@ -99,6 +99,8 @@ interface GameSelectorDialogProps {
   previousGames?: GameOption[];
   /** Only search BoardGameGeek: adding to the collection itself */
   bggOnly?: boolean;
+  /** The button only leads to another step, which adds them */
+  hasNextStep?: boolean;
   /** Selection to start from when the dialog opens (multi mode) */
   initialSelected?: SelectedGame[];
 }
@@ -117,6 +119,7 @@ export function GameSelectorDialog({
   collectionGames: providedGames,
   existingGameIds = new Set(),
   existingLabel = "In list",
+  hasNextStep = false,
   initialSelected,
   previousGames = [],
   bggOnly = false,
@@ -814,8 +817,10 @@ export function GameSelectorDialog({
                   disabled={selected.size === 0 || overSelectionLimit}
                   className="max-md:h-12 max-md:flex-1 max-md:rounded-xl max-md:text-[15px]"
                 >
-                  <Plus className="size-4 md:mr-2" />
-                  {selected.size === 0 ? "Add games" : `Add ${selected.size} game${selected.size !== 1 ? "s" : ""}`}
+                  {!hasNextStep && <Plus className="size-4 md:mr-2" />}
+                  {hasNextStep
+                    ? `Next${selected.size ? ` (${selected.size})` : ""}`
+                    : selected.size === 0 ? "Add games" : `Add ${selected.size} game${selected.size !== 1 ? "s" : ""}`}
                 </Button>
               </div>
             </div>

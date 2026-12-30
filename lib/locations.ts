@@ -13,6 +13,7 @@ function transformLocation(location: {
   longitude: number;
   createdAt: Date;
   updatedAt: Date;
+  _count?: { gamePlays: number };
 }): SavedLocationData {
   return {
     id: location.id,
@@ -21,6 +22,7 @@ function transformLocation(location: {
     longitude: location.longitude,
     createdAt: location.createdAt,
     updatedAt: location.updatedAt,
+    ...(location._count && { playCount: location._count.gamePlays }),
   };
 }
 
@@ -29,11 +31,12 @@ function transformLocation(location: {
 // ============================================================================
 
 /**
- * List all saved locations, ordered by name
+ * List all saved locations, ordered by name, with how many plays each has
  */
 export async function listSavedLocations(): Promise<SavedLocationData[]> {
   const locations = await prisma.savedLocation.findMany({
     orderBy: { name: "asc" },
+    include: { _count: { select: { gamePlays: true } } },
   });
 
   return locations.map(transformLocation);

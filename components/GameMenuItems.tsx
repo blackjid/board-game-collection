@@ -95,7 +95,7 @@ export function GameMenuItems({
       {onLogPlay && (
         <Item onClick={() => onLogPlay(game)} className="gap-2">
           <History className="size-4" />
-          Log a play
+          Log play
         </Item>
       )}
 

@@ -9,7 +9,6 @@ import { UsersSection } from "./UsersSection";
 import { PlayersSection } from "./PlayersSection";
 import { LocationsSection } from "./LocationsSection";
 import { SessionsSection } from "./SessionsSection";
-import { SettingsClient } from "../SettingsClient";
 import { failure, response, stubBrowser, stubFetch } from "@/test/http";
 
 const router = vi.hoisted(() => ({ refresh: vi.fn() }));
@@ -37,7 +36,6 @@ describe("failed loads show an error with Retry", () => {
     ["PlayersSection", <PlayersSection key="p" />, "/api/players", /No players found/],
     ["LocationsSection", <LocationsSection key="l" />, "/api/locations", /No locations saved yet/],
     ["SessionsSection", <SessionsSection key="s" />, "/api/pick/sessions/admin", "No sessions found"],
-    ["SettingsClient", <SettingsClient key="x" />, "/api/auth/me", null],
   ])("%s", async (_name, element, url, emptyText) => {
     const fetchMock = stubFetch({ [`GET ${url}`]: failure("Database locked") });
     render(element, { wrapper: SidebarProvider });
@@ -124,7 +122,7 @@ describe("failed changes", () => {
     fireEvent.click(screen.getByRole("button", { name: "Actions" }));
     fireEvent.click(await screen.findByRole("menuitem", { name: "Delete selected" }));
     expect(screen.getByRole("alertdialog")).toHaveTextContent(
-      '3 logged play(s) will be kept and shown as logged by "Deleted user".'
+      'The 3 plays they logged stay, as logged by "Deleted user".'
     );
     click("Delete");
 

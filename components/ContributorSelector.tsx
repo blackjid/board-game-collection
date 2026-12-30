@@ -14,6 +14,8 @@ import {
 import type { PlayerSearchResult } from "@/types/player";
 import { ErrorNote } from "@/components/ErrorNote";
 import { apiFetch } from "@/lib/api-client";
+import { playerWithFullName } from "@/lib/player-name";
+import { useFrequentPlayers } from "@/lib/use-frequent-players";
 
 // ============================================================================
 // Types
@@ -53,6 +55,7 @@ export function ContributorSelector({
   const [open, setOpen] = useState(false);
   const [searchValue, setSearchValue] = useState("");
   const [players, setPlayers] = useState<PlayerSearchResult[]>([]);
+  const frequent = useFrequentPlayers(open);
   const [loading, setLoading] = useState(false);
   const [searchError, setSearchError] = useState<unknown>(null);
   const [createError, setCreateError] = useState<unknown>(null);
@@ -141,13 +144,7 @@ export function ContributorSelector({
     }
   };
 
-  // Format player display name with details
-  const formatPlayerDisplay = (player: PlayerSearchResult) => {
-    if (player.firstName || player.lastName) {
-      return `${player.displayName} (${[player.firstName, player.lastName].filter(Boolean).join(" ")})`;
-    }
-    return player.displayName;
-  };
+  const offered = searchValue.trim() ? players : frequent;
 
   // Display text for the button
   const displayText = value ? value.displayName : required ? "Choose a person" : "Not specified";
@@ -202,9 +199,9 @@ export function ContributorSelector({
               className="m-2"
             />,
             <ErrorNote key="create-error" error={createError} fallback="Failed to create player" className="m-2" />,
-            !loading && players.length > 0 && {
+            !loading && offered.length > 0 && {
               heading: "Players",
-              actions: players.map((player) => ({
+              actions: offered.map((player) => ({
                 id: player.id,
                 onSelect: () => handleSelectPlayer(player),
                 content: (
@@ -215,7 +212,7 @@ export function ContributorSelector({
                         value?.id === player.id ? "opacity-100" : "opacity-0"
                       )}
                     />
-                    {formatPlayerDisplay(player)}
+                    {playerWithFullName(player)}
                   </>
                 ),
               })),

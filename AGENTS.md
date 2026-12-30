@@ -416,7 +416,7 @@ These columns are unused, kept so an older version still runs on the database: `
 **Loans** (`Loan`, `lib/loans.ts`): a game of the collection lent to a player, with a day and a note.
 
 - One open loan (`returnedAt` null) per game, enforced by the partial unique index `Loan_one_open`. Preserve this SQL index when rebuilding the table.
-- A lent game is still owned: it stays in every list, says "Lent to ..." (`GameFlags`) and is found by the "Lent out" filter. The pickers leave it out (`withoutLent()`).
+- A lent game is still owned: it stays in every list, says "Lent to ..." (`GameFlags`; a badge by the title on its own page) and is found by the "Lent out" filter. The pickers leave it out (`withoutLent()`).
 - Who has a game is for signed-in viewers only, like notes. Collection managers lend and take back; "returned" happens at once, with Undo (`lib/return-game.ts`).
 
 **Querying active games:**
@@ -915,7 +915,7 @@ Printing always uses the light theme (`app/globals.css`). Hide screen-only contr
   use `pageWidth()` too, so their edges line up with the header.
 - Phones (below `md`): `TabBar` floats at the bottom with the sections
   (`nav-entries.ts`, shared with the sidebar) and "More" (`MoreMenu`). Visitors
-  have it too (Games, More); it is not there on a game, in the picker, or for who
+  have it too (Games, More); it is not there on a game, in the picker, on Profile and Settings, or for who
   came by a share link. Beside it is always the round search button
   (`data-bar-button`, `PhoneSearch`), whose field replaces the bar and stays above
   the keyboard. It always searches the games: lists of games narrow themselves,
@@ -953,6 +953,14 @@ Printing always uses the light theme (`app/globals.css`). Hide screen-only contr
   option about the reader or the app goes there; its page takes `phoneBack`. Who
   someone is (name, email, role, password) is one page, Profile: never "account". The "..." menu at the top is about
   the list or page on screen only: nothing about the app goes there.
+- Settings on a phone starts with a page of its sections (`SettingsIndex`; the sections
+  are in `components/settings-sections.ts`, shared with the desktop sidebar). A section
+  leads back to it, and it leads out of Settings. Short facts and actions are one row
+  (`SettingGroup inline`).
+- A person picker shows everyone before anything is typed, who plays most first
+  (`useFrequentPlayers`). A button that only leads to another step says "Next".
+- Counts in words use `counted()` (`lib/utils.ts`), never "play(s)". A question to delete
+  names what goes ("Delete Ann?") and says what stays.
 - `sheetLabel` on `PageHeader` puts a chevron by the title that opens the sidebar
   as a panel under it. Never build links from the URL's `?token=`.
 - A phone change must leave desktop as it is: use `max-md:` classes, and compare

@@ -70,6 +70,9 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   );
 }
 
+/** One day for a game that came back the same day */
+const loanDays = (lent: string, returned: string) => (lent === returned ? lent : `${lent} – ${returned}`);
+
 /**
  * "Your copy" on the game page: the game's record in the collection. Signed-in
  * viewers only; OwnershipMenu changes it
@@ -118,14 +121,6 @@ export function OwnershipPanel({
       {previouslyOwned && <Badge variant="secondary" className="mb-1">Previously owned</Badge>}
       {(acquisitionDate || contributor || lists.length > 0 || loans.length > 0) && (
         <dl>
-          {lent && (
-            <Row label="Lent to">
-              {lent.to}, since {formatDay(new Date(lent.lentAt))}
-              {lent.note && <span className="block text-muted-foreground">{lent.note}</span>}
-            </Row>
-          )}
-          {acquisitionDate && <Row label="Acquired">{formatDay(new Date(acquisitionDate))}</Row>}
-          {contributor && <Row label="Contributor">{contributor}</Row>}
           {lists.length > 0 && (
             <Row label="In lists">
               <ul className="flex flex-wrap gap-x-3 gap-y-1">
@@ -140,17 +135,25 @@ export function OwnershipPanel({
               </ul>
             </Row>
           )}
+          {lent && (
+            <Row label="Lent to">
+              {lent.to}, since {formatDay(new Date(lent.lentAt))}
+              {lent.note && <span className="block text-muted-foreground">{lent.note}</span>}
+            </Row>
+          )}
           {past.length > 0 && (
             <Row label="Lent before">
               <ul>
                 {past.map((loan, i) => (
                   <li key={i}>
-                    {loan.to}, {formatDay(new Date(loan.lentAt))} – {formatDay(new Date(loan.returnedAt!))}
+                    {loan.to}, {loanDays(formatDay(new Date(loan.lentAt)), formatDay(new Date(loan.returnedAt!)))}
                   </li>
                 ))}
               </ul>
             </Row>
           )}
+          {acquisitionDate && <Row label="Acquired">{formatDay(new Date(acquisitionDate))}</Row>}
+          {contributor && <Row label="Contributor">{contributor}</Row>}
         </dl>
       )}
       {notes && <p className="mt-2 whitespace-pre-line break-words leading-relaxed">{notes}</p>}

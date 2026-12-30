@@ -93,6 +93,10 @@ export function PlayFilter({
         )}
       </PopoverTrigger>
       <PopoverContent align="end" className="w-64 space-y-3" aria-busy={pending}>
+        {/* First: after them, it would add a gap below the last field */}
+        <p role="status" className="sr-only">
+          {pending ? "Applying filters" : ""}
+        </p>
         {field("Game", "gameId", "Any game", options.games)}
         {field("Player", "playerId", "Anyone", options.players)}
         {active > 0 && (
@@ -100,9 +104,6 @@ export function PlayFilter({
             Clear filters
           </Button>
         )}
-        <p role="status" className="sr-only">
-          {pending ? "Applying filters" : ""}
-        </p>
       </PopoverContent>
     </Popover>
   );

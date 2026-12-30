@@ -2,19 +2,10 @@
 
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import {
-  ArrowLeft,
-  Settings,
-  User,
-  Play,
-  Info,
-  UsersRound,
-  MapPin,
-  Database,
-} from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 
 import { useBack } from "@/lib/use-back";
-import { BggIcon } from "@/components/BggIcon";
+import { SETTINGS_GROUPS } from "@/components/settings-sections";
 import {
   GROUP_LABEL,
   NAV_ITEM,
@@ -30,38 +21,7 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
-  useSidebar,
 } from "@/components/ui/sidebar";
-
-// ============================================================================
-// Settings Sections Configuration
-// ============================================================================
-
-const SETTINGS_GROUPS = [
-  {
-    label: "Collection",
-    sections: [
-      { id: "general", label: "General", Icon: Settings },
-      { id: "boardgamegeek", label: "BoardGameGeek", Icon: BggIcon },
-      { id: "data", label: "Data", Icon: Database },
-    ],
-  },
-  {
-    label: "People and places",
-    sections: [
-      { id: "players", label: "Players", Icon: UsersRound },
-      { id: "users", label: "Users", Icon: User },
-      { id: "locations", label: "Locations", Icon: MapPin },
-    ],
-  },
-  {
-    label: "App",
-    sections: [
-      { id: "sessions", label: "Pick sessions", Icon: Play },
-      { id: "about", label: "About", Icon: Info },
-    ],
-  },
-];
 
 // ============================================================================
 // Main SettingsSidebar Component
@@ -70,30 +30,22 @@ const SETTINGS_GROUPS = [
 export function SettingsSidebar() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const { setOpenMobile } = useSidebar();
 
   const isSettingsActive = pathname.startsWith("/settings");
   const currentSettingsSection = searchParams.get("section") || "general";
 
   const back = useBack({ href: "/", label: "Games" }, /^\/settings/);
 
-  const handleItemClick = () => {
-    setOpenMobile(false);
-  };
-
   return (
-    <Sidebar mobileTitle="Settings sections">
-      {/* The way back to the app; on a phone it is in the page's header */}
-      <SidebarHeader className="group/header flex-row items-center gap-1 px-3 pt-3.5 pb-2 max-md:hidden">
+    <Sidebar>
+      {/* The way back to the app. A phone has no sidebar here: /settings lists the sections */}
+      <SidebarHeader className="group/header flex-row items-center gap-1 px-3 pt-3.5 pb-2">
         <SidebarMenu className="min-w-0 flex-1">
           <SidebarMenuItem>
             <SidebarMenuButton className={NAV_ITEM} render={
                 <Link
                   href={back.href}
-                  onClick={(event) => {
-                    handleItemClick();
-                    back.onClick?.(event);
-                  }}
+                  onClick={back.onClick}
                 />
               }
             >
@@ -121,7 +73,7 @@ export function SettingsSidebar() {
                       <SidebarMenuButton
                         className={NAV_ITEM}
                         isActive={isActive}
-                        render={<Link href={href} onClick={handleItemClick} aria-current={isActive ? "page" : undefined} />}
+                        render={<Link href={href} aria-current={isActive ? "page" : undefined} />}
                       >
                         <section.Icon className="size-4" />
                         <span>{section.label}</span>

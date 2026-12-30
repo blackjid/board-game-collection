@@ -24,7 +24,7 @@ import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { ErrorNote } from "@/components/ErrorNote";
 import { GameThumbnail } from "@/components/GameThumbnail";
 import { apiFetch } from "@/lib/api-client";
-import { cn } from "@/lib/utils";
+import { cn, counted } from "@/lib/utils";
 import { LoadMore } from "@/components/LoadMore";
 import { appendPage, loadUpTo, type Page } from "@/lib/paging";
 import { ListMenu, ListRow } from "../ListRow";
@@ -351,13 +351,13 @@ export function SessionsSection() {
       }
     >
       {loading ? (
-        <p className="py-12 text-center text-muted-foreground">Loading sessions...</p>
+        <p className="appear-late py-12 text-center text-muted-foreground">Loading sessions...</p>
       ) : loadError ? (
         <ErrorNote error={loadError} fallback="Failed to load sessions" onRetry={() => reload()} />
       ) : sessions.length === 0 ? (
         <div className="border-t py-12 text-center text-muted-foreground">
           <p>No sessions found</p>
-          <p className="mt-1 text-sm">Sessions will appear here after users pick games</p>
+          <p className="mt-1 text-sm">They appear here once someone picks a game</p>
         </div>
       ) : (
         <>
@@ -386,9 +386,12 @@ export function SessionsSection() {
                 <>
                   <p className="break-words">
                     <span className="font-mono text-xs">{session.code}</span> · {session.hostName} ·{" "}
-                    {session.type === "solo" ? "Solo" : "Collaborative"} · {session.playerCount} player
-                    {session.playerCount !== 1 ? "s" : ""} · {session.gameCount} game
-                    {session.gameCount !== 1 ? "s" : ""}
+                    {session.type === "solo" ? "Solo" : "Collaborative"}
+                    {/* A line of its own on a phone, never broken at a dot */}
+                    <span className="max-sm:hidden"> · </span>
+                    <span className="max-sm:block">
+                      {counted(session.playerCount, "player")} · {counted(session.gameCount, "game")}
+                    </span>
                   </p>
                   {/* Their columns do not fit a phone */}
                   <p className="flex gap-2 sm:hidden">

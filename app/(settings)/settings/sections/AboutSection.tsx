@@ -30,10 +30,11 @@ export function AboutSection() {
   const repoUrl = process.env.NEXT_PUBLIC_REPO_URL || "https://github.com/blackjid/board-game-collection";
 
   return (
-    <SettingsPage title="About" description="Application information and version details">
-      <SettingGroup title="Version" control={<span className="font-mono text-sm">{appVersion}</span>} />
+    <SettingsPage title="About">
+      <SettingGroup inline title="Version" control={<span className="font-mono text-sm">{appVersion}</span>} />
       {formattedCommitSha && (
         <SettingGroup
+          inline
           title="Commit"
           control={
             <ExternalValue href={`${repoUrl}/commit/${commitSha}`}>
@@ -42,7 +43,7 @@ export function AboutSection() {
           }
         />
       )}
-      <SettingGroup title="Repository" control={<ExternalValue href={repoUrl}>GitHub</ExternalValue>} />
+      <SettingGroup inline title="Repository" control={<ExternalValue href={repoUrl}>GitHub</ExternalValue>} />
     </SettingsPage>
   );
 }

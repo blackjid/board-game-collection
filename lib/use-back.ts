@@ -42,7 +42,7 @@ export function markGone(path: string) {
 }
 
 /** The last page of the app visited before this one, `within` this part of the app left out */
-function previousPage(pathname: string, within: RegExp | undefined) {
+function previousPage(pathname: string, within: RegExp | undefined, up: string) {
   const api = navigationApi();
   const current = api?.currentEntry;
   if (!api || !current) return null;
@@ -50,6 +50,8 @@ function previousPage(pathname: string, within: RegExp | undefined) {
   for (const { key, id, url } of before) {
     if (!url || gone.has(id)) continue;
     const { pathname: path, search } = new URL(url);
+    // One level up, though it belongs to the pages back leaves
+    if (path + search === up && url !== current.url) return { key, path, href: up };
     if (path === pathname || path === "/login" || within?.test(path)) continue;
     return { key, path, href: path + search };
   }
@@ -63,7 +65,7 @@ function previousPage(pathname: string, within: RegExp | undefined) {
  * fallback `href` is left to open.
  *
  * `within` names pages that belong together, such as the settings: back leaves
- * all of them.
+ * all of them, except to the `fallback` if it is one of them.
  */
 export function useBack(fallback: BackTarget, within?: RegExp) {
   const pathname = usePathname();
@@ -76,8 +78,8 @@ export function useBack(fallback: BackTarget, within?: RegExp) {
   const pattern = within?.source;
   useLayoutEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- only the committed page is in the history
-    setPrevious(previousPage(pathname, pattern ? new RegExp(pattern) : undefined));
-  }, [pathname, pattern, goneCount]);
+    setPrevious(previousPage(pathname, pattern ? new RegExp(pattern) : undefined, fallback.href));
+  }, [pathname, pattern, fallback.href, goneCount]);
 
   if (!previous) return { ...fallback, onClick: undefined, go: () => false };
 

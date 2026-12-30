@@ -7,7 +7,7 @@ import type { GameData } from "@/lib/game-data";
 import { cn } from "@/lib/utils";
 
 const heading = "mb-3 text-lg font-semibold tracking-tight";
-const toggle = "-ml-3 mt-1 h-10 md:h-9 print:hidden";
+const toggle = "-ml-4 mt-1 h-10 md:h-9 print:hidden";
 
 /** Description, mechanics and categories */
 export function GameAbout({ game, canFilterHome }: { game: GameData; canFilterHome: boolean }) {

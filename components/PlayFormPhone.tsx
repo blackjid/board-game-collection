@@ -115,7 +115,7 @@ export function PhonePlayers({
       <div className="flex flex-wrap gap-2">
         {recent.map((player) => chip(`recent-${player.playerId ?? player.name}`, player, rowOf(player)))}
         {others.map((row) => chip(row.id, row, row))}
-        <AddPlayer onPick={onAdd}>
+        <AddPlayer onPick={onAdd} exclude={[...recent, ...players].map((p) => p.playerId)}>
           <Plus className="size-4" />
           Add player
         </AddPlayer>

@@ -31,7 +31,7 @@ import {
   DropdownMenuTrigger,
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
-import { cn, onFormSubmit } from "@/lib/utils";
+import { counted, cn, onFormSubmit } from "@/lib/utils";
 import { ErrorNote } from "@/components/ErrorNote";
 import { useConfirm } from "@/components/useConfirm";
 import { ROLES, roleLabel, type Role } from "@/lib/roles";
@@ -52,7 +52,8 @@ interface UserData {
 
 function keptPlaysNotice(users: UserData[]) {
   const count = users.reduce((sum, u) => sum + (u._count?.loggedPlays ?? 0), 0);
-  return `${count} logged play(s) will be kept and shown as logged by "Deleted user".`;
+  if (!count) return "No plays are lost.";
+  return `The ${counted(count, "play")} they logged ${count === 1 ? "stays" : "stay"}, as logged by "Deleted user".`;
 }
 
 const ROLE_OPTIONS = (Object.keys(ROLES) as Role[]).map((value) => ({ value, label: ROLES[value] }));
@@ -172,10 +173,11 @@ export function UsersSection() {
   };
 
   const handleDeleteUser = async (userId: string) => {
-    const notice = keptPlaysNotice(users.filter((u) => u.id === userId));
+    const user = users.find((u) => u.id === userId);
+    if (!user) return;
     const confirmed = await confirm({
-      title: "Delete user?",
-      description: `Are you sure you want to delete this user?\n\n${notice}`,
+      title: `Delete ${user.name || user.email}?`,
+      description: keptPlaysNotice([user]),
       confirmLabel: "Delete",
       destructive: true,
     });
@@ -214,8 +216,8 @@ export function UsersSection() {
 
   const handleBulkDelete = async () => {
     const confirmed = await confirm({
-      title: "Delete users?",
-      description: `Are you sure you want to delete ${selectedCount} user(s)?\n\n${keptPlaysNotice(selectedItems)}`,
+      title: `Delete ${counted(selectedCount, "user")}?`,
+      description: keptPlaysNotice(selectedItems),
       confirmLabel: "Delete",
       destructive: true,
     });
@@ -232,7 +234,7 @@ export function UsersSection() {
     return (
       <SettingsPage title="Users" description={description}>
         {loading ? (
-          <p className="py-12 text-center text-muted-foreground">Loading users...</p>
+          <p className="appear-late py-12 text-center text-muted-foreground">Loading users...</p>
         ) : (
           <ErrorNote
             error={loadError}
@@ -380,7 +382,7 @@ export function UsersSection() {
               {editingUser ? "Edit user" : "Add user"}
             </DialogTitle>
             <DialogDescription>
-              {editingUser ? "Update user information" : "Add a new user to the system"}
+              {editingUser ? "Change the name, password or role." : "They sign in with this email and password."}
             </DialogDescription>
           </DialogHeader>
 
@@ -402,7 +404,7 @@ export function UsersSection() {
                 )}
 
                 <div className="space-y-2">
-                  <Label htmlFor="name">Name (optional)</Label>
+                  <Label htmlFor="name">Name <span className="font-normal text-muted-foreground">(optional)</span></Label>
                   <Input
                     id="name"
                     maxLength={100}
@@ -422,7 +424,6 @@ export function UsersSection() {
                     type="password"
                     value={userFormData.password}
                     onChange={(e) => setUserFormData({ ...userFormData, password: e.target.value })}
-                    placeholder="••••••••"
                   />
                 </div>
 

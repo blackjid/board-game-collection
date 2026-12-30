@@ -50,7 +50,7 @@ test("a play logged without a connection is sent once it is back", async ({ page
   const name = (await page.getByRole("heading", { level: 1 }).textContent())!;
 
   await context.setOffline(true);
-  await page.getByRole("button", { name: "Log a play" }).click();
+  await page.getByRole("button", { name: "Log play" }).click();
   const dialog = page.getByRole("dialog", { name: `Log play - ${name}` });
   await dialog.getByRole("combobox").filter({ hasText: "Player 1 name" }).click();
   await page.getByPlaceholder("Search players...").fill("Offline Olga");

@@ -535,8 +535,8 @@ describe("HomeClient shared view", () => {
     renderWithSidebar(
       <ShareTokenProvider token="tok">
         <HomeClient
-          games={[]}
-          totalGames={0}
+          games={[toListGame(gameData({ id: "1", name: "Azul" }))]}
+          totalGames={1}
           collectionName="Party"
           currentUser={null}
           isSharedView
@@ -547,7 +547,7 @@ describe("HomeClient shared view", () => {
             description: null,
             type: "manual",
             isPrimary: false,
-            gameCount: 0,
+            gameCount: 1,
           }}
         />
       </ShareTokenProvider>
@@ -646,6 +646,25 @@ describe("HomeClient filters", () => {
     expect(shown()).toEqual(["Codenames"]);
     expect(window.location.search).toBe("");
     await waitFor(() => expect(window.location.search).toBe("?q=code"));
+  });
+
+  it("can be narrowed to what is lent out", () => {
+    renderWithSidebar(
+      <HomeClient
+        games={[{ ...games[0], lentTo: "Robin" }, games[1]]}
+        totalGames={2}
+        collectionName="Owner"
+        currentUser={{ id: "u", name: "A", email: "a@b.c", role: "user" }}
+        selectedCollection={null}
+      />
+    );
+
+    openFilters();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Lent out" }));
+
+    expect(window.location.search).toBe("?lent=1");
+    expect(screen.getByRole("checkbox", { name: "Lent out" })).toBeChecked();
+    expect(screen.queryByText("Codenames")).not.toBeInTheDocument();
   });
 
   it("offers a way out when nothing matches", () => {

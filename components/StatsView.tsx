@@ -159,7 +159,7 @@ export function StatsView({ stats }: { stats: Stats }) {
           <p className="mt-1 text-muted-foreground">
             Statistics appear after your first play.{" "}
             <Link href="/plays" className="text-primary underline">
-              Log a play
+              Log play
             </Link>
           </p>
         </div>

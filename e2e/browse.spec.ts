@@ -70,6 +70,13 @@ test("on a phone, lists and filters open from the header, More from the bar", as
   await more.click();
   await page.getByRole("menuitem", { name: "Settings" }).click();
   await expect(page).toHaveURL(/\/settings$/);
+  // Its first page lists the sections, and each leads back to it, then out
+  await expect(more).toHaveCount(0);
+  await page.getByRole("link", { name: "Locations" }).click();
+  await expect(page).toHaveURL(/section=locations/);
+  await page.getByRole("link", { name: "Settings" }).click();
+  await expect(page).toHaveURL(/\/settings$/);
+  await page.getByRole("link", { name: "Games" }).click();
   await more.click();
   await page.getByRole("menuitem", { name: "Profile" }).click();
   await expect(page).toHaveURL(/\/profile$/);

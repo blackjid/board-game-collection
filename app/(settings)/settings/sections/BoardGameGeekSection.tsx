@@ -130,7 +130,7 @@ export function BoardGameGeekSection() {
         {loadError ? (
           <ErrorNote error={loadError} fallback="Failed to load collection data" onRetry={() => void loadStatus()} />
         ) : (
-          <p className="py-12 text-center text-muted-foreground">Loading collection data...</p>
+          <p className="appear-late py-12 text-center text-muted-foreground">Loading collection data...</p>
         )}
       </SettingsPage>
     );
