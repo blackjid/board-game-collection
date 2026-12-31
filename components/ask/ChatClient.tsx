@@ -77,16 +77,19 @@ function End({ status, isAdmin, onRetry }: { status: AnswerStatus; isAdmin: bool
 function useFollow(chatId: string, written: string) {
   const question = useRef<HTMLLIElement>(null);
   const following = useRef(false);
+  const shownAt = useRef(0);
 
   const show = useStableCallback(() => {
     const header = document.querySelector("[data-slot=page-header]")?.getBoundingClientRect().height ?? 0;
     const top = (question.current?.getBoundingClientRect().top ?? 0) + window.scrollY - header - 8;
     const bottom = document.documentElement.scrollHeight - window.innerHeight;
     window.scrollTo({ top: Math.min(top, bottom) });
+    shownAt.current = window.scrollY;
   });
 
-  // A chat opens at its last question, unless the reader comes back to where they were
-  useLayoutEffect(() => {
+  // A chat opens at its last question, unless the reader comes back to where they
+  // were. Not a layout effect: Next scrolls a new page to its top in one
+  useEffect(() => {
     if (window.scrollY === 0) show();
   }, [chatId, show]);
   useLayoutEffect(() => {
@@ -96,9 +99,15 @@ function useFollow(chatId: string, written: string) {
     const stop = () => {
       following.current = false;
     };
+    // With the keys, the scrollbar or a screen reader
+    const onScroll = () => {
+      if (window.scrollY < shownAt.current - 2) stop();
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("wheel", stop, { passive: true });
     window.addEventListener("touchmove", stop, { passive: true });
     return () => {
+      window.removeEventListener("scroll", onScroll);
       window.removeEventListener("wheel", stop);
       window.removeEventListener("touchmove", stop);
     };
@@ -137,8 +146,9 @@ export function ChatClient({ chat: initialChat, isAdmin }: { chat: OpenChat; isA
     },
   });
 
+  // What was saved at its end is right, also when the end was missed here
   const messages = chat.messages.map((message) =>
-    message.id === live?.id ? { ...message, text: live.text, status: live.status } : message
+    message.id === live?.id && message.status === "running" ? { ...message, text: live.text, status: live.status } : message
   );
   const games = { ...chat.games, ...live?.games };
   const answer = messages.at(-1);
@@ -158,12 +168,12 @@ export function ChatClient({ chat: initialChat, isAdmin }: { chat: OpenChat; isA
     try {
       await apiFetch("/api/chats", { method: "POST", body: { ...body, chatId: chat.id } });
       follow();
-      const { chat: asked } = await apiFetch<{ chat: OpenChat }>(`/api/chats/${chat.id}`).catch(() => {
-        // Asked all the same: the page brings it
-        router.refresh();
-        return { chat: null };
-      });
-      if (asked) setChat(asked);
+      // Sooner than the refresh, which brings it too
+      await apiFetch<{ chat: OpenChat }>(`/api/chats/${chat.id}`).then(
+        ({ chat: asked }) => setChat(asked),
+        () => {}
+      );
+      router.refresh(); // For who leaves meanwhile and comes back
       return true;
     } catch (e) {
       setError(e);

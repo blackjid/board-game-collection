@@ -139,14 +139,39 @@ describe("ChatClient", () => {
   it("reads the chat when the end came out of sight", async () => {
     stubFetch({ "GET /api/chats/c1": response({ chat: chat("done", "All of it") }) });
     showChat(chat("running"));
+    Stream.send({ type: "text", text: "All" });
     act(() => Stream.all[0].onerror?.());
     expect(await screen.findByText("All of it")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Stop" })).not.toBeInTheDocument();
   });
 
+  it("asks the page again when the chat was deleted elsewhere", async () => {
+    stubFetch({ "GET /api/chats/c1": failure("Chat not found", 404) });
+    showChat(chat("running"));
+    act(() => Stream.all[0].onerror?.());
+    await waitFor(() => expect(router.refresh).toHaveBeenCalled());
+  });
+
+  it("keeps what is typed while a question is on its way", async () => {
+    let arrive: (answer: Response) => void = () => {};
+    vi.stubGlobal("fetch", vi.fn((url: string, init?: RequestInit) =>
+      init?.method === "POST"
+        ? new Promise<Response>((resolve) => (arrive = resolve))
+        : Promise.resolve(response({ chat: chat("running") }))
+    ));
+    showChat(chat("done", "Yes"));
+    write("First");
+    fireEvent.click(screen.getByRole("button", { name: "Ask" }));
+    write("Second");
+    await act(async () => arrive(response({ chatId: "c1" }, 202)));
+    expect(await screen.findByRole("button", { name: "Stop" })).toBeInTheDocument();
+    expect(field()).toHaveValue("Second");
+  });
+
   it("stops the answer", async () => {
     const fetchMock = stubFetch({ "POST /api/chats/c1/stop": response({ chat: chat("stopped", "Half") }) });
     showChat(chat("running"));
+    Stream.send({ type: "text", text: "Hal" });
     fireEvent.click(screen.getByRole("button", { name: "Stop" }));
     expect(await screen.findByText("Stopped.")).toBeInTheDocument();
     expect(posted(fetchMock)[0][0]).toBe("/api/chats/c1/stop");

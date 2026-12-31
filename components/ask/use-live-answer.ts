@@ -81,7 +81,12 @@ export function useLiveAnswer(
         if (over) return;
         setError(e);
         // Signed out, or the chat is gone: trying again changes nothing
-        if (e instanceof ApiError && e.status >= 400 && e.status < 500) return leave();
+        if (e instanceof ApiError && e.status >= 400 && e.status < 500) {
+          leave();
+          // Deleted on another device: the page says so
+          if (e.status === 404) ended();
+          return;
+        }
       }
       timer = setTimeout(follow, TRY_AGAIN_MS);
     };

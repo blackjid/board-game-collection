@@ -26,7 +26,8 @@ export function AskField({ onAsk, onStop, sending }: AskFieldProps) {
 
   const send = async (event?: FormEvent) => {
     event?.preventDefault();
-    if (ready && (await onAsk(text.trim()))) setText("");
+    // What was typed meanwhile stays
+    if (ready && (await onAsk(text.trim()))) setText((now) => (now === text ? "" : now));
   };
 
   const label = online ? "Ask about your games" : "Asking needs a connection";
