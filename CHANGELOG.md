@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.13.0](https://github.com/blackjid/board-game-collection/compare/v0.12.0...v0.13.0) (2026-12-31)
+
+
+### Features
+
+* tell the year's film on its shelves, with people and pairs ([#148](https://github.com/blackjid/board-game-collection/issues/148)) ([98bc8fc](https://github.com/blackjid/board-game-collection/commit/98bc8fc8c7ab57c94bf080534dd690cffb413d6d))
+
 ## [0.12.0](https://github.com/blackjid/board-game-collection/compare/v0.11.0...v0.12.0) (2026-12-31)
 
 
