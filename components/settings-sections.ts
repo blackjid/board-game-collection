@@ -1,4 +1,4 @@
-import { Database, Info, MapPin, Play, Settings, User, UsersRound } from "lucide-react";
+import { Database, Info, MapPin, Palette, Play, Settings, User, UsersRound } from "lucide-react";
 
 import { BggIcon } from "@/components/BggIcon";
 
@@ -8,6 +8,7 @@ export const SETTINGS_GROUPS = [
     label: "Collection",
     sections: [
       { id: "general", label: "General", Icon: Settings },
+      { id: "customization", label: "Customization", Icon: Palette },
       { id: "boardgamegeek", label: "BoardGameGeek", Icon: BggIcon },
       { id: "data", label: "Data", Icon: Database },
     ],

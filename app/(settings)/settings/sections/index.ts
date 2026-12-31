@@ -1,4 +1,5 @@
 export { GeneralSection } from "./GeneralSection";
+export { CustomizationSection } from "./CustomizationSection";
 export { BoardGameGeekSection } from "./BoardGameGeekSection";
 export { SessionsSection } from "./SessionsSection";
 export { UsersSection } from "./UsersSection";

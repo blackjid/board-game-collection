@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getCurrentSessionId, getCurrentUser } from "@/lib/auth";
 import prisma from "@/lib/prisma";
+import { getPlayerIdOfUser } from "@/lib/players";
 import { exceptSession } from "@/lib/users";
 import { ProfileClient } from "@/components/ProfileClient";
 
@@ -24,5 +25,14 @@ export default async function ProfilePage() {
     },
   });
 
-  return <ProfileClient userId={user.id} name={user.name} email={user.email} role={user.role} otherSessions={otherSessions} />;
+  return (
+    <ProfileClient
+      userId={user.id}
+      name={user.name}
+      email={user.email}
+      role={user.role}
+      otherSessions={otherSessions}
+      playerId={await getPlayerIdOfUser(user.id)}
+    />
+  );
 }

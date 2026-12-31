@@ -13,6 +13,7 @@ function transformPlayer(player: Player, playCount?: number, lastPlayed?: Date):
     displayName: player.displayName,
     firstName: player.firstName,
     lastName: player.lastName,
+    userId: player.userId,
     createdAt: player.createdAt,
     updatedAt: player.updatedAt,
     ...(playCount !== undefined && { playCount }),
@@ -123,12 +124,24 @@ export async function updatePlayer(
   playerId: string,
   input: UpdatePlayerInput
 ): Promise<PlayerData> {
+  if (input.userId) {
+    const [user, linked] = await Promise.all([
+      prisma.user.findUnique({ where: { id: input.userId }, select: { id: true } }),
+      prisma.player.findUnique({ where: { userId: input.userId } }),
+    ]);
+    if (!user) throw new HttpError("That user no longer exists", 409);
+    if (linked && linked.id !== playerId) {
+      throw new HttpError(`That user is already linked to ${linked.displayName}`, 409);
+    }
+  }
+
   const player = await prisma.player.update({
     where: { id: playerId },
     data: {
       ...(input.displayName !== undefined && { displayName: input.displayName }),
       ...(input.firstName !== undefined && { firstName: input.firstName || null }),
       ...(input.lastName !== undefined && { lastName: input.lastName || null }),
+      ...(input.userId !== undefined && { userId: input.userId || null }),
     },
   });
 
@@ -138,6 +151,12 @@ export async function updatePlayer(
   });
 
   return transformPlayer(player, playCount);
+}
+
+/** The player a user is linked to */
+export async function getPlayerIdOfUser(userId: string): Promise<string | null> {
+  const player = await prisma.player.findUnique({ where: { userId }, select: { id: true } });
+  return player?.id ?? null;
 }
 
 /**
@@ -151,6 +170,9 @@ export async function mergePlayers(fromId: string, intoId: string): Promise<{ pl
     const into = await tx.player.findUnique({ where: { id: intoId } });
     const from = await tx.player.findUnique({ where: { id: fromId } });
     if (!into || !from) throw new HttpError("Player not found", 404);
+    if (into.userId && from.userId) {
+      throw new HttpError("Both players are linked to a user. Unlink one of them first.", 409);
+    }
 
     // Both players' rows in every play that has the one being merged away
     const rows = await tx.gamePlayPlayer.findMany({
@@ -192,6 +214,8 @@ export async function mergePlayers(fromId: string, intoId: string): Promise<{ pl
     });
     await tx.loan.updateMany({ where: { playerId: fromId }, data: { playerId: intoId } });
     await tx.player.delete({ where: { id: fromId } });
+    // Only once it is free: a user is linked to one player
+    if (from.userId) await tx.player.update({ where: { id: intoId }, data: { userId: from.userId } });
 
     return { plays: byPlay.size };
   });

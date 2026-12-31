@@ -46,7 +46,17 @@ export function PlayFilter({
   setFilters,
   pending,
   options,
-}: ReturnType<typeof usePlayFilters> & { options: PlayFilterOptions }) {
+  you,
+}: ReturnType<typeof usePlayFilters> & {
+  options: PlayFilterOptions;
+  /** The player the user is linked to */
+  you?: string | null;
+}) {
+  const mine = !!you && filters.playerId === you;
+  // First, where the reader looks for themself
+  const players = [...options.players]
+    .sort((a, b) => Number(b.id === you) - Number(a.id === you))
+    .map((p) => (p.id === you ? { ...p, name: `${p.name} (you)` } : p));
   const active = [filters.gameId, filters.playerId].filter(Boolean).length;
 
   const field = (label: string, key: keyof PlayPageFilters, any: string, list: PlayFilterOptions["games"]) => {
@@ -97,8 +107,19 @@ export function PlayFilter({
         <p role="status" className="sr-only">
           {pending ? "Applying filters" : ""}
         </p>
+        {you && (
+          <Button
+            variant={mine ? "default" : "secondary"}
+            size="sm"
+            aria-pressed={mine}
+            className="w-full max-md:h-10"
+            onClick={() => setFilters({ ...filters, playerId: mine ? undefined : you })}
+          >
+            My plays
+          </Button>
+        )}
         {field("Game", "gameId", "Any game", options.games)}
-        {field("Player", "playerId", "Anyone", options.players)}
+        {field("Player", "playerId", "Anyone", players)}
         {active > 0 && (
           <Button variant="outline" size="sm" className="w-full" onClick={() => setFilters({})}>
             Clear filters

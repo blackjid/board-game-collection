@@ -1,8 +1,10 @@
-import { getCollections } from "@/lib/collections";
+import { PlayerPieceProvider } from "@/components/PlayerPiece";
+import { getCollections, getPrimaryCollection } from "@/lib/collections";
 import { getCurrentUser } from "@/lib/auth";
 import { getSidebarOpen } from "@/lib/cookies.server";
 import { MainLayoutClient } from "@/components/MainLayoutClient";
 import { canManageCollection, canShareCollection } from "@/lib/roles";
+import { DEFAULT_PIECE, isPlayerPiece } from "@/lib/player-piece";
 import { canViewCollection } from "@/lib/visibility";
 
 export const dynamic = "force-dynamic";
@@ -13,7 +15,11 @@ export default async function MainLayout({
   children: React.ReactNode;
 }) {
   const currentUser = await getCurrentUser();
-  const collections = await getCollections();
+  const [collections, primary] = await Promise.all([
+    getCollections(),
+    getPrimaryCollection({ select: { playerPiece: true } }),
+  ]);
+  const piece = isPlayerPiece(primary?.playerPiece) ? primary.playerPiece : DEFAULT_PIECE;
 
   // Props are serialized to the browser: send only what the sidebar renders.
   // Share tokens are secrets, for those who manage sharing.
@@ -51,7 +57,7 @@ export default async function MainLayout({
           : null
       }
     >
-      {children}
+      <PlayerPieceProvider value={piece}>{children}</PlayerPieceProvider>
     </MainLayoutClient>
   );
 }

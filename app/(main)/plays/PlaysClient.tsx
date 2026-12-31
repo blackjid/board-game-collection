@@ -27,6 +27,7 @@ import { PlayCalendar } from "./PlayCalendar";
 import { PlayFilter, usePlayFilters, type PlayPageFilters } from "./PlayFilter";
 import { dayId, PlayList, type PlayActions } from "./PlayList";
 import { PlayTimeline } from "./PlayTimeline";
+import { TrackGuestsDialog } from "@/components/TrackGuestsDialog";
 import { WaitingPlays } from "@/components/WaitingPlays";
 import {
   AlertDialog,
@@ -76,6 +77,8 @@ interface PlaysClientProps {
   /** Offered when searching for a game to log */
   previousGames?: GameOption[];
   currentUser: CurrentUser;
+  /** The player the user is linked to */
+  you?: string | null;
 }
 
 const VIEWS = [
@@ -151,6 +154,7 @@ export function PlaysClient({
   games,
   previousGames,
   currentUser,
+  you,
 }: PlaysClientProps) {
   const router = useRouter();
   const view: View = useSearchParams().get("view") === "timeline" ? "timeline" : "list";
@@ -171,6 +175,7 @@ export function PlaysClient({
   const [editingPlay, setEditingPlay] = useState<GamePlayData | null>(null);
   const [deletingPlay, setDeletingPlay] = useState<GamePlayData | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [guest, setGuest] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<unknown>(null);
 
   // Game selector state
@@ -268,6 +273,7 @@ export function PlaysClient({
     onPlayAgain: handlePlayAgain,
     onEdit: setEditingPlay,
     onDelete: setDeletingPlay,
+    onTrackGuest: currentUser.role === "admin" ? setGuest : undefined,
   };
   const filtered = !!(filters.gameId || filters.playerId);
   // The timeline's track uses whatever width there is
@@ -276,7 +282,7 @@ export function PlaysClient({
   return (
     <div className="min-h-screen flex-1 bg-background">
       <PageHeader title="Plays" count={total} width={width}>
-        {(total > 0 || filtered) && <PlayFilter {...filtering} options={filterOptions} />}
+        {(total > 0 || filtered) && <PlayFilter {...filtering} options={filterOptions} you={you} />}
         <ViewSwitch view={view} disabled={filtering.pending} />
         <Button size="sm" onClick={() => setShowGameSelector(true)} className="max-md:size-10">
           <Plus className="size-4 md:hidden" aria-hidden />
@@ -387,6 +393,10 @@ export function PlaysClient({
           onPlayUpdated={handlePlayUpdated}
           availableExpansions={editExpansions}
         />
+      )}
+
+      {guest !== null && (
+        <TrackGuestsDialog name={guest} onClose={() => setGuest(null)} onTracked={() => router.refresh()} />
       )}
 
       {/* Delete Confirmation Dialog */}

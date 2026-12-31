@@ -53,6 +53,7 @@ import { toastError } from "@/lib/toast-error";
 import { useShareToken } from "@/components/ShareTokenProvider";
 import { GameAbout } from "./GameAbout";
 import { GameHero } from "./GameHero";
+import { TrackGuestsDialog } from "@/components/TrackGuestsDialog";
 import { PlayRow } from "./PlayRow";
 import { RelatedGames } from "./RelatedGames";
 
@@ -113,6 +114,7 @@ export function GameDetailClient({ game, parent = { label: "Games", href: "/" },
   const [showCreateListDialog, setShowCreateListDialog] = useState(false);
   const [showLogPlayDialog, setShowLogPlayDialog] = useState(false);
   const [prefill, setPrefill] = useState<PlayPrefill | null>(null);
+  const [guest, setGuest] = useState<string | null>(null);
   const [editingPlay, setEditingPlay] = useState<GamePlayData | null>(null);
   const [deletingPlay, setDeletingPlay] = useState<GamePlayData | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -344,6 +346,7 @@ export function GameDetailClient({ game, parent = { label: "Games", href: "/" },
                       }}
                       onEdit={canModifyPlay(play) ? () => setEditingPlay(play) : undefined}
                       onDelete={canModifyPlay(play) ? () => setDeletingPlay(play) : undefined}
+                      onTrackGuest={currentUser?.role === "admin" ? setGuest : undefined}
                     />
                   ))}
                 </ul>
@@ -430,6 +433,10 @@ export function GameDetailClient({ game, parent = { label: "Games", href: "/" },
       />
 
       {/* Edit Play Dialog */}
+      {guest !== null && (
+        <TrackGuestsDialog name={guest} onClose={() => setGuest(null)} onTracked={() => router.refresh()} />
+      )}
+
       {editingPlay && (
         <EditPlayDialog
           open={!!editingPlay}

@@ -104,6 +104,7 @@ export function WhoPlayed({
       )}
     >
       <span className="truncate">{nameOf(player)}</span>{" "}
+      {player.isYou && <span className="shrink-0 text-xs opacity-70">you</span>}
       {row && !row.playerId && row.isGuest && <span className="shrink-0 text-xs opacity-70">Guest</span>}
     </button>
   );

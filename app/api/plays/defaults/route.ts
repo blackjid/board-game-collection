@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { denyUnlessUser } from "@/lib/api-auth";
+import { requireAuth } from "@/lib/auth";
 import { apiRoute, check, isOptionalText } from "@/lib/api-route";
 import { getPlayDefaults } from "@/lib/play-defaults";
 
@@ -10,12 +10,11 @@ import { getPlayDefaults } from "@/lib/play-defaults";
 export const GET = apiRoute(
   "Failed to load play defaults",
   async (request: NextRequest) => {
-    const denied = await denyUnlessUser();
-    if (denied) return denied;
+    const user = await requireAuth();
 
     const sessionCode = request.nextUrl.searchParams.get("sessionCode") ?? undefined;
     check(isOptionalText(sessionCode, 16), "Invalid sessionCode");
 
-    return NextResponse.json(await getPlayDefaults(sessionCode));
+    return NextResponse.json(await getPlayDefaults(sessionCode, user.id));
   }
 );

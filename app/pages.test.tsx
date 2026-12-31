@@ -12,6 +12,7 @@ vi.mock("@/lib/games", () => ({
   getPreviouslyOwnedGames: vi.fn(async () => []),
 }));
 vi.mock("@/lib/play-calendar", () => ({ getPlaySummary: vi.fn(), getPlayFilterOptions: vi.fn() }));
+vi.mock("@/lib/players", () => ({ getPlayerIdOfUser: vi.fn(async () => null) }));
 vi.mock("@/lib/stats", () => ({ getStats: vi.fn(), getPlayerStats: vi.fn() }));
 vi.mock("@/components/StatsView", () => ({ StatsView: () => null }));
 vi.mock("@/components/PlayerStatsView", () => ({ PlayerStatsView: () => null }));

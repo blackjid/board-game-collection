@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { ChartNoAxesColumn } from "lucide-react";
 import { toast } from "sonner";
 
 import { ErrorNote } from "@/components/ErrorNote";
@@ -26,13 +28,15 @@ interface ProfileClientProps {
   email: string;
   role: string;
   otherSessions: number;
+  /** The player they are in the plays */
+  playerId?: string | null;
 }
 
 /** On a phone no boxes: groups with a line between them, as on the settings */
 const FLAT =
   "max-md:space-y-0 max-md:**:data-[slot=card]:gap-4 max-md:**:data-[slot=card]:rounded-none max-md:**:data-[slot=card]:border-x-0 max-md:**:data-[slot=card]:border-b-0 max-md:**:data-[slot=card]:bg-transparent max-md:**:data-[slot=card]:shadow-none max-md:**:data-[slot=card-header]:px-0 max-md:**:data-[slot=card-content]:px-0";
 
-export function ProfileClient({ userId, name, email, role, otherSessions }: ProfileClientProps) {
+export function ProfileClient({ userId, name, email, role, otherSessions, playerId }: ProfileClientProps) {
   return (
     <>
       <PageHeader title="Profile" width="narrow" phoneBack={{ href: "/", label: "Games" }} />
@@ -43,10 +47,16 @@ export function ProfileClient({ userId, name, email, role, otherSessions }: Prof
               {displayInitial({ name, email })}
             </AvatarFallback>
           </Avatar>
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <p className="truncate text-lg font-semibold">{displayNameOf({ name, email })}</p>
             <p className="truncate text-sm text-muted-foreground">{roleLabel(role)}</p>
           </div>
+          {playerId && (
+            <Button variant="outline" render={<Link href={`/players/${playerId}`} />}>
+              <ChartNoAxesColumn className="size-4" />
+              My statistics
+            </Button>
+          )}
         </div>
         <NameForm name={name} email={email} />
         <OfflineCopyCard userId={userId} />

@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Dices, MoreVertical, Pencil, RotateCcw, Trash2 } from "lucide-react";
 
+import { ExpandableNote } from "@/components/ExpandableNote";
 import { PlayerName } from "@/components/PlayerName";
 import { Button } from "@/components/ui/button";
 import {
@@ -34,6 +35,8 @@ export interface PlayActions {
   onPlayAgain: (play: GamePlayData) => void;
   onEdit: (play: GamePlayData) => void;
   onDelete: (play: GamePlayData) => void;
+  /** Left out for those who may not add players */
+  onTrackGuest?: (name: string) => void;
 }
 
 export const dayId = (day: string) => `day-${day}`;
@@ -67,7 +70,7 @@ function byMonth(plays: GamePlayData[]) {
   return months;
 }
 
-function Players({ play }: { play: GamePlayData }) {
+function Players({ play, onTrackGuest }: { play: GamePlayData } & Pick<PlayActions, "onTrackGuest">) {
   const result = outcomeLabel(play.outcome);
   // Teammates side by side; else the winners first, then by score
   const players = [...play.players].sort((a, b) =>
@@ -88,7 +91,7 @@ function Players({ play }: { play: GamePlayData }) {
             player.isWinner ? "font-semibold text-warning" : "text-muted-foreground"
           )}
         >
-          <PlayerName player={player} />
+          <PlayerName player={player} onTrackGuest={onTrackGuest} />
           {player.score !== null && <span> {player.score}</span>}
           {player.team && <span> · Team {player.team}</span>}
           {player.isWinner && <span className="sr-only"> (winner)</span>}
@@ -194,9 +197,9 @@ function PlayRow({
                 {name}
               </Link>
             </h3>
-            <Players play={play} />
+            <Players play={play} onTrackGuest={actions.onTrackGuest} />
             {play.notes && (
-              <p className="mt-0.5 line-clamp-2 text-[13px] text-muted-foreground">{play.notes}</p>
+              <ExpandableNote className="mt-0.5 text-[13px] text-muted-foreground">{play.notes}</ExpandableNote>
             )}
             <div className="mt-0.5 text-[13px] text-muted-foreground @xl:hidden">
               {meta}

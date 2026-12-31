@@ -66,6 +66,8 @@ const adminOnly: Entry[] = [
   ["players/[id]", "PATCH"],
   ["players/[id]", "DELETE"],
   ["players/[id]/merge", "POST"],
+  ["players/guests", "GET"],
+  ["players/guests", "POST"],
   ["auth/users", "GET"],
   ["auth/users", "POST"],
   ["auth/users/[id]", "PATCH"],

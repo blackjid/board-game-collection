@@ -33,6 +33,7 @@ const mockPrimaryCollection = {
   shareToken: null,
   isLocked: false,
   isWishlist: false,
+  playerPiece: "meeple",
   bggUsername: "testuser",
   syncSchedule: "daily",
   autoScrapeNewGames: true,
@@ -171,6 +172,23 @@ describe("Settings API Route", () => {
       expect(response.status).toBe(200);
       expect(prisma.collection.create).toHaveBeenCalled();
       expect(data.collectionName).toBe("New Collection");
+    });
+
+    it("should save the player piece without touching the name", async () => {
+      vi.mocked(requireAdmin).mockResolvedValue({ id: "admin-1", role: "admin" } as never);
+      vi.mocked(prisma.collection.findFirst).mockResolvedValue(mockPrimaryCollection);
+      vi.mocked(prisma.collection.update).mockResolvedValue({ ...mockPrimaryCollection, playerPiece: "pawn" });
+      const patch = (playerPiece: string) =>
+        PATCH(new NextRequest("http://localhost/api/settings", { method: "PATCH", body: JSON.stringify({ playerPiece }) }));
+
+      expect((await patch("knight")).status).toBe(400);
+      expect(prisma.collection.update).not.toHaveBeenCalled();
+
+      expect(await (await patch("pawn")).json()).toMatchObject({ playerPiece: "pawn" });
+      expect(prisma.collection.update).toHaveBeenCalledWith({
+        where: { id: "col-1" },
+        data: { name: undefined, playerPiece: "pawn" },
+      });
     });
   });
 });

@@ -382,7 +382,10 @@ export async function listGamePlays(
   const tracked = items.flatMap((play) => play.players).filter((p) => p.playerId);
   if (tracked.length > 0) {
     const labels = await getPlayerLabels();
+    // Oldest player first, so a filter does not change anyone's colour
+    const colors = new Map([...labels.keys()].map((id, i) => [id, i]));
     for (const player of tracked) {
+      player.color = colors.get(player.playerId!);
       const label = labels.get(player.playerId!);
       if (label && label !== player.name) player.label = label;
     }
