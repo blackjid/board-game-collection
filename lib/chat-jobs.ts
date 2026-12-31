@@ -7,12 +7,13 @@ import type { Prisma } from "@prisma/client";
 import prisma from "./prisma";
 import { getAskSettings } from "./ai-settings";
 import { releaseUsage, reserveUsage } from "./ai-usage";
-import { mostTokens, writeAnswer, type AnswerPart } from "./ask-answer";
+import { mostTokens, writeAnswer, type AboutGame, type AnswerPart } from "./ask-answer";
 import { getChatProvider, ProviderError, type ProviderRequest } from "./chat-provider";
 import { getAnswerGames, markedIds } from "./answer-games";
 import { addQuestion, takeBackQuestion, toMessage } from "./chats";
 import type { AnswerEvent, AnswerGames, AnswerStatus, ChatMessageData, LookingAt } from "./chat-types";
 import { HttpError } from "./http-error";
+import { getGameRules } from "./rulebooks";
 
 /** Earlier messages that go along with a question */
 const HISTORY = 20;
@@ -55,6 +56,12 @@ async function getHistory(tx: Prisma.TransactionClient, chatId: string): Promise
     .map(({ role, text }) => ({ role, text }));
 }
 
+async function getAbout(tx: Prisma.TransactionClient, gameId: string | null): Promise<AboutGame | undefined> {
+  if (!gameId) return undefined;
+  const { name } = await tx.game.findUniqueOrThrow({ where: { id: gameId }, select: { name: true } });
+  return { id: gameId, name, rules: await getGameRules(gameId, tx) };
+}
+
 function assertOpen() {
   if (state.closing) throw new HttpError("The server is restarting. Try again in a minute.", 503);
 }
@@ -63,14 +70,18 @@ function assertOpen() {
  * Save the question and begin its answer. A limit, a second question at once or a
  * shutdown refuses it, and then nothing of it stays.
  */
-export function ask(userId: string, text: string, chatId?: string): Promise<{ chatId: string }> {
-  return begin(userId, (tx) => addQuestion(tx, userId, chatId, text));
+export function ask(
+  userId: string,
+  text: string,
+  where: { chatId?: string; gameId?: string } = {}
+): Promise<{ chatId: string }> {
+  return begin(userId, (tx) => addQuestion(tx, userId, text, where));
 }
 
 /** The last question of a chat once more, in place of the answer that failed */
 export function askAgain(userId: string, chatId: string, answerId: string): Promise<{ chatId: string }> {
   return begin(userId, async (tx) =>
-    addQuestion(tx, userId, chatId, await takeBackQuestion(tx, userId, chatId, answerId))
+    addQuestion(tx, userId, await takeBackQuestion(tx, userId, chatId, answerId), { chatId })
   );
 }
 
@@ -81,22 +92,23 @@ async function begin(userId: string, add: (tx: Prisma.TransactionClient) => Retu
 
   let job: Job | undefined;
   try {
-    const { usageId, messages } = await prisma.$transaction(async (tx) => {
+    const { usageId, messages, about } = await prisma.$transaction(async (tx) => {
       const added = await add(tx);
       const messages = await getHistory(tx, added.chatId);
-      const tokens = mostTokens({ messages, steps: [] });
+      const about = await getAbout(tx, added.gameId);
+      const tokens = mostTokens({ messages, steps: [], about });
       const usageId = await reserveUsage({ userId, questionId: added.answerId, tokens, settings }, tx);
       // The job is there before anyone can see its message, so stopping,
       // deleting and the shutdown always find it
       assertOpen();
       job = newJob(userId, added.chatId, added.answerId);
       state.jobs.set(job.chatId, job);
-      return { usageId, messages };
+      return { usageId, messages, about };
     });
     const started = job!;
     const { signal } = started.abort;
     const answer = () =>
-      writeAnswer({ provider, userId, chatId: started.chatId, answerId: started.message.id, usageId, messages, settings, signal });
+      writeAnswer({ provider, userId, chatId: started.chatId, answerId: started.message.id, usageId, messages, about, settings, signal });
     void run(started, usageId, answer);
     return { chatId: started.chatId };
   } catch (error) {

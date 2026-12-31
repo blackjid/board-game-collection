@@ -3,7 +3,9 @@ import prisma from "./prisma";
 import type { Prisma } from "@prisma/client";
 import { getAnswerGames, markedIds } from "./answer-games";
 import type { AnswerStatus, ChatData, ChatMessageData, ChatSummary, OpenChat } from "./chat-types";
+import { getDisplayImage } from "./game-data";
 import { HttpError } from "./http-error";
+import { getGameRulebooks } from "./rulebooks";
 
 /** Left alone this long, a chat counts as archived. Nothing is deleted */
 const ARCHIVE_AFTER_MS = 30 * 24 * 60 * 60 * 1000;
@@ -21,20 +23,27 @@ export const toMessage = (row: { id: string; role: string; text: string; status:
   status: row.status as AnswerStatus,
 });
 
-const toSummary = (row: { id: string; title: string; activeAt: Date }): ChatSummary => ({
+const withGame = {
+  game: { select: { id: true, name: true, selectedThumbnail: true, image: true, thumbnail: true } },
+} as const;
+type Row = Prisma.ChatGetPayload<{ include: typeof withGame }>;
+
+const toSummary = (row: Row): ChatSummary => ({
   id: row.id,
   title: row.title,
+  game: row.game && { id: row.game.id, name: row.game.name, image: getDisplayImage(row.game) },
   activeAt: row.activeAt.toISOString(),
 });
 
-/** The latest first */
-export async function getChats(userId: string, archived = false): Promise<ChatSummary[]> {
+/** The latest first. With `gameId` only those about that game */
+export async function getChats(userId: string, archived = false, gameId?: string): Promise<ChatSummary[]> {
   const line = archiveLine();
   const where: Prisma.ChatWhereInput = archived
     ? { OR: [{ archivedAt: { not: null } }, { activeAt: { lt: line } }] }
     : { archivedAt: null, activeAt: { gte: line } };
   const rows = await prisma.chat.findMany({
-    where: { userId, ...where },
+    where: { userId, gameId, ...where },
+    include: withGame,
     orderBy: [{ activeAt: "desc" }, { id: "desc" }],
     take: LISTED,
   });
@@ -44,7 +53,7 @@ export async function getChats(userId: string, archived = false): Promise<ChatSu
 export async function getChat(userId: string, id: string): Promise<ChatData> {
   const row = await prisma.chat.findFirst({
     where: { id, userId },
-    include: { messages: { orderBy: { position: "asc" } } },
+    include: { ...withGame, messages: { orderBy: { position: "asc" } } },
   });
   if (!row) throw notFound();
   return {
@@ -58,7 +67,11 @@ export async function getChat(userId: string, id: string): Promise<ChatData> {
 export async function openChat(userId: string, id: string): Promise<OpenChat> {
   const chat = await getChat(userId, id);
   const answers = chat.messages.filter(({ role }) => role === "assistant");
-  return { ...chat, games: await getAnswerGames(markedIds(...answers.map(({ text }) => text))) };
+  const [games, rules] = await Promise.all([
+    getAnswerGames(markedIds(...answers.map(({ text }) => text))),
+    chat.game ? getGameRulebooks(chat.game.id) : null,
+  ]);
+  return { ...chat, games, rulebooks: rules?.rulebooks ?? [] };
 }
 
 /** Whether this person ever asked, as far as is still known */
@@ -88,10 +101,16 @@ const shorten = (text: string) => {
 };
 
 /**
- * Save a question and the empty answer to it, in a new chat without `chatId`.
+ * Save a question and the empty answer to it: in the chat `chatId`, or in a new one,
+ * about `gameId` or about all games.
  * One answer at a time for each person.
  */
-export async function addQuestion(tx: Prisma.TransactionClient, userId: string, chatId: string | undefined, text: string) {
+export async function addQuestion(
+  tx: Prisma.TransactionClient,
+  userId: string,
+  text: string,
+  { chatId, gameId }: { chatId?: string; gameId?: string } = {}
+) {
   const now = new Date();
   // A write first: it takes SQLite's lock, so what is read next stays true
   if (chatId) {
@@ -101,7 +120,11 @@ export async function addQuestion(tx: Prisma.TransactionClient, userId: string, 
     });
     if (!count) throw notFound();
   }
-  const id = chatId ?? (await tx.chat.create({ data: { userId, title: shorten(text), activeAt: now } })).id;
+  if (!chatId && gameId && !(await tx.game.count({ where: { id: gameId } }))) throw new HttpError("Game not found", 404);
+  const chat = chatId
+    ? await tx.chat.findUniqueOrThrow({ where: { id: chatId } })
+    : await tx.chat.create({ data: { userId, gameId, title: shorten(text), activeAt: now } });
+  const { id } = chat;
 
   if (await tx.chatMessage.count({ where: { status: "running", chat: { userId } } })) {
     throw new HttpError("Wait for the answer to your last question, or stop it", 409);
@@ -112,7 +135,7 @@ export async function addQuestion(tx: Prisma.TransactionClient, userId: string, 
   const answer = await tx.chatMessage.create({
     data: { chatId: id, position: position + 1, role: "assistant", text: "", status: "running" },
   });
-  return { chatId: id, answerId: answer.id };
+  return { chatId: id, gameId: chat.gameId, answerId: answer.id };
 }
 
 /**

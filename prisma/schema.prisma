@@ -53,6 +53,7 @@ model Game {
   plays           GamePlay[]
   loans           Loan[]
   rulebooks       Rulebook[]
+  chats           Chat[]
   houseRules      HouseRules?
 
   // Game relationships (expansions, requirements)
@@ -412,13 +413,16 @@ model Chat {
   id         String        @id @default(cuid())
   userId     String
   title      String        // The first question, shortened
+  gameId     String?       // Null: about all games, or about one deleted since
   activeAt   DateTime      @default(now())
   archivedAt DateTime?     // By hand. Left alone for long, it counts as archived too (lib/chats.ts)
   createdAt  DateTime      @default(now())
   user       User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  game       Game?         @relation(fields: [gameId], references: [id], onDelete: SetNull)
   messages   ChatMessage[]
 
   @@index([userId, activeAt])
+  @@index([gameId])
 }
 
 // SQL also allows one running answer per chat (ChatMessage_one_running)

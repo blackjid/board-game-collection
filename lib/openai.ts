@@ -30,8 +30,13 @@ interface StreamEvent {
 
 const body = (request: ProviderRequest) => ({
   model: request.model,
-  instructions: request.instructions,
   input: [
+    // Not as `instructions`: those are billed in full each time. After the mark, the
+    // same beginning costs a twentieth, also for another question about that game
+    {
+      role: "developer",
+      content: [{ type: "input_text", text: request.instructions, prompt_cache_breakpoint: { mode: "explicit" } }],
+    },
     ...request.messages.map(({ role, text }) => ({ role, content: text })),
     ...request.steps.flatMap(({ output, results }) => [
       ...output,
@@ -43,6 +48,7 @@ const body = (request: ProviderRequest) => ({
   reasoning: { effort: "low" },
   max_output_tokens: request.maxOutputTokens,
   prompt_cache_key: request.cacheKey,
+  prompt_cache_options: { mode: "implicit", ttl: "30m" },
   // Not kept at OpenAI to be read again
   store: false,
   stream: true,

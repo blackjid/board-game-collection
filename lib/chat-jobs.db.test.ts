@@ -65,7 +65,7 @@ const THEO = { id: "theo", role: "admin" };
 const request = (method = "GET", body?: unknown, signal?: AbortSignal) =>
   new NextRequest("http://localhost/api/chats", { method, signal, ...(body !== undefined && { body: JSON.stringify(body) }) });
 const context = (id: string) => ({ params: Promise.resolve({ id }) });
-const leftover = () => db.prisma.$transaction((tx) => chats.addQuestion(tx, "mia", undefined, "Hello"));
+const leftover = () => db.prisma.$transaction((tx) => chats.addQuestion(tx, "mia", "Hello"));
 const lastMessage = async (chatId: string, userId = "mia") => (await chats.getChat(userId, chatId)).messages.at(-1);
 const ended = (chatId: string, status: string) =>
   vi.waitFor(async () => expect(await lastMessage(chatId)).toMatchObject({ status }));
@@ -212,11 +212,11 @@ describe("asking", () => {
     const { chatId } = await jobs.ask("mia", "First");
     provider.push({ ...END, reason: "cut_off" });
     await ended(chatId, "cut_off");
-    await jobs.ask("mia", "Second", chatId);
+    await jobs.ask("mia", "Second", { chatId });
     provider.say("Yes.");
     provider.push(END);
     await ended(chatId, "done");
-    await jobs.ask("mia", "Third", chatId);
+    await jobs.ask("mia", "Third", { chatId });
 
     expect(provider.requests[2].messages.map(({ text }) => text)).toEqual(["First", "Second", "Yes.", "Third"]);
   });
@@ -245,7 +245,7 @@ describe("asking", () => {
     expect((await chats.getChat("mia", chatId)).messages).toHaveLength(2);
     // Nor does it bring an archived chat back
     await chats.archiveChat("mia", chatId, true);
-    await expect(jobs.ask("mia", "Again", chatId)).rejects.toMatchObject({ status: 429 });
+    await expect(jobs.ask("mia", "Again", { chatId })).rejects.toMatchObject({ status: 429 });
     expect(await chats.getChats("mia")).toEqual([]);
     expect(jobs.followAnswer(chatId, () => {})).toBeNull();
     expect(provider.requests).toHaveLength(1);
@@ -276,7 +276,7 @@ describe("how an answer ends", () => {
     // It may have been billed: it keeps counting at its most
     expect((await db.prisma.aiUsage.findFirstOrThrow()).microUsd).toBeGreaterThan(120_000);
     // And the next question can come
-    await jobs.ask("mia", "Shorter", chatId);
+    await jobs.ask("mia", "Shorter", { chatId });
   });
 
   it("fails without telling the log what was asked", async () => {
@@ -308,7 +308,7 @@ describe("how an answer ends", () => {
     provider.push(END);
     await ended(chatId, "done");
 
-    const asking = jobs.ask("mia", "Second", chatId);
+    const asking = jobs.ask("mia", "Second", { chatId });
     await vi.waitFor(() => expect(jobs.followAnswer(chatId, () => {})).not.toBeNull(), { interval: 1 });
     await Promise.all([asking, jobs.stopAnswer(chatId)]);
     expect(await lastMessage(chatId)).toMatchObject({ status: "stopped" });
@@ -322,13 +322,13 @@ describe("how an answer ends", () => {
       stopping = jobs.stopAnswer(chatId);
       return saving;
     }) as never);
-    await jobs.ask("mia", "Third", chatId);
+    await jobs.ask("mia", "Third", { chatId });
     await stopping;
     expect(await lastMessage(chatId)).toMatchObject({ status: "stopped" });
 
     // Refused if the deletion comes first, ended if it comes second
     const [asked] = await Promise.allSettled([
-      jobs.ask("mia", "Fourth", chatId),
+      jobs.ask("mia", "Fourth", { chatId }),
       chats.deleteChat("mia", chatId).then(() => jobs.stopAnswer(chatId)),
     ]);
     if (asked.status === "rejected") expect(asked.reason).toMatchObject({ status: 404 });
@@ -541,7 +541,7 @@ describe("the archive", () => {
 
     // Asking in one brings it back as well
     script();
-    await jobs.ask("mia", "Hello", "new");
+    await jobs.ask("mia", "Hello", { chatId: "new" });
     expect(await ids()).toEqual(["new", "old", "recent"]);
   });
 
@@ -552,5 +552,73 @@ describe("the archive", () => {
     expect(provider.requests[0].signal.aborted).toBe(true);
     expect(jobs.followAnswer(chatId, () => {})).toBeNull();
     expect(await db.prisma.chatMessage.count()).toBe(0);
+  });
+});
+
+describe("a chat about one game", () => {
+  beforeEach(async () => {
+    await db.prisma.game.createMany({ data: [{ id: "g1", name: "Glass Orchard" }, { id: "g2", name: "Signal Peak" }] });
+    await db.prisma.rulebook.create({
+      data: {
+        id: "b1", gameId: "g1", name: "Rules", pageCount: 1, length: 40, hash: "h",
+        pages: { create: { number: 1, text: "Each player draws two cards at the start." } },
+      },
+    });
+    await db.prisma.houseRules.create({ data: { gameId: "g1", text: "Ties are always shared." } });
+  });
+  afterEach(() => db.prisma.game.deleteMany());
+  const RULE = "[[rule:b1:1|Each player draws two cards]]";
+
+  it("sends its rulebook and house rules, and keeps only quotes that are there", async () => {
+    const provider = script();
+    const { chatId } = await jobs.ask("mia", "How many cards?", { gameId: "g1" });
+    provider.say("Two. [[p1.1|Each player draws two cards]] [[p1.1|and three coins each]]");
+    provider.push(END);
+    await ended(chatId, "done");
+    expect((await lastMessage(chatId))?.text).toBe(`Two. ${RULE} [[unsure:|]]`);
+
+    const [{ instructions, cacheKey }] = provider.requests;
+    expect(instructions).toContain("Each player draws two cards at the start.");
+    expect(instructions).toContain("Ties are always shared.");
+    expect(cacheKey).toBe("game-g1");
+    expect(await chats.openChat("mia", chatId)).toMatchObject({
+      game: { id: "g1", name: "Glass Orchard" }, games: {}, rulebooks: [{ id: "b1" }],
+    });
+
+    // Stays about it, and the model reads its own earlier quote
+    await jobs.ask("mia", "Sure?", { chatId, gameId: "g2" });
+    provider.push({ type: "text", text: "Yes" }, END);
+    await ended(chatId, "done");
+    await vi.waitFor(() => expect(provider.requests).toHaveLength(2));
+    expect(provider.requests[1].messages[1].text).toContain("[[p1.1|Each player draws two cards]]");
+    expect(provider.requests[1].instructions).toContain("Glass Orchard");
+  });
+
+  it("does not guess rules without a rulebook", async () => {
+    const provider = script();
+    const { chatId } = await jobs.ask("mia", "How many cards?", { gameId: "g2" });
+    provider.push({ type: "text", text: "It has none.\n[[norules|]]" }, END);
+    await ended(chatId, "done");
+    expect((await lastMessage(chatId))?.text).toBe("It has none.\n[[norules:|]]");
+    expect(provider.requests[0].instructions).toContain("has no rulebook in the app");
+    expect(provider.requests[0].instructions).not.toContain("Each player draws");
+  });
+
+  it("is listed with its game, and stays when the game is deleted", async () => {
+    const provider = script();
+    const response = await routes.list.POST(request("POST", { text: "Hi", gameId: "g1" }));
+    const { chatId } = await response.json();
+    provider.push({ type: "text", text: "Hello" }, END);
+    await ended(chatId, "done");
+    expect(await chats.getChats("mia", false, "g1")).toMatchObject([{ id: chatId, game: { id: "g1" } }]);
+    expect(await chats.getChats("mia", false, "g2")).toEqual([]);
+    await db.prisma.game.delete({ where: { id: "g1" } });
+    expect(await chats.openChat("mia", chatId)).toMatchObject({ game: null, rulebooks: [] });
+  });
+
+  it("refuses a game that is not there", async () => {
+    script();
+    await expect(jobs.ask("mia", "Hi", { gameId: "nope" })).rejects.toMatchObject({ status: 404 });
+    expect(await db.prisma.chat.count()).toBe(0);
   });
 });

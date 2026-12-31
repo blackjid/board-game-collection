@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Plus } from "lucide-react";
+import { ExternalLink, Plus } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,7 @@ import { apiFetch } from "@/lib/api-client";
 import { formatDay } from "@/lib/format-day";
 import type { GameListData } from "@/lib/game-data";
 import type { LoanData } from "@/lib/loans";
+import { rulebookFile, rulebookText, type GameRulebooks } from "@/lib/rulebook-types";
 import { toastError } from "@/lib/toast-error";
 import type { Ownership } from "@/lib/ownership";
 
@@ -62,6 +63,7 @@ export function OwnershipPanel({
   lists = [],
   loans = [],
   canEdit,
+  rules,
 }: {
   game: GameRef;
   /** Null when the game was never in the collection */
@@ -70,12 +72,16 @@ export function OwnershipPanel({
   /** The open one first */
   loans?: LoanData[];
   canEdit: boolean;
+  /** For those with "Ask" */
+  rules?: Pick<GameRulebooks, "rulebooks" | "houseRules"> | null;
 }) {
   const { saving, change } = useChange();
   const { previouslyOwned, acquisitionDate, notes, contributor } = ownership ?? {};
   const lent = loans.find((loan) => !loan.returnedAt);
   const past = loans.filter((loan) => loan.returnedAt);
   const nothingRecorded = !!ownership && !loans.length && !acquisitionDate && !notes && !contributor;
+
+  const books = rules?.rulebooks ?? [];
 
   return (
     <section className="text-[15px]">
@@ -98,7 +104,7 @@ export function OwnershipPanel({
         </div>
       )}
       {previouslyOwned && <Badge variant="secondary" className="mb-1">Previously owned</Badge>}
-      {(acquisitionDate || contributor || lists.length > 0 || loans.length > 0) && (
+      {(acquisitionDate || contributor || lists.length > 0 || loans.length > 0 || books.length > 0) && (
         <dl>
           {lists.length > 0 && (
             <Row label="In lists">
@@ -133,6 +139,25 @@ export function OwnershipPanel({
           )}
           {acquisitionDate && <Row label="Acquired">{formatDay(new Date(acquisitionDate))}</Row>}
           {contributor && <Row label="Contributor">{contributor}</Row>}
+          {books.length > 0 && (
+            <Row label={books.length > 1 ? "Rulebooks" : "Rulebook"}>
+              <ul>
+                {books.map((book) => (
+                  <li key={book.id}>
+                    <a
+                      href={rulebookFile(book.id)}
+                      target="_blank"
+                      rel="noopener"
+                      className="inline-flex max-w-full items-center gap-1.5 underline underline-offset-4"
+                    >
+                      <span className="min-w-0 break-words">{books.length > 1 ? book.name : rulebookText(book)}</span>
+                      <ExternalLink className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </Row>
+          )}
         </dl>
       )}
       {notes && <p className="mt-2 whitespace-pre-line break-words leading-relaxed">{notes}</p>}
@@ -141,6 +166,12 @@ export function OwnershipPanel({
           No acquisition date or notes yet.
           {canEdit && <span className="print:hidden"> Add them from the “...” menu.</span>}
         </p>
+      )}
+      {rules?.houseRules && (
+        <>
+          <h3 className="mt-7 mb-2 text-[15px] font-semibold">House rules</h3>
+          <p className="whitespace-pre-line break-words leading-relaxed">{rules.houseRules}</p>
+        </>
       )}
     </section>
   );

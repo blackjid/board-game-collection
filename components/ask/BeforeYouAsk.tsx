@@ -9,7 +9,7 @@ const FACTS = [
   {
     Icon: ArrowUpRight,
     title: "What is sent",
-    text: "Your question, and what is needed to answer it: games, lists, and plays with players’ names, scores and notes. Never emails, passwords or places.",
+    text: "Your question, and what is needed to answer it: games, lists, and plays with players’ names, scores and notes. About one game also its rulebook and house rules. Never emails, passwords or places.",
   },
   {
     Icon: Building2,
@@ -24,7 +24,7 @@ const FACTS = [
   {
     Icon: CircleAlert,
     title: "Good to know",
-    text: "Answers can be wrong. For rules, check the rulebook.",
+    text: "Answers can be wrong. For rules, open the page it shows.",
   },
 ];
 

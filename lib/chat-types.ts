@@ -1,5 +1,6 @@
 // What "Ask" sends to the browser. Client-safe.
 import type { PlayerCounts } from "./player-count";
+import type { RulebookData } from "./rulebook-types";
 
 /**
  * running: being written. done. stopped: by the reader. interrupted: the server
@@ -25,7 +26,7 @@ export type LookingAt = "games" | "lists" | "plays" | "statistics" | "players";
 export interface ChatMessageData {
   id: string;
   role: "user" | "assistant";
-  /** A game in it is written [[id|name]]: lib/game-marks.ts */
+  /** A game in it is written [[id|name]]: lib/game-marks.ts. Rules: lib/rule-marks.ts */
   text: string;
   status: AnswerStatus;
 }
@@ -45,9 +46,18 @@ export interface AnswerGame {
 /** By game id */
 export type AnswerGames = Record<string, AnswerGame>;
 
+/** The one a chat is about */
+export interface ChatGame {
+  id: string;
+  name: string;
+  image: string | null;
+}
+
 export interface ChatSummary {
   id: string;
   title: string;
+  /** Null: about all games */
+  game: ChatGame | null;
   /** ISO date */
   activeAt: string;
 }
@@ -60,6 +70,8 @@ export interface ChatData extends ChatSummary {
 /** A chat as its page shows it */
 export interface OpenChat extends ChatData {
   games: AnswerGames;
+  /** Of the game it is about: a quote can be from one deleted since */
+  rulebooks: RulebookData[];
 }
 
 /** Events of /api/chats/[id]/stream: the answer so far, what is added, how it ended.

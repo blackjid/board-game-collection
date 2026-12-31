@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { toast } from "sonner";
 
 import { AskClient } from "./AskClient";
+import { AskGameClient } from "./AskGameClient";
 import { ChatClient } from "./ChatClient";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import type { AnswerEvent, AnswerStatus, OpenChat } from "@/lib/chat-types";
@@ -29,6 +30,8 @@ class Stream {
 const chat = (status: AnswerStatus = "done", text = ""): OpenChat => ({
   id: "c1",
   title: "What fits?",
+  game: null,
+  rulebooks: [],
   activeAt: "2026-12-30T10:00:00Z",
   archived: false,
   games: {},
@@ -215,5 +218,48 @@ describe("ChatClient", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Delete chat" }));
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/ask"));
     expect(fetchMock.mock.calls[0]).toEqual(["/api/chats/c1", expect.objectContaining({ method: "DELETE" })]);
+  });
+});
+
+describe("a chat about one game", () => {
+  const about = { game: { id: "g1", name: "Glass Orchard", image: null } };
+  const book = { id: "b1", name: "Rules", language: "en", pageCount: 4, source: null };
+
+  it("opens the words of a page, with the way to it", () => {
+    showChat({ ...chat("done", "Seven. [[rule:b1:2|Deal seven cards]]\n[[house:|We deal six]]\n[[unsure:|]]"), ...about, rulebooks: [book] });
+    expect(screen.getByRole("heading", { name: "Glass Orchard" })).toBeInTheDocument();
+    expect(screen.queryByText("“Deal seven cards”")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Page 2 of the rulebook" }));
+    expect(screen.getByText("“Deal seven cards”")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open" })).toHaveAttribute("href", "/api/rulebooks/b1/file#page=2");
+    expect(screen.getByText("Your house rule").parentElement).toHaveTextContent("We deal six");
+    expect(screen.getByText("Not confirmed in the rulebook")).toBeInTheDocument();
+  });
+
+  it("has no way to a page of a rulebook deleted since", () => {
+    showChat({ ...chat("done", "Seven. [[rule:b1:2|Deal seven cards]]"), ...about });
+    fireEvent.click(screen.getByRole("button", { name: "Page 2 of the rulebook" }));
+    expect(screen.queryByRole("link", { name: "Open" })).not.toBeInTheDocument();
+  });
+
+  it("offers to add a rulebook to those who may, and other questions to all", async () => {
+    const fetchMock = stubFetch({ "POST /api/chats": response({ chatId: "c1" }, 202), "GET /api/chats/c1": response({ chat: chat() }) });
+    const without = { ...chat("done", "It has none.\n[[norules:|]]"), ...about };
+    const { unmount } = show(<ChatClient chat={without} isAdmin={false} canEdit />);
+    expect(screen.getByRole("link", { name: "Add rulebook" })).toHaveAttribute("href", "/ask/rulebooks/g1");
+    unmount();
+    showChat(without);
+    expect(screen.getByText("A collection manager can add one.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Who wins this most?" }));
+    await waitFor(() => expect(posted(fetchMock)).toEqual([["/api/chats", { text: "Who wins this most?", chatId: "c1" }]]));
+  });
+
+  it("begins on a page of its own", async () => {
+    const fetchMock = stubFetch({ "POST /api/chats": response({ chatId: "c2" }, 202) });
+    show(<AskGameClient game={about.game} rulebooks={[book]} hasHouseRules chats={[]} isNew={false} canEdit={false} />);
+    expect(screen.getByRole("link", { name: /Rulebook/ })).toHaveAttribute("href", "/api/rulebooks/b1/file");
+    fireEvent.click(screen.getByRole("button", { name: "How do we set it up?" }));
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith("/ask/c2"));
+    expect(posted(fetchMock)).toEqual([["/api/chats", { text: "How do we set it up?", gameId: "g1" }]]);
   });
 });

@@ -467,14 +467,15 @@ Being built (BLK-177). `OPENAI_API_KEY` turns it on: without it nothing about it
 - `lib/ask-answer.ts` writes one answer: it asks the model, looks up what it wants, asks again. What it may look up is `lib/ask-tools.ts`: reading only, what every signed-in person sees, never saved places, share links or emails (a test checks). A new lookup goes there. `lib/openai.ts` is the only file that knows OpenAI; errors it throws never quote the request or the key.
 - A game in an answer is `[[id|name]]`. `GameMarks` (`lib/game-marks.ts`) keeps only games the model was really given. `toBlocks()` (`lib/answer-text.ts`) reads an answer for the screen, also half written; `components/ask/Answer.tsx` shows it. Nothing in it but its games is a link. A line that begins with a game is a card: its cover, players, time and rating come from the app (`lib/answer-games.ts`), never from the model.
 - **Rulebooks** (`lib/rulebooks.ts`): the PDF is in `rulebooks/` beside the database, its text by page in `RulebookPage`. A game can have several. Files are not in backups, so a book can have its text and no file. `/ask/rulebooks` and its writes are for collection managers with "Ask" (`requireRulebookPage`, `requireRulebookEditor`); house rules are in `HouseRules`, apart from `Game`, whose rows also go to visitors.
+- A chat is about all games, or about one (`Chat.gameId`; begins at `/ask/game/[gameId]`, "Ask" on the game's page). Then all its rulebooks and house rules go along with each question. What it says about rules is quoted from them: `ruleChecker` (`lib/rule-marks.ts`) keeps only quotes that are really there, anything else shows "Not confirmed in the rulebook". Without a rulebook it does not guess rules.
 - A PDF is read only by `readPdf` (`lib/pdf-text.ts`): `pdf-text.mjs` in a process of its own, without secrets and with few rights. The image has only the parts of `pdfjs-dist` that read text (Dockerfile, checked by `smoke-image.sh`).
 - The server downloads what someone links to only through `openLink` (`lib/public-download.ts`): https, public addresses only, also after a redirect. Never `fetch` such a link.
 - `/api/rulebooks` is left out of the proxy's matcher: Next passes on only 10 MB of a body that goes through it.
 - Tests never call a provider. Try real answers with invented games and people only.
 - Chat routes begin with `requireAsker()` (`lib/chat-route.ts`), pages with `requireAskPage()` (`lib/ask-page.ts`).
-- The pages are `/ask`, `/ask/archived` and `/ask/[id]`. `useLiveAnswer` follows an answer and survives a lost connection. A chat has the field at the bottom instead of the `TabBar`. Before someone's first question `BeforeYouAsk` says what is sent and to whom: keep it true when that changes.
+- The pages are `/ask`, `/ask/archived`, `/ask/game/[gameId]` and `/ask/[id]`. `useLiveAnswer` follows an answer and survives a lost connection. A chat has the field at the bottom instead of the `TabBar`. Before someone's first question `BeforeYouAsk` says what is sent and to whom: keep it true when that changes.
 - Chats someone opened can be read offline. After a change the server made by itself, call `savedPagesChanged()` (`lib/saved-pages.ts`), or the old copy stays.
-- Show "Ask" only where `canAsk(user)` (`lib/ai-settings.ts`) is true.
+- Show "Ask" only where `canAsk(user)` (`lib/ai-settings.ts`) is true; client components ask `useHasAsk()`.
 
 **Querying active games:**
 
