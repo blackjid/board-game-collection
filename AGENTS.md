@@ -368,6 +368,8 @@ await apiFetch(`/api/x/${id}`, { method: "DELETE" }); // inside try/catch
   any moment of it from the time alone. three.js is imported only there, on the tap:
   never import it, or `stage.ts`, statically from a page. New scenes set their own
   length in the script, never a fixed time in the drawing.
+  Its one stage is the shelves: a name above a shelf means what stands on it is theirs.
+  People are named in words, never shown by a sign or a colour.
 - `MovingLight` is decoration over a still backdrop: it stops off screen, after 20
   seconds, and does not start with reduced motion.
 

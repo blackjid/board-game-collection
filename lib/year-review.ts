@@ -18,6 +18,8 @@ import prisma from "./prisma";
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** "First time" and "more than last year" need a history to compare with */
 const MIN_HISTORY = 10;
+/** On a shelf of their own, in the film */
+const GAMES_OF_PERSON = 12;
 const PEOPLE = 8;
 const PLACES = 4;
 /** Plays shown one by one for each place */
@@ -86,7 +88,8 @@ function biggestDay(plays: Play[], labels: Map<string, string>) {
   return {
     day,
     plays: all.length,
-    gameIds: [...new Set(all.map((p) => p.gameId))],
+    /** One for each play */
+    gameIds: all.map((p) => p.gameId),
     people: ranked(all.flatMap(tracked)).map(([id]) => labels.get(id) ?? "Unknown player"),
   };
 }
@@ -156,6 +159,7 @@ function peopleOf(plays: Play[], before: Play[], labels: Map<string, string>) {
     present.length > 2 && pairs[0][1] >= MIN_TOGETHER && pairs[0][1] !== pairs[1]?.[1]
       ? { ids: pairs[0][0].split(" "), names: pairs[0][0].split(" ").map(label), count: pairs[0][1] }
       : null;
+  const shared = together && plays.filter((p) => together.ids.every((id) => tracked(p).includes(id)));
 
   const known = new Set(before.flatMap((p) => p.players.map((r) => r.playerId ?? playerNameKey(r.name))));
   const newcomers = present
@@ -171,11 +175,16 @@ function peopleOf(plays: Play[], before: Play[], labels: Map<string, string>) {
         name: label(id),
         count,
         gameId: games[0][0],
+        /** How many different ones */
+        games: games.length,
+        /** The most played first */
+        gameIds: games.slice(0, GAMES_OF_PERSON).map(([game]) => game),
         // Named only if played again, and nothing else as often
         times: games[0][1] > 1 && games[0][1] !== games[1]?.[1] ? games[0][1] : null,
       };
     }),
-    together,
+    /** With the games they played, the most played first */
+    together: together && { ...together, games: ranked(shared!.map((p) => p.gameId)).map(([id, count]) => ({ id, count })) },
     newcomers:
       before.length >= MIN_HISTORY && newcomers.length <= MAX_NEWCOMERS ? newcomers.map(label) : [],
   };

@@ -67,8 +67,8 @@ describe("YearReviewView", () => {
           wonTogether: { won: 2, plays: 3 },
           people: {
             count: 9,
-            top: [{ id: "p", name: "Ann", count: 4, times: 3, game: azul }],
-            together: { ids: ["p", "q"], names: ["Ann", "Bo"], count: 3 },
+            top: [{ id: "p", name: "Ann", count: 4, times: 3, games: 2, gameIds: ["a"], game: azul }],
+            together: { ids: ["p", "q"], names: ["Ann", "Bo"], count: 3, games: [{ id: "a", count: 3 }] },
             newcomers: ["Bo"],
           },
           newGames: [azul, { ...catan, count: 0 }],

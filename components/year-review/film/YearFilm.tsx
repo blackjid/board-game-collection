@@ -2,8 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Dialog } from "@base-ui/react/dialog";
-import { Pause, Play, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Pause, Play, RotateCcw, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { FilmScript } from "@/lib/year-film";
 import type { Stage } from "./stage";
@@ -137,7 +136,7 @@ export function YearFilm({ film, onClose }: { film: FilmScript; onClose: () => v
           />
           {state !== "ready" && (
             <p role="status" className="absolute inset-0 grid place-items-center px-8 text-center text-muted-foreground">
-              {state === "loading" ? "Setting the table…" : "This device could not draw the film. The page has everything that is in it."}
+              {state === "loading" ? "Setting up the shelves…" : "This device could not draw the film. The page has everything that is in it."}
             </p>
           )}
 
@@ -155,18 +154,23 @@ export function YearFilm({ film, onClose }: { film: FilmScript; onClose: () => v
                     {caption.title}
                   </span>
                   <span className="mt-1 block text-[17px] text-foreground/80 md:text-lg">{caption.detail}</span>
-                </p>
-              ))}
-              {film.people?.rows.map((row, i) => (
-                <p key={i} data-person className="absolute top-0 left-0 max-w-[62vw] opacity-0 md:max-w-[24vw]">
-                  <span className="block truncate text-[clamp(18px,1.9vw,26px)] leading-tight font-semibold">{row.name}</span>
-                  <span className="block truncate text-[15px] text-foreground/80">{row.detail}</span>
+                  {caption.names && (
+                    <span data-names className="mx-auto mt-2.5 block text-[17px] leading-snug font-medium text-balance md:max-w-[56vw] md:text-xl">
+                      {caption.names}
+                    </span>
+                  )}
                 </p>
               ))}
               {film.places?.rows.map((row, i) => (
                 <p key={i} data-place className="absolute top-0 left-0 flex max-w-[86vw] items-baseline gap-2.5 whitespace-nowrap opacity-0">
                   <span className="truncate text-[clamp(18px,1.7vw,24px)] font-semibold">{row.name}</span>
                   <span className="text-[15px] text-foreground/80" />
+                </p>
+              ))}
+              {film.people?.rows.map((row, i) => (
+                <p key={i} data-person className="absolute top-0 left-0 flex max-w-[86vw] items-baseline gap-2.5 whitespace-nowrap opacity-0">
+                  <span className="truncate text-[clamp(21px,1.9vw,27px)] font-semibold">{row.name}</span>
+                  <span className="text-base text-foreground/80">{row.plays}</span>
                 </p>
               ))}
             </div>
@@ -181,22 +185,16 @@ export function YearFilm({ film, onClose }: { film: FilmScript; onClose: () => v
 
           {state === "ready" && (
             <>
-              {ended && (
-                <Button
-                  onClick={toggle}
-                  className="absolute bottom-[calc(84px+env(safe-area-inset-bottom))] left-1/2 h-12 -translate-x-1/2 rounded-full px-6 text-base"
-                >
-                  Play again
-                </Button>
-              )}
               <div className="absolute inset-x-0 bottom-0 mx-auto flex max-w-[760px] items-center gap-3 px-5 pb-[calc(20px+env(safe-area-inset-bottom))]">
                 <button
                   type="button"
-                  aria-label={playing ? "Pause" : "Play"}
+                  aria-label={playing ? "Pause" : ended ? "Play again" : "Play"}
                   onClick={toggle}
                   className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full bg-secondary/80 outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
                 >
-                  {playing ? <Pause className="size-5 fill-current" aria-hidden /> : <Play className="size-5 fill-current" aria-hidden />}
+                  {playing ? <Pause className="size-5 fill-current" aria-hidden />
+                    : ended ? <RotateCcw className="size-5" aria-hidden />
+                    : <Play className="size-5 fill-current" aria-hidden />}
                 </button>
                 <input
                   ref={seek}
