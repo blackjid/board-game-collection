@@ -39,6 +39,21 @@ describe("TabBar", () => {
     ]);
   });
 
+  it("has Ask for who may ask, but not in a chat, which has its field there", () => {
+    const has = (path: string) => {
+      at.path = path;
+      const { unmount } = render(<TabBar user={ann} ask />);
+      const link = screen.queryByRole("link", { name: "Ask" });
+      const found = link && [link.getAttribute("aria-current"), screen.queryByRole("button", { name: "Open search" }) !== null];
+      unmount();
+      return found;
+    };
+    expect(has("/ask")).toEqual(["page", true]);
+    expect(has("/ask/archived")).toEqual(["true", true]);
+    expect(has("/ask/abc")).toBeNull();
+    expect(has("/plays")).toEqual([null, true]);
+  });
+
   it("is not there for who came by a share link", () => {
     expect(tabs("/lists/party?token=abc", false)).toEqual([]);
     expect(tabs("/lists/party?token=abc", true)).toHaveLength(3);

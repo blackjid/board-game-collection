@@ -7,12 +7,14 @@ export interface PlaySummary {
 
 /**
  * Times each game was played and when last, a play with it as an expansion
- * included. Private: load it for signed-in viewers only.
+ * included; of all games, or of these. Private: load it for signed-in viewers only.
  */
-export async function getPlaySummaries(): Promise<Map<string, PlaySummary>> {
+export async function getPlaySummaries(gameIds?: string[]): Promise<Map<string, PlaySummary>> {
+  const where = gameIds && { gameId: { in: gameIds } };
   const [plays, asExpansion] = await Promise.all([
-    prisma.gamePlay.groupBy({ by: ["gameId"], _count: { _all: true }, _max: { playedAt: true } }),
+    prisma.gamePlay.groupBy({ by: ["gameId"], where, _count: { _all: true }, _max: { playedAt: true } }),
     prisma.gamePlayExpansion.findMany({
+      where,
       select: { gameId: true, play: { select: { playedAt: true } } },
     }),
   ]);

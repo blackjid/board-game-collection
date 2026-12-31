@@ -13,16 +13,16 @@ import { cn } from "@/lib/utils";
  * The sections, floating at the bottom of a phone. globals.css keeps room for it
  * (data-tab-bar). Places only, and "More" for what is about the reader and the
  * app. Beside it every page has the search. A game has its own action down there,
- * the picker is full screen, and profile and settings are read and filled in: a
+ * a chat has the field to ask in, the picker is full screen, and profile and settings are read and filled in: a
  * way back is all they need. None of them has it.
  */
-export function TabBar({ user }: { user: BarUser | null }) {
+export function TabBar({ user, ask }: { user: BarUser | null; ask?: boolean }) {
   const pathname = usePathname();
   const token = useSearchParams().get("token");
   // A share link has no way into the rest of the app
-  if ((!user && token) || /^\/(game|pick|profile|settings)(\/|$)/.test(pathname)) return null;
+  if ((!user && token) || /^\/((game|pick|profile|settings)(\/|$)|ask\/(?!archived$))/.test(pathname)) return null;
 
-  const entries = navEntries(!!user, pathname).map(({ href, short, Icon, active }) => ({
+  const entries = navEntries(!!user, pathname, ask).map(({ href, short, Icon, active }) => ({
     href,
     short,
     Icon,

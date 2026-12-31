@@ -1,10 +1,10 @@
-import { ChartColumn, History, Library } from "lucide-react";
+import { ChartColumn, History, Library, MessageCircleQuestion } from "lucide-react";
 
 /**
  * The app's sections, for the sidebar and the phone's tab bar: who gets which,
- * and which one is on screen.
+ * and which one is on screen. `ask`: whether this person has "Ask".
  */
-export function navEntries(signedIn: boolean, pathname: string) {
+export function navEntries(signedIn: boolean, pathname: string, ask = false) {
   const games = {
     href: "/",
     label: "Games",
@@ -24,5 +24,8 @@ export function navEntries(signedIn: boolean, pathname: string) {
       Icon: ChartColumn,
       active: /^\/stats(\/|$)/.test(pathname) || pathname.startsWith("/players/"),
     },
+    ...(ask
+      ? [{ href: "/ask", label: "Ask", short: "Ask", Icon: MessageCircleQuestion, active: /^\/ask(\/|$)/.test(pathname) }]
+      : []),
   ];
 }

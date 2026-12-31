@@ -1,7 +1,8 @@
 /** Saved chats. Every function takes the owner: nobody reads another person's */
 import prisma from "./prisma";
 import type { Prisma } from "@prisma/client";
-import type { AnswerStatus, ChatData, ChatMessageData, ChatSummary } from "./chat-types";
+import { getAnswerGames, markedIds } from "./answer-games";
+import type { AnswerStatus, ChatData, ChatMessageData, ChatSummary, OpenChat } from "./chat-types";
 import { HttpError } from "./http-error";
 
 /** Left alone this long, a chat counts as archived. Nothing is deleted */
@@ -53,6 +54,18 @@ export async function getChat(userId: string, id: string): Promise<ChatData> {
   };
 }
 
+/** With what its answers show of the games they name */
+export async function openChat(userId: string, id: string): Promise<OpenChat> {
+  const chat = await getChat(userId, id);
+  const answers = chat.messages.filter(({ role }) => role === "assistant");
+  return { ...chat, games: await getAnswerGames(markedIds(...answers.map(({ text }) => text))) };
+}
+
+/** Whether this person ever asked, as far as is still known */
+export async function hasChats(userId: string): Promise<boolean> {
+  return (await prisma.chat.findFirst({ where: { userId }, select: { id: true } })) !== null;
+}
+
 /** Bringing one back also counts as using it, or it would be archived again at once */
 export async function archiveChat(userId: string, id: string, archived: boolean) {
   const { count } = await prisma.chat.updateMany({
@@ -100,4 +113,20 @@ export async function addQuestion(tx: Prisma.TransactionClient, userId: string, 
     data: { chatId: id, position: position + 1, role: "assistant", text: "", status: "running" },
   });
   return { chatId: id, answerId: answer.id };
+}
+
+/**
+ * Take back the last question, whose answer failed, to ask it again. Answers its
+ * text. Call it in the transaction that asks: refused, both stay as they were.
+ */
+export async function takeBackQuestion(tx: Prisma.TransactionClient, userId: string, chatId: string, answerId: string) {
+  // A write first, as in addQuestion
+  const { count } = await tx.chat.updateMany({ where: { id: chatId, userId }, data: { activeAt: new Date() } });
+  if (!count) throw notFound();
+  const [answer, question] = await tx.chatMessage.findMany({ where: { chatId }, orderBy: { position: "desc" }, take: 2 });
+  if (answer?.id !== answerId || question?.role !== "user" || ["running", "done"].includes(answer.status)) {
+    throw new HttpError("This answer cannot be tried again", 409);
+  }
+  await tx.chatMessage.deleteMany({ where: { id: { in: [answer.id, question.id] } } });
+  return question.text;
 }

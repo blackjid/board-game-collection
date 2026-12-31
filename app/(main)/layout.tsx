@@ -1,5 +1,6 @@
 import { PlayerPieceProvider } from "@/components/PlayerPiece";
 import { getCollections, getPrimaryCollection } from "@/lib/collections";
+import { canAsk } from "@/lib/ai-settings";
 import { getCurrentUser } from "@/lib/auth";
 import { getSidebarOpen } from "@/lib/cookies.server";
 import { MainLayoutClient } from "@/components/MainLayoutClient";
@@ -15,9 +16,10 @@ export default async function MainLayout({
   children: React.ReactNode;
 }) {
   const currentUser = await getCurrentUser();
-  const [collections, primary] = await Promise.all([
+  const [collections, primary, ask] = await Promise.all([
     getCollections(),
     getPrimaryCollection({ select: { playerPiece: true } }),
+    canAsk(currentUser),
   ]);
   const piece = isPlayerPiece(primary?.playerPiece) ? primary.playerPiece : DEFAULT_PIECE;
 
@@ -46,6 +48,7 @@ export default async function MainLayout({
     <MainLayoutClient
       sidebarOpen={await getSidebarOpen()}
       collections={visibleCollections}
+      ask={ask}
       user={
         currentUser
           ? {

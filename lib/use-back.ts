@@ -13,6 +13,7 @@ const SECTIONS: Record<string, string> = {
   "/plays": "Plays",
   "/stats": "Statistics",
   "/stats/review": "Year in review",
+  "/ask": "Ask",
 };
 
 /** The parts of the Navigation API used here; older browsers have none of it */

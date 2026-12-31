@@ -465,9 +465,11 @@ Being built (BLK-177). `OPENAI_API_KEY` turns it on: without it nothing about it
 - A question is a REST call that answers 202; the answer is a job of the server (`lib/chat-jobs.ts`), followed over `/api/chats/[id]/stream` and saved as it grows. Leaving the page never stops it; `stopAnswer()` does. `server.ts` ends the jobs before it closes HTTP, or their streams would hold it.
 - Chats (`lib/chats.ts`) belong to one person: every function takes the owner. One answer at a time for each person; the partial unique index `ChatMessage_one_running` (keep it when rebuilding the table) guards each chat. After 30 days without use a chat counts as archived; the app deletes none. Backups leave chats out.
 - `lib/ask-answer.ts` writes one answer: it asks the model, looks up what it wants, asks again. What it may look up is `lib/ask-tools.ts`: reading only, what every signed-in person sees, never saved places, share links or emails (a test checks). A new lookup goes there. `lib/openai.ts` is the only file that knows OpenAI; errors it throws never quote the request or the key.
-- A game in an answer is `[[id|name]]`. `GameMarks` (`lib/game-marks.ts`) keeps only games the model was really given; show answers with `splitMarks()`, and nothing else in them as a link.
+- A game in an answer is `[[id|name]]`. `GameMarks` (`lib/game-marks.ts`) keeps only games the model was really given. `toBlocks()` (`lib/answer-text.ts`) reads an answer for the screen, also half written; `components/ask/Answer.tsx` shows it. Nothing in it but its games is a link. A line that begins with a game is a card: its cover, players, time and rating come from the app (`lib/answer-games.ts`), never from the model.
 - Tests never call a provider. Try real answers with invented games and people only.
-- Chat routes begin with `requireAsker()` (`lib/chat-route.ts`).
+- Chat routes begin with `requireAsker()` (`lib/chat-route.ts`), pages with `requireAskPage()` (`lib/ask-page.ts`).
+- The pages are `/ask`, `/ask/archived` and `/ask/[id]`. `useLiveAnswer` follows an answer and survives a lost connection. A chat has the field at the bottom instead of the `TabBar`. Before someone's first question `BeforeYouAsk` says what is sent and to whom: keep it true when that changes.
+- Chats someone opened can be read offline. After a change the server made by itself, call `savedPagesChanged()` (`lib/saved-pages.ts`), or the old copy stays.
 - Show "Ask" only where `canAsk(user)` (`lib/ai-settings.ts`) is true.
 
 **Querying active games:**
@@ -966,7 +968,7 @@ Printing always uses the light theme (`app/globals.css`). Hide screen-only contr
   use `pageWidth()` too, so their edges line up with the header.
 - Phones (below `md`): `TabBar` floats at the bottom with the sections
   (`nav-entries.ts`, shared with the sidebar) and "More" (`MoreMenu`). Visitors
-  have it too (Games, More); it is not there on a game, in the picker, on Profile and Settings, or for who
+  have it too (Games, More); it is not there on a game, in a chat, in the picker, on Profile and Settings, or for who
   came by a share link. Beside it is always the round search button
   (`data-bar-button`, `PhoneSearch`), whose field replaces the bar and stays above
   the keyboard. It always searches the games: lists of games narrow themselves,

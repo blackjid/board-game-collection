@@ -18,7 +18,7 @@ const SLOW_MS = 5000;
 /** How long a copy made in the background is good enough */
 const FRESH_MS = 10 * 60 * 1000;
 
-const SAVED_PAGES = /^\/(|plays|stats|stats\/review|pick|game\/[^/]+|players\/[^/]+|lists\/[^/]+|pick\/lists\/[^/]+)$/;
+const SAVED_PAGES = /^\/(|plays|stats|stats\/review|pick|game\/[^/]+|players\/[^/]+|lists\/[^/]+|pick\/lists\/[^/]+|ask(\/[^/]+)?)$/;
 /** The picker's games, and what the play form offers */
 const SAVED_DATA = /^\/api\/(pick|search|lists\/[^/]+\/pick|plays\/defaults|players|locations|games\/\d+)$/;
 /** What the server reads of a page's query. The rest only changes the view */
@@ -386,7 +386,7 @@ self.addEventListener("fetch", (event) => {
   }
 });
 
-/** The app opened: { viewer, pages, images } */
+/** The app opened: { viewer, pages, images }; or something changed: { gone } */
 self.addEventListener("message", (event) => {
   const { type, viewer, pages, images } = event.data || {};
   if (Object.hasOwn(COPY, type)) {
@@ -399,6 +399,12 @@ self.addEventListener("message", (event) => {
         })
         .then((answer) => port.postMessage(answer))
     );
+    return;
+  }
+  if (type === "changed") {
+    changedAt = Date.now();
+    const { gone } = event.data;
+    if (typeof gone === "string") event.waitUntil(caches.open(PAGES).then((cache) => cache.delete(gone)));
     return;
   }
   if (type !== "opened" || !Array.isArray(pages)) return;

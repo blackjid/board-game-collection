@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { format } from "date-fns";
 import { CloudOff } from "lucide-react";
 import { toast } from "sonner";
 
 import { updateOfflineCopy } from "@/lib/offline-copy";
+import { useOnline } from "@/lib/use-online";
 import { sendWaitingPlays, useWaitingPlays } from "@/lib/waiting-plays";
 
 /** Kept on the device without having been opened */
@@ -71,15 +72,6 @@ function useOfflineCopyUpdates(viewer: string | null) {
   }, [viewer]);
 }
 
-function subscribeToConnection(onChange: () => void) {
-  window.addEventListener("online", onChange);
-  window.addEventListener("offline", onChange);
-  return () => {
-    window.removeEventListener("online", onChange);
-    window.removeEventListener("offline", onChange);
-  };
-}
-
 /** When the service worker saved this page (public/sw.js), if it is its copy */
 function pageSavedAt(): number | null {
   const [page] = performance.getEntriesByType?.("navigation") ?? [];
@@ -129,7 +121,7 @@ export function OfflineSupport({ viewer }: { viewer: string | null }) {
   useOfflineCopyUpdates(viewer);
   const router = useRouter();
   const pathname = usePathname();
-  const online = useSyncExternalStore(subscribeToConnection, () => navigator.onLine, () => true);
+  const online = useOnline();
   const [copy, setCopy] = useState<{ savedAt: number; pathname: string } | null>(null);
 
   useEffect(() => {

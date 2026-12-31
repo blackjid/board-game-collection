@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { apiRoute, check, checkLength, isOptionalText, readJson } from "@/lib/api-route";
-import { ask } from "@/lib/chat-jobs";
+import { apiRoute, check, checkLength, isOptionalText, isText, readJson } from "@/lib/api-route";
+import { ask, askAgain } from "@/lib/chat-jobs";
 import { requireAsker } from "@/lib/chat-route";
 import { MAX_QUESTION_LENGTH } from "@/lib/chat-types";
 import { getChats } from "@/lib/chats";
@@ -12,13 +12,21 @@ export const GET = apiRoute("Failed to load the chats", async (request: NextRequ
   return NextResponse.json({ chats: await getChats(user.id, archived) });
 });
 
-/** Ask in a new chat, or in `chatId`. The answer comes from its stream */
+/**
+ * Ask in a new chat, or in `chatId`; or with `retry`, the id of an answer that
+ * failed, its question again. The answer comes from the chat's stream
+ */
 export const POST = apiRoute("Failed to ask", async (request: NextRequest) => {
   const user = await requireAsker();
-  const { text, chatId } = await readJson(request);
+  const { text, chatId, retry } = await readJson(request);
+  check(isOptionalText(chatId, 100), "Invalid chat");
+  if (retry !== undefined) {
+    check(isText(retry, 100) && chatId, "Invalid answer");
+    return NextResponse.json(await askAgain(user.id, chatId, retry), { status: 202 });
+  }
+
   checkLength(text, "A question", MAX_QUESTION_LENGTH);
   check(typeof text === "string" && text.trim(), "Write a question");
-  check(isOptionalText(chatId, 100), "Invalid chat");
 
   return NextResponse.json(await ask(user.id, text.trim(), chatId || undefined), { status: 202 });
 });
