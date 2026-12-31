@@ -1,4 +1,3 @@
-import { Fragment } from "react";
 import { format } from "date-fns";
 import { MoreVertical, Pencil, RotateCcw, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -6,6 +5,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { PlayerName } from "@/components/PlayerName";
@@ -84,20 +84,25 @@ export function PlayRow({
             <MoreVertical className="size-4" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            {[
-              { label: "Play again", icon: RotateCcw, onClick: onPlayAgain },
-              { label: "Edit play", icon: Pencil, onClick: onEdit },
-              { label: "Delete play", icon: Trash2, onClick: onDelete, className: "text-destructive focus:text-destructive" },
-            ].map(({ label, icon: Icon, onClick, className }) => (
-              <Fragment key={label}>
-                {onClick && (
-                  <DropdownMenuItem onClick={onClick} className={className}>
-                    <Icon className="size-4" />
-                    {label}
-                  </DropdownMenuItem>
-                )}
-              </Fragment>
-            ))}
+            <DropdownMenuItem onClick={onPlayAgain}>
+              <RotateCcw className="size-4" />
+              Play again
+            </DropdownMenuItem>
+            {onEdit && (
+              <DropdownMenuItem onClick={onEdit}>
+                <Pencil className="size-4" />
+                Edit play
+              </DropdownMenuItem>
+            )}
+            {onDelete && (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem variant="destructive" onClick={onDelete}>
+                  <Trash2 className="size-4" />
+                  Delete play
+                </DropdownMenuItem>
+              </>
+            )}
           </DropdownMenuContent>
         </DropdownMenu>
       </div>

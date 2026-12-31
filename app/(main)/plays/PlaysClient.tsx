@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Dices, Download, List, Plus, Route } from "lucide-react";
+import { Dices, Download, List, MoreVertical, Plus, Route } from "lucide-react";
 import { usePagedPlays } from "@/lib/use-paged-plays";
 import { LoadMore } from "@/components/LoadMore";
 
@@ -277,36 +277,43 @@ export function PlaysClient({
     <div className="min-h-screen flex-1 bg-background">
       <PageHeader title="Plays" count={total} width={width}>
         {(total > 0 || filtered) && <PlayFilter {...filtering} options={filterOptions} />}
+        <ViewSwitch view={view} disabled={filtering.pending} />
+        <Button size="sm" onClick={() => setShowGameSelector(true)} className="max-md:size-10">
+          <Plus className="size-4 md:hidden" aria-hidden />
+          <span className="max-md:sr-only">Log play</span>
+        </Button>
         {/* The collection too: members cannot open Settings */}
         <DropdownMenu>
           <DropdownMenuTrigger
-            render={<Button variant="ghost" size="sm" className="max-lg:min-w-10 max-md:order-last max-md:h-10" />}
+            render={<Button variant="ghost" className="size-10 md:size-9" aria-label="More actions" />}
           >
-            <Download className="size-4 lg:hidden" aria-hidden />
-            <span className="max-lg:sr-only">Export</span>
+            <MoreVertical className="size-[18px]" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             {(total > 0 || filtered) && (
               <>
                 {/* The export knows no filter */}
                 <DropdownMenuItem onClick={() => download("plays", "csv")}>
-                  {filtered ? "All plays" : "Plays"} as CSV
+                  <Download className="size-4" />
+                  Export {filtered ? "all plays" : "plays"} as CSV
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => download("plays", "json")}>
-                  {filtered ? "All plays" : "Plays"} as JSON
+                  <Download className="size-4" />
+                  Export {filtered ? "all plays" : "plays"} as JSON
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
               </>
             )}
-            <DropdownMenuItem onClick={() => download("collection", "csv")}>Collection as CSV</DropdownMenuItem>
-            <DropdownMenuItem onClick={() => download("collection", "json")}>Collection as JSON</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => download("collection", "csv")}>
+              <Download className="size-4" />
+              Export collection as CSV
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => download("collection", "json")}>
+              <Download className="size-4" />
+              Export collection as JSON
+            </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
-        <ViewSwitch view={view} disabled={filtering.pending} />
-        <Button size="sm" onClick={() => setShowGameSelector(true)} className="max-md:size-10">
-          <Plus className="size-4 md:hidden" aria-hidden />
-          <span className="max-md:sr-only">Log play</span>
-        </Button>
       </PageHeader>
 
       <div className={cn(pageWidth(width), "pt-2 pb-14")}>

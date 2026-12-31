@@ -254,8 +254,7 @@ export function CollectionHeader(props: CollectionHeaderProps) {
     <PageHeader
       title={title}
       count={
-        // A phone gives it in the list of lists, never here
-        selection ? undefined : <span className="[@media_screen]:max-md:hidden">{count}</span>
+        selection ? undefined : count
       }
       mark={!selection && props.locked && <LockedIcon />}
       showSidebarTrigger={showSidebarTrigger && !selection}

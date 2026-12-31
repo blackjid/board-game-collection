@@ -938,7 +938,7 @@ Printing always uses the light theme (`app/globals.css`). Hide screen-only contr
   a row, the table, a right-click and the game page. An item shows when its handler is
   given; those about the collection's copy, with their dialogs, come from
   `useGameActions`. Add an action there, never to one place only. Menu labels are two or
-  three words, without counts or names.
+  three words, without counts or names. What deletes comes after a line, in every menu.
 - Dialogs on a phone get their look from `app/globals.css`, never per dialog. One
   that asks or informs is a card in the middle. One with fields takes
   `fullOnPhone` on `DialogContent`: the whole screen, X at the left,
@@ -952,7 +952,8 @@ Printing always uses the light theme (`app/globals.css`). Hide screen-only contr
   menu there has no sorting. No count of games is shown on the page, not
   even for a search or filters: it is in the list of lists and on the filter
   screen's button, and a screen reader hears it. The line under the title
-  (`FilterSummary`) has the filters only.
+  (`FilterSummary`) has the filters only. `PageHeader` hides its `count` on every
+  phone page.
 - What may not fit a phone's width and need not be seen all at once (filters, chosen
   games, winners) is one `scroll-row` (globals.css), from edge to edge: it scrolls
   sideways and fades where there is more. What is filled in, as people in a form, wraps.
