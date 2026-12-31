@@ -11,6 +11,7 @@ import { LendDialog } from "@/components/LendDialog";
 import { apiFetch } from "@/lib/api-client";
 import { isOwned, type GameListData } from "@/lib/game-data";
 import { useStableCallback } from "@/lib/hooks";
+import { useHasAsk } from "@/lib/signed-in";
 import type { LoanData } from "@/lib/loans";
 import type { Ownership } from "@/lib/ownership";
 import { ownAgain, removeFromCollection } from "@/lib/remove-from-collection";
@@ -42,6 +43,7 @@ export function useGameActions({
   onDeleted?: () => void;
 } = {}) {
   const router = useRouter();
+  const hasAsk = useHasAsk();
   const [open, setOpen] = useState<Open | null>(null);
   const close = () => setOpen(null);
   const refresh = () => router.refresh();
@@ -54,7 +56,9 @@ export function useGameActions({
     }
   };
 
+  const openRulebook = useStableCallback((game: GameListData) => router.push(`/ask/rulebooks/${game.id}`));
   const actions = {
+    onRulebook: hasAsk ? openRulebook : undefined,
     onLend: useStableCallback((game: GameListData) => setOpen({ what: "lend", game })),
     onReturn: useStableCallback((game: GameListData) => void returnGame(game, refresh)),
     onEditLoan: useStableCallback((game: GameListData) =>

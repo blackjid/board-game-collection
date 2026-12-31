@@ -16,12 +16,15 @@ export class ApiError extends Error {
 export interface ApiInit extends Omit<RequestInit, "body" | "headers"> {
   /** Sent as JSON */
   body?: unknown;
+  /** Sent as it is, instead of a body */
+  file?: File;
   headers?: Record<string, string>;
 }
 
 const isAbort = (error: unknown) => (error as Error | null)?.name === "AbortError";
 
-function toRequestInit({ body, headers, ...init }: ApiInit): RequestInit {
+function toRequestInit({ body, file, headers, ...init }: ApiInit): RequestInit {
+  if (file) return { ...init, headers: { "Content-Type": "application/pdf", ...headers }, body: file };
   if (body === undefined) return { ...init, ...(headers && { headers }) };
   return {
     ...init,

@@ -2,6 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { HttpError } from "@/lib/http-error";
 import { hasHistory } from "@/lib/ownership";
 import prisma from "@/lib/prisma";
+import { removeRulebookFiles } from "@/lib/rulebooks";
 
 /** What goes with a game when it is deleted */
 export interface GameDeletion {
@@ -14,6 +15,8 @@ export interface GameDeletion {
   lockedLists: string[];
   hasNotes: boolean;
   loans: number;
+  rulebooks: number;
+  hasHouseRules: boolean;
   /** Plays involved that someone else logged: only an admin may delete those */
   blockedBy: number;
 }
@@ -37,6 +40,8 @@ async function read(db: Prisma.TransactionClient, id: string, user: Viewer): Pro
     lockedLists: links.filter((link) => link.collection.isLocked).map((link) => link.collection.name).sort(),
     hasNotes: links.some(hasHistory),
     loans: await db.loan.count({ where: { gameId: id } }),
+    rulebooks: await db.rulebook.count({ where: { gameId: id } }),
+    hasHouseRules: (await db.houseRules.count({ where: { gameId: id } })) > 0,
     blockedBy:
       user.role === "admin"
         ? 0
@@ -60,7 +65,7 @@ export const getGameDeletion = (id: string, user: Viewer) => read(prisma, id, us
  * results, without the game.
  */
 export async function deleteGame(id: string, user: Viewer, plays: number) {
-  await prisma.$transaction(async (tx) => {
+  const rulebooks = await prisma.$transaction(async (tx) => {
     const deletion = await read(tx, id, user);
     if (deletion.blockedBy > 0) {
       throw new HttpError("Only an admin can delete a game with plays logged by someone else", 403);
@@ -70,6 +75,9 @@ export async function deleteGame(id: string, user: Viewer, plays: number) {
     }
     // One being fetched right now is dropped by the queue itself
     await tx.scrapeJob.deleteMany({ where: { gameId: id, status: { not: "processing" } } });
+    const books = await tx.rulebook.findMany({ where: { gameId: id }, select: { id: true } });
     await tx.game.delete({ where: { id } });
+    return books.map((book) => book.id);
   });
+  await removeRulebookFiles(rulebooks);
 }

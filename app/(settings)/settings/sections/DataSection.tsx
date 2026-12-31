@@ -100,6 +100,7 @@ export function DataSection() {
             Keep this file private: it holds password hashes, email addresses,
             share links, saved locations and your notes. Login sessions and
             chats are removed from the copy, so everyone signs in again after a restore.
+            PDF files are not in it either.
           </span>
         </p>
         <details className="group text-sm text-muted-foreground">

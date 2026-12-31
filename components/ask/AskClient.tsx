@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Archive, ChevronRight, Info, MoreVertical } from "lucide-react";
+import { Archive, BookOpen, ChevronRight, Info, MoreVertical } from "lucide-react";
 
 import { AskError } from "@/components/ask/AskError";
 import { AskField } from "@/components/ask/AskField";
@@ -15,6 +15,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLinkItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { apiFetch } from "@/lib/api-client";
@@ -28,9 +29,11 @@ interface AskClientProps {
   examples: string[];
   /** Never asked before: first hears where questions go */
   isNew: boolean;
+  /** May change the rulebooks */
+  canEdit?: boolean;
 }
 
-export function AskClient({ chats, examples, isNew }: AskClientProps) {
+export function AskClient({ chats, examples, isNew, canEdit }: AskClientProps) {
   const router = useRouter();
   const online = useOnline();
   const [sending, setSending] = useState(false);
@@ -70,6 +73,12 @@ export function AskClient({ chats, examples, isNew }: AskClientProps) {
             <MoreVertical className="size-4" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
+            {canEdit && (
+              <DropdownMenuLinkItem render={<Link href="/ask/rulebooks" />}>
+                <BookOpen className="size-4" />
+                Rulebooks
+              </DropdownMenuLinkItem>
+            )}
             <DropdownMenuItem onClick={() => setReading(true)}>
               <Info className="size-4" />
               Privacy

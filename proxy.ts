@@ -18,7 +18,7 @@ const PROTECTED_API_PREFIXES = [
 // An allowlist on purpose: static pages such as /login are cacheable by shared
 // caches, so they must never get a Set-Cookie.
 const RENEWABLE_PAGES =
-  /^\/(|plays|profile|stats|stats\/review|players\/[^/]+|settings(\/.*)?|pick|pick\/join|pick\/lists\/[^/]+|pick\/session\/[^/]+|game\/[^/]+|lists\/[^/]+|ask(\/[^/]+)?)$/;
+  /^\/(|plays|profile|stats|stats\/review|players\/[^/]+|settings(\/.*)?|pick|pick\/join|pick\/lists\/[^/]+|pick\/session\/[^/]+|game\/[^/]+|lists\/[^/]+|ask(\/[^/]+)?|ask\/rulebooks\/[^/]+)$/;
 
 /** A real page load: not an API call, RSC fetch or prefetch */
 function isPageNavigation(request: NextRequest): boolean {
@@ -108,7 +108,8 @@ export async function proxy(request: NextRequest) {
 export const config = {
   matcher: [
     // Everything that may carry a session, to renew the cookie
-    "/((?!_next/|api/auth/|api/socketio|.*\\..*).*)",
+    // (not api/rulebooks: Next passes on only 10 MB of a body that went through here)
+    "/((?!_next/|api/auth/|api/socketio|api/rulebooks|.*\\..*).*)",
     "/settings/:path*",
     "/api/games/:path*",
     "/api/collection/:path*",

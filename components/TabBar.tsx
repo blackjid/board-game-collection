@@ -20,7 +20,7 @@ export function TabBar({ user, ask }: { user: BarUser | null; ask?: boolean }) {
   const pathname = usePathname();
   const token = useSearchParams().get("token");
   // A share link has no way into the rest of the app
-  if ((!user && token) || /^\/((game|pick|profile|settings)(\/|$)|ask\/(?!archived$))/.test(pathname)) return null;
+  if ((!user && token) || /^\/((game|pick|profile|settings)(\/|$)|ask\/(?!archived$|rulebooks(\/|$)))/.test(pathname)) return null;
 
   const entries = navEntries(!!user, pathname, ask).map(({ href, short, Icon, active }) => ({
     href,

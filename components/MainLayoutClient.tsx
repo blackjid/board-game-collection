@@ -7,7 +7,7 @@ import { AppSidebar, type CurrentUser } from "@/components/AppSidebar";
 import { OfflineSupport } from "@/components/OfflineSupport";
 import { TabBar } from "@/components/TabBar";
 import type { SidebarCollection } from "@/lib/collections";
-import { ViewerContext } from "@/lib/signed-in";
+import { AskContext, ViewerContext } from "@/lib/signed-in";
 
 interface MainLayoutClientProps {
   collections: SidebarCollection[];
@@ -31,6 +31,7 @@ export function MainLayoutClient({
 
   return (
     <ViewerContext.Provider value={user?.id ?? null}>
+    <AskContext.Provider value={!!ask}>
       <SidebarProvider defaultOpen={sidebarOpen}>
         <SkipLink />
         {/* No Suspense around it: a boundary hydrates after the provider's effects,
@@ -44,6 +45,7 @@ export function MainLayoutClient({
         </SidebarInset>
         <TabBar user={user} ask={ask} />
       </SidebarProvider>
+    </AskContext.Provider>
     </ViewerContext.Provider>
   );
 }

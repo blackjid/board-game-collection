@@ -78,6 +78,25 @@ wait_ready
 stop_cleanly
 if has_snapshot "$WORK/new"; then fail "snapshot taken with nothing to protect"; fi
 
+echo "== The text of a PDF can be read, without network or a place to write"
+cat >"$WORK/smoke.pdf" <<'PDF'
+%PDF-1.4
+1 0 obj <</Type/Catalog/Pages 2 0 R>> endobj
+2 0 obj <</Type/Pages/Kids[3 0 R]/Count 1>> endobj
+3 0 obj <</Type/Page/Parent 2 0 R/MediaBox[0 0 300 300]/Contents 4 0 R/Resources<</Font<</F 5 0 R>>>>>> endobj
+4 0 obj <</Length 45>> stream
+BT /F 12 Tf 20 200 Td (Shuffle the deck) Tj ET
+endstream endobj
+5 0 obj <</Type/Font/Subtype/Type1/BaseFont/Helvetica>> endobj
+trailer <</Root 1 0 R>>
+PDF
+chmod 644 "$WORK/smoke.pdf"
+# The rights lib/pdf-text.ts gives it
+# shellcheck disable=SC2086
+docker run --rm $AS_DEPLOYED --network none -v "$WORK/smoke.pdf:/smoke.pdf:ro" --entrypoint node "$IMAGE" \
+  --permission --allow-fs-read=/app/pdf-text.mjs --allow-fs-read=/app/package.json '--allow-fs-read=/app/node_modules/*' \
+  --allow-fs-read=/smoke.pdf pdf-text.mjs /smoke.pdf 10 1000 2>/dev/null | grep -q '"Shuffle the deck"' || fail "a PDF cannot be read"
+
 echo "== Upgrade: a database with only the three oldest migrations"
 # shellcheck disable=SC2086,SC2016 # options split; the script expands inside the container
 docker run --rm $AS_DEPLOYED -v "$WORK/old:/data" --entrypoint sh "$IMAGE" -c '

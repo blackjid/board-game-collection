@@ -2,6 +2,7 @@
 
 import {
   Archive,
+  BookOpen,
   CheckSquare,
   ExternalLink,
   HandHelping,
@@ -52,6 +53,8 @@ export interface GameMenuProps {
   onEditLoan?: (game: GameListData) => void;
   /** For the collection's copy, also one no longer owned: day and notes */
   onEditDetails?: (game: GameListData) => void;
+  /** For those with "Ask": the PDF and house rules it answers from */
+  onRulebook?: (game: GameListData) => void;
   /** For a game once owned: it is back in the collection */
   onOwnAgain?: (game: GameListData) => void;
   /** Not in a list, which has its own "Remove": an owned game leaves the collection */
@@ -87,6 +90,7 @@ export function GameMenuItems({
   onReturn,
   onEditLoan,
   onEditDetails,
+  onRulebook,
   onOwnAgain,
   onRemoveFromCollection,
   onDeleteGame,
@@ -159,6 +163,13 @@ export function GameMenuItems({
         <Item onClick={() => onEditDetails(game)} className="gap-2">
           <Pencil className="size-4" />
           Edit details
+        </Item>
+      )}
+
+      {onRulebook && (
+        <Item onClick={() => onRulebook(game)} className="gap-2">
+          <BookOpen className="size-4" />
+          Rulebook
         </Item>
       )}
 
