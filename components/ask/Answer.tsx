@@ -1,21 +1,68 @@
 "use client";
 
-import { Fragment } from "react";
+import { Fragment, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Dice6 } from "lucide-react";
+import { CircleAlert, Dice6, ExternalLink, House } from "lucide-react";
 
 import { PlayerTag } from "@/components/PlayerTag";
 import { Rating } from "@/components/Rating";
-import { toBlocks, type AnswerBlock, type AnswerPiece } from "@/lib/answer-text";
+import { toBlocks, type AnswerBlock, type AnswerPiece, type AnswerQuote } from "@/lib/answer-text";
 import type { AnswerGame, AnswerGames } from "@/lib/chat-types";
 import { playtimeRange } from "@/lib/game-data";
 import { dayKey, formatKey } from "@/lib/play-day";
+import { rulebookFile, type RulebookData } from "@/lib/rulebook-types";
+import { cn } from "@/lib/utils";
 
-const Pieces = ({ pieces }: { pieces: AnswerPiece[] }) =>
-  pieces.map((piece, i) => {
+/** Shows where a rule is. Its words open below the paragraph */
+function PageChip({ rule, open, onToggle }: { rule: AnswerQuote; open: boolean; onToggle: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-expanded={open}
+      aria-label={`Page ${rule.page} of the rulebook`}
+      className={cn(
+        // Larger to the finger than to the eye
+        "relative mx-0.5 rounded-md px-2 py-0.5 align-[1px] text-[13px] leading-5 font-medium whitespace-nowrap after:absolute after:-inset-x-1 after:-inset-y-2.5",
+        open ? "bg-foreground text-background" : "bg-secondary hover:bg-foreground/20"
+      )}
+    >
+      p. {rule.page}
+    </button>
+  );
+}
+
+function Quote({ rule, rulebooks }: { rule: AnswerQuote; rulebooks: RulebookData[] }) {
+  const book = rulebooks.find(({ id }) => id === rule.bookId);
+  return (
+    <figure className="rounded-xl border bg-card px-3.5 py-3 text-[15px] leading-normal">
+      <figcaption className="flex items-center justify-between gap-3 text-[13px] font-semibold">
+        <span className="min-w-0 break-words">
+          {book && rulebooks.length > 1 ? book.name : "Rulebook"}, page {rule.page}
+        </span>
+        {book && (
+          <a
+            href={`${rulebookFile(book.id)}#page=${rule.page}`}
+            target="_blank"
+            rel="noopener"
+            className="-my-2.5 flex min-h-10 shrink-0 items-center gap-1.5 font-normal hover:underline"
+          >
+            Open
+            <ExternalLink className="size-3.5" aria-hidden />
+          </a>
+        )}
+      </figcaption>
+      <blockquote className="mt-1 text-muted-foreground">“{rule.quote}”</blockquote>
+    </figure>
+  );
+}
+
+function Pieces({ pieces, chip }: { pieces: AnswerPiece[]; chip?: (rule: AnswerQuote, i: number) => React.ReactNode }) {
+  return pieces.map((piece, i) => {
     if (typeof piece === "string") return <Fragment key={i}>{piece}</Fragment>;
     if ("strong" in piece) return <strong key={i} className="font-semibold">{piece.strong}</strong>;
+    if ("rule" in piece) return <Fragment key={i}>{chip?.(piece.rule, i)}</Fragment>;
     return (
       <Link
         key={i}
@@ -26,6 +73,28 @@ const Pieces = ({ pieces }: { pieces: AnswerPiece[] }) =>
       </Link>
     );
   });
+}
+
+/** A paragraph or list item, with the quote that was opened under it */
+function Text({ pieces, rulebooks }: { pieces: AnswerPiece[]; rulebooks: RulebookData[] }) {
+  const [open, setOpen] = useState<number | null>(null);
+  const opened = open === null ? undefined : pieces[open];
+  return (
+    <>
+      <span className="whitespace-pre-line">
+        <Pieces
+          pieces={pieces}
+          chip={(rule, i) => <PageChip rule={rule} open={open === i} onToggle={() => setOpen(open === i ? null : i)} />}
+        />
+      </span>
+      {typeof opened === "object" && "rule" in opened && (
+        <div className="mt-2">
+          <Quote rule={opened.rule} rulebooks={rulebooks} />
+        </div>
+      )}
+    </>
+  );
+}
 
 function lastPlayedText(lastPlayed: string | null) {
   if (!lastPlayed) return "Never played";
@@ -80,41 +149,72 @@ function GameRow({ id, name, why, game }: { id: string; name: string; why: Answe
   );
 }
 
-function Block({ block, games }: { block: AnswerBlock; games: AnswerGames }) {
-  if (block.type === "games") {
-    return (
-      <ul>
-        {block.items.map((item, i) => (
-          <GameRow key={i} {...item} game={games[item.id]} />
-        ))}
-      </ul>
-    );
-  }
-  if (block.type === "list") {
-    const List = block.ordered ? "ol" : "ul";
-    return (
-      <List className={block.ordered ? "list-decimal space-y-1 pl-6" : "list-disc space-y-1 pl-5"}>
-        {block.items.map((pieces, i) => (
-          <li key={i}>
-            <Pieces pieces={pieces} />
-          </li>
-        ))}
-      </List>
-    );
-  }
-  return (
-    <p className="whitespace-pre-line">
-      <Pieces pieces={block.pieces} />
-    </p>
-  );
+interface AnswerProps {
+  text: string;
+  games: AnswerGames;
+  rulebooks?: RulebookData[];
+  /** Below an answer that needs a rulebook which is not there */
+  noRulebook?: React.ReactNode;
 }
 
-/** What an answer says. Only its games are links: nothing else in it is trusted to be one */
-export function Answer({ text, games }: { text: string; games: AnswerGames }) {
+function Block({ block, games, rulebooks = [], noRulebook }: { block: AnswerBlock } & Omit<AnswerProps, "text">) {
+  switch (block.type) {
+    case "games":
+      return (
+        <ul>
+          {block.items.map((item, i) => (
+            <GameRow key={i} {...item} game={games[item.id]} />
+          ))}
+        </ul>
+      );
+    case "list": {
+      const items = block.items.map((pieces, i) => (
+        <li key={i}>
+          <Text pieces={pieces} rulebooks={rulebooks} />
+        </li>
+      ));
+      return block.ordered ? (
+        <ol start={block.start} className="list-decimal space-y-1 pl-6">
+          {items}
+        </ol>
+      ) : (
+        <ul className="list-disc space-y-1 pl-5">{items}</ul>
+      );
+    }
+    case "house":
+      return (
+        <div className="rounded-xl bg-secondary px-3.5 py-3 text-[15px] leading-normal">
+          <p className="flex items-center gap-2 text-[13px] font-semibold">
+            <House className="size-3.5" aria-hidden />
+            Your house rule
+          </p>
+          <p className="mt-1">{block.text}</p>
+        </div>
+      );
+    case "unsure":
+      return (
+        <p className="flex items-center gap-2 text-sm text-warning">
+          <CircleAlert className="size-4 shrink-0" aria-hidden />
+          Not confirmed in the rulebook
+        </p>
+      );
+    case "norules":
+      return noRulebook;
+    default:
+      return (
+        <div>
+          <Text pieces={block.pieces} rulebooks={rulebooks} />
+        </div>
+      );
+  }
+}
+
+/** What an answer says. Only its games and pages lead anywhere: nothing else in it is trusted to */
+export function Answer({ text, ...rest }: AnswerProps) {
   return (
     <div className="space-y-3 break-words">
       {toBlocks(text).map((block, i) => (
-        <Block key={i} block={block} games={games} />
+        <Block key={i} block={block} {...rest} />
       ))}
     </div>
   );

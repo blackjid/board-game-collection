@@ -15,10 +15,12 @@ interface AskFieldProps {
   onStop?: () => void;
   /** A question is on its way */
   sending: boolean;
+  /** In a chat about one game */
+  aboutGame?: boolean;
 }
 
 /** Where a question is written, on top of Ask and at the bottom of a chat */
-export function AskField({ onAsk, onStop, sending }: AskFieldProps) {
+export function AskField({ onAsk, onStop, sending, aboutGame }: AskFieldProps) {
   const [text, setText] = useState("");
   const online = useOnline();
   const id = useId();
@@ -30,7 +32,7 @@ export function AskField({ onAsk, onStop, sending }: AskFieldProps) {
     if (ready && (await onAsk(text.trim()))) setText((now) => (now === text ? "" : now));
   };
 
-  const label = online ? "Ask about your games" : "Asking needs a connection";
+  const label = online ? (aboutGame ? "Ask about this game" : "Ask about your games") : "Asking needs a connection";
   return (
     <form
       onSubmit={send}

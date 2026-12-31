@@ -13,7 +13,9 @@ import { homeGamesWhere } from "./games";
 import { HttpError, prismaCode } from "./http-error";
 import { languageOf, MAX_LENGTH, readPdf } from "./pdf-text";
 import prisma from "./prisma";
+import type { Prisma } from "@prisma/client";
 import { openLink, parseLink } from "./public-download";
+import type { GameRules } from "./rule-marks";
 import { MAX_PDF_MB, type GameRulebooks, type RulebookData, type RulebookGame } from "./rulebook-types";
 
 const MAX_BYTES = MAX_PDF_MB * 1024 * 1024;
@@ -59,6 +61,19 @@ export async function getGameRulebooks(gameId: string): Promise<GameRulebooks | 
       houseRules: game.houseRules?.text ?? null,
     }
   );
+}
+
+/** All that rules questions about a game are answered from */
+export async function getGameRules(gameId: string, db: Prisma.TransactionClient = prisma): Promise<GameRules> {
+  const [books, house] = await Promise.all([
+    db.rulebook.findMany({
+      where: { gameId },
+      select: { id: true, name: true, language: true, pages: { select: { number: true, text: true }, orderBy: { number: "asc" } } },
+      orderBy: [...oldestFirst],
+    }),
+    db.houseRules.findUnique({ where: { gameId } }),
+  ]);
+  return { books, houseRules: house?.text ?? null };
 }
 
 /** The games of the home page, and any other with a rulebook, by name */

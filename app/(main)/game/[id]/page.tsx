@@ -10,7 +10,9 @@ import { getGameStats } from "@/lib/stats";
 import { GameStats } from "@/components/GameStats";
 import { GameDetailClient } from "./GameDetailClient";
 import { getVisibility } from "@/lib/visibility";
+import { canAsk } from "@/lib/ai-settings";
 import { canManageCollection } from "@/lib/roles";
+import { getGameRulebooks } from "@/lib/rulebooks";
 import { getLoansOfGame } from "@/lib/loans";
 import { getOwnership } from "@/lib/ownership";
 import { OwnershipMenu, OwnershipPanel } from "@/components/OwnershipPanel";
@@ -61,7 +63,7 @@ export default async function GameDetailPage({ params, searchParams }: PageProps
 
   // Play history is for logged-in users and list management for those who may edit:
   // never serialize either to anyone else.
-  const [lists, plays, stats, ownership, inLists, loans, sharedList] = await Promise.all([
+  const [lists, plays, stats, ownership, inLists, loans, rules, sharedList] = await Promise.all([
     canManage ? getManualLists() : [],
     currentUser
       ? getGamePlaysPage({ gameId: id, limit: 5 })
@@ -71,6 +73,7 @@ export default async function GameDetailPage({ params, searchParams }: PageProps
     currentUser ? getOwnership(id) : null,
     currentUser ? getListsOfGame(id) : [],
     currentUser ? getLoansOfGame(id) : [],
+    canAsk(currentUser).then((may) => (may ? getGameRulebooks(id) : null)),
     // A share-link visitor goes back to that list, not to the home page.
     // A repeated ?token= is an array, which opens nothing
     !currentUser && typeof token === "string" ? getSharedList(token) : null,
@@ -105,6 +108,7 @@ export default async function GameDetailPage({ params, searchParams }: PageProps
               lists={inLists}
               loans={loans}
               canEdit={canManage}
+              rules={rules}
             />
           )
         }

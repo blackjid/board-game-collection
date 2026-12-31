@@ -2,6 +2,7 @@
 
 import { useState, useCallback, useSyncExternalStore } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { usePagedPlays } from "@/lib/use-paged-plays";
 import { LoadMore } from "@/components/LoadMore";
@@ -11,13 +12,14 @@ import {
   ExternalLink,
   ListPlus,
   Loader2,
+  MessageCircleQuestion,
   Plus,
 } from "lucide-react";
 import type { GameData } from "@/lib/game-data";
 import type { ManualListSummary } from "@/lib/collections";
 import type { GamePlayData, GamePlayPage, PlayPrefill } from "@/types/play";
 
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -49,6 +51,7 @@ import { ErrorNote } from "@/components/ErrorNote";
 import { apiFetch } from "@/lib/api-client";
 import { updateListGames } from "@/lib/collection-requests";
 import { canManageCollection } from "@/lib/roles";
+import { useHasAsk } from "@/lib/signed-in";
 import { toastError } from "@/lib/toast-error";
 import { useShareToken } from "@/components/ShareTokenProvider";
 import { GameAbout } from "./GameAbout";
@@ -130,6 +133,7 @@ export function GameDetailClient({ game, parent = { label: "Games", href: "/" },
   });
 
   const canManage = canManageCollection(currentUser);
+  const mayAsk = useHasAsk();
   const isLoggedIn = !!currentUser;
 
   // Use selectedThumbnail if available, otherwise fall back to image/thumbnail
@@ -215,6 +219,24 @@ export function GameDetailClient({ game, parent = { label: "Games", href: "/" },
     (game.isExpansion ? isLoggedIn || game.expandsGames.length > 0 : game.expansions.length > 0);
   const hasMain = isLoggedIn || totalPlays > 0 || hasRelated;
 
+  // Side by side at the bottom of a phone, within reach; in the header from md
+  const bottom = "max-md:fixed max-md:bottom-[max(1rem,env(safe-area-inset-bottom))] max-md:h-12 max-md:text-base max-md:shadow-lg";
+  const ask = mayAsk && (
+    <Link
+      href={`/ask/game/${game.id}`}
+      data-fixed-action
+      className={cn(
+        buttonVariants({ variant: "ghost" }),
+        "gap-2 max-md:glass max-md:left-4 md:order-first md:h-9",
+        bottom,
+        hasPlayButton ? "max-md:w-[6.25rem]" : "max-md:right-4"
+      )}
+    >
+      <MessageCircleQuestion className="size-4 max-md:size-[18px]" aria-hidden />
+      Ask
+    </Link>
+  );
+
   const headerActions = (
     <>
       {canManage && (
@@ -271,6 +293,7 @@ export function GameDetailClient({ game, parent = { label: "Games", href: "/" },
         </DropdownMenu>
       )}
 
+      {ask}
       {hasPlayButton && (
         <Button
           onClick={() => {
@@ -282,8 +305,7 @@ export function GameDetailClient({ game, parent = { label: "Games", href: "/" },
             setShowLogPlayDialog(true);
           }}
           data-fixed-action
-          // On a phone it sits at the bottom, within reach
-          className="max-md:fixed max-md:inset-x-4 max-md:bottom-[max(1rem,env(safe-area-inset-bottom))] max-md:h-12 max-md:text-base max-md:shadow-lg"
+          className={cn("max-md:right-4", mayAsk ? "max-md:left-[7.75rem]" : "max-md:left-4", bottom)}
         >
           {isLoggedIn ? "Log play" : "Let's play!"}
         </Button>
@@ -294,7 +316,7 @@ export function GameDetailClient({ game, parent = { label: "Games", href: "/" },
   );
 
   return (
-    <div className={cn("relative isolate min-h-screen", hasPlayButton && "max-md:pb-20")}>
+    <div className={cn("relative isolate min-h-screen", (hasPlayButton || mayAsk) && "max-md:pb-20")}>
       {mainImage && (
         <div aria-hidden className="absolute inset-x-0 top-0 -z-10 h-[40rem] overflow-hidden md:h-[32rem] print:hidden">
           {/* A tiny source: it is only ever seen blurred */}

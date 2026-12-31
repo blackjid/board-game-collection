@@ -62,10 +62,14 @@ export function reserveUsage(reservation: Reservation, tx?: Prisma.TransactionCl
 async function reserve(tx: Prisma.TransactionClient, { userId, questionId, tokens, settings }: Reservation) {
   const { model, monthlyLimit, dailyQuestions } = settings;
   const now = new Date();
+  const most = costOf(model, tokens);
+  if (most > monthlyLimit * 1_000_000) {
+    throw new HttpError("This could cost more than a whole month's limit. An admin can raise it in Settings, or choose a cheaper model.", 429);
+  }
   // Written first: that takes SQLite's write lock, so two requests cannot both
   // see room for one. Refusing rolls it back.
   const { id } = await tx.aiUsage.create({
-    data: { userId, questionId, model, microUsd: costOf(model, tokens), createdAt: now },
+    data: { userId, questionId, model, microUsd: most, createdAt: now },
   });
   if ((await monthlyMicroUsd(tx, now)) > monthlyLimit * 1_000_000) {
     throw new HttpError("This month's limit is reached. An admin can raise it in Settings.", 429);

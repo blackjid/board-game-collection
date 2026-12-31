@@ -2,13 +2,14 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { Archive, BookOpen, ChevronRight, Info, MoreVertical } from "lucide-react";
 
 import { AskError } from "@/components/ask/AskError";
 import { AskField } from "@/components/ask/AskField";
 import { BeforeYouAsk } from "@/components/ask/BeforeYouAsk";
 import { ChatList } from "@/components/ask/ChatList";
+import { Examples } from "@/components/ask/Examples";
+import { useNewChat } from "@/components/ask/use-new-chat";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import {
@@ -18,10 +19,8 @@ import {
   DropdownMenuLinkItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { apiFetch } from "@/lib/api-client";
 import type { ChatSummary } from "@/lib/chat-types";
 import { pageWidth } from "@/lib/page-width";
-import { useOnline } from "@/lib/use-online";
 import { cn } from "@/lib/utils";
 
 interface AskClientProps {
@@ -34,36 +33,8 @@ interface AskClientProps {
 }
 
 export function AskClient({ chats, examples, isNew, canEdit }: AskClientProps) {
-  const router = useRouter();
-  const online = useOnline();
-  const [sending, setSending] = useState(false);
-  const [error, setError] = useState<unknown>(null);
-  /** Waits for the reader to have read "Before you ask" */
-  const [waiting, setWaiting] = useState<string | null>(null);
+  const { ask, sending, error, dialog } = useNewChat({ isNew });
   const [reading, setReading] = useState(false);
-
-  const send = async (text: string) => {
-    setSending(true);
-    setError(null);
-    try {
-      const { chatId } = await apiFetch<{ chatId: string }>("/api/chats", { method: "POST", body: { text } });
-      router.push(`/ask/${chatId}`);
-      router.refresh(); // The list, for the way back
-      // Still sending: this page is about to go
-      return true;
-    } catch (e) {
-      setError(e);
-      setSending(false);
-      return false;
-    }
-  };
-
-  const ask = async (text: string) => {
-    if (sending) return false;
-    if (!isNew) return send(text);
-    setWaiting(text);
-    return false;
-  };
 
   return (
     <div className="min-h-screen min-w-0 flex-1 bg-background">
@@ -91,20 +62,9 @@ export function AskClient({ chats, examples, isNew, canEdit }: AskClientProps) {
         <AskField onAsk={ask} sending={sending} />
         <AskError error={error} className="mt-4" />
 
-        <ul aria-label="Examples" className="mt-3 divide-y">
-          {examples.map((example) => (
-            <li key={example}>
-              <button
-                type="button"
-                disabled={sending || !online}
-                onClick={() => void ask(example)}
-                className="flex min-h-[52px] w-full items-center rounded-md text-left text-base hover:text-muted-foreground disabled:text-muted-foreground md:text-[15px]"
-              >
-                {example}
-              </button>
-            </li>
-          ))}
-        </ul>
+        <div className="mt-3">
+          <Examples questions={examples} onAsk={(text) => void ask(text)} disabled={sending} />
+        </div>
 
         {chats.length > 0 && (
           <section className="mt-8">
@@ -130,15 +90,7 @@ export function AskClient({ chats, examples, isNew, canEdit }: AskClientProps) {
       </main>
 
       <BeforeYouAsk open={reading} onOpenChange={setReading} />
-      <BeforeYouAsk
-        open={waiting !== null}
-        onOpenChange={(open) => !open && setWaiting(null)}
-        onContinue={() => {
-          const text = waiting;
-          setWaiting(null);
-          if (text) void send(text);
-        }}
-      />
+      {dialog}
     </div>
   );
 }

@@ -5,6 +5,7 @@ import { ChatClient } from "@/components/ask/ChatClient";
 import { requireAskPage } from "@/lib/ask-page";
 import { openChat } from "@/lib/chats";
 import { HttpError } from "@/lib/http-error";
+import { canManageCollection } from "@/lib/roles";
 
 export const dynamic = "force-dynamic";
 
@@ -19,5 +20,5 @@ export default async function ChatPage({ params }: { params: Promise<{ id: strin
     throw error;
   });
   if (!chat) notFound();
-  return <ChatClient key={chat.id} chat={chat} isAdmin={user.role === "admin"} />;
+  return <ChatClient key={chat.id} chat={chat} isAdmin={user.role === "admin"} canEdit={canManageCollection(user)} />;
 }

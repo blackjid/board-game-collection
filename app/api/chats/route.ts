@@ -13,13 +13,14 @@ export const GET = apiRoute("Failed to load the chats", async (request: NextRequ
 });
 
 /**
- * Ask in a new chat, or in `chatId`; or with `retry`, the id of an answer that
+ * Ask in a new chat, about `gameId` or all games, or in `chatId`; or with `retry`, the id of an answer that
  * failed, its question again. The answer comes from the chat's stream
  */
 export const POST = apiRoute("Failed to ask", async (request: NextRequest) => {
   const user = await requireAsker();
-  const { text, chatId, retry } = await readJson(request);
+  const { text, chatId, gameId, retry } = await readJson(request);
   check(isOptionalText(chatId, 100), "Invalid chat");
+  check(isOptionalText(gameId, 50), "Invalid game");
   if (retry !== undefined) {
     check(isText(retry, 100) && chatId, "Invalid answer");
     return NextResponse.json(await askAgain(user.id, chatId, retry), { status: 202 });
@@ -28,5 +29,5 @@ export const POST = apiRoute("Failed to ask", async (request: NextRequest) => {
   checkLength(text, "A question", MAX_QUESTION_LENGTH);
   check(typeof text === "string" && text.trim(), "Write a question");
 
-  return NextResponse.json(await ask(user.id, text.trim(), chatId || undefined), { status: 202 });
+  return NextResponse.json(await ask(user.id, text.trim(), { chatId: chatId || undefined, gameId: gameId || undefined }), { status: 202 });
 });

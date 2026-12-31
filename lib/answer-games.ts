@@ -7,7 +7,7 @@ import { getPlaySummaries } from "./play-summary";
 
 /** The ids of the games marked in these texts */
 export const markedIds = (...texts: string[]) => [
-  ...new Set(texts.flatMap(splitMarks).flatMap((part) => (typeof part === "string" ? [] : [part.id]))),
+  ...new Set(texts.flatMap(splitMarks).flatMap((part) => (typeof part === "string" || part.id.includes(":") ? [] : [part.id]))),
 ];
 
 /** A game deleted since is left out */

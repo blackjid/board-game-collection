@@ -77,7 +77,14 @@ describe("openAi", () => {
 
     const sent = JSON.parse(fetch.mock.calls[0][1]!.body as string);
     expect(sent).toMatchObject({ store: false, stream: true, max_output_tokens: 500, tool_choice: "auto" });
+    // `instructions` would be billed in full with every question
+    expect(sent).not.toHaveProperty("instructions");
+    expect(sent.prompt_cache_options).toEqual({ mode: "implicit", ttl: "30m" });
     expect(sent.input).toEqual([
+      {
+        role: "developer",
+        content: [{ type: "input_text", text: "Be kind", prompt_cache_breakpoint: { mode: "explicit" } }],
+      },
       { role: "user", content: "A private question" },
       thinking,
       call,

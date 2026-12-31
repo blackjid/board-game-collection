@@ -1,17 +1,18 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Archive, ArchiveRestore, Info, Loader2, MoreVertical, SquarePen, Trash2, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 
 import { Answer } from "@/components/ask/Answer";
-import { AskError } from "@/components/ask/AskError";
-import { AskField } from "@/components/ask/AskField";
+import { AskBar } from "@/components/ask/AskBar";
 import { BeforeYouAsk } from "@/components/ask/BeforeYouAsk";
+import { Examples } from "@/components/ask/Examples";
 import { useLiveAnswer } from "@/components/ask/use-live-answer";
 import { PageHeader } from "@/components/PageHeader";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -23,11 +24,11 @@ import { useConfirm } from "@/components/useConfirm";
 import { apiFetch, isSessionExpired } from "@/lib/api-client";
 import type { AnswerStatus, ChatMessageData, LookingAt, OpenChat } from "@/lib/chat-types";
 import { useStableCallback, useSyncedState } from "@/lib/hooks";
+import { WITHOUT_RULEBOOK } from "@/lib/game-questions";
 import { pageWidth } from "@/lib/page-width";
 import { savedPagesChanged } from "@/lib/saved-pages";
 import { toastError } from "@/lib/toast-error";
 import { markGone } from "@/lib/use-back";
-import { useKeyboard } from "@/lib/use-keyboard";
 import { useOnline } from "@/lib/use-online";
 import { cn } from "@/lib/utils";
 
@@ -70,6 +71,18 @@ function End({ status, isAdmin, onRetry }: { status: AnswerStatus; isAdmin: bool
         </Button>
       )}
     </div>
+  );
+}
+
+/** Under an answer that says the game has no rulebook */
+function NoRulebook({ gameId, canEdit, hasOne }: { gameId: string; canEdit: boolean; hasOne: boolean }) {
+  // Added since: the question can be asked again
+  if (hasOne) return null;
+  if (!canEdit) return <p className="text-muted-foreground">A collection manager can add one.</p>;
+  return (
+    <Link href={`/ask/rulebooks/${gameId}`} className={cn(buttonVariants({ variant: "secondary" }), "h-11 px-4 text-[15px]")}>
+      Add rulebook
+    </Link>
   );
 }
 
@@ -119,10 +132,18 @@ function useFollow(chatId: string, written: string) {
   return { question, follow };
 }
 
-export function ChatClient({ chat: initialChat, isAdmin }: { chat: OpenChat; isAdmin: boolean }) {
+export function ChatClient({
+  chat: initialChat,
+  isAdmin,
+  canEdit = false,
+}: {
+  chat: OpenChat;
+  isAdmin: boolean;
+  /** May add a rulebook */
+  canEdit?: boolean;
+}) {
   const router = useRouter();
   const online = useOnline();
-  const keyboard = useKeyboard();
   const [chat, setChat] = useSyncedState(initialChat);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -240,7 +261,20 @@ export function ChatClient({ chat: initialChat, isAdmin }: { chat: OpenChat; isA
       </li>
     ) : (
       <li key={message.id} className="space-y-3">
-        {message.text && <Answer text={message.text} games={games} />}
+        {message.text && (
+          <Answer
+            text={message.text}
+            games={games}
+            rulebooks={chat.rulebooks}
+            noRulebook={chat.game && <NoRulebook gameId={chat.game.id} canEdit={canEdit} hasOne={chat.rulebooks.length > 0} />}
+          />
+        )}
+        {i === messages.length - 1 && message.status === "done" && /\[\[norules:/.test(message.text) && (
+          <div className="pt-3">
+            <p className="text-sm text-muted-foreground">I can still answer</p>
+            <Examples questions={WITHOUT_RULEBOOK} onAsk={(text) => void send({ text })} disabled={sending} />
+          </div>
+        )}
         {message.status === "running" && (!message.text || live?.looking) && (
           <p className="flex items-center gap-3 text-muted-foreground">
             <Loader2 className="size-4 shrink-0 animate-spin motion-reduce:animate-none" aria-hidden />
@@ -257,13 +291,13 @@ export function ChatClient({ chat: initialChat, isAdmin }: { chat: OpenChat; isA
 
   return (
     <div className="flex min-w-0 flex-1 flex-col bg-background">
-      <PageHeader title="Your games" width="narrow" back={{ href: "/ask", label: "Ask" }}>
+      <PageHeader title={chat.game?.name ?? "Your games"} width="narrow" back={{ href: "/ask", label: "Ask" }}>
         <DropdownMenu>
           <DropdownMenuTrigger render={<Button variant="ghost" size="icon" className="size-10 md:size-9" />} aria-label="More">
             <MoreVertical className="size-4" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <DropdownMenuItem onClick={() => router.push("/ask")}>
+            <DropdownMenuItem onClick={() => router.push(chat.game ? `/ask/game/${chat.game.id}` : "/ask")}>
               <SquarePen className="size-4" />
               New chat
             </DropdownMenuItem>
@@ -301,16 +335,13 @@ export function ChatClient({ chat: initialChat, isAdmin }: { chat: OpenChat; isA
         </p>
       </main>
 
-      <div
-        data-ask-field
-        style={keyboard ? { bottom: keyboard } : undefined}
-        className="pointer-events-none sticky bottom-0 z-20 bg-linear-to-t from-background via-background/85 to-transparent pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:pb-6 print:hidden"
-      >
-        <div className={cn(pageWidth("narrow"), "[&>*]:pointer-events-auto")}>
-          <AskError error={error} className="mb-3 rounded-xl bg-background" />
-          <AskField onAsk={(text) => send({ text })} onStop={running ? () => void stop() : undefined} sending={sending} />
-        </div>
-      </div>
+      <AskBar
+        error={error}
+        onAsk={(text) => send({ text })}
+        onStop={running ? () => void stop() : undefined}
+        sending={sending}
+        aboutGame={!!chat.game}
+      />
 
       <BeforeYouAsk open={reading} onOpenChange={setReading} />
       {confirmDialog}

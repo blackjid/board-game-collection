@@ -1,3 +1,5 @@
+import { beginsRuleMark } from "./rule-marks";
+
 /**
  * Games in an answer are written [[id|name]], so that they can be shown as links.
  * The model writes them too, but only those it was really given stay, under the
@@ -6,6 +8,8 @@
 const MARK = /\[\[([^|[\]]+)\|([^[\]]*)\]\]/g;
 /** Longer than any mark: then it is just text */
 const LONGEST = 300;
+/** The same where rules are quoted: house rules have up to 4000 characters */
+const LONGEST_QUOTE = 5000;
 
 /** The text in parts: words, and the games between them */
 export function splitMarks(text: string): (string | { id: string; name: string })[] {
@@ -31,6 +35,9 @@ export class GameMarks {
   private known = new Map<string, string>();
   private held = "";
 
+  /** `check` answers what a mark that is no game becomes, null for a game */
+  constructor(private readonly checkOther?: (id: string, words: string) => string | null) {}
+
   /** A game the model was told about */
   add(id: string, name: string) {
     this.known.set(id, clean(name));
@@ -38,7 +45,7 @@ export class GameMarks {
 
   /** Those in an earlier answer were checked then */
   addFrom(answer: string) {
-    for (const part of splitMarks(answer)) if (typeof part !== "string") this.add(part.id, part.name);
+    for (const part of splitMarks(answer)) if (typeof part !== "string" && !part.id.includes(":")) this.add(part.id, part.name);
   }
 
   /** What of the text so far can be shown */
@@ -58,7 +65,7 @@ export class GameMarks {
       this.held = this.held.slice(start);
       const end = this.held.indexOf("]]");
       if (end < 0) {
-        if (this.held.length < LONGEST) return shown;
+        if (this.held.length < (this.checkOther ? LONGEST_QUOTE : LONGEST)) return shown;
         shown += plain(this.held);
         this.held = "";
         return shown;
@@ -73,12 +80,16 @@ export class GameMarks {
     const { held } = this;
     this.held = "";
     if (!held.startsWith("[[")) return held;
+    // Half a quote is none
+    if (this.checkOther && beginsRuleMark(held.slice(2).split("|")[0].trim())) return "";
     // Without a name yet, a number is only an id
     return held.includes("|") ? plain(held.split("|").slice(1).join(" ")) : plain(held).replace(/^\d+$/, "");
   }
 
   private check(inside: string): string {
     const [id, ...words] = inside.split("|");
+    const other = this.checkOther?.(id.trim(), clean(words.join(" ")));
+    if (other) return other;
     const name = this.known.get(id.trim());
     return name ? `[[${id.trim()}|${name}]]` : plain(words.join(" ").trim() || id);
   }
