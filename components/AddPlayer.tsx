@@ -1,9 +1,8 @@
 "use client";
 
-import { useState, useEffect, useRef, type ReactNode } from "react";
-import { Check, ChevronsUpDown, Plus, UserX } from "lucide-react";
+import { useState, useEffect, useRef } from "react";
+import { Plus, UserX } from "lucide-react";
 
-import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Autocomplete } from "@/components/ui/autocomplete";
 import {
@@ -22,41 +21,19 @@ import { playerMatchesQuery, playerNameKey, playerWithFullName } from "@/lib/pla
 // Types
 // ============================================================================
 
-interface PlayerInputProps {
-  value: string;
-  playerId?: string | null;
-  isGuest?: boolean;
-  /** Shown for a linked player instead of the name, when others share it */
-  label?: string;
-  onChange: (name: string, playerId?: string | null, isGuest?: boolean) => void;
-  placeholder?: string;
-  className?: string;
-  /** Called with who is chosen, in place of `onChange`, which is then only for typing */
-  onPick?: (player: PrefillPlayer) => void;
+interface AddPlayerProps {
+  onPick: (player: PrefillPlayer) => void;
   /** Players chosen already: not offered before something is typed */
-  exclude?: (string | null | undefined)[];
-  /** What the button says, in place of the value */
-  children?: ReactNode;
-  "aria-label"?: string;
+  exclude: (string | null | undefined)[];
 }
 
 // ============================================================================
-// Player Input Component
+// Add player
 // ============================================================================
 
-export function PlayerInput({
-  value,
-  playerId,
-  isGuest = false,
-  label,
-  onChange,
-  placeholder = "Player name",
-  className,
-  onPick,
-  exclude = [],
-  children,
-  "aria-label": ariaLabel,
-}: PlayerInputProps) {
+/** A button that searches for a player to add, new ones and guests too */
+export function AddPlayer({ onPick, exclude }: AddPlayerProps) {
+  const [value, setValue] = useState("");
   const [open, setOpen] = useState(false);
   const [players, setPlayers] = useState<PlayerSearchResult[]>([]);
   const frequent = useFrequentPlayers(open);
@@ -120,8 +97,8 @@ export function PlayerInput({
   }, [value]);
 
   const choose = (name: string, id: string | null, guest: boolean) => {
-    if (onPick) onPick({ name, playerId: id, isGuest: guest });
-    else onChange(name, id, guest);
+    onPick({ name, playerId: id, isGuest: guest });
+    setValue("");
     setOpen(false);
   };
 
@@ -149,14 +126,6 @@ export function PlayerInput({
     (searched === value &&
       !players.some((p) => playerNameKey(p.displayName) === playerNameKey(value)));
 
-  // Get display label based on player type
-  const getTypeLabel = () => {
-    if (playerId) return null; // Linked to existing player - no label needed
-    if (isGuest) return "Guest";
-    return null;
-  };
-
-  const typeLabel = getTypeLabel();
   const typed = !!value.trim();
   const offered = typed ? players : frequent.filter((p) => !exclude.includes(p.id));
 
@@ -169,29 +138,25 @@ export function PlayerInput({
         if (next && searchError) void searchPlayers(value);
       }}
     >
-      <PopoverTrigger render={<Button type="button" variant="outline" role="combobox" aria-label={ariaLabel} aria-expanded={open} className={cn(
-            "justify-between font-normal",
-            open && "ring-0 focus-visible:ring-0",
-            className
-          )} />}>
-          {children ?? (
-            <>
-              <span className={cn("flex items-center gap-2", !value && "text-muted-foreground")}>
-                {(playerId && label) || value || placeholder}
-                {typeLabel && (
-                  <span className="text-xs px-1.5 py-0.5 rounded bg-muted text-muted-foreground">
-                    {typeLabel}
-                  </span>
-                )}
-              </span>
-              <ChevronsUpDown className="ml-2 size-4 shrink-0 opacity-50" />
-            </>
-          )}
-        </PopoverTrigger>
+      <PopoverTrigger
+        render={
+          <Button
+            type="button"
+            variant="secondary"
+            role="combobox"
+            aria-label="Add player"
+            aria-expanded={open}
+            className="h-11 rounded-full px-4 text-[15px] md:h-9 md:px-3.5 md:text-sm"
+          />
+        }
+      >
+        <Plus className="size-4" />
+        Add player
+      </PopoverTrigger>
       <PopoverContent className="w-[300px] p-0" align="start">
         <Autocomplete
           value={value}
-          onValueChange={(newValue) => onChange(newValue, null, false)}
+          onValueChange={setValue}
           placeholder="Search players..."
           maxLength={100}
           rows={[
@@ -213,17 +178,7 @@ export function PlayerInput({
                 id: player.id,
                 stale: typed && searched !== value,
                 onSelect: () => handleSelectPlayer(player),
-                content: (
-                  <>
-                    <Check
-                      className={cn(
-                        "mr-2 size-4",
-                        playerId === player.id ? "opacity-100" : "opacity-0"
-                      )}
-                    />
-                    {playerWithFullName(player)}
-                  </>
-                ),
+                content: playerWithFullName(player),
               })),
             },
             typed && {
@@ -259,29 +214,5 @@ export function PlayerInput({
         />
       </PopoverContent>
     </Popover>
-  );
-}
-
-/** A button that searches for a player to add, new ones and guests too */
-export function AddPlayer({
-  onPick,
-  exclude,
-  children,
-}: Required<Pick<PlayerInputProps, "onPick" | "exclude" | "children">>) {
-  const [query, setQuery] = useState("");
-  return (
-    <PlayerInput
-      value={query}
-      onChange={setQuery}
-      onPick={(player) => {
-        onPick(player);
-        setQuery("");
-      }}
-      exclude={exclude}
-      aria-label="Add player"
-      className="h-11 justify-center rounded-full border-transparent bg-secondary px-4 text-[15px] font-medium shadow-none dark:bg-secondary"
-    >
-      {children}
-    </PlayerInput>
   );
 }

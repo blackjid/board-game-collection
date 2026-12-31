@@ -21,10 +21,8 @@ function open(initial = start()) {
     <PlayFormDialog
       open
       onOpenChange={vi.fn()}
-      title="Log"
-      description="d"
+      title="Log play"
       gameName="Azul"
-      phoneTitle="Log play"
       submitLabel="Save"
       savingLabel="Saving"
       errorFallback="Failed"
@@ -35,7 +33,6 @@ function open(initial = start()) {
   return onSubmit;
 }
 
-const toggle = () => screen.getByRole("button", { name: "Scores and result" });
 const score = (name: string, value: string) =>
   fireEvent.change(screen.getByLabelText(`Score of ${name}`), { target: { value } });
 const trophy = (name: string) => screen.getByRole("button", { name: `${name} won` });
@@ -55,15 +52,8 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("scores and result", () => {
-  it("is closed for a new play", () => {
-    open();
-    expect(toggle()).toHaveAttribute("aria-expanded", "false");
-    expect(screen.queryByLabelText("Score of Ann")).toBeNull();
-  });
-
   it("marks the winner the scores give, until the user picks", async () => {
     const onSubmit = open();
-    fireEvent.click(toggle());
     score("Ann", "10");
     expect(won("Ann")).toBe(false);
     score("Bob", "12");
@@ -93,14 +83,12 @@ describe("scores and result", () => {
         ],
       })
     );
-    expect(toggle()).toHaveAttribute("aria-expanded", "true");
     expect([won("Ann"), won("Bob")]).toEqual([true, false]);
     expect(screen.getByRole("status")).toHaveTextContent("The scores suggest Bob.");
   });
 
   it("asks a co-op play for won or lost", async () => {
     const onSubmit = open();
-    fireEvent.click(toggle());
     fireEvent.click(screen.getByRole("radio", { name: "Co-op" }));
     expect(screen.queryByRole("button", { name: "Ann won" })).toBeNull();
     save();
@@ -120,7 +108,6 @@ describe("scores and result", () => {
         players: ["Ann", "Bob", "Cat"].map((name) => ({ name, playerId: null, isGuest: true })),
       })
     );
-    fireEvent.click(toggle());
     fireEvent.click(screen.getByRole("radio", { name: "Teams" }));
     const team = (name: string, value: string) =>
       fireEvent.change(screen.getByLabelText(`Team of ${name}`), { target: { value } });
@@ -145,7 +132,6 @@ describe("scores and result", () => {
         players: ["Ann", "Bob", "Cat"].map((name) => ({ name, playerId: null, isGuest: true })),
       })
     );
-    fireEvent.click(toggle());
     fireEvent.click(trophy("Ann"));
     fireEvent.click(screen.getByRole("radio", { name: "Teams" }));
     const team = (name: string, value: string) =>
@@ -183,15 +169,13 @@ describe("scores and result", () => {
         players: ["1", "2"].map((id) => ({ name: "Ann", playerId: id, isGuest: false, label: `Ann (${id})` })),
       })
     );
-    fireEvent.click(toggle());
     score("Ann (1)", "3");
     score("Ann (2)", "5");
-    expect(screen.getByRole("status")).toHaveTextContent("Winner from the scores: Ann (2).");
+    expect(screen.getByText("2 players, Ann (2) won")).toBeInTheDocument();
   });
 
   it("refuses a score that is not a number", async () => {
     const onSubmit = open();
-    fireEvent.click(toggle());
     score("Ann", "ten");
     save();
 

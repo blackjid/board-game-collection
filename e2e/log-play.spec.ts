@@ -5,12 +5,12 @@ test("a signed-in user logs a play and finds it again", async ({ page }) => {
   await page.goto("/game/900001");
   await page.getByRole("button", { name: "Log play" }).click();
 
-  const dialog = page.getByRole("dialog", { name: "Log play - Lantern Harbor" });
-  await dialog.getByRole("combobox").filter({ hasText: "Player 1 name" }).click();
+  const dialog = page.getByRole("dialog", { name: "Log play" });
+  await dialog.getByRole("combobox", { name: "Add player" }).click();
   await page.getByPlaceholder("Search players...").fill("Nora");
   await page.getByRole("option", { name: 'Create "Nora" as tracked player' }).click();
   await dialog.getByRole("button", { name: "Nora won" }).click();
-  await dialog.getByLabel("Notes (optional)").fill("Decided on the last turn");
+  await dialog.getByLabel("Notes").fill("Decided on the last turn");
   await dialog.getByRole("button", { name: "Log play" }).click();
   await expect(dialog).toBeHidden();
 

@@ -43,11 +43,9 @@ export function EditPlayDialog({
     <PlayFormDialog
       open={open}
       onOpenChange={onOpenChange}
-      title={`Edit play - ${play.game?.name || "Game"}`}
-      description="Update your game session details"
       gameName={play.game?.name || "Game"}
       gameImage={play.game?.thumbnail}
-      phoneTitle="Edit play"
+      title="Edit play"
       submitLabel="Save changes"
       savingLabel="Saving..."
       errorFallback="Failed to update play"

@@ -1,4 +1,4 @@
-/** The one look of what is filled in or chosen on a full screen of a phone */
+/** The one look of what is filled in or chosen on a full screen of a phone, and of the play form */
 
 export const PHONE_HEADING = "text-base font-semibold";
 

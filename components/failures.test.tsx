@@ -11,7 +11,7 @@ import {
 } from "./ListDialogs";
 import { ContributorDialog } from "./ContributorDialog";
 import { ContributorSelector } from "./ContributorSelector";
-import { PlayerInput } from "./PlayerInput";
+import { AddPlayer } from "./AddPlayer";
 import { LocationInput } from "./LocationInput";
 import { GameSelectorDialog } from "./GameSelectorDialog";
 import { LogPlayDialog } from "./LogPlayDialog";
@@ -136,14 +136,12 @@ describe("contributor and player pickers", () => {
 
   it.each([
     ["ContributorSelector", <ContributorSelector key="c" value={null} onChange={vi.fn()} />],
-    ["PlayerInput", <PlayerInput key="p" value="Ana" onChange={vi.fn()} />],
+    ["AddPlayer", <AddPlayer key="p" onPick={vi.fn()} exclude={[]} />],
   ])("%s reports a failed search instead of no results", async (_name, element) => {
     const fetchMock = stubFetch({ "GET /api/players": failure("Search down") });
     render(element);
     fireEvent.click(screen.getByRole("combobox"));
-    if (_name === "ContributorSelector") {
-      type(screen.getByPlaceholderText("Search players..."), "Ana");
-    }
+    type(screen.getByPlaceholderText("Search players..."), "Ana");
 
     expect(await alertText()).toContain("Search down");
     expect(screen.queryByText("No players found.")).not.toBeInTheDocument();
@@ -198,7 +196,7 @@ describe("LogPlayDialog", () => {
     });
     render(<LogPlayDialog open onOpenChange={vi.fn()} gameId="g" gameName="Azul" />);
 
-    fireEvent.click(screen.getByText("Player 1 name"));
+    fireEvent.click(screen.getByRole("combobox", { name: "Add player" }));
     type(screen.getByPlaceholderText("Search players..."), typed);
 
     expect(await screen.findByRole("option", { name: "Sam" })).toBeInTheDocument();
@@ -211,12 +209,12 @@ describe("LogPlayDialog", () => {
     const onOpenChange = vi.fn();
     render(<LogPlayDialog open onOpenChange={onOpenChange} gameId="g" gameName="Azul" />);
 
-    fireEvent.click(screen.getByText("Player 1 name"));
+    fireEvent.click(screen.getByRole("combobox", { name: "Add player" }));
     type(screen.getByPlaceholderText("Search players..."), "Ana");
     fireEvent.click(await screen.findByText(/as tracked player/));
     click("Log play");
     expect(await screen.findByText("No space")).toBeInTheDocument();
-    expect(screen.getAllByRole("combobox")[0]).toHaveTextContent("Ana");
+    expect(screen.getByRole("button", { name: "Ana" })).toHaveAttribute("aria-pressed", "true");
 
     const posts = fetchMock.mock.calls.filter(([, init]) => init?.method === "POST");
     expect(posts.map(([url]) => url)).toEqual(["/api/plays"]);

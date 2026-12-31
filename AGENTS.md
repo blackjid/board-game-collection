@@ -243,7 +243,7 @@ export function PlaysClient({ plays: initialPlays }: Props) {
 
 ### Play Form and Signed-in UI
 
-- Logging and editing a play share one form, `components/PlayFormDialog.tsx`; `LogPlayDialog` and `EditPlayDialog` only supply its start values and save. It holds all state and rules; on a phone only the layout differs (`PlayFormPhone.tsx`: people are chips, a summary stands over the button). A new field goes in both layouts.
+- Logging and editing a play share one form, `components/PlayFormDialog.tsx`; `LogPlayDialog` and `EditPlayDialog` only supply its start values and save. It holds all state and rules; its parts are in `PlayFormParts.tsx`. It is one form on every width: people are chips, a summary stands by the button, and wider windows only get smaller sizes (`md:`).
 - Client UI for signed-in users only asks `useSignedIn()` (`lib/signed-in.ts`), so visitors get no dead buttons. It is not a security check: the API still authorizes.
 
 ### API Route Pattern
@@ -994,7 +994,7 @@ Printing always uses the light theme (`app/globals.css`). Hide screen-only contr
 - Don't enable Next's `experimental.useOffline`: it holds navigations until the network returns, so the saved page would never open.
 - A play logged without a connection waits in `localStorage` (`lib/waiting-plays.ts`), under the user who logged it, and is sent when the server answers. Log plays through `logPlay()`, never by a POST of your own. Every try carries the same `clientId` (unique in the database), so it is saved once; `loggedBy` keeps it from being logged as whoever signed in since. A refused play stays, with the reason. After a play is kept, don't call `router.refresh()`: without a connection it reloads the page. The line on top is about the connection alone; what waits is counted on the way to the plays page (`WaitingBadge`) and listed there and on the game's page (`WaitingPlays`).
 - "Keep the collection on this device" (Profile, per user and device) saves everything `getOfflinePages` (`lib/offline-pages.ts`) lists: add a new kind of page there too. `lib/offline-copy.ts` runs it, `COPY` in `public/sw.js` holds it. The copy is never trimmed, goes on sign out, and is refreshed when the app opens and it is over 6 hours old.
-- Data the play form needs offline goes in `SAVED_DATA` (`public/sw.js`). A saved answer ignores the query, so the client filters it (`PlayerInput`).
+- Data the play form needs offline goes in `SAVED_DATA` (`public/sw.js`). A saved answer ignores the query, so the client filters it (`AddPlayer`).
 - "Install app" in the sidebar (`components/InstallApp.tsx`) shows until the app is installed: the browser's own offer is not reliable.
 
 ### Game Thumbnail Pattern

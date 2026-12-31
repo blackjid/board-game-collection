@@ -1,36 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { LogPlayDialog } from "./LogPlayDialog";
+import { addPlayer } from "@/test/add-player";
 
 // Mock next/navigation
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn() }),
-}));
-
-// Mock PlayerInput component to simplify testing
-vi.mock("./PlayerInput", () => ({
-  PlayerInput: ({
-    value,
-    onChange,
-    placeholder,
-    className,
-  }: {
-    value: string;
-    playerId?: string | null;
-    isGuest?: boolean;
-    onChange: (name: string, playerId?: string | null, isGuest?: boolean) => void;
-    placeholder?: string;
-    className?: string;
-  }) => (
-    <input
-      type="text"
-      value={value}
-      onChange={(e) => onChange(e.target.value, null, false)}
-      placeholder={placeholder}
-      className={className}
-      data-testid="player-input"
-    />
-  ),
 }));
 
 // Mock LocationInput component to simplify testing
@@ -50,7 +25,7 @@ vi.mock("./LocationInput", () => ({
       onChange={(e) => onChange(e.target.value, null)}
       placeholder="Select or enter location..."
       data-testid="location-input"
-      aria-label="Location (optional)"
+      aria-label="Place"
     />
   ),
 }));
@@ -73,100 +48,19 @@ describe("LogPlayDialog", () => {
       />
     );
 
-    expect(screen.getByText("Log play - Test Game")).toBeInTheDocument();
-    expect(screen.getByText("Record your game session")).toBeInTheDocument();
-    expect(screen.getByText("Players *")).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Log play" })).toHaveAccessibleDescription("Test Game");
+    expect(screen.getByRole("heading", { name: "Who played?" })).toBeInTheDocument();
     expect(screen.getByLabelText("Date")).toBeInTheDocument();
-    expect(screen.getByLabelText("Location (optional)")).toBeInTheDocument();
-    expect(screen.getByLabelText("Duration (optional)")).toBeInTheDocument();
-    expect(screen.getByLabelText("Notes (optional)")).toBeInTheDocument();
-  });
-
-  it("should start with one empty player", () => {
-    render(
-      <LogPlayDialog
-        open={true}
-        onOpenChange={vi.fn()}
-        gameId="game1"
-        gameName="Test Game"
-      />
-    );
-
-    const playerInputs = screen.getAllByPlaceholderText(/Player \d+ name/);
-    expect(playerInputs).toHaveLength(1);
-    expect(playerInputs[0]).toHaveValue("");
-  });
-
-  it("should add new players", () => {
-    render(
-      <LogPlayDialog
-        open={true}
-        onOpenChange={vi.fn()}
-        gameId="game1"
-        gameName="Test Game"
-      />
-    );
-
-    const addButton = screen.getByRole("button", { name: /add player/i });
-    fireEvent.click(addButton);
-
-    const playerInputs = screen.getAllByPlaceholderText(/Player \d+ name/);
-    expect(playerInputs).toHaveLength(2);
-  });
-
-  it("should remove players when more than one", () => {
-    render(
-      <LogPlayDialog
-        open={true}
-        onOpenChange={vi.fn()}
-        gameId="game1"
-        gameName="Test Game"
-      />
-    );
-
-    // Add a second player
-    const addButton = screen.getByRole("button", { name: /add player/i });
-    fireEvent.click(addButton);
-
-    // Find remove buttons
-    const removeButtons = screen.getAllByTitle("Remove player");
-    expect(removeButtons).toHaveLength(2);
-    expect(removeButtons[0]).not.toBeDisabled();
-
-    // Remove the second player
-    fireEvent.click(removeButtons[1]);
-
-    const playerInputs = screen.getAllByPlaceholderText(/Player \d+ name/);
-    expect(playerInputs).toHaveLength(1);
-  });
-
-  it("should not remove the last player", () => {
-    render(
-      <LogPlayDialog
-        open={true}
-        onOpenChange={vi.fn()}
-        gameId="game1"
-        gameName="Test Game"
-      />
-    );
-
-    const removeButtons = screen.getAllByTitle("Remove player");
-    expect(removeButtons).toHaveLength(1);
-    expect(removeButtons[0]).toBeDisabled();
+    expect(screen.getByLabelText("Place")).toBeInTheDocument();
+    expect(screen.getByLabelText("Minutes")).toBeInTheDocument();
+    expect(screen.getByLabelText("Notes")).toBeInTheDocument();
   });
 
   it("should submit play with valid data", async () => {
     const mockFetch = vi.mocked(global.fetch);
-    // First call: create player
-    mockFetch.mockResolvedValueOnce({
-      ok: true,
-      json: async () => ({ player: { id: "player1", displayName: "Alice" } }),
-    } as Response);
-    // Second call: submit play
-    mockFetch.mockResolvedValueOnce({
-      ok: true,
-      json: async () => ({ play: { id: "play1" } }),
-    } as Response);
+    mockFetch.mockImplementation(async (url) =>
+      Response.json(url === "/api/plays" ? { play: { id: "play1" } } : {})
+    );
 
     const onOpenChange = vi.fn();
     const onPlayLogged = vi.fn();
@@ -182,11 +76,10 @@ describe("LogPlayDialog", () => {
     );
 
     // Fill in player name
-    const playerInput = screen.getByPlaceholderText("Player 1 name");
-    fireEvent.change(playerInput, { target: { value: "Alice" } });
+    addPlayer("Alice");
 
     // Fill in location
-    const locationInput = screen.getByLabelText("Location (optional)");
+    const locationInput = screen.getByLabelText("Place");
     fireEvent.change(locationInput, { target: { value: "Home" } });
 
     // Submit
@@ -210,7 +103,7 @@ describe("LogPlayDialog", () => {
     });
   });
 
-  it("should disable submit when no players have names", () => {
+  it("should disable submit while nobody is chosen", () => {
     render(
       <LogPlayDialog
         open={true}
@@ -234,7 +127,8 @@ describe("LogPlayDialog", () => {
       />
     );
 
-    const winnerButton = screen.getByTitle("Mark as winner");
+    addPlayer("Alice");
+    const winnerButton = screen.getByRole("button", { name: "Alice won" });
     expect(winnerButton).not.toHaveAttribute("aria-pressed", "true");
 
     fireEvent.click(winnerButton);
@@ -245,7 +139,7 @@ describe("LogPlayDialog", () => {
   it("should not save without a date", async () => {
     render(<LogPlayDialog open={true} onOpenChange={vi.fn()} gameId="game1" gameName="Test Game" />);
 
-    fireEvent.change(screen.getAllByTestId("player-input")[0], { target: { value: "Ann" } });
+    addPlayer("Ann");
     fireEvent.change(screen.getByLabelText("Date"), { target: { value: "" } });
     fireEvent.click(screen.getByRole("button", { name: /log play/i }));
 

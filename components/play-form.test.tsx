@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
 import { LogPlayDialog } from "@/components/LogPlayDialog";
@@ -34,15 +34,7 @@ const button = (name: string | RegExp) => screen.getByRole("button", { name });
 const click = (name: string | RegExp) => fireEvent.click(button(name));
 const chip = (name: string) => screen.findByRole("button", { name });
 
-describe("the play form on a phone", () => {
-  beforeEach(() => {
-    vi.stubGlobal("innerWidth", 390);
-    vi.stubGlobal("matchMedia", (query: string) => ({
-      matches: query.includes("max-width"),
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-    }));
-  });
+describe("the play form", () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it("logs the last group with a winner from the scores", async () => {
