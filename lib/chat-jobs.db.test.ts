@@ -103,6 +103,87 @@ afterEach(async () => {
   vi.restoreAllMocks();
 });
 
+describe("the games an answer names", () => {
+  beforeEach(async () => {
+    await db.prisma.game.create({
+      data: { id: "g1", name: "Signal Peak", minPlayers: 5, maxPlayers: 8, rating: 7.4, image: "/peak.png" },
+    });
+    await db.prisma.gamePlay.create({ data: { gameId: "g1", loggedById: "mia", playedAt: new Date("2026-10-02T12:00:00Z") } });
+  });
+  afterEach(async () => {
+    await db.prisma.gamePlay.deleteMany();
+    await db.prisma.game.deleteMany();
+  });
+
+  it("come before the words that name them, once, and with the chat later", async () => {
+    const provider = script();
+    const { chatId } = await jobs.ask("mia", "What fits?");
+    const events: AnswerEvent[] = [];
+    jobs.followAnswer(chatId, (event) => events.push(event));
+    provider.push({ ...END, calls: [{ id: "call", name: "get_game", arguments: JSON.stringify({ id: "g1" }) }] });
+    provider.say("[[g1|x]] or ");
+    provider.say("[[g1|x]]");
+    await vi.waitFor(() => expect(events.filter(({ type }) => type === "text")).toHaveLength(2));
+
+    const shown = { g1: expect.objectContaining({ image: "/peak.png", rating: 7.4, lastPlayed: "2026-10-02T12:00:00.000Z" }) };
+    expect(events.map(({ type }) => type)).toEqual(["answer", "looking", "games", "text", "text"]);
+    expect(events[2]).toEqual({ type: "games", games: shown });
+
+    // Someone who joins late
+    const late: AnswerEvent[] = [];
+    jobs.followAnswer(chatId, (event) => late.push(event));
+    expect(late.map(({ type }) => type)).toEqual(["games", "answer"]);
+
+    provider.push(END);
+    await ended(chatId, "done");
+    const { chat } = await (await routes.one.GET(request(), context(chatId))).json();
+    expect(chat.games).toEqual(shown);
+  });
+});
+
+describe("asking again", () => {
+  const again = (chatId: string, retry: unknown) => routes.list.POST(request("POST", { chatId, retry }));
+
+  it("puts the same question in the place of the one that failed", async () => {
+    const provider = script();
+    const { chatId } = await jobs.ask("mia", "What fits?");
+    provider.push(END); // Nothing written: failed
+    await ended(chatId, "failed");
+
+    expect((await again(chatId, (await lastMessage(chatId))!.id)).status).toBe(202);
+    provider.say("This.");
+    provider.push(END);
+    await ended(chatId, "done");
+    expect((await chats.getChat("mia", chatId)).messages.map(({ text }) => text)).toEqual(["What fits?", "This."]);
+    expect(provider.requests[1].messages).toEqual([{ role: "user", text: "What fits?" }]);
+  });
+
+  it("only takes the last answer, once it failed, of one's own chat", async () => {
+    const provider = script();
+    const { chatId } = await jobs.ask("mia", "What fits?");
+    const { id } = (await lastMessage(chatId))!;
+    expect((await again(chatId, id)).status).toBe(409); // Running
+    provider.say("This.");
+    provider.push(END);
+    await ended(chatId, "done");
+    expect((await again(chatId, id)).status).toBe(409);
+    expect((await again(chatId, 5)).status).toBe(400);
+    user.current = THEO;
+    expect((await again(chatId, id)).status).toBe(404);
+    expect((await chats.getChat("mia", chatId)).messages).toHaveLength(2);
+  });
+
+  it("keeps the question when a limit refuses it", async () => {
+    const provider = script();
+    const { chatId } = await jobs.ask("mia", "What fits?");
+    provider.push(END);
+    await ended(chatId, "failed");
+    await db.prisma.aiUsage.create({ data: { model: "gpt-6.2-sol", microUsd: 10_000_000 } });
+    expect((await again(chatId, (await lastMessage(chatId))!.id)).status).toBe(429);
+    expect((await chats.getChat("mia", chatId)).messages.map(({ text }) => text)).toEqual(["What fits?", ""]);
+  });
+});
+
 describe("asking", () => {
   it("answers at once, writes the answer on its own and counts its cost", async () => {
     const provider = script();
@@ -333,7 +414,7 @@ describe("looking things up", () => {
     provider.push(END);
     await ended(chatId, "done");
     expect(await lastMessage(chatId)).toMatchObject({ text: "Try [[7|The Glass Aviary]] or Made Up." });
-    expect(seen.map(({ type }) => type)).toEqual(["answer", "looking", "text", "end"]);
+    expect(seen.map(({ type }) => type)).toEqual(["answer", "looking", "games", "text", "end"]);
     expect(await db.prisma.aiUsage.findMany()).toMatchObject([{ microUsd: 300 }, { microUsd: 300 }]);
     await db.prisma.game.deleteMany();
   });

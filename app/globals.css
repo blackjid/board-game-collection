@@ -177,6 +177,11 @@ body {
     --tab-bar: calc(3rem + max(1rem, env(safe-area-inset-bottom)));
   }
 
+  /* So is the field of a chat */
+  html:has([data-ask-field]) {
+    --tab-bar: calc(4rem + max(1rem, env(safe-area-inset-bottom)));
+  }
+
   /* The search field takes its place */
   html:has([data-phone-search]) [data-tab-bar] {
     display: none;

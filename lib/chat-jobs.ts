@@ -9,8 +9,9 @@ import { getAskSettings } from "./ai-settings";
 import { releaseUsage, reserveUsage } from "./ai-usage";
 import { mostTokens, writeAnswer, type AnswerPart } from "./ask-answer";
 import { getChatProvider, ProviderError, type ProviderRequest } from "./chat-provider";
-import { addQuestion, toMessage } from "./chats";
-import type { AnswerEvent, AnswerStatus, ChatMessageData, LookingAt } from "./chat-types";
+import { getAnswerGames, markedIds } from "./answer-games";
+import { addQuestion, takeBackQuestion, toMessage } from "./chats";
+import type { AnswerEvent, AnswerGames, AnswerStatus, ChatMessageData, LookingAt } from "./chat-types";
 import { HttpError } from "./http-error";
 
 /** Earlier messages that go along with a question */
@@ -27,6 +28,8 @@ interface Job {
   message: ChatMessageData;
   /** What it is looking at now, for who joins late */
   looking: LookingAt | null;
+  /** Those it has named so far */
+  games: AnswerGames;
   /** Its reason is the status the answer ends with */
   abort: AbortController;
   listeners: Set<Listener>;
@@ -60,7 +63,18 @@ function assertOpen() {
  * Save the question and begin its answer. A limit, a second question at once or a
  * shutdown refuses it, and then nothing of it stays.
  */
-export async function ask(userId: string, text: string, chatId?: string): Promise<{ chatId: string }> {
+export function ask(userId: string, text: string, chatId?: string): Promise<{ chatId: string }> {
+  return begin(userId, (tx) => addQuestion(tx, userId, chatId, text));
+}
+
+/** The last question of a chat once more, in place of the answer that failed */
+export function askAgain(userId: string, chatId: string, answerId: string): Promise<{ chatId: string }> {
+  return begin(userId, async (tx) =>
+    addQuestion(tx, userId, chatId, await takeBackQuestion(tx, userId, chatId, answerId))
+  );
+}
+
+async function begin(userId: string, add: (tx: Prisma.TransactionClient) => ReturnType<typeof addQuestion>) {
   assertOpen();
   const provider = getChatProvider();
   const settings = await getAskSettings();
@@ -68,7 +82,7 @@ export async function ask(userId: string, text: string, chatId?: string): Promis
   let job: Job | undefined;
   try {
     const { usageId, messages } = await prisma.$transaction(async (tx) => {
-      const added = await addQuestion(tx, userId, chatId, text);
+      const added = await add(tx);
       const messages = await getHistory(tx, added.chatId);
       const tokens = mostTokens({ messages, steps: [] });
       const usageId = await reserveUsage({ userId, questionId: added.answerId, tokens, settings }, tx);
@@ -99,6 +113,7 @@ function newJob(userId: string, chatId: string, answerId: string): Job {
     chatId,
     message: { id: answerId, role: "assistant", text: "", status: "running" },
     looking: null,
+    games: {},
     abort: new AbortController(),
     listeners: new Set(),
     finished,
@@ -119,6 +134,17 @@ function whenAborted(signal: AbortSignal): Promise<never> {
   });
   aborted.catch(() => {});
   return aborted;
+}
+
+/** The games a piece of text names that were not named before. They only decorate it */
+async function gamesIn(text: string, known: AnswerGames): Promise<AnswerGames | null> {
+  // A mark always comes in one piece (GameMarks)
+  const ids = markedIds(text).filter((id) => !(id in known));
+  if (!ids.length) return null;
+  return getAnswerGames(ids).catch((error) => {
+    console.error("[Ask] The games of an answer were not found:", error);
+    return null;
+  });
 }
 
 /** Never throws */
@@ -149,6 +175,13 @@ async function run(job: Job, usageId: string, answer: () => AsyncGenerator<Answe
       if (part.type === "end") {
         status = part.status;
         break;
+      }
+      if (part.type === "text") {
+        const games = await gamesIn(part.text, job.games);
+        if (games) {
+          Object.assign(job.games, games);
+          tell({ type: "games", games });
+        }
       }
       tell(part);
       if (part.type === "looking") {
@@ -198,6 +231,7 @@ async function run(job: Job, usageId: string, answer: () => AsyncGenerator<Answe
 export function followAnswer(chatId: string, listener: Listener): (() => void) | null {
   const job = state.jobs.get(chatId);
   if (!job) return null;
+  if (Object.keys(job.games).length) listener({ type: "games", games: { ...job.games } });
   listener({ type: "answer", message: { ...job.message } });
   if (job.looking) listener({ type: "looking", at: job.looking });
   job.listeners.add(listener);

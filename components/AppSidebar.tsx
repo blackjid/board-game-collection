@@ -76,6 +76,8 @@ export interface CurrentUser {
 export interface AppSidebarProps {
   collections: SidebarCollection[];
   user: CurrentUser | null;
+  /** Whether this person has "Ask" */
+  ask?: boolean;
 }
 
 /** How a list is shared, as an icon after its name */
@@ -97,7 +99,7 @@ function SharedIcon({ list }: { list: SidebarCollection }) {
 // Main AppSidebar Component
 // ============================================================================
 
-export function AppSidebar({ collections, user }: AppSidebarProps) {
+export function AppSidebar({ collections, user, ask }: AppSidebarProps) {
   const pathname = usePathname();
   const router = useRouter();
   // On a phone this is the panel of lists under the title: the tab bar has the
@@ -287,7 +289,7 @@ export function AppSidebar({ collections, user }: AppSidebarProps) {
         <SidebarContent className="gap-0">
           <SidebarGroup className="px-3 py-0">
             <SidebarMenu className="gap-0.5">
-              {navEntries(!!user, pathname)
+              {navEntries(!!user, pathname, ask)
                 .slice(0, isMobile ? 1 : undefined)
                 .map(({ href, label, Icon, active }) => (
                   <SidebarMenuItem key={href}>

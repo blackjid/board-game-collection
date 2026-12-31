@@ -2,13 +2,13 @@ import { NextRequest, NextResponse } from "next/server";
 import { apiRoute, check, readJson } from "@/lib/api-route";
 import { stopAnswer } from "@/lib/chat-jobs";
 import { requireAsker } from "@/lib/chat-route";
-import { archiveChat, deleteChat, getChat } from "@/lib/chats";
+import { archiveChat, deleteChat, openChat } from "@/lib/chats";
 
 type Context = { params: Promise<{ id: string }> };
 
 export const GET = apiRoute("Failed to load the chat", async (_: NextRequest, { params }: Context) => {
   const user = await requireAsker();
-  return NextResponse.json({ chat: await getChat(user.id, (await params).id) });
+  return NextResponse.json({ chat: await openChat(user.id, (await params).id) });
 });
 
 export const PATCH = apiRoute("Failed to change the chat", async (request: NextRequest, { params }: Context) => {

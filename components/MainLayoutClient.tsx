@@ -12,6 +12,8 @@ import { ViewerContext } from "@/lib/signed-in";
 interface MainLayoutClientProps {
   collections: SidebarCollection[];
   user: CurrentUser | null;
+  /** Whether this person has "Ask" */
+  ask?: boolean;
   sidebarOpen?: boolean;
   children: React.ReactNode;
 }
@@ -19,6 +21,7 @@ interface MainLayoutClientProps {
 export function MainLayoutClient({
   collections,
   user,
+  ask,
   sidebarOpen = true,
   children,
 }: MainLayoutClientProps) {
@@ -33,13 +36,13 @@ export function MainLayoutClient({
         {/* No Suspense around it: a boundary hydrates after the provider's effects,
             so on phones it would disagree with the server markup (React #418) */}
         {!fullscreen && (
-          <AppSidebar collections={collections} user={user} />
+          <AppSidebar collections={collections} user={user} ask={ask} />
         )}
         <SidebarInset id="content" tabIndex={-1} className="min-w-0">
           <OfflineSupport viewer={user?.id ?? null} />
           {children}
         </SidebarInset>
-        <TabBar user={user} />
+        <TabBar user={user} ask={ask} />
       </SidebarProvider>
     </ViewerContext.Provider>
   );

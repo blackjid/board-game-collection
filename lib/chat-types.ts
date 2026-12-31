@@ -1,4 +1,5 @@
 // What "Ask" sends to the browser. Client-safe.
+import type { PlayerCounts } from "./player-count";
 
 /**
  * running: being written. done. stopped: by the reader. interrupted: the server
@@ -29,6 +30,21 @@ export interface ChatMessageData {
   status: AnswerStatus;
 }
 
+/** What an answer shows of a game it names */
+export interface AnswerGame {
+  image: string | null;
+  minPlayers: number | null;
+  maxPlayers: number | null;
+  playerCounts: PlayerCounts | null;
+  minPlaytime: number | null;
+  maxPlaytime: number | null;
+  rating: number | null;
+  /** ISO date; null when it never was */
+  lastPlayed: string | null;
+}
+/** By game id */
+export type AnswerGames = Record<string, AnswerGame>;
+
 export interface ChatSummary {
   id: string;
   title: string;
@@ -41,9 +57,16 @@ export interface ChatData extends ChatSummary {
   messages: ChatMessageData[];
 }
 
-/** Events of /api/chats/[id]/stream: the answer so far, what is added, how it ended */
+/** A chat as its page shows it */
+export interface OpenChat extends ChatData {
+  games: AnswerGames;
+}
+
+/** Events of /api/chats/[id]/stream: the answer so far, what is added, how it ended.
+ * The games of a text come before it */
 export type AnswerEvent =
   | { type: "answer"; message: ChatMessageData }
+  | { type: "games"; games: AnswerGames }
   | { type: "text"; text: string }
   | { type: "looking"; at: LookingAt }
   | { type: "end"; status: AnswerStatus };
