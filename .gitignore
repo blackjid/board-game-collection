@@ -38,6 +38,7 @@ yarn-error.log*
 # prisma
 prisma/dev.db
 prisma/dev.db-journal
+prisma/rulebooks/
 
 # vercel
 .vercel

@@ -144,7 +144,7 @@ describe("OwnershipMenu", () => {
   });
 
   describe("deleting", () => {
-    const deletion = { plays: 0, asExpansion: 0, lists: 0, lockedLists: [], hasNotes: false, loans: 0, blockedBy: 0 };
+    const deletion = { plays: 0, asExpansion: 0, lists: 0, lockedLists: [], hasNotes: false, loans: 0, rulebooks: 0, hasHouseRules: false, blockedBy: 0 };
     const answer = (found: object, remove: object = { ok: true, json: async () => ({}) }) =>
       fetchMock.mockImplementation(async (_url, init) =>
         init?.method === "DELETE"

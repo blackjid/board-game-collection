@@ -19,13 +19,15 @@ import { markGone } from "@/lib/use-back";
 
 const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
-function erased({ plays, asExpansion, lists, lockedLists, hasNotes, loans }: GameDeletion) {
+function erased({ plays, asExpansion, lists, lockedLists, hasNotes, loans, rulebooks, hasHouseRules }: GameDeletion) {
   return [
     plays > 0 && `${count(plays, "play")}, with players and scores`,
     asExpansion > 0 && `Its use as an expansion in ${count(asExpansion, "other play")}`,
     lists > 0 && `Its place in ${count(lists, "list")}${lockedLists.length ? `, locked ones included: ${lockedLists.join(", ")}` : ""}`,
     hasNotes && "Its acquisition date and notes",
     loans > 0 && `The record of ${count(loans, "loan")}`,
+    rulebooks > 0 && (rulebooks === 1 ? "Its rulebook" : `Its ${rulebooks} rulebooks`),
+    hasHouseRules && "Its house rules",
   ].filter((line) => line !== false);
 }
 

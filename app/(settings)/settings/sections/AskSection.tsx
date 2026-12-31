@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -174,6 +175,16 @@ export function AskSection() {
         value={settings.dailyQuestions}
         onChange={(dailyQuestions) => change({ dailyQuestions })}
         disabled={saving}
+      />
+      <SettingGroup
+        inline
+        title="Rulebooks"
+        help="Rules questions are answered from them"
+        control={
+          <Button variant="outline" className="max-md:h-10" render={<Link href="/ask/rulebooks" />}>
+            Open
+          </Button>
+        }
       />
     </SettingsPage>
   );

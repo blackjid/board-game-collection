@@ -52,6 +52,8 @@ model Game {
   collections     CollectionGame[]
   plays           GamePlay[]
   loans           Loan[]
+  rulebooks       Rulebook[]
+  houseRules      HouseRules?
 
   // Game relationships (expansions, requirements)
   relationshipsFrom  GameRelationship[] @relation("GameRelationshipsFrom")
@@ -431,4 +433,39 @@ model ChatMessage {
   chat      Chat     @relation(fields: [chatId], references: [id], onDelete: Cascade)
 
   @@unique([chatId, position])
+}
+
+// The rules of a game, read from a PDF (lib/rulebooks.ts). The file itself is in
+// the data folder, named after the id
+model Rulebook {
+  id        String         @id @default(cuid())
+  gameId    String
+  name      String         // From the file's name
+  language  String?        // "en"; null when it could not be told
+  pageCount Int
+  length    Int            // Characters of all pages
+  hash      String         // SHA-256 of the file
+  sourceUrl String?        // Null when someone chose the file
+  createdAt DateTime       @default(now())
+  game      Game           @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  pages     RulebookPage[]
+
+  @@unique([gameId, hash])
+}
+
+model RulebookPage {
+  rulebookId String
+  number     Int      // Place in the PDF, from 1: not the number printed on it
+  text       String   // An empty line between paragraphs
+  rulebook   Rulebook @relation(fields: [rulebookId], references: [id], onDelete: Cascade)
+
+  @@id([rulebookId, number])
+}
+
+// How a game is played here, where it differs from the rulebook. Apart from
+// Game, whose rows also go to visitors
+model HouseRules {
+  gameId String @id
+  text   String
+  game   Game   @relation(fields: [gameId], references: [id], onDelete: Cascade)
 }

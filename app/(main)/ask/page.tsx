@@ -4,6 +4,7 @@ import { AskClient } from "@/components/ask/AskClient";
 import { requireAskPage } from "@/lib/ask-page";
 import { getExampleQuestions } from "@/lib/ask-examples";
 import { getChats, hasChats } from "@/lib/chats";
+import { canManageCollection } from "@/lib/roles";
 
 export const dynamic = "force-dynamic";
 
@@ -16,5 +17,5 @@ export default async function AskPage() {
     getExampleQuestions(user.id),
     hasChats(user.id),
   ]);
-  return <AskClient chats={chats} examples={examples} isNew={!asked} />;
+  return <AskClient chats={chats} examples={examples} isNew={!asked} canEdit={canManageCollection(user)} />;
 }

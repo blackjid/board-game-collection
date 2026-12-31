@@ -65,6 +65,10 @@ RUN --mount=type=cache,target=/root/.npm \
 # Regenerate Prisma client after pruning (since @prisma/client was kept)
 RUN npx prisma generate
 
+# Only the text of PDFs is read: not what pdf.js has to draw them or for browsers (55 MB)
+RUN cd node_modules && rm -rf @napi-rs/canvas @napi-rs/canvas-* pdfjs-dist/build pdfjs-dist/web pdfjs-dist/types \
+    pdfjs-dist/image_decoders pdfjs-dist/legacy/web pdfjs-dist/legacy/image_decoders pdfjs-dist/legacy/build/*.map
+
 # Stage 3: Runner (lightweight Node.js image)
 FROM node:24-slim AS runner
 WORKDIR /app
@@ -105,6 +109,9 @@ COPY --from=builder /app/package.json ./package.json
 
 # Copy next.config.ts for runtime
 COPY --from=builder /app/next.config.ts ./next.config.ts
+
+# Reads the text of rulebooks (lib/pdf-text.ts)
+COPY pdf-text.mjs ./
 
 # Copy entrypoint script and its pre-migration backup step
 COPY docker-snapshot.mjs ./
