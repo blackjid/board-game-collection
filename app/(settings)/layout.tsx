@@ -1,4 +1,5 @@
 import { BaseUrlProvider } from "@/components/BaseUrlProvider";
+import { askEnabled } from "@/lib/ai-key";
 import { getBaseUrl } from "@/lib/base-url";
 import { getCurrentUser } from "@/lib/auth";
 import { getSidebarOpen } from "@/lib/cookies.server";
@@ -26,7 +27,7 @@ export default async function SettingsLayout({
   }
 
   return (
-    <SettingsLayoutClient sidebarOpen={await getSidebarOpen()}>
+    <SettingsLayoutClient sidebarOpen={await getSidebarOpen()} askEnabled={askEnabled()}>
       <BaseUrlProvider value={getBaseUrl()}>{children}</BaseUrlProvider>
     </SettingsLayoutClient>
   );

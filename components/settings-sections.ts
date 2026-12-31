@@ -1,9 +1,11 @@
-import { Database, Info, MapPin, Palette, Play, Settings, User, UsersRound } from "lucide-react";
+import {
+  Database, Info, MapPin, MessageCircleQuestionMark, Palette, Play, Settings, User, UsersRound,
+} from "lucide-react";
 
 import { BggIcon } from "@/components/BggIcon";
 
 /** The sections of the settings, for the sidebar and the phone's list of them */
-export const SETTINGS_GROUPS = [
+const GROUPS = [
   {
     label: "Collection",
     sections: [
@@ -24,8 +26,16 @@ export const SETTINGS_GROUPS = [
   {
     label: "App",
     sections: [
+      { id: "ask", label: "Ask", Icon: MessageCircleQuestionMark },
       { id: "sessions", label: "Pick sessions", Icon: Play },
       { id: "about", label: "About", Icon: Info },
     ],
   },
 ];
+
+/** "Ask" is only there when the server has a key for it (lib/ai-key.ts) */
+export const settingsGroups = (askEnabled: boolean) =>
+  GROUPS.map((group) => ({
+    ...group,
+    sections: group.sections.filter(({ id }) => id !== "ask" || askEnabled),
+  }));

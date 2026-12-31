@@ -5,7 +5,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 
 import { useBack } from "@/lib/use-back";
-import { SETTINGS_GROUPS } from "@/components/settings-sections";
+import { settingsGroups } from "@/components/settings-sections";
 import {
   GROUP_LABEL,
   NAV_ITEM,
@@ -27,7 +27,7 @@ import {
 // Main SettingsSidebar Component
 // ============================================================================
 
-export function SettingsSidebar() {
+export function SettingsSidebar({ askEnabled }: { askEnabled: boolean }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
@@ -58,7 +58,7 @@ export function SettingsSidebar() {
       </SidebarHeader>
 
       <SidebarContent className="gap-0" role="navigation" aria-label="Settings">
-        {SETTINGS_GROUPS.map((group) => (
+        {settingsGroups(askEnabled).map((group) => (
           <SidebarGroup key={group.label} className="px-3 py-0">
             <SidebarGroupLabel className={GROUP_LABEL}>{group.label}</SidebarGroupLabel>
             <SidebarGroupContent>
