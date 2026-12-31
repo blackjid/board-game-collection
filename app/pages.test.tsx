@@ -14,6 +14,7 @@ vi.mock("@/lib/games", () => ({
 vi.mock("@/lib/play-calendar", () => ({ getPlaySummary: vi.fn(), getPlayFilterOptions: vi.fn() }));
 vi.mock("@/lib/players", () => ({ getPlayerIdOfUser: vi.fn(async () => null) }));
 vi.mock("@/lib/stats", () => ({ getStats: vi.fn(), getPlayerStats: vi.fn() }));
+vi.mock("@/lib/year-review", () => ({ getYearReview: vi.fn(), reviewYears: () => [] }));
 vi.mock("@/components/StatsView", () => ({ StatsView: () => null }));
 vi.mock("@/components/PlayerStatsView", () => ({ PlayerStatsView: () => null }));
 vi.mock("./(main)/plays/PlaysClient", () => ({ PlaysClient: () => null }));
@@ -26,6 +27,8 @@ import { getPlayFilterOptions, getPlaySummary } from "@/lib/play-calendar";
 import PlaysPage from "./(main)/plays/page";
 import { getStats, getPlayerStats } from "@/lib/stats";
 import StatsPage from "./(main)/stats/page";
+import { getYearReview } from "@/lib/year-review";
+import YearReviewPage from "./(main)/stats/review/page";
 import PlayerPage from "./(main)/players/[id]/page";
 import SettingsLayout from "./(settings)/layout";
 import ProfilePage from "./(main)/profile/page";
@@ -58,6 +61,10 @@ describe("server page guards", () => {
 
     await expect(StatsPage({ searchParams: Promise.resolve({}) })).rejects.toThrow("REDIRECT /login");
     await expect(PlayerPage({ params: Promise.resolve({ id: "p" }) })).rejects.toThrow("REDIRECT /login");
+    await expect(YearReviewPage({ searchParams: Promise.resolve({ year: "2026" }) })).rejects.toThrow(
+      `REDIRECT /login?redirect=${encodeURIComponent("/stats/review?year=2026")}`
+    );
+    expect(getYearReview).not.toHaveBeenCalled();
     expect(getStats).not.toHaveBeenCalled();
     expect(getPlayerStats).not.toHaveBeenCalled();
   });

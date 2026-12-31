@@ -17,7 +17,7 @@ const PROTECTED_API_PREFIXES = [
 // An allowlist on purpose: static pages such as /login are cacheable by shared
 // caches, so they must never get a Set-Cookie.
 const RENEWABLE_PAGES =
-  /^\/(|plays|profile|stats|players\/[^/]+|settings(\/.*)?|pick|pick\/join|pick\/lists\/[^/]+|pick\/session\/[^/]+|game\/[^/]+|lists\/[^/]+)$/;
+  /^\/(|plays|profile|stats|stats\/review|players\/[^/]+|settings(\/.*)?|pick|pick\/join|pick\/lists\/[^/]+|pick\/session\/[^/]+|game\/[^/]+|lists\/[^/]+)$/;
 
 /** A real page load: not an API call, RSC fetch or prefetch */
 function isPageNavigation(request: NextRequest): boolean {

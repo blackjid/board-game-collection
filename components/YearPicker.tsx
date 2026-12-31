@@ -14,8 +14,19 @@ import { cn } from "@/lib/utils";
 
 const periodLabel = (period: Period) => (period === "all" ? "All time" : String(period));
 
-/** The statistics page's year, kept in the URL */
-export function YearPicker({ years, selected }: { years: number[]; selected: Period }) {
+/** The year a page shows, kept in its URL */
+export function YearPicker({
+  years,
+  selected,
+  path = "/stats",
+  allTime = true,
+}: {
+  years: number[];
+  selected: Period;
+  path?: string;
+  /** Offer all years together too */
+  allTime?: boolean;
+}) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -26,12 +37,12 @@ export function YearPicker({ years, selected }: { years: number[]; selected: Per
         <ChevronDown aria-hidden />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-32">
-        {[...years, "all" as const].map((period) => (
+        {[...years, ...(allTime ? (["all"] as const) : [])].map((period) => (
           <DropdownMenuLinkItem
             key={period}
             aria-current={period === selected ? "page" : undefined}
             className={cn("min-h-10 md:min-h-0", period === selected && "font-semibold")}
-            render={<Link href={`/stats?year=${period}`} scroll={false} replace />}
+            render={<Link href={`${path}?year=${period}`} scroll={false} replace />}
           >
             {periodLabel(period)}
             {period === selected && <Check className="ml-auto size-4" aria-hidden />}
