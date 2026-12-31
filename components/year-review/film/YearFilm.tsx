@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Dialog } from "@base-ui/react/dialog";
 import { Pause, Play, RotateCcw, X } from "lucide-react";
-import { usePlayerPiece } from "@/components/PlayerPiece";
 import { cn } from "@/lib/utils";
 import type { FilmScript } from "@/lib/year-film";
 import type { Stage } from "./stage";
@@ -21,7 +20,6 @@ const LOW = "absolute inset-x-0 bottom-[calc(96px+env(safe-area-inset-bottom))] 
 /** The year as a film, drawn live over the whole screen. Always dark, like a cinema */
 export function YearFilm({ film, onClose }: { film: FilmScript; onClose: () => void }) {
   const [canvas, setCanvas] = useState<HTMLCanvasElement | null>(null);
-  const piece = usePlayerPiece();
   const words = useRef<HTMLDivElement>(null);
   const seek = useRef<HTMLInputElement>(null);
   const stage = useRef<Stage | null>(null);
@@ -48,7 +46,7 @@ export function YearFilm({ film, onClose }: { film: FilmScript; onClose: () => v
     (async () => {
       const { setStage } = await import("./stage");
       stop.signal.throwIfAborted();
-      built = await setStage(canvas, words.current!, film, piece, stop.signal);
+      built = await setStage(canvas, words.current!, film, stop.signal);
       stage.current = built;
       setState("ready");
       if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -87,7 +85,7 @@ export function YearFilm({ film, onClose }: { film: FilmScript; onClose: () => v
       stage.current = null;
       built?.dispose();
     };
-  }, [canvas, film, piece, show]);
+  }, [canvas, film, show]);
 
   useEffect(() => {
     if (!playing) return;
@@ -138,7 +136,7 @@ export function YearFilm({ film, onClose }: { film: FilmScript; onClose: () => v
           />
           {state !== "ready" && (
             <p role="status" className="absolute inset-0 grid place-items-center px-8 text-center text-muted-foreground">
-              {state === "loading" ? "Setting the table…" : "This device could not draw the film. The page has everything that is in it."}
+              {state === "loading" ? "Setting up the shelves…" : "This device could not draw the film. The page has everything that is in it."}
             </p>
           )}
 
@@ -156,24 +154,23 @@ export function YearFilm({ film, onClose }: { film: FilmScript; onClose: () => v
                     {caption.title}
                   </span>
                   <span className="mt-1 block text-[17px] text-foreground/80 md:text-lg">{caption.detail}</span>
-                </p>
-              ))}
-              {film.people?.rows.map((row, i) => (
-                <p key={i} data-person className="absolute top-0 left-0 w-max opacity-0">
-                  <span className="line-clamp-2 text-[clamp(16px,1.7vw,24px)] leading-tight font-semibold">{row.name}</span>
-                  <span className="block text-sm md:text-base">{row.plays}</span>
-                  <span className="line-clamp-3 text-[13px] leading-snug text-foreground/80 md:text-[15px]">{row.detail}</span>
-                </p>
-              ))}
-              {film.pair?.people.map(({ name }, i) => (
-                <p key={i} data-two className="absolute top-0 left-0 line-clamp-2 w-max text-center text-[clamp(17px,1.9vw,26px)] leading-tight font-semibold opacity-0">
-                  {name}
+                  {caption.names && (
+                    <span data-names className="mx-auto mt-2.5 block text-[17px] leading-snug font-medium text-balance md:max-w-[56vw] md:text-xl">
+                      {caption.names}
+                    </span>
+                  )}
                 </p>
               ))}
               {film.places?.rows.map((row, i) => (
                 <p key={i} data-place className="absolute top-0 left-0 flex max-w-[86vw] items-baseline gap-2.5 whitespace-nowrap opacity-0">
                   <span className="truncate text-[clamp(18px,1.7vw,24px)] font-semibold">{row.name}</span>
                   <span className="text-[15px] text-foreground/80" />
+                </p>
+              ))}
+              {film.people?.rows.map((row, i) => (
+                <p key={i} data-person className="absolute top-0 left-0 flex max-w-[86vw] items-baseline gap-2.5 whitespace-nowrap opacity-0">
+                  <span className="truncate text-[clamp(21px,1.9vw,27px)] font-semibold">{row.name}</span>
+                  <span className="text-base text-foreground/80">{row.plays}</span>
                 </p>
               ))}
             </div>

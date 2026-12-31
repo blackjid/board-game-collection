@@ -4,8 +4,7 @@
  * paused and moved to any place.
  */
 import * as THREE from "three";
-import { PIECE_SHAPES, type PlayerPiece } from "@/lib/player-piece";
-import type { FilmBox, FilmScript, Piece } from "@/lib/year-film";
+import type { FilmBox, FilmScript } from "@/lib/year-film";
 import { counted } from "@/lib/utils";
 import { coverUrl } from "@/lib/year-picture";
 import { boxScale } from "@/lib/year-shelf";
@@ -15,6 +14,12 @@ const LENS = 2 * Math.tan((35 / 2) * (Math.PI / 180));
 const ROW = 1.66;
 const PITCH = 1.42;
 const THICK = 0.09;
+/** Of a person's shelf: from one to the next, and its name above the board */
+const PERSON_ROW = 1.86;
+const PERSON_LABEL = 1.42;
+/** Of the games two people shared */
+const SHARED_ROW = 1.34;
+const SHARED_PITCH = 1.06;
 /** Light units of three.js, for lights that do not weaken with distance */
 const LIGHT = Math.PI;
 const DUST = 140;
@@ -29,6 +34,11 @@ const ease = (t: number, a: number, b: number) => {
 /** On from a to b, softly */
 const between = (t: number, a: number, b: number, soft = 0.55) =>
   ease(t, a, a + soft) * (b === Infinity ? 1 : 1 - ease(t, b - soft, b));
+/** At an even pace, with a soft start and end */
+const glide = (t: number, a: number, b: number) => {
+  const k = clamp((t - a) / (b - a));
+  return k < 0.2 ? (k * k) / 0.32 : k > 0.8 ? 1 - ((1 - k) * (1 - k)) / 0.32 : (k - 0.1) / 0.8;
+};
 /** A box dropped on wood */
 const bounce = (k: number) =>
   k < 0.62 ? (k / 0.62) ** 2
@@ -38,12 +48,15 @@ const bounce = (k: number) =>
 /** Colours as they were mixed for this light, not as sRGB */
 const paint = (hex: string) => new THREE.Color().setStyle(hex, THREE.LinearSRGBColorSpace);
 
-const FLOW = `varying vec2 v;uniform sampler2D c,d;uniform float t,r,o,m,k;
-vec3 soft(vec2 u){vec3 s=vec3(0.);for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){vec2 p=clamp(u+vec2(float(i),float(j))*.12,.03,.97);s+=mix(texture2D(c,p).rgb,texture2D(d,p).rgb,m);}return s/9.;}
+/** The lamp, and what the hours of a day make of it */
+const [LAMP, MORNING, EVENING] = ["#ffdcae", "#fff6ea", "#ff9d52"].map(paint);
+
+const FLOW = `varying vec2 v;uniform sampler2D c;uniform float t,r,o;
+vec3 soft(vec2 u){vec3 s=vec3(0.);for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){vec2 p=clamp(u+vec2(float(i),float(j))*.12,.03,.97);s+=texture2D(c,p).rgb;}return s/9.;}
 float n(vec2 q){return sin(q.x+sin(q.y*1.3+t*.42))*.5+sin(q.y*.9-t*.34+sin(q.x*1.1-t*.26))*.5;}
 void main(){vec2 q=vec2(v.x*r,v.y)*3.;float a=n(q),b=n(q.yx*1.2+3.1+a);vec3 col=soft(v+vec2(a,b)*.17);
 float g=dot(col,vec3(.3,.59,.11));col=mix(vec3(g),col,1.15);float light=pow(1.-abs(sin(q.x*1.1+q.y*.6+a*1.9+t*.24)),3.);
-col+=col*light*.14;col*=.7-.4*length(v-.5);col=mix(col,vec3(.17,.12,.09),.3);col*=k;gl_FragColor=vec4(col,o);}`;
+col+=col*light*.14;col*=.7-.4*length(v-.5);col=mix(col,vec3(.17,.12,.09),.3);gl_FragColor=vec4(col,o);}`;
 
 /** A band of light over a cover, and glints at its edges. The plane is 1.5 times the box */
 const SHINE = `varying vec2 v;uniform float p,g,seed;uniform vec2 size;
@@ -108,64 +121,6 @@ function sideColour(cover: Cover): THREE.Color {
   for (let i = 0; i < data.length; i += 4) for (let k = 0; k < 3; k++) sum[k] += data[i + k];
   const [r, g, b] = sum.map((v) => Math.round(v / (data.length / 4)));
   return paint(`rgb(${r},${g},${b})`).multiplyScalar(0.75);
-}
-
-/** A playing piece cut from wood: 1 high, standing on 0, its face to the front */
-function pieceGeometry(piece: PlayerPiece) {
-  const outline = document.createElementNS("http://www.w3.org/2000/svg", "path");
-  outline.setAttribute("d", PIECE_SHAPES[piece].path);
-  const all = outline.getTotalLength();
-  const points = Array.from({ length: 96 }, (_, i) => {
-    const { x, y } = outline.getPointAtLength((i / 96) * all);
-    return new THREE.Vector2(x, -y);
-  });
-  const box = new THREE.Box2().setFromPoints(points);
-  const height = box.max.y - box.min.y;
-  for (const p of points) p.set((p.x - (box.min.x + box.max.x) / 2) / height, (p.y - box.min.y) / height);
-  const geometry = new THREE.ExtrudeGeometry(new THREE.Shape(points), {
-    depth: 0.2, bevelThickness: 0.04, bevelSize: 0.035, bevelSegments: 3, curveSegments: 1,
-  });
-  return geometry.translate(0, 0.035, -0.1);
-}
-
-const initial = (name: string) => [...name][0]?.toUpperCase() ?? "";
-
-/** A table top with round corners, its surface at 0 */
-function tableGeometry(w: number, l: number) {
-  const r = Math.min(w, l) * 0.32;
-  const [x, y] = [w / 2, l / 2];
-  const shape = new THREE.Shape()
-    .moveTo(-x + r, -y).lineTo(x - r, -y).absarc(x - r, -y + r, r, -Math.PI / 2, 0, false)
-    .lineTo(x, y - r).absarc(x - r, y - r, r, 0, Math.PI / 2, false)
-    .lineTo(-x + r, y).absarc(-x + r, y - r, r, Math.PI / 2, Math.PI, false)
-    .lineTo(-x, -y + r).absarc(-x + r, -y + r, r, Math.PI, Math.PI * 1.5, false);
-  return new THREE.ExtrudeGeometry(shape, { depth: 0.1, bevelThickness: 0.03, bevelSize: 0.03, bevelSegments: 3, curveSegments: 20 })
-    .rotateX(-Math.PI / 2).translate(0, -0.13, 0);
-}
-
-/** Boards with a grain, side by side along the table */
-function grain() {
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 512;
-  const context = canvas.getContext("2d")!;
-  const random = (n: number) => Math.abs(Math.sin(n * 91.7) * 4375.85) % 1;
-  for (let board = 0; board < 4; board++) {
-    context.fillStyle = `hsl(24 32% ${24 + random(board + 1) * 5}%)`;
-    context.fillRect(board * 128, 0, 128, 512);
-    for (let i = 0; i < 26; i++) {
-      const x = board * 128 + random(board * 40 + i) * 126;
-      context.fillStyle = `rgb(20 10 4 / ${0.05 + random(i * 3 + board) * 0.13})`;
-      context.fillRect(x, 0, 1 + random(i + 7) * 3, 512);
-    }
-    context.fillStyle = "rgb(10 5 2 / 0.45)";
-    context.fillRect(board * 128, 0, 2, 512);
-  }
-  const map = new THREE.CanvasTexture(canvas);
-  map.colorSpace = THREE.SRGBColorSpace;
-  map.wrapS = map.wrapT = THREE.RepeatWrapping;
-  map.repeat.set(0.45, 0.45);
-  map.anisotropy = 4;
-  return map;
 }
 
 /** The same cover without its colours, as if long forgotten */
@@ -259,13 +214,12 @@ export interface Stage {
 
 /**
  * @param words holds the text, placed by YearFilm: [data-month], [data-caption],
- * [data-person], [data-two] and [data-place], each in the order of the script
+ * [data-place] and [data-person], each in the order of the script
  */
 export async function setStage(
   canvas: HTMLCanvasElement,
   words: HTMLElement,
   film: FilmScript,
-  piece: PlayerPiece,
   signal: AbortSignal
 ): Promise<Stage> {
   const size = film.boxes.length > 40 ? 256 : 384;
@@ -280,7 +234,7 @@ export async function setStage(
   const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 400);
 
   const sky = new THREE.HemisphereLight(paint("#ffe9cf"), paint("#2a1d14"), 0);
-  const lamp = new THREE.SpotLight(paint("#ffdcae"), 0, 0, 0.62, 0.9, 0);
+  const lamp = new THREE.SpotLight(LAMP, 0, 0, 0.62, 0.9, 0);
   lamp.castShadow = true;
   lamp.shadow.mapSize.set(2048, 2048);
   lamp.shadow.bias = -0.0005;
@@ -313,6 +267,8 @@ export async function setStage(
   const longBoards = boardPool();
   const wallBoards = boardPool();
   const placeBoards = boardPool();
+  const personBoards = boardPool();
+  const sharedBoards = boardPool();
 
   const speck = document.createElement("canvas");
   speck.width = speck.height = 32;
@@ -339,14 +295,10 @@ export async function setStage(
     small.getContext("2d")!.drawImage(covers[box], 0, 0, 16, 16);
     return new THREE.CanvasTexture(small);
   };
-  const lightBox = film.top?.box ?? film.people?.rows[0].box ?? 0;
-  // Two people have a light of their own
-  const pairLight = film.pair?.boxes.find(({ box }) => box !== lightBox)?.box ?? lightBox;
   const flowMaterial = new THREE.ShaderMaterial({
     transparent: true,
     uniforms: {
-      c: { value: colours(lightBox) }, d: { value: colours(pairLight) },
-      t: { value: 0 }, r: { value: 1 }, o: { value: 0 }, m: { value: 0 }, k: { value: 1 },
+      c: { value: colours(film.top?.box ?? 0) }, t: { value: 0 }, r: { value: 1 }, o: { value: 0 },
     },
     vertexShader: "varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
     fragmentShader: FLOW,
@@ -355,8 +307,6 @@ export async function setStage(
   });
   const flow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), flowMaterial);
   flow.renderOrder = 1;
-  // What comes after it stands in front of all that is behind it
-  flow.onAfterRender = () => renderer.clearDepth();
   scene.add(flow);
 
   const most = Math.max(...film.boxes.map((b) => b.count));
@@ -382,58 +332,18 @@ export async function setStage(
     return { mesh, w, h, scale: 0.85 * boxScale(box.count, most), month: box.month, x: 0, y: 0, land: 0, wx: 0, wy: 0 };
   });
 
-  /** Another of the same box; `front` ones are drawn after the light */
-  const copyOf = (index: number, front: boolean) => {
+  /** Another of the same box, one that can fade if it has materials of its `own` */
+  const copyOf = (index: number, own = false) => {
     const { mesh: { geometry, material } } = boxes[index];
-    const mesh: Mesh = new THREE.Mesh(geometry, front ? material.map((m) => m.clone()) : material);
+    const mesh: Mesh = new THREE.Mesh(geometry, own ? material.map((m) => m.clone()) : material);
     mesh.visible = false;
-    if (front) {
-      mesh.renderOrder = 4;
-      for (const m of mesh.material) m.transparent = true;
-      mesh.material[0].emissiveIntensity = 0.25;
-    }
+    if (own) for (const m of mesh.material) m.transparent = true;
     mesh.castShadow = mesh.receiveShadow = true;
     scene.add(mesh);
     return mesh;
   };
-  // People are pieces of wood in their colours
-  const pieceShape = pieceGeometry(piece);
-  const letterShape = new THREE.PlaneGeometry(0.52, 0.52).translate(0, piece === "meeple" ? 0.45 : 0.25, 0.146);
-  const pieceOf = ({ color, letter }: Piece, front: boolean) => {
-    const mesh = new THREE.Mesh(pieceShape, new THREE.MeshStandardMaterial({ color, roughness: 0.6, emissive: color, emissiveIntensity: 0.12, transparent: front }));
-    mesh.castShadow = mesh.receiveShadow = true;
-    mesh.visible = false;
-    if (front) mesh.renderOrder = 4;
-    if (letter) {
-      const ink = document.createElement("canvas");
-      ink.width = ink.height = 96;
-      const context = ink.getContext("2d")!;
-      context.font = "700 74px system-ui, sans-serif";
-      context.textAlign = "center";
-      context.textBaseline = "middle";
-      context.fillStyle = "#0c0a09";
-      context.fillText(letter, 48, 52);
-      const face = new THREE.Mesh(letterShape, new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(ink), transparent: true, depthWrite: false }));
-      face.renderOrder = 5;
-      mesh.add(face);
-    }
-    scene.add(mesh);
-    return mesh;
-  };
-  const table = new THREE.Mesh(
-    new THREE.BufferGeometry(),
-    new THREE.MeshStandardMaterial({ map: grain(), roughness: 0.7, transparent: true })
-  );
-  table.receiveShadow = true;
-  table.renderOrder = 3;
-  table.visible = false;
-  scene.add(table);
-  const seated = (film.people?.rows ?? []).map(({ name, color }) => pieceOf({ color, letter: initial(name) }, true));
-  const crowd = (film.people?.others ?? []).map((color) => pieceOf({ color, letter: "" }, true));
-  const two = (film.pair?.people ?? []).map(({ name, row, color }) => ({ row, mesh: pieceOf({ color, letter: initial(name) }, true) }));
-  const there = (film.day?.people ?? []).map((who) => pieceOf(who, false));
   // A game played twice that day is there twice
-  const dayBoxes = (film.day?.boxes ?? []).map((index, i, all) => ({ index, copy: all.indexOf(index) < i ? copyOf(index, false) : null }));
+  const dayBoxes = (film.day?.boxes ?? []).map((index, i, all) => ({ index, copy: all.indexOf(index) < i ? copyOf(index) : null }));
   const veil = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: BACK, transparent: true, depthWrite: false }));
   veil.visible = false;
   scene.add(veil);
@@ -469,14 +379,20 @@ export async function setStage(
     old.material[1].color.set("#57534e");
   }
 
-  const guests = (film.people?.rows ?? []).map((row) => copyOf(row.box, true));
-  const shared = (film.pair?.boxes ?? []).map(({ box: index, big }) => ({ mesh: copyOf(index, true), w: boxes[index].w, h: boxes[index].h, big }));
+  const persons = (film.people?.rows ?? []).map((row) => ({
+    ...row,
+    boxes: row.boxes.map((index) => ({ index, mesh: copyOf(index), w: boxes[index].w, h: boxes[index].h })),
+  }));
+  // Each comes from both shelves, and the two become one
+  const shared = (film.pair?.boxes ?? []).map(({ box: index, big }) => ({
+    index, big, w: boxes[index].w, h: boxes[index].h, from: [copyOf(index), copyOf(index)],
+  }));
   const placeCount = Math.max(20, (film.places?.rows ?? []).reduce((sum, row) => sum + row.boxes.length, 0));
   let nth = 0;
   const stays = (film.places?.rows ?? []).map((row) => ({
     count: row.count,
     boxes: row.boxes.map((index): PlaceBox => ({
-      mesh: copyOf(index, false),
+      mesh: copyOf(index),
       w: boxes[index].w,
       h: boxes[index].h,
       x: 0,
@@ -489,12 +405,17 @@ export async function setStage(
   // Text
   const all = (name: string) => [...words.querySelectorAll<HTMLElement>(`[data-${name}]`)];
   const captionEls = all("caption");
-  const personEls = all("person");
   const placeEls = all("place");
-  const twoEls = all("two");
+  const personEls = all("person");
   const [monthEl] = all("month");
 
-  const { day, back: returning, wall, fresh, light, top, people, pair, places } = film;
+  const { day, back: returning, wall, fresh, top, people, pair, places } = film;
+  // All that is below the wall
+  const below = places || people ? { from: (places ?? people)!.from, to: (pair ?? people ?? places)!.to } : null;
+  // The count waits while a moment is told
+  const stops = film.captions.filter((c) => c.at === "low");
+  const moving = (from: number, to: number) =>
+    to - from - stops.reduce((sum, c) => sum + Math.max(0, Math.min(to, c.to) - Math.max(from, c.from)), 0);
   const panEnd = wall;
   const lastMonth = film.months.at(-1)!;
 
@@ -585,23 +506,39 @@ export async function setStage(
     // As near below the wall as goes without seeing one from the other
     const placeTop = Math.min(wallY - wallView * 0.5, -0.3 - down / 2 - placeDistance * LENS * 0.53);
 
-    // The table, and what lies on it
-    const [viewH, viewW] = [heroDistance * LENS, heroDistance * LENS * aspect];
-    const [tableW, tableL] = narrow ? [viewW * 0.88, viewH * 0.74] : [Math.min(viewW * 0.84, viewH * 1.7), viewH * 0.68];
-    table.geometry.dispose();
-    table.geometry = tableGeometry(tableW, tableL);
-    const sharedGrid = narrow
-      ? gridOf(shared.length, tableW * 0.92, tableL * 0.74, tableW * 0.56)
-      : gridOf(shared.length, tableW * 0.66, tableL * 0.92, tableL * 0.6);
-    // The ones played more lie in the middle
-    const sharedAt = shared
-      .map((_, i) => sharedGrid.at(i))
-      .sort(([ax, ay], [bx, by]) => Math.hypot(ax, ay) - Math.hypot(bx, by));
+    // The people: a shelf each, a few of them in sight at a time
+    const inSight = narrow ? 4 : 3;
+    const perPerson = narrow ? 8 : 12;
+    const seen = Math.min(inSight, persons.length);
+    const peopleDistance = Math.max((narrow ? 5.3 : 12.8) / (LENS * aspect), (inSight * PERSON_ROW) / 0.68 / LENS);
+    const peopleTop = placeTop + down - 2.4;
+    const peopleLeft = length - (narrow ? (peopleDistance * LENS * aspect * 0.93) / 2 : perPerson / 2);
+    /** The middle of what is seen when the first `row` rows are past */
+    const peopleMiddle = (row: number) => peopleTop - (row + seen / 2) * PERSON_ROW;
+
+    // The two: a shelf above, a shelf below, and between them what they shared
+    const n = shared.length;
+    const columns = narrow ? (n <= 3 ? n : n <= 6 ? 3 : 4) : n <= 8 ? n : Math.ceil(n / 2);
+    const sharedLines = Math.ceil(n / Math.max(1, columns));
+    const sharedHeight = sharedLines * SHARED_ROW;
+    const pairMiddle = peopleMiddle(persons.length - seen);
+    const sharedWidth = ((columns * SHARED_PITCH + 0.3) * (narrow ? 1.08 : 1.22)) / (LENS * aspect);
+    const pairFar = Math.max(sharedWidth, peopleDistance * 0.9, (sharedHeight + 2 * PERSON_ROW) / 0.7 / LENS);
+    const pairNear = Math.max(sharedWidth, pairFar * 0.55, sharedHeight / 0.62 / LENS);
+    const sharedAt = (i: number): [x: number, y: number] => {
+      const line = Math.floor(i / columns);
+      const inLine = Math.min(columns, n - line * columns);
+      return [length + ((i % columns) - (inLine - 1) / 2) * SHARED_PITCH, pairMiddle + sharedHeight / 2 - (line + 1) * SHARED_ROW + 0.1];
+    };
+    /** Where the shelf of the first and the second stands */
+    const pairShelf = [pairMiddle + sharedHeight / 2 + 0.2, pairMiddle - sharedHeight / 2 - PERSON_ROW + 0.1];
     const dayGrid = gridOf(dayBoxes.length, aspect * (narrow ? 0.88 : 0.76), narrow ? 0.3 : 0.32, 0.26);
 
     return {
       width, height, aspect, narrow, rows, distance, length, cameraX, wide, wallShelves, wallDistance, wallY,
-      heroDistance, viewH, viewW, tableW, tableL, sharedGrid, sharedAt, dayGrid,
+      heroDistance, viewH: heroDistance * LENS, dayGrid,
+      inSight, perPerson, peopleDistance, peopleTop, peopleLeft, peopleMiddle, seen,
+      columns, sharedLines, sharedAt, pairMiddle, pairFar, pairNear, pairShelf,
       perRow, placeShelves, placeDistance, placeTop, placeY: placeTop + down / 2 + placeDistance * LENS * 0.03,
     };
   };
@@ -609,36 +546,131 @@ export async function setStage(
 
   const point = new THREE.Vector3();
   /** Puts a word where a point of the scene is on the screen */
-  const putWord = (element: HTMLElement, x: number, y: number, z: number, right = 0) => {
+  const putWord = (element: HTMLElement, x: number, y: number, z: number) => {
     point.set(x, y, z).project(camera);
-    const left = ((point.x + 1) / 2) * plan.width + right;
+    const left = ((point.x + 1) / 2) * plan.width;
     const topEdge = ((1 - point.y) / 2) * plan.height;
     element.style.transform = `translate(${left.toFixed(1)}px, ${topEdge.toFixed(1)}px) translateY(-50%)`;
+    return topEdge;
   };
 
   /** A place on the screen, in heights of the view from its middle, `far` from the camera */
   const onScreen = (x: number, y: number, far: number) =>
     new THREE.Vector3(x * far * LENS, y * far * LENS, -far).applyMatrix4(camera.matrixWorld);
-  const onTable = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z).applyMatrix4(table.matrixWorld);
-  const LYING = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
-  const turned = new THREE.Quaternion();
+  // When two shelves begin to come together, and when the last shared game has arrived. Far off without a pair
+  const start = pair?.from ?? 1e6;
+  const met = start + 1.3 + shared.length * 0.1 + 0.9;
 
-  // Whose favourite the most played game is: it goes on to them
-  const met = top && people ? people.rows.findIndex((row) => row.box === top.box) : -1;
-  const meet = people ? people.from + 0.1 + Math.max(0, met) * 0.14 : 0;
+  /** How many people's shelves the camera has left behind */
+  const rowsPast = (s: number) => {
+    const { rows } = people!;
+    return (rows.length - plan.seen) * glide(s, rows[plan.seen - 1].at + 0.2, rows.at(-1)!.at + 0.4);
+  };
+
+  /** A shelf for each person, and what the two who played together most make of theirs */
+  const drawPeople = (s: number, down: number, lookY: number, view: number) => {
+    const { perPerson, peopleTop, peopleLeft, pairShelf, sharedAt, sharedLines, columns, length } = plan;
+    const wide = perPerson + 0.3;
+    const away = wide + view * plan.aspect;
+    const near = (y: number) => down > 0.001 && Math.abs(y - lookY) < view * 0.75;
+    const boards = personBoards(persons.length + 2);
+    /** How far a shelf has moved: [right, up, forward] */
+    const shelfAt = (row: number): [number, number, number] => {
+      const base = peopleTop - (row + 1) * PERSON_ROW;
+      const who = pair ? pair.rows.indexOf(row) : -1;
+      // Those the camera has passed make room for the title
+      const past = ease(rowsPast(s) - row, 0.05, 0.9);
+      if (who < 0) return [-away * Math.max(past, ease(s, start - 0.1 + (row % 3) * 0.08, start + 1)), base, 0];
+      const k = ease(s, start + 0.1, start + 1.2);
+      return [(who ? away : -away) * ease(s, met - 0.2, met + 0.9) - away * past * (1 - k), mix(base, pairShelf[who], k), Math.sin(Math.PI * k) * 0.8];
+    };
+    const sizeOf = ({ w, h }: { w: number; h: number }) => Math.min(0.82, 0.92 / w, 1.08 / h);
+    const leaves = (index: number) => {
+      const i = shared.findIndex((g) => g.index === index);
+      return i < 0 ? Infinity : start + 1.3 + i * 0.1;
+    };
+
+    persons.forEach((person, row) => {
+      const [dx, base, dz] = shelfAt(row);
+      const board = boards[row];
+      const grown = wide * ease(s, person.at - 0.7, person.at + 0.1);
+      board.visible = near(base) && grown > 0.01 && Math.abs(dx) < away * 0.99;
+      board.scale.x = Math.max(0.001, grown);
+      board.position.set(peopleLeft - 0.15 + grown / 2 + dx, base - THICK / 2, 0.02 + dz);
+
+      const isOfTwo = !!pair?.rows.includes(row);
+      person.boxes.forEach((box, i) => {
+        const { mesh } = box;
+        const k = clamp((s - person.at - i * 0.05 + 0.4) / 0.7);
+        mesh.visible = i < perPerson && board.visible && k > 0 && !(isOfTwo && s >= leaves(box.index));
+        if (!mesh.visible) return;
+        const size = sizeOf(box);
+        mesh.position.set(peopleLeft + i + 0.5 + dx, base + (box.h * size) / 2 + (1 - bounce(k)) * 0.8, 0.12 + dz + (1 - k) * 0.5);
+        mesh.rotation.set(0, 0, (1 - Math.min(1, k * 1.35)) * (i % 2 ? 0.4 : -0.4));
+        mesh.scale.setScalar(Math.max(0.001, size * ease(k, 0, 0.35)));
+      });
+
+      const element = personEls[row];
+      const last = isOfTwo ? met - 0.2 : Math.min(start, below!.to) - 0.1;
+      let shown = near(base) ? ease(s, person.at - 0.4, person.at + 0.2) * (1 - ease(s, last, last + 0.4)) : 0;
+      if (shown > 0) {
+        const top = putWord(element, peopleLeft, base + PERSON_LABEL, 0.3 + dz);
+        // Not through the title
+        shown *= clamp((top / plan.height - 0.165) / 0.04);
+      }
+      element.style.opacity = String(shown);
+    });
+
+    // One of the two may have had no shelf until now
+    [0, 1].forEach((who) => {
+      const board = boards[persons.length + who];
+      board.visible = pair?.rows[who] === -1 && s > start && s < met + 0.9 && near(pairShelf[who]);
+      if (!board.visible) return;
+      const dx = (who ? away : -away) * (1 - ease(s, start + 0.1, start + 1.2) + ease(s, met - 0.2, met + 0.9));
+      board.scale.x = wide;
+      board.position.set(peopleLeft - 0.15 + wide / 2 + dx, pairShelf[who] - THICK / 2, 0.02);
+    });
+
+    sharedBoards(sharedLines).forEach((board, line) => {
+      const grown = (columns * SHARED_PITCH + 0.3) * ease(s, start + 0.6 + line * 0.12, start + 1.5 + line * 0.12);
+      const y = shared.length ? sharedAt(line * columns)[1] : 0;
+      board.visible = line < sharedLines && grown > 0.01 && near(y);
+      board.scale.x = Math.max(0.001, grown);
+      board.position.set(length, y - THICK / 2, 0.02);
+    });
+    shared.forEach(({ index, big, w, h, from }, i) => {
+      const [x, y] = sharedAt(i);
+      const k = ease(s, leaves(index), leaves(index) + 0.9);
+      from.forEach((mesh, who) => {
+        // Two on the way, one when they have met
+        mesh.visible = s >= leaves(index) && near(y) && (who === 0 || k < 0.985);
+        if (!mesh.visible) return;
+        const row = pair!.rows[who];
+        const place = row < 0 ? -1 : persons[row].boxes.findIndex((b) => b.index === index);
+        const known = place >= 0 && place < perPerson;
+        const size = sizeOf({ w, h });
+        const end = big ? Math.min(0.98, 1.02 / w, 1.16 / h) : size * 0.94;
+        const arc = Math.sin(Math.PI * k);
+        const scale = mix(known ? size : 0, end, k);
+        mesh.position.set(
+          mix(peopleLeft + (known ? place + 0.5 : perPerson), x, k),
+          mix(pairShelf[who], y, k) + (h * scale) / 2,
+          0.12 + arc * (1.1 + who * 0.5)
+        );
+        mesh.rotation.set(0, arc * (who ? 0.6 : -0.6), arc * (who ? -0.15 : 0.15));
+        mesh.scale.setScalar(Math.max(0.001, scale));
+      });
+    });
+  };
 
   const draw = (s: number) => {
     const { aspect, narrow, rows, distance, length, cameraX, wide, wallShelves, wallDistance, wallY } = plan;
-    const { heroDistance, viewH, tableW, tableL, sharedGrid, sharedAt, dayGrid, perRow, placeShelves, placeDistance, placeTop, placeY } = plan;
+    const { heroDistance, viewH, dayGrid, perRow, placeShelves, placeDistance, placeTop, placeY } = plan;
     const centre = length;
     const out = ease(s, wall - 0.4, wall + 4);
-    const lit = light ? ease(s, light.from, light.from + 1.8) * (1 - ease(s, light.to, light.to + 1.4)) : 0;
-    // Back up at once where the light hides it
-    const leave = !places ? 0 : light ? Number(s >= light.from + 1.8) : ease(s, places.to, places.to + 2);
-    const down = places ? ease(s, places.from - 0.2, places.from + 1.9) * (1 - leave) : 0;
-    const inFront = !top ? 0
-      : met >= 0 ? (s < meet ? ease(s, top.from, top.from + 1.8) : 0)
-      : ease(s, top.from, top.from + 1.8) * (1 - ease(s, top.to, top.to + 1.2));
+    const lit = top ? ease(s, top.from, top.from + 1.6) * (1 - ease(s, top.to - 0.3, top.to + 0.9)) : 0;
+    const down = below ? ease(s, below.from - 0.2, below.from + 1.9) * (1 - ease(s, below.to, below.to + 2.6)) : 0;
+    const inFront = top ? ease(s, top.from, top.from + 1.6) * (1 - ease(s, top.to - 0.3, top.to + 1)) : 0;
 
     // Camera and lamp
     const x = cameraX(s);
@@ -647,8 +679,26 @@ export async function setStage(
     const near = distance * mix(0.84, 1, ease(s, 0, 3.4));
     const far = wallDistance * (1 - 0.05 * ease(s, wall + 3.4, wall + 6.4) - 0.01 * ease(s, film.length - 4, film.length));
     // What is in front goes with the camera
-    const lookY = mix(mix(shelfY, wallY, out), placeY, down);
-    const z = mix(near, far, out) * (1 - down) + placeDistance * (1 - 0.03 * (places ? ease(s, places.from + 2.4, places.to) : 0)) * down;
+    // Down past the places, along the people, and to the two of them
+    let belowY = placeY;
+    let belowZ = placeDistance * (1 - 0.03 * (places ? ease(s, places.from + 2.4, places.to) : 0));
+    if (people) {
+      const row = rowsPast(s);
+      const k = places ? ease(s, people.from - 0.2, people.from + 1.6) : 1;
+      let middle = plan.peopleMiddle(row);
+      let near = plan.peopleDistance;
+      if (pair) {
+        middle = mix(middle, plan.pairMiddle, ease(s, pair.from, pair.from + 1.2));
+        near = mix(near, plan.pairFar, ease(s, pair.from, pair.from + 1.2));
+        near = mix(near, plan.pairNear, ease(s, met - 0.1, met + 1.5)) * (1 - 0.03 * ease(s, met + 1.2, pair.to));
+      }
+      belowY = mix(belowY, middle + near * LENS * 0.03, k);
+      belowZ = mix(belowZ, near, k);
+    }
+    const lookY = mix(mix(shelfY, wallY, out), belowY, down);
+    // On the way back up it steps away, and sees them all go by
+    const rises = below && s > below.to ? Math.sin(Math.PI * down) : 0;
+    const z = (mix(near, far, out) * (1 - down) + belowZ * down) * (1 + 0.75 * rises);
     camera.position.set(mix(x - side * 1.6, centre, out), lookY + Math.sin(s * 0.5) * 0.03, z);
     camera.lookAt(mix(x + side, centre, out), lookY, 0);
     camera.updateMatrixWorld();
@@ -661,47 +711,38 @@ export async function setStage(
     lamp.intensity = 1.25 * LIGHT * ease(s, 0.2, 2.6);
     sky.intensity = LIGHT * mix(0.1, 0.5, ease(s, 0.4, 3));
 
-    // At the table the lamp hangs over it
-    const tableEnd = pair?.to ?? people?.to ?? 0;
-    const atTable = people ? ease(s, people.from - 0.4, people.from + 1.2) * (1 - ease(s, tableEnd - 0.2, tableEnd + 1)) : 0;
     const hidden = lit > 0.999;
-    if (atTable > 0) {
-      lamp.position.lerp(onScreen(-0.5, 0.95, heroDistance * (narrow ? 0.4 : 0.08)), atTable);
-      lamp.target.position.lerp(onScreen(0, -0.04, heroDistance), atTable);
-      lamp.target.updateMatrixWorld();
-      lamp.shadow.camera.near = mix(lamp.shadow.camera.near, 0.5, atTable);
-      lamp.shadow.camera.updateProjectionMatrix();
-    }
     const stepped = fresh ? between(s, fresh.from, fresh.to, 0.9) : 0;
     const gathered = day ? between(s, day.from, day.to - 0.1, 0.9) : 0;
-    const recalled = returning ? between(s, returning.from, returning.to - 0.2, 0.9) : 0;
+    const recalled = returning ? between(s, returning.from, returning.to - 0.1, 0.8) : 0;
+    // The lamp is the sun of that day: over the wall from morning to evening
+    if (gathered > 0) {
+      const hour = clamp((s - day!.from - 0.4) / (day!.to - day!.from - 1.4));
+      lamp.position.x += view * mix(-0.35, 1.05, hour) * gathered;
+      lamp.color.copy(LAMP).lerp(hour < 0.5 ? MORNING : EVENING, gathered * Math.abs(hour - 0.5) * 1.6);
+    } else lamp.color.copy(LAMP);
     veil.visible = stepped + gathered + recalled > 0.002;
     if (veil.visible) {
-      const far = gathered + recalled > 0 ? z * 0.72 : z - 0.75;
+      const far = gathered > 0 ? z * 0.72 : z - 0.75;
       veil.position.copy(onScreen(0, 0, far));
       veil.quaternion.copy(camera.quaternion);
       veil.scale.set(far * LENS * aspect * 1.1, far * LENS * 1.1, 1);
-      veil.material.opacity = Math.max(stepped * 0.62, gathered * 0.6, recalled * 0.6);
+      veil.material.opacity = Math.max(stepped * 0.5, gathered * 0.45, recalled * 0.16);
     }
 
-    // What stands behind the table casts nothing on it
-    const casts = atTable < 0.3;
     longBoards(rows).forEach((board, i) => {
-      board.castShadow = casts;
       board.visible = i < rows && out < 0.99;
       board.scale.x = length + 14;
       board.position.set(length / 2 - out * out * (60 + length), i * ROW - THICK / 2, 0.02);
     });
     wallBoards(wallShelves.length).forEach((board, i) => {
       const k = ease(s, wall + 0.8 + i * 0.12, wall + 2.6 + i * 0.12);
-      board.castShadow = casts;
       board.visible = i < wallShelves.length && k > 0.002;
       board.scale.x = Math.max(0.001, wide * k);
       if (board.visible) board.position.set(centre, wallShelves[i] - THICK / 2, 0.02);
     });
     placeBoards(placeShelves.length).forEach((board, i) => {
       const grown = i < placeShelves.length ? (perRow + 0.2) * ease(s, placeShelves[i].at - 0.9, placeShelves[i].at) : 0;
-      board.castShadow = casts;
       board.visible = down > 0.001 && grown > 0.01;
       board.scale.x = Math.max(0.001, grown);
       if (board.visible) board.position.set(centre - (perRow + 0.2 - grown) / 2, placeTop + placeShelves[i].y - THICK / 2, 0.02);
@@ -738,7 +779,6 @@ export async function setStage(
         scale *= 1 + 0.06 * forward;
         newShine[nthNew]((s - fresh!.from - 0.7 - late) / 1.7);
       }
-      mesh.castShadow = casts;
       if (i !== top?.box && hidden) mesh.visible = false;
       if (i === top?.box) {
         const over = inFront > 0.001;
@@ -751,7 +791,7 @@ export async function setStage(
           scale = mix(scale, 1.7, inFront);
         } else if (hidden) mesh.visible = false;
         mesh.renderOrder = over ? 2 : 0;
-        mesh.castShadow = casts && !over;
+        mesh.castShadow = !over;
         for (const material of mesh.material) Object.assign(material, { transparent: over, depthTest: !over });
         mesh.material[0].emissiveIntensity = inFront * 0.45;
       }
@@ -760,15 +800,15 @@ export async function setStage(
       mesh.scale.setScalar(Math.max(0.001, scale));
       if (nthNew < 0) newShine[fresh?.boxes.indexOf(i) ?? -1]?.(0);
       if (old && i === returning!.box) {
-        // It comes forward, stands there grey, and then its colours return
+        // One step forward, and its colours return with it
         if (recalled > 0) {
-          const far = z * 0.55;
-          mesh.position.lerp(onScreen(0, 0.02, far), recalled);
-          mesh.quaternion.slerp(camera.quaternion, recalled);
-          mesh.scale.setScalar(mix(mesh.scale.x, ((narrow ? 0.27 : 0.36) * far * LENS) / box.h, recalled));
+          const grown = 1 + 0.32 * recalled;
+          mesh.position.z += 1.1 * recalled;
+          mesh.position.y += (box.h / 2) * (grown - 1) * mesh.scale.x;
+          mesh.scale.multiplyScalar(grown);
         }
-        const grey = 1 - ease(s, returning!.from + 2, returning!.from + 3.3);
-        backShine!((s - returning!.from - 2) / 1.7);
+        const grey = 1 - ease(s, returning!.from + 0.1, returning!.from + 0.9);
+        backShine!((s - returning!.from - 0.1) / 1.4);
         old.visible = mesh.visible && grey > 0.002;
         old.position.copy(mesh.position);
         old.quaternion.copy(mesh.quaternion);
@@ -777,176 +817,25 @@ export async function setStage(
       }
     });
 
-    // The biggest day: its boxes come together, with everyone who was there
+    // The biggest day: its boxes come together
     dayBoxes.forEach(({ index, copy }, i) => {
       const { mesh: own, w, h } = boxes[index];
       const mesh = copy ?? own;
-      const k = day ? between(s, day.from + i * 0.09, day.to - 0.1, 1.1) : 0;
+      const k = day ? between(s, day.from + i * Math.min(0.18, 1.2 / dayBoxes.length), day.to - 0.1, 0.9) : 0;
       if (copy) {
         copy.visible = k > 0.002;
         copy.position.copy(own.position);
         copy.rotation.set(0, 0, 0);
         copy.scale.setScalar(1);
       }
+      if (index !== top?.box || inFront <= 0) own.material[0].emissiveIntensity = k * 0.2;
       if (k <= 0) return;
       const [gx, gy] = dayGrid.at(i);
       const far = z * 0.55;
-      mesh.position.lerp(onScreen(gx, gy + (narrow ? 0.08 : 0.09), far), k);
+      mesh.position.lerp(onScreen(gx, gy + (narrow ? 0.1 : 0.09), far), k);
       mesh.quaternion.slerp(camera.quaternion, k);
       mesh.scale.setScalar(mix(mesh.scale.x, (dayGrid.size * far * LENS * 0.86) / Math.max(w, h), k));
     });
-    there.forEach((mesh, i) => {
-      const from = day!.from + 1.2 + i * Math.min(0.1, 1.4 / there.length);
-      const k = clamp((s - from) / 0.7);
-      const gone = ease(s, day!.to - 1.5, day!.to - 0.9);
-      mesh.visible = k > 0 && gone < 0.999;
-      if (!mesh.visible) return;
-      const perLine = narrow ? 8 : 20;
-      const line = Math.floor(i / perLine);
-      const inLine = Math.min(perLine, there.length - line * perLine);
-      const size = narrow ? 0.044 : 0.062;
-      const far = z * 0.55;
-      mesh.position.copy(onScreen(((i % perLine) - (inLine - 1) / 2) * size * 1.12, (narrow ? -0.15 : -0.17) - line * size * 1.2 + (1 - bounce(k)) * 0.1, far));
-      mesh.quaternion.copy(camera.quaternion);
-      mesh.scale.setScalar(size * far * LENS * ease(k, 0, 0.35) * (1 - gone));
-    });
-
-    // Around the table: everyone a piece, with their favourite game before them
-    table.visible = atTable > 0.001;
-    if (people && !table.visible) {
-      for (const mesh of [...guests, ...seated, ...crowd, ...two.map((t) => t.mesh), ...shared.map((g) => g.mesh)]) mesh.visible = false;
-      for (const element of [...personEls, ...twoEls]) element.style.opacity = "0";
-    }
-    if (people && table.visible) {
-      const TILT = 1;
-      table.position.copy(onScreen(0, (narrow ? -0.03 : -0.05) - (1 - atTable) * 1.05, heroDistance));
-      table.rotation.set(TILT, 0, 0);
-      table.updateMatrixWorld();
-      const gone = ease(s, people.to - 0.5, people.to + 0.3);
-      const pixels = plan.height / viewH;
-      const FLAT = 0.6;
-      const stand = (mesh: THREE.Mesh, x: number, y: number, zed: number, size: number) => {
-        mesh.visible = size > 0.004;
-        mesh.position.copy(onTable(x, y, zed));
-        // Leaning back a little, to be seen from so high up
-        mesh.quaternion.setFromAxisAngle(new THREE.Vector3(1, 0, 0), 0.38);
-        mesh.scale.setScalar(Math.max(0.001, size));
-      };
-
-      // A place for each: their game, their piece on it, their name beside it
-      const count = people.rows.length;
-      const columns2 = narrow ? Math.min(2, count) : Math.min(4, count);
-      const lines = Math.ceil(count / columns2);
-      const crowdL = crowd.length ? tableL * 0.13 : tableL * 0.03;
-      const cellW = Math.min((tableW * 0.94) / columns2, tableW * 0.45);
-      const cellL = Math.min((tableL * 0.96 - crowdL) / lines, tableL * 0.45);
-      const gameSize = Math.min(cellW * (narrow ? 0.37 : 0.38), cellL * 0.84);
-      const pieceSize = gameSize * 0.46;
-      const seat = (i: number): [x: number, z: number] => {
-        const line = Math.floor(i / columns2);
-        const inLine = Math.min(columns2, count - line * columns2);
-        return [
-          ((i % columns2) - (inLine - 1) / 2) * cellW - cellW / 2 + gameSize * 0.56,
-          crowdL / 2 + (line - (lines - 1) / 2) * cellL,
-        ];
-      };
-      const pieceAt = (i: number): [x: number, z: number] => {
-        const [gx, gz] = seat(i);
-        return [gx + gameSize * 0.42, gz + gameSize * 0.42];
-      };
-      people.rows.forEach((row, i) => {
-        const [gx, gz] = seat(i);
-        const [px, pz] = pieceAt(i);
-        const from = people.from + 0.9 + i * 0.16;
-        const mesh = guests[i];
-        const { w, h } = boxes[row.box];
-        const size = (gameSize * 0.94) / Math.max(w, h);
-        const thick = 0.3 * FLAT * size;
-
-        const k = clamp((s - from - 0.25) / 0.7);
-        const inPair = two.some((t) => t.row === i);
-        const leaves = inPair && pair ? Number(s >= people.to) : gone;
-        stand(seated[i], px, thick + (1 - bounce(k)) * 0.7, pz, pieceSize * ease(k, 0, 0.35) * (1 - leaves));
-        const el = personEls[i];
-        el.style.opacity = String(ease(s, from + 0.3, from + 0.9) * (1 - ease(s, people.to - 0.6, people.to)));
-        el.style.maxWidth = `${((cellW - gameSize * 1.3) * pixels).toFixed(0)}px`;
-        const beside = onTable(px + pieceSize * 0.62, 0, pz);
-        putWord(el, beside.x, onTable(gx, 0, gz).y, beside.z, narrow ? 3 : 8);
-
-        // The favourite: the most played game goes on to its owner
-        const hero = i === met;
-        const start = hero ? meet : from;
-        const m = ease(s, start, start + (hero ? 1.6 : 0.9));
-        mesh.visible = s >= start && gone < 0.999;
-        if (!mesh.visible) return;
-        const lies = onTable(gx, thick / 2 + (hero ? 0 : (1 - m) * 0.4), gz);
-        turned.copy(table.quaternion).multiply(LYING);
-        if (hero) {
-          mesh.position.copy(onScreen(0, -0.02, heroDistance)).lerp(lies, m);
-          mesh.rotation.set(0, Math.sin((s - top!.from) * 0.7) * 0.32, 0);
-          mesh.quaternion.slerp(turned, m);
-        } else {
-          mesh.position.copy(lies);
-          mesh.quaternion.copy(turned);
-        }
-        mesh.scale.setScalar(Math.max(0.001, mix(hero ? 1.7 : 0, size, m) * (1 - gone)));
-        mesh.scale.z *= hero ? mix(1, FLAT, m) : FLAT;
-      });
-      // Everyone else stands at the far end
-      const perLine = narrow ? 13 : 30;
-      const small = narrow ? tableW * 0.056 : tableL * 0.062;
-      crowd.forEach((mesh, i) => {
-        const line = Math.floor(i / perLine);
-        const inLine = Math.min(perLine, crowd.length - line * perLine);
-        const k = clamp((s - people.from - 2 - i * Math.min(0.05, 1.4 / crowd.length)) / 0.6);
-        stand(mesh, ((i % perLine) - (inLine - 1) / 2) * small * 1.18, (1 - bounce(k)) * 0.5, -tableL * 0.47 + (line + 0.5) * small * 1.05, small * ease(k, 0, 0.35) * (1 - gone));
-      });
-
-      // Two stay, and the games they shared are tossed between them
-      const twoSize = narrow ? tableL * 0.085 : tableL * 0.17;
-      two.forEach(({ row, mesh }, i) => {
-        const el = twoEls[i];
-        if (!pair || s < people.to) {
-          mesh.visible = false;
-          el.style.opacity = "0";
-          return;
-        }
-        const side = i ? 1 : -1;
-        const [sx, sz] = row >= 0 ? pieceAt(row) : [side * tableW * 0.6, 0];
-        const k = ease(s, people.to, people.to + 1.3);
-        const [tx, tz] = narrow ? [side * tableW * 0.24, -tableL * 0.39] : [side * tableW * 0.41, 0];
-        stand(mesh, mix(sx, tx, k), Math.sin(Math.PI * k) * 0.35, mix(sz, tz, k), mix(pieceSize, twoSize, k));
-        el.style.opacity = String(ease(s, pair.from + 0.6, pair.from + 1.2) * (1 - ease(s, pair.to - 0.5, pair.to)));
-        el.style.maxWidth = `${(tableW * (narrow ? 0.44 : 0.17) * pixels).toFixed(0)}px`;
-        const below = onTable(tx, 0, tz + twoSize * 0.34);
-        putWord(el, below.x, below.y, below.z);
-        el.style.transform += " translateX(-50%)";
-      });
-      shared.forEach(({ mesh, w, h, big }, i) => {
-        const from = pair!.from + 1.1 + i * 0.13;
-        const k = clamp((s - from) / 0.95);
-        mesh.visible = k > 0;
-        if (!mesh.visible) return;
-        // Thrown, it slides until it lies still, never quite straight
-        const slid = 1 - (1 - k) ** 3;
-        const chance = (n: number) => (Math.abs(Math.sin((i + 1) * 12.9898 * n) * 43758.5453) % 1) - 0.5;
-        const [gx, gy] = sharedAt[i];
-        const cell = sharedGrid.size;
-        const side = i % 2 ? 1 : -1;
-        const size = (cell * (big ? 1 : 0.84)) / Math.max(w, h);
-        const [fx, fz] = narrow ? [side * tableW * 0.24, -tableL * 0.36] : [side * tableW * 0.38, 0];
-        mesh.position.copy(onTable(
-          mix(fx, gx + chance(1) * cell * 0.1, slid),
-          0.15 * FLAT * size + (big ? 0.03 : 0) + (1 - slid) * 0.3,
-          mix(fz, -gy + chance(2) * cell * 0.1 + (narrow ? tableL * 0.1 : 0), slid)
-        ));
-        turned.setFromAxisAngle(new THREE.Vector3(0, 1, 0), chance(3) * 0.36 + (1 - slid) * side * 1.6).premultiply(table.quaternion).multiply(LYING);
-        mesh.quaternion.copy(turned);
-        mesh.scale.setScalar(Math.max(0.001, size * ease(k, 0, 0.25)));
-        mesh.scale.z *= FLAT;
-      });
-    }
-
     if (places) {
       stays.forEach((place, n) => {
         for (const [i, box] of place.boxes.entries()) {
@@ -969,6 +858,8 @@ export async function setStage(
       });
     }
 
+    if (people) drawPeople(s, down, lookY, view);
+
     flow.visible = lit > 0.002;
     const flowZ = z - heroDistance - 2.4;
     const flowView = (z - flowZ) * LENS;
@@ -976,8 +867,6 @@ export async function setStage(
     flow.scale.set(flowView * aspect * 1.04, flowView * 1.04, 1);
     Object.assign(flowMaterial.uniforms.o, { value: lit });
     Object.assign(flowMaterial.uniforms.t, { value: s });
-    Object.assign(flowMaterial.uniforms.m, { value: pair ? ease(s, pair.from - 0.5, pair.from + 1.4) : 0 });
-    Object.assign(flowMaterial.uniforms.k, { value: 1 - 0.5 * atTable });
     Object.assign(flowMaterial.uniforms.r, { value: aspect });
 
     seeds.forEach(([a, b, c], i) =>
@@ -1003,7 +892,7 @@ export async function setStage(
       const month = s > panEnd - 1.6 ? lastMonth : film.months.find((m) => m.month === reached)!;
       const from = month === lastMonth ? Math.min(panEnd - 1.6, boxes.find((b) => b.month === month.month)?.land ?? Infinity) : boxes.find((b) => b.month === reached)!.land;
       const next = month === lastMonth ? panEnd - 0.4 : (boxes.find((b) => b.month > reached)?.land ?? panEnd - 1.6);
-      const k = clamp((s - from) / Math.max(0.2, next - from - 0.1));
+      const k = clamp(moving(from, s) / Math.max(0.2, moving(from, next) - 0.1));
       monthEl.firstElementChild!.textContent = month.name;
       monthEl.lastElementChild!.textContent = `${counted(Math.max(1, Math.round(mix(month.before, month.plays, k))), "play")} so far`;
     }
@@ -1011,6 +900,8 @@ export async function setStage(
       const shown = between(s, from, to);
       const { style } = captionEls[i];
       style.opacity = String(shown);
+      const names = captionEls[i].querySelector<HTMLElement>("[data-names]");
+      if (names) names.style.opacity = String(ease(s, from + 1.1, from + 1.8));
       style.visibility = shown < 0.01 ? "hidden" : "visible";
       style.transform = `translateY(${((1 - ease(s, from, from + 0.7)) * 14).toFixed(1)}px)`;
     });
@@ -1036,9 +927,7 @@ export async function setStage(
         }
       });
       flowMaterial.uniforms.c.value.dispose();
-      flowMaterial.uniforms.d.value.dispose();
       lamp.dispose();
-      pieceShape.dispose();
       renderer.dispose();
       renderer.forceContextLoss();
     },

@@ -108,7 +108,7 @@ describe("lib/year-review against a real database", () => {
     await play("2026-02-02", "catan", ["bo", "ana"]);
 
     expect((await review()).biggestDay).toEqual({
-      day: "2026-02-02", plays: 2, gameIds: ["azul", "catan"], people: ["ana", "bo"], colors: [0, 1],
+      day: "2026-02-02", plays: 2, gameIds: ["azul", "catan"], people: ["ana", "bo"],
     });
   });
 

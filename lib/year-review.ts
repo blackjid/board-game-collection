@@ -18,6 +18,8 @@ import prisma from "./prisma";
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** "First time" and "more than last year" need a history to compare with */
 const MIN_HISTORY = 10;
+/** On a shelf of their own, in the film */
+const GAMES_OF_PERSON = 12;
 const PEOPLE = 8;
 const PLACES = 4;
 /** Plays shown one by one for each place */
@@ -57,9 +59,6 @@ type Play = Prisma.GamePlayGetPayload<{ select: typeof playSelect }>;
 const yearOf = (date: Date) => date.getUTCFullYear();
 const tracked = (play: Play) => [...new Set(play.players.flatMap((p) => p.playerId ?? []))];
 
-/** A player's place among all: the number of their colour */
-const colorOf = (id: string, labels: Map<string, string>) => Math.max(0, [...labels.keys()].indexOf(id));
-
 function tally<T>(items: T[]): Map<T, number> {
   const counts = new Map<T, number>();
   for (const item of items) counts.set(item, (counts.get(item) ?? 0) + 1);
@@ -92,7 +91,6 @@ function biggestDay(plays: Play[], labels: Map<string, string>) {
     /** One for each play */
     gameIds: all.map((p) => p.gameId),
     people: ranked(all.flatMap(tracked)).map(([id]) => labels.get(id) ?? "Unknown player"),
-    colors: ranked(all.flatMap(tracked)).map(([id]) => colorOf(id, labels)),
   };
 }
 
@@ -170,24 +168,23 @@ function peopleOf(plays: Play[], before: Play[], labels: Map<string, string>) {
 
   return {
     count: present.length,
-    /** The colours of those who are not in `top` */
-    others: present.slice(PEOPLE).map(([id]) => colorOf(id, labels)),
     top: present.slice(0, PEOPLE).map(([id, count]) => {
       const games = ranked(plays.filter((p) => tracked(p).includes(id)).map((p) => p.gameId));
       return {
         id,
         name: label(id),
-        color: colorOf(id, labels),
         count,
         gameId: games[0][0],
         /** How many different ones */
         games: games.length,
+        /** The most played first */
+        gameIds: games.slice(0, GAMES_OF_PERSON).map(([game]) => game),
         // Named only if played again, and nothing else as often
         times: games[0][1] > 1 && games[0][1] !== games[1]?.[1] ? games[0][1] : null,
       };
     }),
     /** With the games they played, the most played first */
-    together: together && { ...together, colors: together.ids.map((id) => colorOf(id, labels)), games: ranked(shared!.map((p) => p.gameId)).map(([id, count]) => ({ id, count })) },
+    together: together && { ...together, games: ranked(shared!.map((p) => p.gameId)).map(([id, count]) => ({ id, count })) },
     newcomers:
       before.length >= MIN_HISTORY && newcomers.length <= MAX_NEWCOMERS ? newcomers.map(label) : [],
   };

@@ -26,7 +26,7 @@ function yearOf(count: number, overrides: Partial<YearReview> = {}): YearReview 
     streak: null,
     back: null,
     wonTogether: null,
-    people: { count: 0, others: [], top: [], together: null, newcomers: [] },
+    people: { count: 0, top: [], together: null, newcomers: [] },
     newGames: [],
     newLists: [],
     ...overrides,
@@ -34,22 +34,21 @@ function yearOf(count: number, overrides: Partial<YearReview> = {}): YearReview 
 }
 
 const person = (i: number, game: YearReview["games"][number]) => ({
-  id: `p${i}`, color: i, name: `Person ${i}`, count: 9 - i, times: i ? null : 3, games: 4, game,
+  id: `p${i}`, name: `Person ${i}`, count: 9 - i, times: i ? null : 3, games: 4, gameIds: [game.id, "g3"], game,
 });
 
 function full(count: number): YearReview {
   const year = yearOf(count);
   return {
     ...year,
-    biggestDay: { day: "2026-06-20", plays: 4, gameIds: ["g0", "g1"], people: ["Ann", "Bo"], colors: [0, 1] },
+    biggestDay: { day: "2026-06-20", plays: 4, gameIds: ["g0", "g1"], people: ["Ann (1)", "Bo", "Cy (1)", "Cy (2)"] },
     streak: { weeks: 5, from: "2026-08-01", to: "2026-09-05" },
     back: { game: year.games[2], since: 2020 },
     newGames: [year.games[1], { ...year.games[2], count: 0 }],
     people: {
       count: 12,
-      others: [3, 4],
       top: [0, 1, 2].map((i) => person(i, year.games[i])),
-      together: { ids: ["p0", "p2"], names: ["Person 0", "Person 2"], count: 5, games: [{ id: "g3", count: 4 }, { id: "g1", count: 1 }], colors: [0, 2] },
+      together: { ids: ["p0", "p2"], names: ["Person 0", "Person 2"], count: 5, games: [{ id: "g3", count: 4 }, { id: "g1", count: 1 }] },
       newcomers: [],
     },
     places: { count: 2, top: [{ name: "Home", count: 30, gameIds: ["g0", "g0"] }, { name: "Cabin", count: 1, gameIds: ["g3"] }] },
@@ -93,9 +92,11 @@ describe("writeFilm", () => {
     expect(film.captions.filter((c) => c.at === "low").map((c) => c.title)).toEqual([
       "Game 2 is back", "4 plays in one day", "5 weeks in a row",
     ]);
-    expect(film.day).toMatchObject({ boxes: [0, 1], people: [{ color: "#f87171", letter: "A" }, { color: "#fbbf24", letter: "B" }] });
-    // It has landed and come forward before it is named
-    expect(film.captions.find((c) => c.title === "Game 2 is back")!.from).toBeGreaterThan(film.back!.from);
+    expect(film.day!.boxes).toEqual([0, 1]);
+    // Numbers only for those who share a name there
+    expect(film.captions.find((c) => c.names)!.names).toBe("Ann, Bo, Cy\u00a0(1) and Cy\u00a0(2)");
+    // Named the moment its colours return
+    expect(film.captions.find((c) => c.title === "Game 2 is back")!.from).toBe(film.back!.from);
     expect(film.boxes[film.back!.box].id).toBe("g2");
     expect(film.fresh!.boxes.map((i) => film.boxes[i].id)).toEqual(["g1"]);
     expect(film.fresh!.from).toBeGreaterThan(film.wall);
@@ -103,15 +104,31 @@ describe("writeFilm", () => {
     const day = film.due.find((d) => d.time > film.day!.from)!;
     expect(film.boxes[day.box].month).toBe(5);
     expect(day.until).toBeGreaterThan(film.day!.from + 3);
-    expect(film.people!.rows.map((r) => r.detail)).toEqual(["3 of them Game 0", "4 different games", "4 different games"]);
   });
 
-  it("gives the two who played together most a scene after everyone, with their games", () => {
+  it("fills a shelf for each person, below those of the places, who played most last", () => {
+    const { places, people } = writeFilm(full(40));
+
+    expect(people!.from).toBeGreaterThanOrEqual(places!.to);
+    expect(people!.rows.map((r) => [r.name, r.plays, r.boxes])).toEqual([
+      ["Person\u00a02", "7 plays", [2, 3]], ["Person\u00a01", "8 plays", [1, 3]], ["Person\u00a00", "9 plays", [0, 3]],
+    ]);
+    expect(people!.rows.at(-1)!.at).toBeLessThan(people!.to - 2);
+  });
+
+  it("says how many more there were on a day with a crowd", () => {
+    const review = full(40);
+    review.biggestDay!.people = Array.from({ length: 40 }, (_, i) => `P${i}`);
+
+    expect(writeFilm(review).captions.find((c) => c.names)!.names).toMatch(/^P0, .*, P9 and 30 more$/);
+  });
+
+  it("brings the shelves of the two who played together most to one, with their games", () => {
     const { people, pair, captions } = writeFilm(full(40));
 
-    expect(pair!.from).toBeGreaterThan(people!.to);
-    expect(pair).toMatchObject({ boxes: [{ box: 3, big: true }, { box: 1, big: false }], people: [{ name: "Person 0", row: 0 }, { name: "Person 2", row: 2 }] });
-    expect(captions).toContainEqual(expect.objectContaining({ title: "Most played together", detail: "5 plays, 2 different games" }));
+    expect(pair!.from).toBeGreaterThanOrEqual(people!.to);
+    expect(pair).toMatchObject({ boxes: [{ box: 3, big: true }, { box: 1, big: false }], rows: [2, 0] });
+    expect(captions).toContainEqual(expect.objectContaining({ title: "Person\u00a00 and Person\u00a02", detail: "5 plays together, 2 games" }));
   });
 
   it("does not call one of several equals the most played", () => {
