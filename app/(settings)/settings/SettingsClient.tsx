@@ -4,6 +4,7 @@ import { createContext, useContext } from "react";
 import { useSearchParams } from "next/navigation";
 
 import { GeneralSection } from "./sections/GeneralSection";
+import { CustomizationSection } from "./sections/CustomizationSection";
 import { BoardGameGeekSection } from "./sections/BoardGameGeekSection";
 import { SessionsSection } from "./sections/SessionsSection";
 import { UsersSection } from "./sections/UsersSection";
@@ -42,6 +43,7 @@ export function useSettings() {
 
 export const SECTION_COMPONENTS = {
   general: GeneralSection,
+  customization: CustomizationSection,
   boardgamegeek: BoardGameGeekSection,
   sessions: SessionsSection,
   users: UsersSection,

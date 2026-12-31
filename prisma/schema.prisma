@@ -98,6 +98,7 @@ model User {
   updatedAt    DateTime  @updatedAt
   sessions     Session[]
   loggedPlays  GamePlay[]
+  player       Player?
 }
 
 model Session {
@@ -210,6 +211,8 @@ model Collection {
 
   isWishlist  Boolean  @default(false)     // Hand-made lists: games wanted, not owned; see lib/wishlist.ts
 
+  playerPiece String   @default("meeple")  // Primary only: what marks a player, see lib/player-piece.ts
+
   bggUsername        String?                 // Account last imported from
 
   // Unused since the app owns the collection, kept for going back a version
@@ -290,9 +293,11 @@ model Player {
   displayName String   // Primary name shown (required)
   firstName   String?  // Optional additional info
   lastName    String?  // Optional additional info
+  userId      String?  @unique // Who signs in as this player
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
+  user          User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
   gamePlays     GamePlayPlayer[]
   contributions CollectionGame[]  // Games this player contributed to lists
   loans         Loan[]            // Games lent to this player

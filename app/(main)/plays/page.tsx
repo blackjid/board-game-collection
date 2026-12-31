@@ -4,6 +4,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { getGamePlaysPage } from "@/lib/plays";
 import { getPlayFilterOptions, getPlaySummary } from "@/lib/play-calendar";
 import { getActiveGames, getPreviouslyOwnedGames } from "@/lib/games";
+import { getPlayerIdOfUser } from "@/lib/players";
 import { PlaysClient } from "./PlaysClient";
 
 export const dynamic = "force-dynamic";
@@ -25,12 +26,13 @@ export default async function PlaysPage({ searchParams }: PlaysPageProps) {
   const one = (value?: string | string[]) => (typeof value === "string" && value) || undefined;
   const filters = { gameId: one(game), playerId: one(player) };
 
-  const [plays, summary, options, games, previous] = await Promise.all([
+  const [plays, summary, options, games, previous, you] = await Promise.all([
     getGamePlaysPage({ ...filters, limit: 100 }),
     getPlaySummary(filters),
     getPlayFilterOptions(),
     getActiveGames(),
     getPreviouslyOwnedGames(),
+    getPlayerIdOfUser(currentUser.id),
   ]);
 
   // Simplify games for the selector - only include base games, not expansions
@@ -50,6 +52,7 @@ export default async function PlaysPage({ searchParams }: PlaysPageProps) {
       summary={summary}
       filters={filters}
       filterOptions={options}
+      you={you}
       games={toOptions(games)}
       previousGames={toOptions(previous)}
       currentUser={{

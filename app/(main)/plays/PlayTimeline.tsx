@@ -5,33 +5,15 @@ import Image from "next/image";
 import Link from "next/link";
 import { Dices } from "lucide-react";
 
+import { GUEST_COLOR, PlayerPiece } from "@/components/PlayerPiece";
+import { playerColor } from "@/lib/player-colors";
 import { dayKey, formatKey } from "@/lib/play-day";
 import { isCoop, outcomeLabel } from "@/lib/play-result";
 import { cn } from "@/lib/utils";
 import type { GamePlayData, PlaySummary } from "@/types/play";
 import { monthName } from "./PlayList";
 
-// A player's colour, like a playing piece: the same in both themes
-const COLORS = ["#f87171", "#fbbf24", "#34d399", "#60a5fa", "#f472b6", "#a3e635", "#e7e5e4"];
-// Darker than any player colour, with a light initial
-const GUEST = "#78716c";
-const MAX_PAWNS = 3;
-
-function Pawn({ color, name, className }: { color: string; name: string; className?: string }) {
-  return (
-    <svg aria-hidden viewBox="0 0 30 38" className={cn("h-[38px] w-[30px] drop-shadow-md", className)}>
-      <path
-        d="M15 1a8 8 0 0 1 5.5 13.8C24 19 25 26 27 32q1 5-3 5H6q-4 0-3-5c2-6 3-13 6.5-17.2A8 8 0 0 1 15 1z"
-        fill={color}
-        stroke="#0c0a09"
-        strokeWidth="1.5"
-      />
-      <text x="15" y="32" textAnchor="middle" fontSize="13" fontWeight="600" fill={color === GUEST ? "#fff" : "#0c0a09"}>
-        {[...name][0]?.toUpperCase()}
-      </text>
-    </svg>
-  );
-}
+const MAX_PIECES = 3;
 
 // The snake, for each number of columns: where a play sits, and the track from
 // it to the next one. Which layout applies depends on the room there is.
@@ -119,7 +101,7 @@ function Space({
     >
       <span className="relative block size-(--cover) motion-safe:transition-transform motion-safe:group-hover:-translate-y-0.5">
         {month && (
-          // Above the pawns. Short where the columns are narrow
+          // Above the pieces. Short where the columns are narrow
           <span aria-hidden className="absolute bottom-[calc(100%+18px)] left-0 text-[15px] leading-5 font-semibold whitespace-nowrap">
             <span className="@2xl:hidden">{monthName(month, "short")}</span>
             <span className="hidden @2xl:inline">{monthName(month)}</span>
@@ -135,17 +117,17 @@ function Space({
           )}
         </span>
         <span className={cn("absolute -top-4 -right-3 flex flex-row-reverse items-end", fade)}>
-          {winners.length > MAX_PAWNS && (
+          {winners.length > MAX_PIECES && (
             <span aria-hidden className="rounded-full bg-foreground px-1 text-[10px] font-semibold text-background">
-              +{winners.length - MAX_PAWNS}
+              +{winners.length - MAX_PIECES}
             </span>
           )}
-          {winners.slice(0, MAX_PAWNS).map((winner) => (
-            <Pawn
+          {winners.slice(0, MAX_PIECES).map((winner) => (
+            <PlayerPiece
               key={winner.id}
               name={winner.label ?? winner.name}
-              color={(winner.playerId && colors.get(winner.playerId)) || GUEST}
-              className="-ml-3.5"
+              color={(winner.playerId && colors.get(winner.playerId)) || GUEST_COLOR}
+              className="-ml-3.5 h-[38px] w-auto drop-shadow-md"
             />
           ))}
         </span>
@@ -177,7 +159,7 @@ export function PlayTimeline({
   const [who, setWho] = useState<string | null>(null);
   // Gone after a delete or another filter
   const chosen = winners.find((w) => w.id === who);
-  const colors = new Map(winners.map((w) => [w.id, COLORS[w.color % COLORS.length]]));
+  const colors = new Map(winners.map((w) => [w.id, playerColor(w.color)]));
   const won = (play: GamePlayData) => play.players.some((p) => p.isWinner && p.playerId === chosen?.id);
 
   return (
@@ -204,7 +186,7 @@ export function PlayTimeline({
                 onFocus={(e) => e.currentTarget.scrollIntoView?.({ block: "nearest", inline: "nearest" })}
                 className="flex h-11 shrink-0 items-center gap-2 rounded-lg pr-2.5 pl-1.5 font-medium outline-ring hover:bg-muted focus-visible:outline-2 aria-pressed:bg-muted"
               >
-                <Pawn color={colors.get(winner.id)!} name={winner.name} className="h-[30px] w-6" />
+                <PlayerPiece color={colors.get(winner.id)!} name={winner.name} className="h-[30px] w-auto drop-shadow-md" />
                 {winner.name}{" "}
                 <span className="font-normal text-muted-foreground">
                   {winner.wins}{" "}

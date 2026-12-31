@@ -35,6 +35,8 @@ export interface GamePlayPlayer {
   team: string | null; // only in team plays
   /** In lists, when another player shares the name: see getPlayerLabels */
   label?: string;
+  /** In lists, for tracked players: see playerColor */
+  color?: number;
 }
 
 export interface GamePlayExpansionUsed {
@@ -88,6 +90,8 @@ export interface PrefillPlayer {
   isGuest: boolean;
   /** Tells apart players who share a display name */
   label?: string;
+  /** The player the signed-in user is linked to */
+  isYou?: boolean;
   /** The name could be any of these: the user has to say which */
   choices?: PlayerChoice[];
 }

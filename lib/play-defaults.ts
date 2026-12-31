@@ -3,6 +3,7 @@
 import prisma from "./prisma";
 import { getPlayerLabels } from "./player-labels";
 import { playerNameKey } from "./player-name";
+import { getPlayerIdOfUser } from "./players";
 import type { PlayDefaults, PrefillPlayer } from "@/types/play";
 
 const RECENT_PLAYS = 30;
@@ -72,8 +73,8 @@ export function matchSessionPlayers(
   });
 }
 
-export async function getPlayDefaults(sessionCode?: string): Promise<PlayDefaults> {
-  const [plays, players, labels, session] = await Promise.all([
+export async function getPlayDefaults(sessionCode?: string, userId?: string): Promise<PlayDefaults> {
+  const [plays, players, labels, session, you] = await Promise.all([
     prisma.gamePlay.findMany({
       orderBy: [{ playedAt: "desc" }, { createdAt: "desc" }],
       take: RECENT_PLAYS,
@@ -96,6 +97,7 @@ export async function getPlayDefaults(sessionCode?: string): Promise<PlayDefault
           },
         })
       : null,
+    userId ? getPlayerIdOfUser(userId) : null,
   ]);
 
   const byId = new Map(players.map((p) => [p.id, p]));
@@ -104,9 +106,11 @@ export async function getPlayDefaults(sessionCode?: string): Promise<PlayDefault
     return player ? linked(player, labels) : guest(row.name);
   };
 
-  const recentIds = new Set(
-    plays.flatMap((play) => play.players.flatMap((p) => p.playerId ?? []))
-  );
+  // Whoever logs the play comes first
+  const recentIds = new Set([
+    ...(you ? [you] : []),
+    ...plays.flatMap((play) => play.players.flatMap((p) => p.playerId ?? [])),
+  ]);
   const last = plays[0];
   const names = session?.players.map((p) => p.name) ?? [];
   // Play counts only help to choose between namesakes
@@ -123,7 +127,7 @@ export async function getPlayDefaults(sessionCode?: string): Promise<PlayDefault
     recentPlayers: [...recentIds]
       .flatMap((id) => byId.get(id) ?? [])
       .slice(0, MAX_RECENT_PLAYERS)
-      .map((p) => linked(p, labels)),
+      .map((p) => ({ ...linked(p, labels), ...(p.id === you && { isYou: true }) })),
     lastGroup: last?.players.map(toPrefill) ?? [],
     lastLocation: last?.location
       ? { location: last.location, savedLocationId: last.savedLocationId }

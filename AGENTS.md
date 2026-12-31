@@ -311,6 +311,17 @@ await apiFetch(`/api/x/${id}`, { method: "DELETE" }); // inside try/catch
 
 - Show a play's player as the linked player's `displayName`, else the stored
   name (`transformGamePlay` does this).
+- `PlayerName` marks a tracked player with a piece in their colour; a guest (a
+  play row without `playerId`) has no mark. The shape, meeple or pawn, is one
+  choice for the whole collection (`Collection.playerPiece` of the primary,
+  Settings → Customization): draw it with `PlayerPiece`, never your own. The colour
+  is `playerColor()` of the player's place in `getPlayerLabels()`; it repeats
+  after seven, so never use it alone to say who someone is.
+- Guests become players only through `trackGuests` (`lib/guests.ts`), from
+  Settings → Players or the name in a play (`TrackGuestsDialog`, admins). It never
+  guesses who a namesake is, and keeps the name stored in the play.
+- `Player.userId` says which user a player is (one to one, set by admins). "You"
+  comes from it (`getPlayerIdOfUser`), never from comparing names.
 - Tracked players are found or created only inside `createGamePlay` /
   `updateGamePlay` (`track: true`), in the save's transaction. Don't create them
   from the play dialogs.

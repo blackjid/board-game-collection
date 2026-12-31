@@ -12,8 +12,8 @@ const options = {
   players: [{ id: "p", name: "Ann" }],
 };
 
-function Filter({ filters }: { filters: PlayPageFilters }) {
-  return <PlayFilter {...usePlayFilters(filters)} options={options} />;
+function Filter({ filters, you }: { filters: PlayPageFilters; you?: string }) {
+  return <PlayFilter {...usePlayFilters(filters)} options={options} you={you} />;
 }
 
 /** Open a select and choose from it */
@@ -52,5 +52,15 @@ describe("PlayFilter", () => {
     rerender(<Filter filters={{}} />);
     rerender(<Filter filters={{ gameId: "g" }} />);
     expect(screen.getByRole("button", { name: /^Filter\s*1\s*active$/ })).toBeInTheDocument();
+  });
+
+  it("has My plays for those linked to a player, and keeps the game", () => {
+    render(<Filter filters={{ gameId: "g" }} you="p" />);
+    fireEvent.click(screen.getByRole("button", { name: /^Filter/ }));
+    fireEvent.click(screen.getByRole("button", { name: "My plays" }));
+
+    expect(replace).toHaveBeenLastCalledWith("/plays?view=timeline&game=g&player=p", { scroll: false });
+    expect(screen.getByRole("button", { name: "My plays" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("combobox", { name: "Player" })).toHaveTextContent("Ann (you)");
   });
 });

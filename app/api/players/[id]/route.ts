@@ -49,6 +49,7 @@ export const PATCH = apiRoute(
         isOptionalText(body.lastName, 100),
       "Names must be text of at most 100 characters"
     );
+    check(isOptionalText(body.userId, 64), "Invalid user");
 
     // Validation
     if (body.displayName !== undefined && body.displayName.trim() === "") {
@@ -63,6 +64,7 @@ export const PATCH = apiRoute(
       // null (or blank) clears the name
       ...(body.firstName !== undefined && { firstName: body.firstName?.trim() || null }),
       ...(body.lastName !== undefined && { lastName: body.lastName?.trim() || null }),
+      ...(body.userId !== undefined && { userId: body.userId || null }),
     });
 
     return NextResponse.json({ player });

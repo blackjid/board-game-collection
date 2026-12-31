@@ -19,12 +19,15 @@ export function PlayRow({
   onPlayAgain,
   onEdit,
   onDelete,
+  onTrackGuest,
 }: {
   play: GamePlayData;
   onPlayAgain: () => void;
   /** Left out for those who may not change the play */
   onEdit?: () => void;
   onDelete?: () => void;
+  /** Left out for those who may not add players */
+  onTrackGuest?: (name: string) => void;
 }) {
   const date = new Date(play.playedAt);
   const day = format(date, date.getFullYear() === new Date().getFullYear() ? "MMM d" : "MMM d, yyyy");
@@ -48,7 +51,7 @@ export function PlayRow({
               key={player.id}
               className={cn(player.isWinner ? "font-semibold text-warning" : "text-muted-foreground")}
             >
-              <PlayerName player={player} />
+              <PlayerName player={player} onTrackGuest={onTrackGuest} />
               {player.score !== null && ` ${player.score}`}
               {player.team && ` · Team ${player.team}`}
               {player.isWinner && <span className="sr-only"> (winner)</span>}
