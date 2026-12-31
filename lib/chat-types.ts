@@ -2,13 +2,29 @@
 
 /**
  * running: being written. done. stopped: by the reader. interrupted: the server
- * stopped. cut_off: too long. refused: by the provider. failed: anything else.
+ * stopped. cut_off: too long. refused: by the provider. setup: the key or its
+ * credit, for an admin. busy: the provider, for now. limit: this month's, reached
+ * on the way. failed: anything else.
  */
-export type AnswerStatus = "running" | "done" | "stopped" | "interrupted" | "cut_off" | "refused" | "failed";
+export type AnswerStatus =
+  | "running"
+  | "done"
+  | "stopped"
+  | "interrupted"
+  | "cut_off"
+  | "refused"
+  | "setup"
+  | "busy"
+  | "limit"
+  | "failed";
+
+/** What an answer is looking at before it goes on */
+export type LookingAt = "games" | "lists" | "plays" | "statistics" | "players";
 
 export interface ChatMessageData {
   id: string;
   role: "user" | "assistant";
+  /** A game in it is written [[id|name]]: lib/game-marks.ts */
   text: string;
   status: AnswerStatus;
 }
@@ -29,6 +45,7 @@ export interface ChatData extends ChatSummary {
 export type AnswerEvent =
   | { type: "answer"; message: ChatMessageData }
   | { type: "text"; text: string }
+  | { type: "looking"; at: LookingAt }
   | { type: "end"; status: AnswerStatus };
 
 export const MAX_QUESTION_LENGTH = 2000;

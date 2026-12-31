@@ -6,19 +6,13 @@
 import type { Prisma } from "@prisma/client";
 import prisma from "./prisma";
 import { getAskSettings } from "./ai-settings";
-import { releaseUsage, reserveUsage, settleUsage } from "./ai-usage";
-import {
-  getChatProvider,
-  NotBilledError,
-  type ChatProvider,
-  type ProviderEvent,
-  type ProviderRequest,
-} from "./chat-provider";
+import { releaseUsage, reserveUsage } from "./ai-usage";
+import { mostTokens, writeAnswer, type AnswerPart } from "./ask-answer";
+import { getChatProvider, ProviderError, type ProviderRequest } from "./chat-provider";
 import { addQuestion, toMessage } from "./chats";
-import type { AnswerEvent, AnswerStatus, ChatMessageData } from "./chat-types";
+import type { AnswerEvent, AnswerStatus, ChatMessageData, LookingAt } from "./chat-types";
 import { HttpError } from "./http-error";
 
-const MAX_OUTPUT_TOKENS = 4000;
 /** Earlier messages that go along with a question */
 const HISTORY = 20;
 const SAVE_EVERY_MS = 1000;
@@ -31,6 +25,8 @@ interface Job {
   userId: string;
   chatId: string;
   message: ChatMessageData;
+  /** What it is looking at now, for who joins late */
+  looking: LookingAt | null;
   /** Its reason is the status the answer ends with */
   abort: AbortController;
   listeners: Set<Listener>;
@@ -42,10 +38,6 @@ interface Job {
 const globalForChats = globalThis as unknown as { chatJobs?: { jobs: Map<string, Job>; closing: boolean } };
 /** By chat */
 const state = (globalForChats.chatJobs ??= { jobs: new Map(), closing: false });
-
-/** More than any text makes in practice: a token is about four letters, rarely under two bytes */
-const mostTokens = (texts: string[]) =>
-  Math.ceil(texts.reduce((sum, text) => sum + Buffer.byteLength(text) / 2 + 10, 0));
 
 async function getHistory(tx: Prisma.TransactionClient, chatId: string): Promise<ProviderRequest["messages"]> {
   const rows = await tx.chatMessage.findMany({
@@ -71,18 +63,15 @@ function assertOpen() {
 export async function ask(userId: string, text: string, chatId?: string): Promise<{ chatId: string }> {
   assertOpen();
   const provider = getChatProvider();
-  const { model, ...limits } = await getAskSettings();
+  const settings = await getAskSettings();
 
   let job: Job | undefined;
   try {
     const { usageId, messages } = await prisma.$transaction(async (tx) => {
       const added = await addQuestion(tx, userId, chatId, text);
       const messages = await getHistory(tx, added.chatId);
-      const most = { input: mostTokens(messages.map((message) => message.text)), output: MAX_OUTPUT_TOKENS };
-      const usageId = await reserveUsage(
-        { userId, questionId: added.answerId, tokens: most, settings: { model, ...limits } },
-        tx
-      );
+      const tokens = mostTokens({ messages, steps: [] });
+      const usageId = await reserveUsage({ userId, questionId: added.answerId, tokens, settings }, tx);
       // The job is there before anyone can see its message, so stopping,
       // deleting and the shutdown always find it
       assertOpen();
@@ -91,12 +80,10 @@ export async function ask(userId: string, text: string, chatId?: string): Promis
       return { usageId, messages };
     });
     const started = job!;
-    void run(started, usageId, provider, {
-      model,
-      messages,
-      maxOutputTokens: MAX_OUTPUT_TOKENS,
-      signal: started.abort.signal,
-    });
+    const { signal } = started.abort;
+    const answer = () =>
+      writeAnswer({ provider, userId, chatId: started.chatId, answerId: started.message.id, usageId, messages, settings, signal });
+    void run(started, usageId, answer);
     return { chatId: started.chatId };
   } catch (error) {
     if (job) forget(job);
@@ -111,6 +98,7 @@ function newJob(userId: string, chatId: string, answerId: string): Job {
     userId,
     chatId,
     message: { id: answerId, role: "assistant", text: "", status: "running" },
+    looking: null,
     abort: new AbortController(),
     listeners: new Set(),
     finished,
@@ -134,7 +122,7 @@ function whenAborted(signal: AbortSignal): Promise<never> {
 }
 
 /** Never throws */
-async function run(job: Job, usageId: string, provider: ChatProvider, request: ProviderRequest) {
+async function run(job: Job, usageId: string, answer: () => AsyncGenerator<AnswerPart>) {
   const { message, abort } = job;
   const tell = (event: AnswerEvent) => job.listeners.forEach((listener) => listener(event));
   // Many: the chat may be gone by now
@@ -144,27 +132,31 @@ async function run(job: Job, usageId: string, provider: ChatProvider, request: P
   const timer = setTimeout(() => abort.abort("failed" satisfies AnswerStatus), TIME_LIMIT_MS);
   timer.unref();
   let status: AnswerStatus = "failed";
-  let billed = true;
   let savedAt = Date.now();
-  let events: AsyncIterator<ProviderEvent> | undefined;
+  let parts: AsyncGenerator<AnswerPart> | undefined;
   try {
     if (abort.signal.aborted) {
-      billed = false;
+      // Stopped before anything was sent
+      await releaseUsage(usageId);
       throw abort.signal.reason;
     }
     const aborted = whenAborted(abort.signal);
-    events = provider.answer(request)[Symbol.asyncIterator]();
+    parts = answer();
     for (;;) {
-      const next = await Promise.race([events.next(), aborted]);
+      const next = await Promise.race([parts.next(), aborted]);
       if (next.done) break;
-      const event = next.value;
-      if (event.type === "end") {
-        status = event.reason;
-        await settleUsage(usageId, request.model, event.tokens);
+      const part = next.value;
+      if (part.type === "end") {
+        status = part.status;
         break;
       }
-      message.text += event.text;
-      tell({ type: "text", text: event.text });
+      tell(part);
+      if (part.type === "looking") {
+        job.looking = part.at;
+        continue;
+      }
+      job.looking = null;
+      message.text += part.text;
       if (Date.now() - savedAt >= SAVE_EVERY_MS) {
         savedAt = Date.now();
         // Only in case of a crash: the end saves it all again
@@ -175,7 +167,7 @@ async function run(job: Job, usageId: string, provider: ChatProvider, request: P
     if (abort.signal.aborted) {
       status = abort.signal.reason as AnswerStatus;
     } else {
-      if (error instanceof NotBilledError) billed = false;
+      if (error instanceof ProviderError) status = error.status;
       console.error(`[Ask] An answer failed: ${error instanceof Error ? `${error.name}: ${error.message}` : "unknown"}`);
       // The provider may still be writing
       abort.abort("failed" satisfies AnswerStatus);
@@ -183,10 +175,7 @@ async function run(job: Job, usageId: string, provider: ChatProvider, request: P
   }
   clearTimeout(timer);
   // Not awaited: a provider that hangs must not hold the answer open
-  void Promise.resolve(events?.return?.()).catch(() => {});
-  if (!billed) {
-    await releaseUsage(usageId).catch((error) => console.error("[Ask] Usage not released:", error));
-  }
+  void Promise.resolve(parts?.return(undefined)).catch(() => {});
 
   for (let tries = 1; tries <= SAVE_TRIES; tries++) {
     try {
@@ -210,6 +199,7 @@ export function followAnswer(chatId: string, listener: Listener): (() => void) |
   const job = state.jobs.get(chatId);
   if (!job) return null;
   listener({ type: "answer", message: { ...job.message } });
+  if (job.looking) listener({ type: "looking", at: job.looking });
   job.listeners.add(listener);
   return () => job.listeners.delete(listener);
 }

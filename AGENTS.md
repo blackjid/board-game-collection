@@ -458,6 +458,9 @@ Being built (BLK-177). `OPENAI_API_KEY` turns it on: without it nothing about it
 - Every request to a provider is `reserveUsage()` first, `settleUsage()` after (`lib/ai-usage.ts`). A request that never settles counts at its most. `AiUsage` never holds what was asked.
 - A question is a REST call that answers 202; the answer is a job of the server (`lib/chat-jobs.ts`), followed over `/api/chats/[id]/stream` and saved as it grows. Leaving the page never stops it; `stopAnswer()` does. `server.ts` ends the jobs before it closes HTTP, or their streams would hold it.
 - Chats (`lib/chats.ts`) belong to one person: every function takes the owner. One answer at a time for each person; the partial unique index `ChatMessage_one_running` (keep it when rebuilding the table) guards each chat. After 30 days without use a chat counts as archived; the app deletes none. Backups leave chats out.
+- `lib/ask-answer.ts` writes one answer: it asks the model, looks up what it wants, asks again. What it may look up is `lib/ask-tools.ts`: reading only, what every signed-in person sees, never saved places, share links or emails (a test checks). A new lookup goes there. `lib/openai.ts` is the only file that knows OpenAI; errors it throws never quote the request or the key.
+- A game in an answer is `[[id|name]]`. `GameMarks` (`lib/game-marks.ts`) keeps only games the model was really given; show answers with `splitMarks()`, and nothing else in them as a link.
+- Tests never call a provider. Try real answers with invented games and people only.
 - Chat routes begin with `requireAsker()` (`lib/chat-route.ts`).
 - Show "Ask" only where `canAsk(user)` (`lib/ai-settings.ts`) is true.
 

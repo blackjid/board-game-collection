@@ -43,6 +43,8 @@ export default defineConfig({
       // Nothing may reach BoardGameGeek
       DISABLE_SCHEDULER: "1",
       BGG_TOKEN: "",
+      // Nor cost anything
+      OPENAI_API_KEY: "",
     },
   },
 });
