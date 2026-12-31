@@ -5,5 +5,6 @@ export { SessionsSection } from "./SessionsSection";
 export { UsersSection } from "./UsersSection";
 export { PlayersSection } from "./PlayersSection";
 export { LocationsSection } from "./LocationsSection";
+export { AskSection } from "./AskSection";
 export { AboutSection } from "./AboutSection";
 export { DataSection } from "./DataSection";

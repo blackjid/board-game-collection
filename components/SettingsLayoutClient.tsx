@@ -6,17 +6,19 @@ import { SettingsSidebar } from "@/components/SettingsSidebar";
 
 interface SettingsLayoutClientProps {
   sidebarOpen?: boolean;
+  askEnabled: boolean;
   children: React.ReactNode;
 }
 
 export function SettingsLayoutClient({
   sidebarOpen = true,
+  askEnabled,
   children,
 }: SettingsLayoutClientProps) {
   return (
     <SidebarProvider defaultOpen={sidebarOpen}>
       <SkipLink />
-      <SettingsSidebar />
+      <SettingsSidebar askEnabled={askEnabled} />
       <SidebarInset id="content" tabIndex={-1} className="min-w-0">{children}</SidebarInset>
     </SidebarProvider>
   );

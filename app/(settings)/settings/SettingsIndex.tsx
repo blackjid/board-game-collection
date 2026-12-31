@@ -2,12 +2,12 @@ import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 
 import { PageHeader } from "@/components/PageHeader";
-import { SETTINGS_GROUPS } from "@/components/settings-sections";
+import { settingsGroups } from "@/components/settings-sections";
 import { pageWidth } from "@/lib/page-width";
 import { cn } from "@/lib/utils";
 
 /** A phone's front page of the settings: what the sidebar has on wider windows */
-export function SettingsIndex() {
+export function SettingsIndex({ askEnabled }: { askEnabled: boolean }) {
   return (
     <>
       <PageHeader
@@ -17,7 +17,7 @@ export function SettingsIndex() {
         backWithin={/^\/settings/}
       />
       <nav aria-label="Settings" className={cn(pageWidth("narrow"), "space-y-6 pt-1 pb-12")}>
-        {SETTINGS_GROUPS.map(({ label, sections }) => (
+        {settingsGroups(askEnabled).map(({ label, sections }) => (
           <section key={label}>
             <h2 className="px-4 pb-2 text-[13px] text-muted-foreground">{label}</h2>
             <ul className="overflow-hidden rounded-2xl bg-card">

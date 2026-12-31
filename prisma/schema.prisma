@@ -99,6 +99,7 @@ model User {
   sessions     Session[]
   loggedPlays  GamePlay[]
   player       Player?
+  aiUsage      AiUsage[]
 }
 
 model Session {
@@ -378,4 +379,27 @@ model GamePlayExpansion {
 
   @@unique([playId, gameId])
   @@index([gameId])
+}
+
+// Settings of the app that belong to no other table, as JSON (lib/ai-settings.ts)
+model AppSetting {
+  key   String @id
+  value String
+}
+
+// What each request to an AI provider cost. Never what was asked
+model AiUsage {
+  id           String   @id @default(cuid())
+  userId       String?
+  questionId   String?  // One question may take several requests; null for other work
+  model        String
+  microUsd     Int      // The most it can cost while it runs, then what it did cost
+  inputTokens  Int?     // Null until settled
+  outputTokens Int?
+  createdAt    DateTime @default(now())
+
+  user         User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([userId, createdAt])
 }

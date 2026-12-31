@@ -59,6 +59,8 @@ const adminOnly: Entry[] = [
   ["collection/import", "GET"],
   ["games/scrape-active", "POST"],
   ["settings", "PATCH"],
+  ["settings/ask", "GET"],
+  ["settings/ask", "PATCH"],
   ["collection/import", "POST"],
   ["plays/import", "POST"],
   ["plays/import/preview", "POST"],

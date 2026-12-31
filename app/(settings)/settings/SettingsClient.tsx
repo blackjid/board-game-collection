@@ -10,6 +10,7 @@ import { SessionsSection } from "./sections/SessionsSection";
 import { UsersSection } from "./sections/UsersSection";
 import { PlayersSection } from "./sections/PlayersSection";
 import { LocationsSection } from "./sections/LocationsSection";
+import { AskSection } from "./sections/AskSection";
 import { AboutSection } from "./sections/AboutSection";
 import { DataSection } from "./sections/DataSection";
 import { SettingsIndex } from "./SettingsIndex";
@@ -50,6 +51,7 @@ export const SECTION_COMPONENTS = {
   players: PlayersSection,
   locations: LocationsSection,
   data: DataSection,
+  ask: AskSection,
   about: AboutSection,
 };
 
@@ -60,9 +62,16 @@ export type SectionId = keyof typeof SECTION_COMPONENTS;
 // ============================================================================
 
 /** The layout lets only admins in, and page.tsx passes who it is */
-export function SettingsClient({ currentUser }: { currentUser: CurrentUser }) {
+export function SettingsClient({
+  currentUser,
+  askEnabled,
+}: {
+  currentUser: CurrentUser;
+  askEnabled: boolean;
+}) {
   const section = useSearchParams().get("section");
-  const Section = SECTION_COMPONENTS[section as SectionId] ?? GeneralSection;
+  const Section =
+    (section !== "ask" || askEnabled ? SECTION_COMPONENTS[section as SectionId] : undefined) ?? GeneralSection;
 
   return (
     <SettingsContext.Provider value={{ currentUser }}>
@@ -71,7 +80,7 @@ export function SettingsClient({ currentUser }: { currentUser: CurrentUser }) {
       ) : (
         <>
           <div className="md:hidden">
-            <SettingsIndex />
+            <SettingsIndex askEnabled={askEnabled} />
           </div>
           {/* Wider windows have the list in the sidebar, and start with its first */}
           <div className="max-md:hidden">

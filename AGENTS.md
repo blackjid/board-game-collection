@@ -440,6 +440,15 @@ These columns are unused, kept so an older version still runs on the database: `
 - A lent game is still owned: it stays in every list, says "Lent to ..." (`GameFlags`; a badge by the title on its own page) and is found by the "Lent out" filter. The pickers leave it out (`withoutLent()`).
 - Who has a game is for signed-in viewers only, like notes. Collection managers lend and take back; "returned" happens at once, with Undo (`lib/return-game.ts`).
 
+### Ask (AI, read-only)
+
+Being built (BLK-177). `OPENAI_API_KEY` turns it on: without it nothing about it exists or shows (`askEnabled()`, `lib/ai-key.ts`), its routes answer 404. Settings → Ask (admins) has who can ask, the model and the limits.
+
+- Models, prices and choices are in `lib/ai-models.ts` (client-safe). Prices are ours to keep up to date: the limits count with them.
+- The key is read from the environment only. Never store it, log it or send it to a browser.
+- Every request to a provider is `reserveUsage()` first, `settleUsage()` after (`lib/ai-usage.ts`). A request that never settles counts at its most. `AiUsage` never holds what was asked.
+- Show "Ask" only where `canAsk(user)` (`lib/ai-settings.ts`) is true.
+
 **Querying active games:**
 
 ```tsx
@@ -1350,6 +1359,7 @@ Before committing any code changes:
 | `DISABLE_SCHEDULER` | (off) | `1`/`true`/`yes`/`on`: no game refresh or resumed scrape jobs (use for local servers with a token; a scrape started by hand still drains pending jobs) |
 | `PRISMA_QUERY_LOG` | (off) | `1`: log database queries |
 | `BGG_TOKEN` | **required** | BGG XML API v2 bearer token |
+| `OPENAI_API_KEY` | (unset) | OpenAI key for "Ask", paid by use. Unset: "Ask" is off and hidden |
 | `BGG_REFRESH_DAYS` | `30` | Age after which games are refreshed (`lib/bgg-refresh.ts`); `0` = off |
 | `TRUST_PROXY` | `0` | Reverse proxies in front of the app (e.g. `1` behind one ingress). The client IP is then read from `X-Forwarded-For`. `0` ignores the header, so there is no per-IP login limit. Set it only if the app is reachable through those proxies alone and they append the header. |
 | `SETUP_TOKEN` | (generated) | Secret required to create the first admin in production. Unset or under 20 characters: generated and printed to the server log. Ignored once a user exists. |
