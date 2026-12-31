@@ -344,16 +344,24 @@ export async function getGamePlayById(playId: string): Promise<GamePlayData | nu
 
 export interface PlayFilters {
   gameId?: string;
+  /** With `gameId`: plays that used it as an expansion too */
+  orAsExpansion?: boolean;
   userId?: string;
   /** A tracked player who took part */
   playerId?: string;
+  /** The first moment that counts */
+  from?: Date;
+  /** The first that does not */
+  before?: Date;
 }
 
-export function playsWhere({ gameId, userId, playerId }: PlayFilters): Prisma.GamePlayWhereInput {
+export function playsWhere({ gameId, orAsExpansion, userId, playerId, from, before }: PlayFilters): Prisma.GamePlayWhereInput {
   return {
-    ...(gameId && { gameId }),
+    ...(gameId &&
+      (orAsExpansion ? { AND: { OR: [{ gameId }, { expansionsUsed: { some: { gameId } } }] } } : { gameId })),
     ...(userId && { loggedById: userId }),
     ...(playerId && { players: { some: { playerId } } }),
+    ...((from || before) && { playedAt: { gte: from, lt: before } }),
   };
 }
 

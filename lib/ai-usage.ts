@@ -14,13 +14,15 @@ export interface Tokens {
   /** All of them, cached ones too */
   input: number;
   cached?: number;
+  /** Those the provider put in its cache: a quarter dearer */
+  written?: number;
   output: number;
 }
 
 /** In millionths of a dollar, rounded up */
-export function costOf(model: AiModel, { input, cached = 0, output }: Tokens): number {
+export function costOf(model: AiModel, { input, cached = 0, written = 0, output }: Tokens): number {
   const { price } = AI_MODELS[model];
-  return Math.ceil((input - cached) * price.input + cached * price.cached + output * price.output);
+  return Math.ceil((input - cached + written / 4) * price.input + cached * price.cached + output * price.output);
 }
 
 /** Months and days are UTC, as everywhere in the app */

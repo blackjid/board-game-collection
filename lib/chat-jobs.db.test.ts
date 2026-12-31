@@ -14,7 +14,7 @@ const { answer, user } = vi.hoisted(() => ({
 }));
 vi.mock("./chat-provider", async (original) => ({
   ...(await original<object>()),
-  getChatProvider: () => ({ answer: (request: ProviderRequest) => answer.current(request) }),
+  getChatProvider: () => ({ stream: (request: ProviderRequest) => answer.current(request) }),
 }));
 vi.mock("@/lib/auth", async () => {
   const { AuthError } = await import("./http-error");
@@ -26,7 +26,7 @@ vi.mock("@/lib/auth", async () => {
   };
 });
 
-const END: ProviderEvent = { type: "end", reason: "done", tokens: { input: 100, output: 10 } };
+const END: ProviderEvent = { type: "end", reason: "done", calls: [], output: [], tokens: { input: 100, output: 10 } };
 
 /** A provider that says what the test tells it to, when it does */
 function script() {
@@ -129,8 +129,8 @@ describe("asking", () => {
   it("sends what was said before, without empty answers", async () => {
     const provider = script();
     const { chatId } = await jobs.ask("mia", "First");
-    provider.push(END);
-    await ended(chatId, "done");
+    provider.push({ ...END, reason: "cut_off" });
+    await ended(chatId, "cut_off");
     await jobs.ask("mia", "Second", chatId);
     provider.say("Yes.");
     provider.push(END);
@@ -151,6 +151,7 @@ describe("asking", () => {
   it("leaves nothing behind when a limit refuses it", async () => {
     const provider = script();
     const { chatId } = await jobs.ask("mia", "First");
+    provider.say("Yes.");
     provider.push(END);
     await ended(chatId, "done");
     await db.prisma.aiUsage.create({ data: { model: "gpt-6.2-sol", microUsd: 10_000_000 } });
@@ -192,7 +193,7 @@ describe("how an answer ends", () => {
     expect((await response.json()).chat.messages.at(-1)).toMatchObject({ text: "Half", status: "stopped" });
     expect(provider.requests[0].signal.aborted).toBe(true);
     // It may have been billed: it keeps counting at its most
-    expect((await db.prisma.aiUsage.findFirstOrThrow()).microUsd).toBeGreaterThan(40_000);
+    expect((await db.prisma.aiUsage.findFirstOrThrow()).microUsd).toBeGreaterThan(120_000);
     // And the next question can come
     await jobs.ask("mia", "Shorter", chatId);
   });
@@ -211,17 +212,18 @@ describe("how an answer ends", () => {
 
   it("costs nothing when the provider turned it down", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
-    const { NotBilledError } = await import("./chat-provider");
+    const { ProviderError } = await import("./chat-provider");
     const provider = script();
     const { chatId } = await jobs.ask("mia", "Hello");
-    provider.push(new NotBilledError("Wrong key"));
-    await ended(chatId, "failed");
+    provider.push(new ProviderError("Wrong key", "setup", false));
+    await ended(chatId, "setup");
     expect(await db.prisma.aiUsage.count()).toBe(0);
   });
 
   it("can be stopped or deleted while it is being set up", async () => {
     const provider = script();
     const { chatId } = await jobs.ask("mia", "First");
+    provider.say("Yes.");
     provider.push(END);
     await ended(chatId, "done");
 
@@ -305,6 +307,70 @@ describe("how an answer ends", () => {
     const { chatId } = await leftover();
     await jobs.interruptLeftovers();
     expect(await lastMessage(chatId)).toMatchObject({ status: "interrupted" });
+  });
+});
+
+describe("looking things up", () => {
+  const lookUp = (name: string, input: object): ProviderEvent => ({
+    ...END,
+    calls: [{ id: "call", name, arguments: JSON.stringify(input) }],
+    output: [{ secret: "for the provider" }],
+  });
+
+  it("gives the model what it asked for, counts each request, and links only real games", async () => {
+    await db.prisma.game.create({ data: { id: "7", name: "The Glass Aviary" } });
+    const provider = script();
+    const { chatId } = await jobs.ask("mia", "What is it?");
+    const seen: AnswerEvent[] = [];
+    jobs.followAnswer(chatId, (event) => seen.push(event));
+    provider.push(lookUp("get_game", { id: "7" }));
+    await vi.waitFor(() => expect(provider.requests).toHaveLength(2));
+
+    const [step] = provider.requests[1].steps;
+    expect(step.output).toEqual([{ secret: "for the provider" }]);
+    expect(step.results).toEqual([{ id: "call", output: expect.stringContaining("The Glass Aviary") }]);
+    provider.say("Try [[7|the bird one]] or [[8|Made Up]].");
+    provider.push(END);
+    await ended(chatId, "done");
+    expect(await lastMessage(chatId)).toMatchObject({ text: "Try [[7|The Glass Aviary]] or Made Up." });
+    expect(seen.map(({ type }) => type)).toEqual(["answer", "looking", "text", "end"]);
+    expect(await db.prisma.aiUsage.findMany()).toMatchObject([{ microUsd: 300 }, { microUsd: 300 }]);
+    await db.prisma.game.deleteMany();
+  });
+
+  it("stops when the month's limit is reached on the way, and keeps what is written", async () => {
+    const provider = script();
+    const { chatId } = await jobs.ask("mia", "A lot");
+    provider.say("First, ");
+    await db.prisma.aiUsage.create({ data: { model: "gpt-6.2-sol", microUsd: 10_000_000 } });
+    provider.push(lookUp("get_lists", {}));
+    await ended(chatId, "limit");
+    expect(await lastMessage(chatId)).toMatchObject({ text: "First, " });
+    expect(provider.requests).toHaveLength(1);
+  });
+
+  it("counts nothing for a request that a stop came before", async () => {
+    const provider = script();
+    const { chatId } = await jobs.ask("mia", "Hello");
+    const stopped = new Promise<void>((resolve) =>
+      jobs.followAnswer(chatId, (event) => event.type === "looking" && resolve(jobs.stopAnswer(chatId)))
+    );
+    provider.push(lookUp("get_lists", {}));
+    await stopped;
+    expect(await lastMessage(chatId)).toMatchObject({ status: "stopped" });
+    // The lookup may still be ending
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(provider.requests).toHaveLength(1);
+    expect(await db.prisma.aiUsage.findMany()).toMatchObject([{ microUsd: 300 }]);
+  });
+
+  it("has to answer at some point", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const provider = script();
+    const { chatId } = await jobs.ask("mia", "Hello");
+    provider.push(...Array.from({ length: 8 }, () => lookUp("nonsense", {})));
+    await ended(chatId, "failed");
+    expect(provider.requests.map(({ mayUseTools }) => mayUseTools)).toEqual([...Array(7).fill(true), false]);
   });
 });
 
