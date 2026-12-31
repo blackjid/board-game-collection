@@ -187,7 +187,7 @@ function peopleOf(plays: Play[], before: Play[], labels: Map<string, string>) {
       };
     }),
     /** With the games they played, the most played first */
-    together: together && { ...together, colors: together.ids.map((id) => colorOf(id, labels)), gameIds: ranked(shared!.map((p) => p.gameId)).map(([id]) => id) },
+    together: together && { ...together, colors: together.ids.map((id) => colorOf(id, labels)), games: ranked(shared!.map((p) => p.gameId)).map(([id, count]) => ({ id, count })) },
     newcomers:
       before.length >= MIN_HISTORY && newcomers.length <= MAX_NEWCOMERS ? newcomers.map(label) : [],
   };

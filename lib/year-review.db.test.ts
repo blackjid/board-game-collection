@@ -138,7 +138,7 @@ describe("lib/year-review against a real database", () => {
     await play("2026-01-04", "catan", ["bo"]);
 
     const { people } = await review();
-    expect(people.together).toMatchObject({ names: ["ana", "bo"], count: 3, gameIds: ["azul", "catan"] });
+    expect(people.together).toMatchObject({ names: ["ana", "bo"], count: 3, games: [{ id: "azul", count: 2 }, { id: "catan", count: 1 }] });
     expect(people.top.map((p) => [p.name, p.count, p.times, p.games])).toEqual([["bo", 4, null, 2], ["ana", 3, 2, 2], ["cy", 1, null, 1]]);
 
     for (const day of ["05", "06"]) await play(`2026-01-${day}`, "azul", ["cy", "bo"]);

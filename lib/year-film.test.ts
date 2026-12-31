@@ -49,7 +49,7 @@ function full(count: number): YearReview {
       count: 12,
       others: [3, 4],
       top: [0, 1, 2].map((i) => person(i, year.games[i])),
-      together: { ids: ["p0", "p2"], names: ["Person 0", "Person 2"], count: 5, gameIds: ["g3", "g1"], colors: [0, 2] },
+      together: { ids: ["p0", "p2"], names: ["Person 0", "Person 2"], count: 5, games: [{ id: "g3", count: 4 }, { id: "g1", count: 1 }], colors: [0, 2] },
       newcomers: [],
     },
     places: { count: 2, top: [{ name: "Home", count: 30, gameIds: ["g0", "g0"] }, { name: "Cabin", count: 1, gameIds: ["g3"] }] },
@@ -91,9 +91,11 @@ describe("writeFilm", () => {
     const film = writeFilm(full(40));
 
     expect(film.captions.filter((c) => c.at === "low").map((c) => c.title)).toEqual([
-      "Game 2 is back", "4 plays in one day", "5 weeks in a row", "2 different games",
+      "Game 2 is back", "4 plays in one day", "5 weeks in a row",
     ]);
-    expect(film.day).toMatchObject({ boxes: [0, 1], people: ["#f87171", "#fbbf24"] });
+    expect(film.day).toMatchObject({ boxes: [0, 1], people: [{ color: "#f87171", letter: "A" }, { color: "#fbbf24", letter: "B" }] });
+    // It has landed and come forward before it is named
+    expect(film.captions.find((c) => c.title === "Game 2 is back")!.from).toBeGreaterThan(film.back!.from);
     expect(film.boxes[film.back!.box].id).toBe("g2");
     expect(film.fresh!.boxes.map((i) => film.boxes[i].id)).toEqual(["g1"]);
     expect(film.fresh!.from).toBeGreaterThan(film.wall);
@@ -108,9 +110,8 @@ describe("writeFilm", () => {
     const { people, pair, captions } = writeFilm(full(40));
 
     expect(pair!.from).toBeGreaterThan(people!.to);
-    expect(pair).toMatchObject({ boxes: [3, 1], people: [{ row: 0 }, { row: 2 }] });
-    expect(captions).toContainEqual(expect.objectContaining({ title: "Person 0 and Person 2", detail: "Played together most, 5 times" }));
-    expect(captions.map((c) => c.title)).toContain("2 different games");
+    expect(pair).toMatchObject({ boxes: [{ box: 3, big: true }, { box: 1, big: false }], people: [{ name: "Person 0", row: 0 }, { name: "Person 2", row: 2 }] });
+    expect(captions).toContainEqual(expect.objectContaining({ title: "Most played together", detail: "5 plays, 2 different games" }));
   });
 
   it("does not call one of several equals the most played", () => {

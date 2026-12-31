@@ -159,10 +159,15 @@ export function YearFilm({ film, onClose }: { film: FilmScript; onClose: () => v
                 </p>
               ))}
               {film.people?.rows.map((row, i) => (
-                <p key={i} data-person className="absolute top-0 left-0 w-max max-w-[23.5vw] opacity-0 md:max-w-[16.5vw]">
+                <p key={i} data-person className="absolute top-0 left-0 w-max opacity-0">
                   <span className="line-clamp-2 text-[clamp(16px,1.7vw,24px)] leading-tight font-semibold">{row.name}</span>
                   <span className="block text-sm md:text-base">{row.plays}</span>
                   <span className="line-clamp-3 text-[13px] leading-snug text-foreground/80 md:text-[15px]">{row.detail}</span>
+                </p>
+              ))}
+              {film.pair?.people.map(({ name }, i) => (
+                <p key={i} data-two className="absolute top-0 left-0 line-clamp-2 w-max text-center text-[clamp(17px,1.9vw,26px)] leading-tight font-semibold opacity-0">
+                  {name}
                 </p>
               ))}
               {film.places?.rows.map((row, i) => (
