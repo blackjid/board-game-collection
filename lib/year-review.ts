@@ -19,6 +19,9 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 /** "First time" and "more than last year" need a history to compare with */
 const MIN_HISTORY = 10;
 const PEOPLE = 8;
+const PLACES = 4;
+/** Plays shown one by one for each place */
+const PLAYS_OF_PLACE = 24;
 /** More newcomers than this only means that names were not kept before */
 const MAX_NEWCOMERS = 3;
 const MIN_STREAK = 3;
@@ -43,6 +46,8 @@ const playSelect = {
   playedAt: true,
   gameId: true,
   outcome: true,
+  location: true,
+  savedLocation: { select: { name: true } },
   bggPlayId: true,
   players: { select: { name: true, playerId: true } },
 } satisfies Prisma.GamePlaySelect;
@@ -105,6 +110,20 @@ function longestStreak(plays: Play[]) {
     from: dayKey(best[0][0].playedAt),
     to: dayKey(best.at(-1)!.at(-1)!.playedAt),
   };
+}
+
+/** Where the year was played, one place for all ways to write it. For the film */
+function placesOf(plays: Play[]) {
+  const places = new Map<string, { name: string; count: number; gameIds: string[] }>();
+  for (const play of plays) {
+    const name = (play.savedLocation?.name ?? play.location)?.trim();
+    if (!name) continue;
+    const place = places.get(name.toLowerCase()) ?? { name, count: 0, gameIds: [] };
+    places.set(name.toLowerCase(), place);
+    place.count++;
+    if (place.gameIds.length < PLAYS_OF_PLACE) place.gameIds.push(play.gameId);
+  }
+  return { count: places.size, top: [...places.values()].sort((a, b) => b.count - a.count).slice(0, PLACES) };
 }
 
 /** The game that came back after the longest time */
@@ -241,6 +260,9 @@ async function review(year: number, all: Play[]) {
   const byId = new Map(rows.map((game) => [game.id, { id: game.id, name: game.name, image: getDisplayImage(game) }]));
   const game = (id: string, count: number): ReviewGame => ({ ...byId.get(id)!, count });
 
+  const firstDays = new Map<string, string>();
+  for (const play of plays) if (!firstDays.has(play.gameId)) firstDays.set(play.gameId, dayKey(play.playedAt));
+
   const months = Array.from({ length: 12 }, (_, month) => {
     const top = ranked(plays.filter((p) => p.playedAt.getUTCMonth() === month).map((p) => p.gameId))[0];
     return top ? { month, game: game(...top) } : null;
@@ -255,7 +277,11 @@ async function review(year: number, all: Play[]) {
     /** Most played first */
     games: counts.map(([id, count]) => game(id, count)),
     /** The ids of `games` in the order they were first played */
-    order: [...new Set(plays.map((p) => p.gameId))],
+    order: [...firstDays.keys()],
+    /** The day each game of `order` was first played */
+    firstDays: [...firstDays.values()],
+    monthPlays: Array.from({ length: 12 }, (_, m) => plays.filter((p) => p.playedAt.getUTCMonth() === m).length),
+    places: placesOf(plays),
     months: months.length >= MIN_MONTHS ? months : [],
     biggestDay: biggestDay(plays, labels),
     streak: longestStreak(plays),

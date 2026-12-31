@@ -7,6 +7,10 @@ vi.mock("@/lib/year-picture", async (original) => ({
   drawYearPicture: vi.fn(async () => new Blob(["x"])),
 }));
 
+const stage = vi.hoisted(() => ({ draw: vi.fn(), resize: vi.fn(), easeOff: vi.fn(), dispose: vi.fn() }));
+vi.mock("./film/stage", () => ({ setStage: vi.fn(async () => stage) }));
+
+import { setStage } from "./film/stage";
 import { drawYearPicture } from "@/lib/year-picture";
 import { ShareYear } from "./ShareYear";
 import { YearReviewView } from "./YearReviewView";
@@ -21,6 +25,9 @@ const review = (overrides: Partial<YearReview> = {}): YearReview => ({
   more: null,
   games: [catan],
   order: ["c"],
+  firstDays: ["2026-01-04"],
+  monthPlays: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+  places: { count: 0, top: [] },
   months: [],
   biggestDay: null,
   streak: null,
@@ -52,6 +59,7 @@ describe("YearReviewView", () => {
           more: 2,
           games: [azul, catan],
           order: ["c", "a"],
+          firstDays: ["2026-01-04", "2026-01-09"],
           months: [{ month: 0, game: azul }],
           biggestDay: { day: "2026-08-15", plays: 2, gameIds: ["a"], people: ["Ann", "Bo"] },
           streak: { weeks: 3, from: "2026-01-04", to: "2026-01-20" },
@@ -129,5 +137,51 @@ describe("ShareYear", () => {
     await screen.findByRole("img");
 
     expect(screen.getByText("Download picture")).toHaveAttribute("download", "board-games-2026.png");
+  });
+});
+
+describe("the film", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} unobserve() {} });
+    // Asks for less motion: the film opens on its last picture
+    vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  const play = () => {
+    render(<YearReviewView review={review()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Play 2026 as a film" }));
+  };
+
+  it("stands still at its end with less motion, until it is played", async () => {
+    play();
+    const seek = await screen.findByLabelText("Place in the film");
+    const end = Number(seek.getAttribute("max"));
+    expect(stage.draw).toHaveBeenLastCalledWith(end);
+
+    fireEvent.click(screen.getByRole("button", { name: "Play again" }));
+
+    expect(stage.draw).toHaveBeenCalledWith(0);
+    expect(screen.getByRole("button", { name: "Pause" })).toBeInTheDocument();
+  });
+
+  it("is taken down when it is closed", async () => {
+    play();
+    await screen.findByLabelText("Place in the film");
+
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+
+    await waitFor(() => expect(stage.dispose).toHaveBeenCalled());
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("says so where it cannot be drawn", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(setStage).mockRejectedValueOnce(new Error("No WebGL"));
+    play();
+
+    expect(await screen.findByText(/could not draw the film/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Pause" })).not.toBeInTheDocument();
   });
 });

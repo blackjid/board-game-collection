@@ -2,9 +2,11 @@ import Image from "next/image";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { Cover, StatSection } from "@/components/StatBlocks";
+import { PlayFilm } from "@/components/year-review/PlayFilm";
 import { MovingLight } from "@/components/year-review/MovingLight";
 import { formatKey } from "@/lib/play-day";
 import { cn, counted } from "@/lib/utils";
+import { writeFilm } from "@/lib/year-film";
 import { boxScale, nameSome } from "@/lib/year-shelf";
 import type { ReviewGame, YearReview } from "@/lib/year-review";
 
@@ -34,7 +36,8 @@ function Box({ game, alt, className }: { game: Pick<ReviewGame, "name" | "image"
   );
 }
 
-function Hero({ game }: { game: ReviewGame }) {
+function Hero({ review }: { review: YearReview }) {
+  const [game] = review.games;
   return (
     <div className="relative h-75 overflow-hidden rounded-2xl bg-stone-900 md:h-95 print:h-auto print:bg-transparent">
       {game.image && (
@@ -44,6 +47,7 @@ function Hero({ game }: { game: ReviewGame }) {
             alt=""
             fill
             sizes="256px"
+            loading="eager"
             className="scale-150 object-cover opacity-80 blur-3xl saturate-150 print:hidden"
           />
           <MovingLight key={game.image} src={game.image} />
@@ -63,6 +67,7 @@ function Hero({ game }: { game: ReviewGame }) {
           <span className="text-3xl font-semibold text-stone-50">{game.name}</span>
         )}
       </Link>
+      <PlayFilm film={writeFilm(review)} />
     </div>
   );
 }
@@ -72,7 +77,7 @@ function MostPlayed({ review }: { review: YearReview }) {
   const next = others.slice(0, 3).filter((game) => game.count > 1);
   return (
     <section className="mt-7 md:mt-8" aria-label={top.count > 1 ? "Most played" : "A game of the year"}>
-      <Hero game={top} />
+      <Hero review={review} />
       <div className="mt-3.5 flex items-baseline justify-between gap-4">
         <h2 className="min-w-0 text-[22px] font-semibold leading-7 tracking-tight break-words">{top.name}</h2>
         <p className="shrink-0 text-muted-foreground tabular-nums">{plays(top.count)}</p>

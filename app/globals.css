@@ -584,6 +584,21 @@ input[type="range"]::-moz-range-thumb {
   border: none;
 }
 
+/* The place in the year's film: how much was seen is filled in */
+input.film-seek::-webkit-slider-runnable-track {
+  background: linear-gradient(90deg, var(--primary) var(--at, 0%), rgb(250 250 249 / 0.25) var(--at, 0%));
+}
+
+input.film-seek::-moz-range-track {
+  background: rgb(250 250 249 / 0.25);
+}
+
+input.film-seek::-moz-range-progress {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--primary);
+}
+
 /* Light theme (default) - stone color palette with amber accents */
 :root {
   --radius: 0.625rem;
