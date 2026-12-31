@@ -8,6 +8,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { PlayMilestones } from "@/components/PlayMilestones";
 import { PlayerName } from "@/components/PlayerName";
 import { outcomeLabel } from "@/lib/play-result";
 import { cn } from "@/lib/utils";
@@ -57,6 +58,7 @@ export function PlayRow({
               {player.isWinner && <span className="sr-only"> (winner)</span>}
             </span>
           ))}
+          <PlayMilestones play={play} />
         </p>
         {play.expansionsUsed && play.expansionsUsed.length > 0 && (
           <p className="mt-1 text-xs text-muted-foreground">

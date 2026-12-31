@@ -45,6 +45,8 @@ export interface GamePlayExpansionUsed {
   thumbnail: string | null;
 }
 
+export type PlayMilestone = "first" | "best";
+
 export interface GamePlayData {
   id: string;
   gameId: string;
@@ -57,6 +59,8 @@ export interface GamePlayData {
   outcome: PlayOutcome;
   players: GamePlayPlayer[];
   expansionsUsed: GamePlayExpansionUsed[];
+  /** In lists: what is special about this play of its game */
+  milestones?: PlayMilestone[];
   // Optional related data for GET responses
   game?: {
     id: string;

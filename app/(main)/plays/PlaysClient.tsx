@@ -2,11 +2,12 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Dices, Download, List, MoreVertical, Plus, Route } from "lucide-react";
+import { CalendarDays, Dices, Download, List, MoreVertical, Plus, Route } from "lucide-react";
 import { usePagedPlays } from "@/lib/use-paged-plays";
 import { LoadMore } from "@/components/LoadMore";
 
 import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -165,6 +166,9 @@ export function PlaysClient({
   // what the calendar shows and, once loaded, what there is to scroll to
   const jumpTo = useRef<string | null>(null);
   const [jump, setJump] = useState<{ day: string; loaded?: boolean; error?: unknown } | null>(null);
+  // Narrow windows have the calendar behind a button
+  const [showCalendar, setShowCalendar] = useState(false);
+  const jumped = useRef(false);
   // Another view or filter drops the jump
   const listKey = `${view}/${filters.gameId}/${filters.playerId}`;
   const [jumpKey, setJumpKey] = useState(listKey);
@@ -210,11 +214,16 @@ export function PlaysClient({
     showDay(jump.day);
   }, [jump, plays]);
 
+  const closeCalendar = () => {
+    jumped.current = true;
+    setShowCalendar(false);
+  };
+
   const handleDay = async (day: string) => {
     if (jumpTo.current === day) return; // already on its way
     jumpTo.current = null;
     setJump(null);
-    if (showDay(day)) return;
+    if (showDay(day)) return closeCalendar();
     jumpTo.current = day;
     setJump({ day });
     // Everything down to the end of that day
@@ -229,6 +238,7 @@ export function PlaysClient({
       setJump(result && { day, error: result.error });
     } else {
       setJump({ day, loaded: true });
+      closeCalendar();
     }
   };
 
@@ -276,6 +286,9 @@ export function PlaysClient({
     onTrackGuest: currentUser.role === "admin" ? setGuest : undefined,
   };
   const filtered = !!(filters.gameId || filters.playerId);
+  const calendar = (
+    <PlayCalendar summary={summary} jump={jump && !jump.loaded ? jump : null} onDay={handleDay} />
+  );
   // The timeline's track uses whatever width there is
   const width = view === "list" ? "capped" : undefined;
 
@@ -283,6 +296,32 @@ export function PlaysClient({
     <div className="min-h-screen flex-1 bg-background">
       <PageHeader title="Plays" count={total} width={width}>
         {(total > 0 || filtered) && <PlayFilter {...filtering} options={filterOptions} you={you} />}
+        {view === "list" && total > 0 && (
+          <Popover
+            open={showCalendar}
+            onOpenChange={(open) => {
+              jumped.current = false;
+              setShowCalendar(open);
+            }}
+          >
+            <PopoverTrigger
+              render={
+                <Button variant="ghost" size="icon" className="size-10 md:size-9 lg:hidden" aria-label="Calendar" />
+              }
+            >
+              <CalendarDays className="size-4" />
+            </PopoverTrigger>
+            <PopoverContent
+              align="end"
+              aria-label="Calendar"
+              className="w-[min(21rem,calc(100vw-1rem))] text-sm lg:hidden"
+              // After a jump the focus is on that day, not back up here
+              finalFocus={() => !jumped.current}
+            >
+              {calendar}
+            </PopoverContent>
+          </Popover>
+        )}
         <ViewSwitch view={view} disabled={filtering.pending} />
         <Button size="sm" onClick={() => setShowGameSelector(true)} className="max-md:size-10">
           <Plus className="size-4 md:hidden" aria-hidden />
@@ -369,11 +408,7 @@ export function PlaysClient({
                 aria-label="Calendar"
                 className="sticky top-[calc(5rem+var(--safe-top))] hidden w-[308px] shrink-0 pt-1 text-sm lg:block print:hidden"
               >
-                <PlayCalendar
-                  summary={summary}
-                  jump={jump && !jump.loaded ? jump : null}
-                  onDay={handleDay}
-                />
+                {calendar}
               </aside>
             )}
           </div>
