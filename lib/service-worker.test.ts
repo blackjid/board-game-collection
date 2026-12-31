@@ -8,7 +8,9 @@ const COVER = "/_next/image?url=%2Fa.jpg&w=640&q=75";
 
 /** public/sw.js with caches in memory */
 function startWorker() {
-  const stores = new Map<string, Map<string, Response>>();
+  // Bytes, as a real cache keeps them. Not a Response to clone: in Node, once a
+  // clone is garbage collected the original can no longer be read
+  const stores = new Map<string, Map<string, { body: ArrayBuffer; init: ResponseInit }>>();
   const failPut = vi.fn<(key: string) => void>();
   const keyOf = (request: string | Request) =>
     typeof request === "string" ? request : request.url.replace(ORIGIN, "");
@@ -17,10 +19,14 @@ function startWorker() {
       if (!stores.has(name)) stores.set(name, new Map());
       const store = stores.get(name)!;
       return {
-        match: async (request: string | Request) => store.get(keyOf(request))?.clone(),
+        match: async (request: string | Request) => {
+          const kept = store.get(keyOf(request));
+          return kept && new Response(kept.body, kept.init);
+        },
         put: async (request: string | Request, value: Response) => {
           failPut(keyOf(request));
-          store.set(keyOf(request), value);
+          const init = { status: value.status, headers: [...value.headers] };
+          store.set(keyOf(request), { body: await value.arrayBuffer(), init });
         },
         delete: async (request: string | Request) => store.delete(keyOf(request)),
         keys: async () => [...store.keys()].map((key) => new Request(ORIGIN + key)),
