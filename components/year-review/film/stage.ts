@@ -37,12 +37,12 @@ const bounce = (k: number) =>
 /** Colours as they were mixed for this light, not as sRGB */
 const paint = (hex: string) => new THREE.Color().setStyle(hex, THREE.LinearSRGBColorSpace);
 
-const FLOW = `varying vec2 v;uniform sampler2D c;uniform float t,r,o;
-vec3 soft(vec2 u){vec3 s=vec3(0.);for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++)s+=texture2D(c,clamp(u+vec2(float(i),float(j))*.075,.03,.97)).rgb;return s/9.;}
+const FLOW = `varying vec2 v;uniform sampler2D c,d;uniform float t,r,o,m;
+vec3 soft(vec2 u){vec3 s=vec3(0.);for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){vec2 p=clamp(u+vec2(float(i),float(j))*.12,.03,.97);s+=mix(texture2D(c,p).rgb,texture2D(d,p).rgb,m);}return s/9.;}
 float n(vec2 q){return sin(q.x+sin(q.y*1.3+t*.42))*.5+sin(q.y*.9-t*.34+sin(q.x*1.1-t*.26))*.5;}
-void main(){vec2 q=vec2(v.x*r,v.y)*3.;float a=n(q),b=n(q.yx*1.2+3.1+a);vec3 col=soft(v+vec2(a,b)*.24);
-float g=dot(col,vec3(.3,.59,.11));col=mix(vec3(g),col,1.35);float light=pow(1.-abs(sin(q.x*1.1+q.y*.6+a*1.9+t*.24)),3.);
-col+=col*light*.3;col*=.62-.4*length(v-.5);gl_FragColor=vec4(col,o);}`;
+void main(){vec2 q=vec2(v.x*r,v.y)*3.;float a=n(q),b=n(q.yx*1.2+3.1+a);vec3 col=soft(v+vec2(a,b)*.17);
+float g=dot(col,vec3(.3,.59,.11));col=mix(vec3(g),col,1.15);float light=pow(1.-abs(sin(q.x*1.1+q.y*.6+a*1.9+t*.24)),3.);
+col+=col*light*.14;col*=.7-.4*length(v-.5);col=mix(col,vec3(.17,.12,.09),.3);gl_FragColor=vec4(col,o);}`;
 
 type Cover = HTMLCanvasElement;
 
@@ -232,13 +232,21 @@ export async function setStage(
   scene.add(dust);
 
   // The light behind the most played game
-  const small = document.createElement("canvas");
-  small.width = small.height = 16;
-  const lightCover = covers[film.top?.box ?? film.people?.rows[0].box ?? 0];
-  small.getContext("2d")!.drawImage(lightCover, 0, 0, 16, 16);
+  const colours = (box: number) => {
+    const small = document.createElement("canvas");
+    small.width = small.height = 16;
+    small.getContext("2d")!.drawImage(covers[box], 0, 0, 16, 16);
+    return new THREE.CanvasTexture(small);
+  };
+  const lightBox = film.top?.box ?? film.people?.rows[0].box ?? 0;
+  // Two people have a light of their own
+  const pairLight = film.pair?.boxes.find((box) => box !== lightBox) ?? lightBox;
   const flowMaterial = new THREE.ShaderMaterial({
     transparent: true,
-    uniforms: { c: { value: new THREE.CanvasTexture(small) }, t: { value: 0 }, r: { value: 1 }, o: { value: 0 } },
+    uniforms: {
+      c: { value: colours(lightBox) }, d: { value: colours(pairLight) },
+      t: { value: 0 }, r: { value: 1 }, o: { value: 0 }, m: { value: 0 },
+    },
     vertexShader: "varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
     fragmentShader: FLOW,
   });
@@ -281,7 +289,8 @@ export async function setStage(
     scene.add(mesh);
     return mesh;
   };
-  const guests = (film.people?.rows ?? []).map((row) => ({ source: boxes[row.box], mesh: copyOf(row.box, true) }));
+  const guests = (film.people?.rows ?? []).map((row) => copyOf(row.box, true));
+  const shared = (film.pair?.boxes ?? []).map((index) => ({ mesh: copyOf(index, true), w: boxes[index].w, h: boxes[index].h }));
   const placeCount = Math.max(20, (film.places?.rows ?? []).reduce((sum, row) => sum + row.boxes.length, 0));
   let nth = 0;
   const stays = (film.places?.rows ?? []).map((row) => ({
@@ -292,7 +301,7 @@ export async function setStage(
       h: boxes[index].h,
       x: 0,
       y: 0,
-      at: film.places!.from + 2 + nth++ * (3.2 / placeCount),
+      at: film.places!.from + 1.6 + nth++ * (3.2 / placeCount),
     })),
     labelY: 0,
   }));
@@ -304,7 +313,7 @@ export async function setStage(
   const placeEls = all("place");
   const [monthEl] = all("month");
 
-  const { day, wall, light, top, people, places } = film;
+  const { day, wall, light, top, people, pair, places } = film;
   const panEnd = wall;
   const lastMonth = film.months.at(-1)!;
 
@@ -326,17 +335,19 @@ export async function setStage(
       box.x = Math.floor(i / rows) * PITCH + (row - 1) * 0.16;
       box.y = (rows - 1 - row) * ROW;
     });
-    const distance = Math.max(3.5 / (LENS * aspect), (rows * ROW + 1.5) / LENS / 0.86);
+    const distance = Math.max(3.5 / (LENS * aspect), (rows * ROW + 1.5) / LENS / 0.76);
     const length = Math.floor((boxes.length - 1) / rows) * PITCH;
-    const cameraX = smoothPath(film.camera.map(([time, box]) => [time, Math.min(length, (box / rows) * PITCH)]));
+    // A little behind, so the newest box is not at the edge of an empty half
+    const behind = narrow ? 0.5 : 0.9;
+    const cameraX = smoothPath(film.camera.map(([time, box]) => [time, clamp((box / rows - behind) * PITCH, 0, length)]));
     const half = (distance * LENS * aspect) / 2;
     let time = 1.3;
     boxes.forEach((box, i) => {
       while (time < panEnd - 0.4 && cameraX(time) < box.x - half * 0.62) time += 0.02;
       box.land = time + (time === 1.3 ? 0.4 + i * 0.17 : (i % rows) * 0.16);
+      for (const { box: last, until } of film.due) if (i > last) box.land = Math.max(box.land, until - 0.2 + (i - last) * 0.14);
       const due = film.due.find((d) => i <= d.box);
       if (due) box.land = Math.min(box.land, due.time + (i % rows) * 0.1);
-      if (day && i > day.box) box.land = Math.max(box.land, day.to - 0.2 + (i - day.box) * 0.14);
       box.land = Math.min(box.land, panEnd - 0.3);
     });
 
@@ -370,13 +381,13 @@ export async function setStage(
     }
     const wallDistance = Math.max((wide * 1.1) / (LENS * aspect), y / 0.62 / LENS);
     const wallView = wallDistance * LENS;
-    const wallY = y / 2 + wallView * 0.035;
+    const wallY = y / 2 + wallView * 0.055;
     const heroDistance = 1.9 / (LENS * Math.min(0.64 * aspect, 0.42));
 
     // The places: one box for each play, on boards below the wall
     const perRow = narrow ? 8 : Math.max(12, ...stays.map((p) => p.boxes.length));
     const [LINE, LABEL] = [1.36, 0.82];
-    const placeShelves: number[] = [];
+    const placeShelves: { y: number; at: number }[] = [];
     let down = 0;
     for (const place of stays) {
       place.labelY = down - LABEL * 0.62;
@@ -386,15 +397,21 @@ export async function setStage(
         box.y = down - LINE * (Math.floor(i / perRow) + 1) + 0.12;
       });
       const count = Math.ceil(place.boxes.length / perRow);
-      for (let i = 0; i < count; i++) placeShelves.push(down - LINE * (i + 1) + 0.12);
+      for (let i = 0; i < count; i++) placeShelves.push({ y: down - LINE * (i + 1) + 0.12, at: place.boxes[i * perRow].at });
       down -= LINE * count;
     }
     const placeDistance = Math.max((perRow * 1.18) / (LENS * aspect), -down / 0.66 / LENS);
-    const placeTop = wallY - (wallView + placeDistance * LENS) * 0.53;
+    // As near below the wall as goes without seeing one from the other
+    const placeTop = Math.min(wallY - wallView * 0.5, -0.3 - down / 2 - placeDistance * LENS * 0.53);
+
+    // The games two shared: the grid with the largest boxes
+    const [viewH, viewW] = [heroDistance * LENS, heroDistance * LENS * aspect];
+    const cellWith = (columns: number) => Math.min((viewW * 0.84) / columns, (viewH * (narrow ? 0.54 : 0.47)) / Math.ceil(shared.length / columns), viewH * 0.36);
+    const columns = shared.reduce((best, _, i) => (cellWith(i + 1) > cellWith(best) + 1e-6 ? i + 1 : best), 1);
 
     return {
       width, height, aspect, narrow, rows, distance, length, cameraX, wide, wallShelves, wallDistance, wallY,
-      heroDistance, viewH: heroDistance * LENS, viewW: heroDistance * LENS * aspect,
+      heroDistance, viewH, viewW, columns, cell: cellWith(columns),
       perRow, placeShelves, placeDistance, placeTop, placeY: placeTop + down / 2 + placeDistance * LENS * 0.03,
     };
   };
@@ -415,22 +432,24 @@ export async function setStage(
 
   const draw = (s: number) => {
     const { aspect, narrow, rows, distance, length, cameraX, wide, wallShelves, wallDistance, wallY } = plan;
-    const { heroDistance, viewH, viewW, perRow, placeShelves, placeDistance, placeTop, placeY } = plan;
+    const { heroDistance, viewH, viewW, columns: across, cell, perRow, placeShelves, placeDistance, placeTop, placeY } = plan;
     const centre = length;
     const out = ease(s, wall - 0.4, wall + 4);
-    const wider = day ? between(s, day.from - 0.6, day.to + 0.4, 1.4) : 0;
     const lit = light ? ease(s, light.from, light.from + 1.8) * (1 - ease(s, light.to, light.to + 1.4)) : 0;
-    const down = places ? ease(s, places.from - 0.2, places.from + 2.4) * (1 - ease(s, places.to, places.to + 2.6)) : 0;
+    // Back up at once where the light hides it
+    const leave = !places ? 0 : light ? Number(s >= light.from + 1.8) : ease(s, places.to, places.to + 2);
+    const down = places ? ease(s, places.from - 0.2, places.from + 1.9) * (1 - leave) : 0;
     const inFront = !top ? 0
       : met >= 0 ? (s < meet ? ease(s, top.from, top.from + 1.8) : 0)
       : ease(s, top.from, top.from + 1.8) * (1 - ease(s, top.to, top.to + 1.2));
 
     // Camera and lamp
     const x = cameraX(s);
-    const shelfY = ((rows - 1) * ROW) / 2 + 0.5 + (narrow ? 0.2 : 0.22);
+    const shelfY = ((rows - 1) * ROW) / 2 + 0.5 + (narrow ? 0.06 : 0);
     const side = 0.55 * (1 - out) * ease(s, 2, 5);
-    const near = distance * mix(0.62, 1, ease(s, 0, 3.4)) * (1 + wider * 0.22);
-    const far = wallDistance * (1 - 0.05 * ease(s, wall + 3.4, wall + 6.4) - 0.04 * ease(s, film.length - 4, film.length));
+    const near = distance * mix(0.84, 1, ease(s, 0, 3.4));
+    const far = wallDistance * (1 - 0.05 * ease(s, wall + 3.4, wall + 6.4) - 0.01 * ease(s, film.length - 4, film.length));
+    // What is in front goes with the camera
     const lookY = mix(mix(shelfY, wallY, out), placeY, down);
     const z = mix(near, far, out) * (1 - down) + placeDistance * (1 - 0.03 * (places ? ease(s, places.from + 2.4, places.to) : 0)) * down;
     camera.position.set(mix(x - side * 1.6, centre, out), lookY + Math.sin(s * 0.5) * 0.03, z);
@@ -456,9 +475,10 @@ export async function setStage(
       if (board.visible) board.position.set(centre, wallShelves[i] - THICK / 2, 0.02);
     });
     placeBoards(placeShelves.length).forEach((board, i) => {
-      board.visible = down > 0.001 && i < placeShelves.length;
-      board.scale.x = perRow + 0.2;
-      if (board.visible) board.position.set(centre, placeTop + placeShelves[i] - THICK / 2, 0.02);
+      const grown = i < placeShelves.length ? (perRow + 0.2) * ease(s, placeShelves[i].at - 0.9, placeShelves[i].at) : 0;
+      board.visible = down > 0.001 && grown > 0.01;
+      board.scale.x = Math.max(0.001, grown);
+      if (board.visible) board.position.set(centre - (perRow + 0.2 - grown) / 2, placeTop + placeShelves[i].y - THICK / 2, 0.02);
     });
 
     // The boxes: dropped on the shelf, then over to the wall
@@ -470,9 +490,9 @@ export async function setStage(
       const nthHop = day ? day.hops.indexOf(i) : -1;
       const hop = nthHop >= 0 ? Math.sin(Math.PI * clamp((s - day!.from - 0.9 - nthHop * 0.28) / 0.5)) : 0;
       let px = box.x;
-      let py = box.y + box.h / 2 + (1 - bounce(k)) * 5 + hop * 0.42;
+      let py = box.y + box.h / 2 + (1 - bounce(k)) * 2.4 + hop * 0.42;
       let pz = 0.12 + (1 - k) * 0.5;
-      let scale = 1;
+      let scale = ease(k, 0, 0.35);
       let ry = 0;
       let rz = (1 - Math.min(1, k * 1.35)) * 0.5 * turn + hop * 0.06 * turn;
       const leaves = wall - 0.1 + (1 - i / boxes.length) * 1.6;
@@ -490,52 +510,74 @@ export async function setStage(
         const over = inFront > 0.001;
         if (over) {
           px = mix(px, centre, inFront);
-          py = mix(py, wallY - viewH * 0.02, inFront);
+          py = mix(py, lookY - viewH * 0.02, inFront);
           pz = mix(pz, z - heroDistance, inFront);
-          ry += Math.sin((s - top.from) * 0.7) * 0.32 * inFront + Math.PI * 2 * ease(s, top.from, top.from + 2.2);
+          ry += Math.sin((s - top.from) * 0.7) * 0.32 * inFront - 0.9 * Math.sin(Math.PI * ease(s, top.from, top.from + 2.2));
           rz *= 1 - inFront;
           scale = mix(scale, 1.7, inFront);
         }
         mesh.renderOrder = over ? 2 : 0;
+        mesh.castShadow = !over;
         for (const material of mesh.material) Object.assign(material, { transparent: over, depthTest: !over });
         mesh.material[0].emissiveIntensity = inFront * 0.45;
       }
       mesh.position.set(px, py, pz);
       mesh.rotation.set(0, ry, rz);
-      mesh.scale.setScalar(scale);
+      mesh.scale.setScalar(Math.max(0.001, scale));
     });
 
-    // People: a copy of each one's favourite game comes to their name
+    // People: each one with a favourite game
     if (people) {
       const columns = narrow || people.rows.length < 4 ? 1 : 2;
       const each = Math.ceil(people.rows.length / columns);
       const size = Math.min(viewH * (narrow ? 0.056 : 0.1), viewW * 0.16);
-      const gone = 1 - ease(s, people.to - 0.4, people.to + 0.6);
-      const paired = people.pair ? between(s, people.pair.from, people.pair.to, 0.5) : 0;
+      const gone = 1 - ease(s, people.to - 0.6, people.to);
       const front = z - heroDistance;
-      guests.forEach(({ source, mesh }, i) => {
+      guests.forEach((mesh, i) => {
         const from = people.from + 0.1 + i * 0.14;
         const k = ease(s, from, from + 1.5);
         const hero = i === met;
-        const shown = gone * (people.pair?.rows.includes(i) ? 1 : 1 - 0.72 * paired);
         mesh.visible = s >= from && gone > 0.002;
-        personEls[i].style.opacity = String(ease(s, from + 0.9, from + 1.7) * shown);
+        personEls[i].style.opacity = String(ease(s, from + 1, from + 1.7) * gone);
         if (!mesh.visible) return;
         const column = Math.floor(i / each);
         const row = i % each;
         const between2 = Math.min(viewW * 0.43, viewH * 0.62);
         const tx = narrow ? centre - viewW * 0.365 : columns === 1 ? centre - between2 * 0.4 : centre + (column - 1) * between2 + between2 * 0.12;
-        const ty = wallY + viewH * (narrow ? 0.27 - row * (0.66 / Math.max(5, each)) : 0.2 - row * 0.155);
+        const ty = lookY + viewH * (narrow ? 0.27 - row * (0.62 / Math.max(5, each)) : 0.2 - row * 0.145);
         mesh.position.set(
-          mix(hero ? centre : source.mesh.position.x, tx, k),
-          mix(hero ? wallY - viewH * 0.02 : source.mesh.position.y, ty, k),
-          mix(hero ? front : 0.12, front, k)
+          mix(hero ? centre : tx - viewW * 0.1, tx, k),
+          mix(hero ? lookY - viewH * 0.02 : ty, ty, k),
+          front
         );
         const sway = hero ? Math.sin((s - top!.from) * 0.7) * 0.32 * (1 - k) : 0;
         mesh.rotation.set(0, sway + Math.sin(s * 0.9 + i) * 0.14 * k, 0);
-        mesh.scale.setScalar(mix(hero ? 1.7 : source.scale, size, k));
-        for (const material of mesh.material) material.opacity = shown * (hero ? 1 : Math.min(1, k * 4));
+        mesh.scale.setScalar(mix(hero ? 1.7 : size, size, k));
+        for (const material of mesh.material) material.opacity = gone * (hero ? 1 : k);
         putWord(personEls[i], tx, ty, front, (size / viewH) * plan.height * 0.62 + 16);
+      });
+    }
+
+    // Two of them: the games they shared are dealt from both sides
+    if (pair) {
+      const gone = 1 - ease(s, pair.to - 0.6, pair.to);
+      const lines = Math.ceil(shared.length / across);
+      shared.forEach(({ mesh, w, h }, i) => {
+        const from = pair.from + 0.5 + i * 0.13;
+        const k = ease(s, from, from + 1.1);
+        mesh.visible = k > 0 && gone > 0.002;
+        if (!mesh.visible) return;
+        const line = Math.floor(i / across);
+        const inLine = Math.min(across, shared.length - line * across);
+        const turn = i % 2 ? 1 : -1;
+        mesh.position.set(
+          centre + ((i % across) - (inLine - 1) / 2) * cell + (1 - k) * viewW * 0.3 * turn,
+          lookY + viewH * (narrow ? -0.01 : -0.015) + ((lines - 1) / 2 - line) * cell,
+          z - heroDistance
+        );
+        mesh.rotation.set(0, (1 - k) * turn + Math.sin(s * 0.9 + i) * 0.1, 0);
+        mesh.scale.setScalar((cell * 0.84) / Math.max(w, h));
+        for (const material of mesh.material) material.opacity = k * gone;
       });
     }
 
@@ -546,9 +588,9 @@ export async function setStage(
           box.mesh.visible = k > 0 && down > 0.001;
           if (!box.mesh.visible) continue;
           const scale = Math.min(0.82, 0.92 / box.w, 1.12 / box.h);
-          box.mesh.position.set(centre + box.x, placeTop + box.y + (box.h * scale) / 2 + (1 - bounce(k)) * 5, 0.12 + (1 - k) * 0.6);
+          box.mesh.position.set(centre + box.x, placeTop + box.y + (box.h * scale) / 2 + (1 - bounce(k)) * 0.9, 0.12 + (1 - k) * 0.6);
           box.mesh.rotation.set(0, 0, (1 - Math.min(1, k * 1.35)) * (i % 2 ? 0.5 : -0.5));
-          box.mesh.scale.setScalar(scale);
+          box.mesh.scale.setScalar(Math.max(0.001, scale * ease(k, 0, 0.35)));
         }
         const element = placeEls[n];
         const from = place.boxes[0].at;
@@ -568,6 +610,7 @@ export async function setStage(
     flow.scale.set(flowView * aspect * 1.04, flowView * 1.04, 1);
     Object.assign(flowMaterial.uniforms.o, { value: lit });
     Object.assign(flowMaterial.uniforms.t, { value: s });
+    Object.assign(flowMaterial.uniforms.m, { value: pair ? ease(s, pair.from - 0.5, pair.from + 1.4) : 0 });
     Object.assign(flowMaterial.uniforms.r, { value: aspect });
 
     seeds.forEach(([a, b, c], i) =>
@@ -595,7 +638,7 @@ export async function setStage(
       const next = month === lastMonth ? panEnd - 0.4 : (boxes.find((b) => b.month > reached)?.land ?? panEnd - 1.6);
       const k = clamp((s - from) / Math.max(0.2, next - from - 0.1));
       monthEl.firstElementChild!.textContent = month.name;
-      monthEl.lastElementChild!.textContent = counted(Math.max(1, Math.round(mix(month.before, month.plays, k))), "play");
+      monthEl.lastElementChild!.textContent = `${counted(Math.max(1, Math.round(mix(month.before, month.plays, k))), "play")} so far`;
     }
     film.captions.forEach(({ from, to }, i) => {
       const shown = between(s, from, to);
@@ -626,6 +669,7 @@ export async function setStage(
         }
       });
       flowMaterial.uniforms.c.value.dispose();
+      flowMaterial.uniforms.d.value.dispose();
       lamp.dispose();
       renderer.dispose();
       renderer.forceContextLoss();

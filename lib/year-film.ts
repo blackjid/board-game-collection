@@ -13,10 +13,11 @@ import { nameSome } from "@/lib/year-shelf";
 const MAX_BOXES = 90;
 const TITLE = 3.2;
 /** How long a moment stays */
-const MOMENT = 3.3;
+const MOMENT = 3.5;
 /** Longest way along the shelf */
 const MAX_PAN = 24;
 const MAX_HOPS = 8;
+const MAX_SHARED = 16;
 
 export interface FilmBox {
   id: string;
@@ -43,10 +44,10 @@ export interface FilmScript {
   months: { month: number; name: string; plays: number; before: number }[];
   /** Time and the box the camera is at, both only ever growing */
   camera: [time: number, box: number][];
-  /** The biggest day: later games wait until it is over */
-  day: { from: number; to: number; box: number; hops: number[] } | null;
-  /** Boxes that must be on the shelf by a time */
-  due: { box: number; time: number }[];
+  /** The biggest day, and its boxes */
+  day: { from: number; hops: number[] } | null;
+  /** Boxes that must be on the shelf by a time; later ones wait `until` the moment is over */
+  due: { box: number; time: number; until: number }[];
   captions: Caption[];
   /** The boxes leave the long shelf for the wall */
   wall: number;
@@ -57,10 +58,10 @@ export interface FilmScript {
   people: {
     from: number;
     to: number;
-    rows: { name: string; detail: string; box: number }[];
-    /** The two who shared a table most, by row */
-    pair: { rows: number[]; from: number; to: number } | null;
+    rows: { name: string; plays: string; detail: string; box: number }[];
   } | null;
+  /** The two who played together most, with the games they shared */
+  pair: { from: number; to: number; boxes: number[] } | null;
   places: {
     from: number;
     to: number;
@@ -68,6 +69,15 @@ export interface FilmScript {
   } | null;
   length: number;
 }
+
+/** What someone played, said so that it is clearly a part of all their plays */
+function favouriteOf({ count, times, games, game }: YearReview["people"]["top"][number]) {
+  if (games === 1) return count > 1 ? `All of them ${game.name}` : game.name;
+  return times ? `${times} of them ${game.name}` : `${games} different games`;
+}
+
+const triedOf = (played: number, all: number) =>
+  played === 0 ? "Not played yet" : played === all ? "We played them all" : `We played ${played} of them`;
 
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 
@@ -114,9 +124,10 @@ export function writeFilm(review: YearReview): FilmScript {
       title: `${biggestDay.plays} plays in one day`,
       detail:
         formatKey(biggestDay.day, { weekday: "long", month: "long", day: "numeric" }) +
-        (biggestDay.people.length ? `, with ${nameSome(biggestDay.people)}` : ""),
+        (biggestDay.people.length > 3 ? `, ${biggestDay.people.length} of us`
+          : biggestDay.people.length ? `, with ${nameSome(biggestDay.people)}` : ""),
     },
-    streak && { kind: "streak", box: boxOn(streak.to), title: `${streak.weeks} weeks in a row`, detail: "With a play every week" },
+    streak && { kind: "streak", box: boxOn(streak.to), title: `${streak.weeks} weeks in a row`, detail: `A play every week, until ${formatKey(streak.to, { month: "long" })}` },
     newGames.length > 0 && {
       kind: "new",
       box: last,
@@ -124,7 +135,7 @@ export function writeFilm(review: YearReview): FilmScript {
       detail:
         newGames.length === 1
           ? newGames[0].name
-          : `${newGames.filter((g) => g.count > 0).length} of them played already`,
+          : triedOf(newGames.filter((g) => g.count > 0).length, newGames.length),
     },
   ]
     .filter((moment) => !!moment)
@@ -141,11 +152,11 @@ export function writeFilm(review: YearReview): FilmScript {
     const stop = Math.max(at, box - 0.5);
     time += Math.max(0.6, wayTo(stop - at));
     camera.push([time, stop]);
-    due.push({ box, time: time + 0.5 });
+    due.push({ box, time: time + 0.5, until: time + MOMENT });
     say(time, time + MOMENT, title, detail, "low");
     if (kind === "day") {
       const hops = biggestDay!.gameIds.flatMap((id) => boxOf.get(id) ?? []).slice(0, MAX_HOPS);
-      day = { from: time, to: time + MOMENT, box, hops };
+      day = { from: time, hops };
     }
     time += MOMENT;
     // Never quite still
@@ -159,58 +170,73 @@ export function writeFilm(review: YearReview): FilmScript {
   const wall = time;
   if (boxes.length > 3) {
     const differ = review.games.some((g) => g.count !== review.games[0].count);
-    say(time + 3, time + 6.4, counted(review.games.length, "game"), differ ? "Bigger boxes were played more" : "");
-    time += 6.2;
+    const { count } = review.games[0];
+    say(
+      time + 2.4,
+      time + 6.6,
+      boxes.length === review.games.length ? "Everything we played" : counted(review.games.length, "game"),
+      differ ? "The bigger the box, the more plays" : count === 1 ? "Once each" : `${count} times each`
+    );
+    time += 6.4;
   } else time += 3.6;
 
-  // The most played, then the people, both in its light
+  let where: FilmScript["places"] = null;
+  if (places.count > 1) {
+    const from = time;
+    const rows = places.top
+      .map(({ name, count, gameIds }) => ({ name, count, boxes: gameIds.flatMap((id) => boxOf.get(id) ?? []) }))
+      .filter((row) => row.boxes.length > 0);
+    time += 8.6;
+    say(from + 1, time, "Where we played", rows.length < places.count ? `The top ${rows.length} of ${places.count} places` : `${places.count} places`);
+    where = { from, to: time, rows };
+  }
+
+  // The most played, then the people, all in its light
   const favourite = review.games[0];
   const met = people.top.length > 1;
   const lit = time;
   let top: FilmScript["top"] = null;
   if (favourite.count > 1) {
-    say(time + 1.4, time + 5.2, favourite.name, `Most played, ${counted(favourite.count, "time")}`);
+    say(time + 1.4, time + 5.2, favourite.name, `${review.games[1]?.count === favourite.count ? "One of the most played" : "Most played"}, ${counted(favourite.count, "time")}`);
     top = { box: boxOf.get(favourite.id)!, from: time, to: time + 5.2 };
     time += 5.2;
   } else if (met) time += 1;
 
   let table: FilmScript["people"] = null;
+  let pair: FilmScript["pair"] = null;
   if (met) {
     const from = time;
     const rows = people.top.map((person) => ({
       name: person.name,
-      detail: counted(person.count, "play") + (person.times ? `, ${person.game.name} most` : ""),
+      plays: counted(person.count, "play"),
+      detail: favouriteOf(person),
       box: boxOf.get(person.game.id)!,
     }));
-    time += 3.6 + rows.length * 0.16;
-    say(from + 0.7, time, "Around the table", `${people.count} people played with us`);
+    // Everyone looks for themselves
+    time += 3.4 + rows.length * 0.45;
+    say(from + 0.7, time, "Around the table", `${people.count} of us played` + (people.count > rows.length ? ", these the most" : ""));
+    table = { from, to: time, rows };
+
     const two = people.together;
-    const pairRows = two ? two.ids.map((id) => people.top.findIndex((p) => p.id === id)) : [];
-    let pair = null;
-    if (two && !pairRows.includes(-1)) {
-      pair = { rows: pairRows, from: time, to: time + 3.4 };
-      say(time, time + 3.4, two.names.join(" and "), `Shared a table most, ${counted(two.count, "time")}`);
-      time += 3.4;
+    const shared = two?.gameIds.flatMap((id) => boxOf.get(id) ?? []).slice(0, MAX_SHARED) ?? [];
+    if (two && shared.length) {
+      const start = time + 0.3;
+      time = start + 4.2 + shared.length * 0.13;
+      say(start, time, two.names.join(" and "), `Played together most, ${counted(two.count, "time")}`);
+      const { length } = two.gameIds;
+      say(start + 1.6, time, length > 1 ? `${length} different games` : `Always ${boxes[shared[0]].name}`, length > shared.length ? "Here are the most played" : "", "low");
+      pair = { from: start, to: time, boxes: shared };
     }
-    table = { from, to: time, rows, pair };
   }
   const light = top || table ? { from: lit, to: time } : null;
 
-  let where: FilmScript["places"] = null;
-  if (places.count > 1) {
-    const from = time;
-    const rows = places.top.map(({ name, count, gameIds }) => ({
-      name,
-      count,
-      boxes: gameIds.flatMap((id) => boxOf.get(id) ?? []),
-    }));
-    say(from + 1.4, from + 8, "Where we played", `${places.count} places in all`);
-    time += 7.8;
-    where = { from, to: time, rows: rows.filter((row) => row.boxes.length > 0) };
-  }
-
-  say(time + 2.2, Infinity, `${counted(review.plays, "play")} of ${counted(review.games.length, "game")}`, `That was ${year}`);
+  const end = time + (light ? 1.2 : 2);
+  // A line never ends between a number and its word
+  const sum = [counted(review.plays, "play"), counted(review.games.length, "game"), counted(review.days, "day")]
+    .map((part) => part.replace(" ", "\u00a0"))
+    .join(", ");
+  say(end, Infinity, sum, `That was our ${year}`);
   return {
-    year, boxes, months, camera, day, due, captions, wall, light, top, people: table, places: where, length: time + 6.2,
+    year, boxes, months, camera, day, due, captions, wall, light, top, people: table, pair, places: where, length: end + 4.8,
   };
 }

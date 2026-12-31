@@ -156,6 +156,7 @@ function peopleOf(plays: Play[], before: Play[], labels: Map<string, string>) {
     present.length > 2 && pairs[0][1] >= MIN_TOGETHER && pairs[0][1] !== pairs[1]?.[1]
       ? { ids: pairs[0][0].split(" "), names: pairs[0][0].split(" ").map(label), count: pairs[0][1] }
       : null;
+  const shared = together && plays.filter((p) => together.ids.every((id) => tracked(p).includes(id)));
 
   const known = new Set(before.flatMap((p) => p.players.map((r) => r.playerId ?? playerNameKey(r.name))));
   const newcomers = present
@@ -171,11 +172,14 @@ function peopleOf(plays: Play[], before: Play[], labels: Map<string, string>) {
         name: label(id),
         count,
         gameId: games[0][0],
+        /** How many different ones */
+        games: games.length,
         // Named only if played again, and nothing else as often
         times: games[0][1] > 1 && games[0][1] !== games[1]?.[1] ? games[0][1] : null,
       };
     }),
-    together,
+    /** With the games they played, the most played first */
+    together: together && { ...together, gameIds: ranked(shared!.map((p) => p.gameId)).map(([id]) => id) },
     newcomers:
       before.length >= MIN_HISTORY && newcomers.length <= MAX_NEWCOMERS ? newcomers.map(label) : [],
   };

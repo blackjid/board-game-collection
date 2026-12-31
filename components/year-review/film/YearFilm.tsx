@@ -2,8 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Dialog } from "@base-ui/react/dialog";
-import { Pause, Play, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Pause, Play, RotateCcw, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { FilmScript } from "@/lib/year-film";
 import type { Stage } from "./stage";
@@ -159,7 +158,10 @@ export function YearFilm({ film, onClose }: { film: FilmScript; onClose: () => v
               ))}
               {film.people?.rows.map((row, i) => (
                 <p key={i} data-person className="absolute top-0 left-0 max-w-[62vw] opacity-0 md:max-w-[24vw]">
-                  <span className="block truncate text-[clamp(18px,1.9vw,26px)] leading-tight font-semibold">{row.name}</span>
+                  <span className="flex items-baseline gap-2.5 leading-tight">
+                    <span className="truncate text-[clamp(18px,1.9vw,26px)] font-semibold">{row.name}</span>
+                    <span className="shrink-0 text-[15px] text-foreground/80">{row.plays}</span>
+                  </span>
                   <span className="block truncate text-[15px] text-foreground/80">{row.detail}</span>
                 </p>
               ))}
@@ -181,22 +183,16 @@ export function YearFilm({ film, onClose }: { film: FilmScript; onClose: () => v
 
           {state === "ready" && (
             <>
-              {ended && (
-                <Button
-                  onClick={toggle}
-                  className="absolute bottom-[calc(84px+env(safe-area-inset-bottom))] left-1/2 h-12 -translate-x-1/2 rounded-full px-6 text-base"
-                >
-                  Play again
-                </Button>
-              )}
               <div className="absolute inset-x-0 bottom-0 mx-auto flex max-w-[760px] items-center gap-3 px-5 pb-[calc(20px+env(safe-area-inset-bottom))]">
                 <button
                   type="button"
-                  aria-label={playing ? "Pause" : "Play"}
+                  aria-label={playing ? "Pause" : ended ? "Play again" : "Play"}
                   onClick={toggle}
                   className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full bg-secondary/80 outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
                 >
-                  {playing ? <Pause className="size-5 fill-current" aria-hidden /> : <Play className="size-5 fill-current" aria-hidden />}
+                  {playing ? <Pause className="size-5 fill-current" aria-hidden />
+                    : ended ? <RotateCcw className="size-5" aria-hidden />
+                    : <Play className="size-5 fill-current" aria-hidden />}
                 </button>
                 <input
                   ref={seek}
