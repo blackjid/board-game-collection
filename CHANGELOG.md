@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.12.0](https://github.com/blackjid/board-game-collection/compare/v0.11.0...v0.12.0) (2026-12-31)
+
+
+### Features
+
+* ask about one game, answered from its rulebook ([#147](https://github.com/blackjid/board-game-collection/issues/147)) ([2bf348a](https://github.com/blackjid/board-game-collection/commit/2bf348abc8b262546eb152bac50c43e91d12e4bb))
+* Ask answers with OpenAI from the games, plays and people here ([#144](https://github.com/blackjid/board-game-collection/issues/144)) ([125cc49](https://github.com/blackjid/board-game-collection/commit/125cc49ce3cf2984fab25b9a2c7d539abd591eed))
+* Ask, a chat about your games ([#145](https://github.com/blackjid/board-game-collection/issues/145)) ([19a3a91](https://github.com/blackjid/board-game-collection/commit/19a3a91bfbe2f22f25635f7859f7a2fd8e0c5c22))
+* name players who share a name, plays calendar on phones, milestones ([#139](https://github.com/blackjid/board-game-collection/issues/139)) ([107e958](https://github.com/blackjid/board-game-collection/commit/107e9581a8a3f78126ea3ea006dbb97820b83389))
+* one Log play form on phone and desktop ([#136](https://github.com/blackjid/board-game-collection/issues/136)) ([f676dc5](https://github.com/blackjid/board-game-collection/commit/f676dc5020649f62a32bdb4d516fe55c89826b65))
+* play the year in review as a film ([#143](https://github.com/blackjid/board-game-collection/issues/143)) ([281e92d](https://github.com/blackjid/board-game-collection/commit/281e92d30090ac9cb4da3e0d9708a4bd40ebeed3))
+* player pieces, guests to players, and your own plays ([#137](https://github.com/blackjid/board-game-collection/issues/137)) ([5f0302c](https://github.com/blackjid/board-game-collection/commit/5f0302c3a891fdce4116f0421b3846c7d69fe58d))
+* rulebooks for Ask ([#146](https://github.com/blackjid/board-game-collection/issues/146)) ([057b626](https://github.com/blackjid/board-game-collection/commit/057b626bf646f833d3b2c3254dd56a20eee9e14a))
+* saved chats and answers that go on without the reader ([#141](https://github.com/blackjid/board-game-collection/issues/141)) ([9fad946](https://github.com/blackjid/board-game-collection/commit/9fad946a2c88abd49d1e2c4547e8df05352ec182))
+* settings and spending limits for Ask ([#140](https://github.com/blackjid/board-game-collection/issues/140)) ([53a14ff](https://github.com/blackjid/board-game-collection/commit/53a14ff2d735909a4edd85dca3b44c1b38963cb0))
+* year in review page ([#142](https://github.com/blackjid/board-game-collection/issues/142)) ([ddf5fe3](https://github.com/blackjid/board-game-collection/commit/ddf5fe340a53b6cba2e8f143bc15895aea58f9ea))
+
+
+### Fixes
+
+* same words and menus on phone and desktop ([#134](https://github.com/blackjid/board-game-collection/issues/134)) ([0d01b4b](https://github.com/blackjid/board-game-collection/commit/0d01b4bbb1ee576ee63a0332295fb357d56ea8b7))
+
 ## [0.11.0](https://github.com/blackjid/board-game-collection/compare/v0.10.0...v0.11.0) (2026-12-30)
 
 
