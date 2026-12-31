@@ -1,5 +1,5 @@
 /**
- * A consistent copy of the database to download, without its login sessions.
+ * A consistent copy of the database to download, without its login sessions and chats.
  *
  * The copy is made with VACUUM INTO and unlinked as soon as it is open.
  * A staging lock lets startup or the next backup clean up after a crash during copying.
@@ -28,11 +28,11 @@ export const STALL_MS = 5 * 60 * 1000;
 // One copy at a time in the process (see AGENTS.md on process-wide state)
 const state = globalThis as unknown as { backupRunning?: boolean };
 
-function emptySessions(file: string) {
+function emptyPrivateTables(file: string) {
   const db = new DatabaseSync(file);
   try {
     // Overwrite the rows, not only unlink them: the file is handed out as is
-    db.exec("PRAGMA secure_delete = ON; DELETE FROM Session;");
+    db.exec("PRAGMA secure_delete = ON; DELETE FROM Session; DELETE FROM ChatMessage; DELETE FROM Chat;");
   } finally {
     db.close();
   }
@@ -139,7 +139,7 @@ async function openCopy(): Promise<FileHandle> {
     try {
       const copy = path.join(dir, COPY_NAME);
       await prisma.$executeRaw`VACUUM INTO ${copy}`;
-      emptySessions(copy);
+      emptyPrivateTables(copy);
       file = await open(copy, "r");
     } finally {
       if (!(await removeCopy(dir))) throw new Error("Unexpected file in backup staging");

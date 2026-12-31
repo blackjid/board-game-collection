@@ -447,6 +447,9 @@ Being built (BLK-177). `OPENAI_API_KEY` turns it on: without it nothing about it
 - Models, prices and choices are in `lib/ai-models.ts` (client-safe). Prices are ours to keep up to date: the limits count with them.
 - The key is read from the environment only. Never store it, log it or send it to a browser.
 - Every request to a provider is `reserveUsage()` first, `settleUsage()` after (`lib/ai-usage.ts`). A request that never settles counts at its most. `AiUsage` never holds what was asked.
+- A question is a REST call that answers 202; the answer is a job of the server (`lib/chat-jobs.ts`), followed over `/api/chats/[id]/stream` and saved as it grows. Leaving the page never stops it; `stopAnswer()` does. `server.ts` ends the jobs before it closes HTTP, or their streams would hold it.
+- Chats (`lib/chats.ts`) belong to one person: every function takes the owner. One answer at a time for each person; the partial unique index `ChatMessage_one_running` (keep it when rebuilding the table) guards each chat. After 30 days without use a chat counts as archived; the app deletes none. Backups leave chats out.
+- Chat routes begin with `requireAsker()` (`lib/chat-route.ts`).
 - Show "Ask" only where `canAsk(user)` (`lib/ai-settings.ts`) is true.
 
 **Querying active games:**

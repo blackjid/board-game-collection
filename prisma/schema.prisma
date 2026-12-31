@@ -100,6 +100,7 @@ model User {
   loggedPlays  GamePlay[]
   player       Player?
   aiUsage      AiUsage[]
+  chats        Chat[]
 }
 
 model Session {
@@ -402,4 +403,32 @@ model AiUsage {
 
   @@index([createdAt])
   @@index([userId, createdAt])
+}
+
+// One conversation with "Ask". Only its owner reads it; left out of backups
+model Chat {
+  id         String        @id @default(cuid())
+  userId     String
+  title      String        // The first question, shortened
+  activeAt   DateTime      @default(now())
+  archivedAt DateTime?     // By hand. Left alone for long, it counts as archived too (lib/chats.ts)
+  createdAt  DateTime      @default(now())
+  user       User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages   ChatMessage[]
+
+  @@index([userId, activeAt])
+}
+
+// SQL also allows one running answer per chat (ChatMessage_one_running)
+model ChatMessage {
+  id        String   @id @default(cuid())
+  chatId    String
+  position  Int
+  role      String   // user, assistant
+  text      String
+  status    String   @default("done") // lib/chat-types.ts
+  createdAt DateTime @default(now())
+  chat      Chat     @relation(fields: [chatId], references: [id], onDelete: Cascade)
+
+  @@unique([chatId, position])
 }

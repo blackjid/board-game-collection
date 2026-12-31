@@ -9,6 +9,14 @@ export async function register() {
       console.error("[Backup] Error removing old copies:", error);
     }
 
+    // Answers that were being written when the last run ended without stopping them
+    try {
+      const { interruptLeftovers } = await import("@/lib/chat-jobs");
+      await interruptLeftovers();
+    } catch (error) {
+      console.error("[Ask] Error closing unfinished answers:", error);
+    }
+
     // For local servers: no game refresh, no resumed scrape jobs
     // (starting a scrape by hand still works through all pending jobs)
     const disable = (process.env.DISABLE_SCHEDULER ?? "").trim().toLowerCase();

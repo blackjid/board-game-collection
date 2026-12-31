@@ -1,0 +1,103 @@
+/** Saved chats. Every function takes the owner: nobody reads another person's */
+import prisma from "./prisma";
+import type { Prisma } from "@prisma/client";
+import type { AnswerStatus, ChatData, ChatMessageData, ChatSummary } from "./chat-types";
+import { HttpError } from "./http-error";
+
+/** Left alone this long, a chat counts as archived. Nothing is deleted */
+const ARCHIVE_AFTER_MS = 30 * 24 * 60 * 60 * 1000;
+const LISTED = 100;
+const TITLE_LENGTH = 80;
+
+const archiveLine = () => new Date(Date.now() - ARCHIVE_AFTER_MS);
+
+const notFound = () => new HttpError("Chat not found", 404);
+
+export const toMessage = (row: { id: string; role: string; text: string; status: string }): ChatMessageData => ({
+  id: row.id,
+  role: row.role as ChatMessageData["role"],
+  text: row.text,
+  status: row.status as AnswerStatus,
+});
+
+const toSummary = (row: { id: string; title: string; activeAt: Date }): ChatSummary => ({
+  id: row.id,
+  title: row.title,
+  activeAt: row.activeAt.toISOString(),
+});
+
+/** The latest first */
+export async function getChats(userId: string, archived = false): Promise<ChatSummary[]> {
+  const line = archiveLine();
+  const where: Prisma.ChatWhereInput = archived
+    ? { OR: [{ archivedAt: { not: null } }, { activeAt: { lt: line } }] }
+    : { archivedAt: null, activeAt: { gte: line } };
+  const rows = await prisma.chat.findMany({
+    where: { userId, ...where },
+    orderBy: [{ activeAt: "desc" }, { id: "desc" }],
+    take: LISTED,
+  });
+  return rows.map(toSummary);
+}
+
+export async function getChat(userId: string, id: string): Promise<ChatData> {
+  const row = await prisma.chat.findFirst({
+    where: { id, userId },
+    include: { messages: { orderBy: { position: "asc" } } },
+  });
+  if (!row) throw notFound();
+  return {
+    ...toSummary(row),
+    archived: row.archivedAt !== null || row.activeAt < archiveLine(),
+    messages: row.messages.map(toMessage),
+  };
+}
+
+/** Bringing one back also counts as using it, or it would be archived again at once */
+export async function archiveChat(userId: string, id: string, archived: boolean) {
+  const { count } = await prisma.chat.updateMany({
+    where: { id, userId },
+    data: archived ? { archivedAt: new Date() } : { archivedAt: null, activeAt: new Date() },
+  });
+  if (!count) throw notFound();
+}
+
+export async function deleteChat(userId: string, id: string) {
+  const { count } = await prisma.chat.deleteMany({ where: { id, userId } });
+  if (!count) throw notFound();
+}
+
+const shorten = (text: string) => {
+  const line = text.replace(/\s+/g, " ");
+  // By character, so that an emoji is not cut in half
+  const characters = [...line];
+  return characters.length <= TITLE_LENGTH ? line : `${characters.slice(0, TITLE_LENGTH - 1).join("").trimEnd()}…`;
+};
+
+/**
+ * Save a question and the empty answer to it, in a new chat without `chatId`.
+ * One answer at a time for each person.
+ */
+export async function addQuestion(tx: Prisma.TransactionClient, userId: string, chatId: string | undefined, text: string) {
+  const now = new Date();
+  // A write first: it takes SQLite's lock, so what is read next stays true
+  if (chatId) {
+    const { count } = await tx.chat.updateMany({
+      where: { id: chatId, userId },
+      data: { activeAt: now, archivedAt: null },
+    });
+    if (!count) throw notFound();
+  }
+  const id = chatId ?? (await tx.chat.create({ data: { userId, title: shorten(text), activeAt: now } })).id;
+
+  if (await tx.chatMessage.count({ where: { status: "running", chat: { userId } } })) {
+    throw new HttpError("Wait for the answer to your last question, or stop it", 409);
+  }
+  const last = await tx.chatMessage.findFirst({ where: { chatId: id }, orderBy: { position: "desc" } });
+  const position = (last?.position ?? -1) + 1;
+  await tx.chatMessage.create({ data: { chatId: id, position, role: "user", text } });
+  const answer = await tx.chatMessage.create({
+    data: { chatId: id, position: position + 1, role: "assistant", text: "", status: "running" },
+  });
+  return { chatId: id, answerId: answer.id };
+}

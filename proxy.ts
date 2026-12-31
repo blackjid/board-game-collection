@@ -11,6 +11,7 @@ const PROTECTED_API_PREFIXES = [
   "/api/collection",
   "/api/collections",
   "/api/settings",
+  "/api/chats",
 ];
 
 // Dynamic pages (app/**/page.tsx) whose responses may carry the session cookie.

@@ -98,8 +98,8 @@ export function DataSection() {
           <AlertTriangle className="size-4 shrink-0 mt-0.5" />
           <span>
             Keep this file private: it holds password hashes, email addresses,
-            share links, saved locations and your notes. Login sessions are
-            removed from the copy, so everyone signs in again after a restore.
+            share links, saved locations and your notes. Login sessions and
+            chats are removed from the copy, so everyone signs in again after a restore.
           </span>
         </p>
         <details className="group text-sm text-muted-foreground">
