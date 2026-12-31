@@ -15,7 +15,7 @@ export const TIME_OPTIONS = {
   quick: { label: "Up to 30 min", min: 0, max: 30 },
   medium: { label: "31–60 min", min: 30, max: 60 },
   long: { label: "61–120 min", min: 60, max: 120 },
-  epic: { label: "Over 2 hours", min: 120, max: Infinity },
+  epic: { label: "Over 120 min", min: 120, max: Infinity },
 } as const;
 // The bands of the weight colours on the cards
 export const WEIGHT_OPTIONS = {

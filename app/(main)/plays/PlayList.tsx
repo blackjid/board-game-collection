@@ -135,6 +135,7 @@ function PlayRow({
             <Pencil className="size-4" />
             Edit play
           </Item>
+          <Separator />
           <Item variant="destructive" onClick={() => actions.onDelete(play)}>
             <Trash2 className="size-4" />
             Delete play

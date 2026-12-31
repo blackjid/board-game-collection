@@ -98,18 +98,19 @@ function FilterCheck({
 
 interface FilterChipsProps {
   label: string;
+  unit?: string;
   value: string | null;
   options: Option[];
   onChange: (value: string | null) => void;
 }
 
 /** One of a few values, all in sight; pressing the chosen one clears it */
-function FilterChips({ label, value, options, onChange }: FilterChipsProps) {
+function FilterChips({ label, unit, value, options, onChange }: FilterChipsProps) {
   const id = useId();
   return (
     <div role="group" aria-labelledby={id}>
       <p id={id} className="mb-2 text-sm font-medium">
-        {label}
+        {label} {unit && <span className="font-normal text-muted-foreground">{unit}</span>}
       </p>
       <div className="flex flex-wrap gap-1">
         {options.map(([optionValue, optionLabel]) => (
@@ -130,7 +131,7 @@ function FilterChips({ label, value, options, onChange }: FilterChipsProps) {
 }
 
 /** The same on a phone, in the look of the play form */
-function PhoneChoice({ label, unit, value, options, onChange, className }: FilterChipsProps & { unit?: string; className?: string }) {
+function PhoneChoice({ label, unit, value, options, onChange, className }: FilterChipsProps & { className?: string }) {
   const id = useId();
   return (
     <section role="group" aria-labelledby={id} className="space-y-3">
@@ -167,18 +168,11 @@ function PhoneRows({ title, children }: { title: string; children: ReactNode }) 
 }
 
 /** Under a heading that says minutes, so the four fit on one row */
-const PHONE_TIMES: Record<keyof typeof TIME_OPTIONS, string> = {
+const TIMES: Record<keyof typeof TIME_OPTIONS, string> = {
   quick: "Up to 30",
   medium: "31–60",
   long: "61–120",
   epic: "Over 120",
-};
-
-const TIME_CHIPS: Record<keyof typeof TIME_OPTIONS, string> = {
-  quick: "Up to 30 min",
-  medium: "31–60",
-  long: "61–120",
-  epic: "Over 2 h",
 };
 
 /** The values games have, plus the chosen one (a link may name one none has) */
@@ -240,8 +234,9 @@ function FilterFields({
   };
   const time: FilterChipsProps = {
     label: "Time",
+    unit: "minutes",
     value: filters.time,
-    options: Object.entries(phone ? PHONE_TIMES : TIME_CHIPS),
+    options: Object.entries(TIMES),
     onChange: (time) => onChange({ time: time as ListFilters["time"] }),
   };
   const weight: FilterChipsProps = {
@@ -283,7 +278,7 @@ function FilterFields({
     return (
       <>
         <PhoneChoice {...players} />
-        <PhoneChoice {...time} unit="minutes" />
+        <PhoneChoice {...time} />
         <PhoneChoice {...weight} className="grid-flow-row grid-cols-2" />
         <PhoneRows title="More filters">{rows}</PhoneRows>
       </>
