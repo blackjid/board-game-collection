@@ -4,6 +4,7 @@ import { decodeCursor, encodeCursor } from "./cursor";
 import { PlayError } from "./play-error";
 import { applyOutcome, type PlayOutcome } from "./play-result";
 import { playerNameKey } from "./player-name";
+import { getMilestones } from "./play-milestones";
 import { getPlayerLabels } from "./player-labels";
 import type {
   GamePlayData,
@@ -406,6 +407,11 @@ export async function getGamePlaysPage(
     prisma.gamePlay.count({ where: playsWhere(filters) }),
   ]);
   const items = plays.slice(0, limit);
+  const milestones = await getMilestones(items.map((play) => play.gameId));
+  for (const play of items) {
+    const its = milestones.get(play.id);
+    if (its) play.milestones = its;
+  }
   const last = items[items.length - 1];
   return {
     items,

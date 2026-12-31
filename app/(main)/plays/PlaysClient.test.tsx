@@ -116,6 +116,34 @@ describe("plays page", () => {
     expect(screen.getByText("Loading plays…")).toBeInTheDocument();
   });
 
+  it("has the calendar behind a button, which closes on the way to a day", async () => {
+    render(page(null));
+    const button = screen.getByRole("button", { name: "Calendar" });
+    fireEvent.click(button);
+    const popup = await screen.findByRole("dialog", { name: "Calendar" });
+    fireEvent.click(within(popup).getByRole("button", { name: "December 27: 1 play" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(document.activeElement).toHaveAttribute("id", "day-2026-12-27");
+    expect(button).not.toHaveFocus();
+  });
+
+  it("says what is special about a play", () => {
+    render(
+      <SidebarProvider>
+        <PlaysClient
+          {...playsPageProps}
+          summary={summary}
+          plays={{ items: [{ ...december, milestones: ["first", "best"] }], nextCursor: null, total: 1 }}
+          games={[]}
+          currentUser={{ id: "u", name: null, email: "a@b.c", role: "user" }}
+        />
+      </SidebarProvider>
+    );
+    expect(screen.getByText("First play")).toBeInTheDocument();
+    expect(screen.getByText("Best score")).toBeInTheDocument();
+  });
+
   it("keeps the chosen view in the URL", () => {
     window.history.replaceState(null, "", "/plays?player=1");
     render(page(null));

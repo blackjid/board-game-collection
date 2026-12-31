@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Dices, MoreVertical, Pencil, RotateCcw, Trash2 } from "lucide-react";
 
 import { ExpandableNote } from "@/components/ExpandableNote";
+import { PlayMilestones } from "@/components/PlayMilestones";
 import { PlayerName } from "@/components/PlayerName";
 import { Button } from "@/components/ui/button";
 import {
@@ -196,6 +197,7 @@ function PlayRow({
               <Link href={`/game/${play.gameId}`} className="hover:underline">
                 {name}
               </Link>
+              <PlayMilestones play={play} className="ml-2" />
             </h3>
             <Players play={play} onTrackGuest={actions.onTrackGuest} />
             {play.notes && (

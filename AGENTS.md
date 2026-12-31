@@ -322,6 +322,14 @@ await apiFetch(`/api/x/${id}`, { method: "DELETE" }); // inside try/catch
   guesses who a namesake is, and keeps the name stored in the play.
 - `Player.userId` says which user a player is (one to one, set by admins). "You"
   comes from it (`getPlayerIdOfUser`), never from comparing names.
+- Names that tell namesakes apart come from `labelPlayers` (`lib/player-name.ts`,
+  client-safe). Settings → Players shows a notice while `unclearNamesakes` finds
+  some, never once full names tell them apart.
+- `GamePlayData.milestones` ("First play", "Best score") is worked out from all
+  plays of the game (`lib/play-milestones.ts`), only in pages of plays. Whether
+  a high or a low score is good is read from who won; unclear means no best score.
+- The calendar of the plays page is beside the list from `lg`, and behind a button
+  in the header below it.
 - Tracked players are found or created only inside `createGamePlay` /
   `updateGamePlay` (`track: true`), in the save's transaction. Don't create them
   from the play dialogs.

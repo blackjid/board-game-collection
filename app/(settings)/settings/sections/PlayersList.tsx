@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { Trash2, Edit, Link2, UserPlus, ChevronDown, Merge } from "lucide-react";
+import { Trash2, Edit, Link2, UserPlus, Users, ChevronDown, Merge } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -36,6 +36,8 @@ import { apiFetch, settleEach } from "@/lib/api-client";
 import { formatDay } from "@/lib/format-day";
 import { toastError } from "@/lib/toast-error";
 import { useRowSelection } from "@/lib/hooks";
+import { labelPlayers, playerNameKey, unclearNamesakes } from "@/lib/player-name";
+import { NamesakesDialog } from "./NamesakesDialog";
 import { ListMenu, ListRow, Initial } from "../ListRow";
 import { MainAction, SettingsPage } from "../SettingsPage";
 
@@ -65,6 +67,7 @@ export function PlayersList({ tabs, onChanged }: { tabs: React.ReactNode; onChan
   const [bulkRunning, setBulkRunning] = useState(false);
   const [mergeSource, setMergeSource] = useState<PlayerData | null>(null);
   const [mergeTargetId, setMergeTargetId] = useState("");
+  const [naming, setNaming] = useState(false);
   const [merging, setMerging] = useState(false);
   const [mergeError, setMergeError] = useState<unknown>(null);
 
@@ -205,14 +208,27 @@ export function PlayersList({ tabs, onChanged }: { tabs: React.ReactNode; onChan
     return name === player.displayName ? "" : name;
   };
 
+  const oldestFirst = [...players].sort(
+    (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime() || (a.id < b.id ? -1 : 1)
+  );
+  const labels = labelPlayers(oldestFirst);
+  const namesakes = unclearNamesakes(oldestFirst);
+  const sameName = (a: PlayerData, b: PlayerData | null) =>
+    !!b && playerNameKey(a.displayName) === playerNameKey(b.displayName);
+
   // Names can repeat: tell same-named players apart
   const playerLabel = (player: PlayerData) => {
+    if (players.some((p) => p.id !== player.id && sameName(p, player))) {
+      return labels.get(player.id) ?? player.displayName;
+    }
     const name = [player.firstName, player.lastName].filter(Boolean).join(" ");
     return name ? `${player.displayName} (${name})` : player.displayName;
   };
 
   const mergeOptions = players
     .filter((p) => p.id !== mergeSource?.id)
+    // Most likely the same person
+    .sort((a, b) => Number(sameName(b, mergeSource)) - Number(sameName(a, mergeSource)))
     .map((p) => ({ value: p.id, label: `${playerLabel(p)}, ${playsLabel(p.playCount)}` }));
 
   const handleMerge = async () => {
@@ -326,6 +342,22 @@ export function PlayersList({ tabs, onChanged }: { tabs: React.ReactNode; onChan
       }
     >
       {tabs}
+      {namesakes.length > 0 && (
+        <div className="mb-2 flex items-center gap-3 rounded-xl bg-card px-4 py-3">
+          <Users className="size-5 shrink-0 text-warning" aria-hidden />
+          <div className="min-w-0 flex-1 text-sm">
+            <p className="font-medium [overflow-wrap:anywhere]">
+              {namesakes.length === 1
+                ? `${namesakes[0].length} players are called ${namesakes[0][0].displayName}`
+                : `${namesakes.length} names are shared by several players`}
+            </p>
+            <p className="text-muted-foreground">Add a first or last name to tell them apart.</p>
+          </div>
+          <Button variant="outline" size="sm" className="max-md:h-10" onClick={() => setNaming(true)}>
+            Name them
+          </Button>
+        </div>
+      )}
       {players.map((player) => (
         <ListRow
           key={player.id}
@@ -483,7 +515,17 @@ export function PlayersList({ tabs, onChanged }: { tabs: React.ReactNode; onChan
         </DialogContent>
       </Dialog>
 
-      {/* Merge Modal */}
+      {naming && namesakes.length > 0 && (
+        <NamesakesDialog
+          players={oldestFirst}
+          groups={namesakes}
+          onMerge={openMerge}
+          onClose={() => setNaming(false)}
+          onSaved={fetchPlayers}
+        />
+      )}
+
+      {/* Merge Modal: after the namesakes, which it opens over */}
       <Dialog open={!!mergeSource} onOpenChange={(open) => !open && !merging && setMergeSource(null)}>
         <DialogContent fullOnPhone>
           <DialogHeader>
