@@ -76,6 +76,21 @@ describe("lib/year-review against a real database", () => {
     expect(result.order).toEqual(["catan", "azul"]);
   });
 
+  it("knows where the year was played, however it was written", async () => {
+    await play("2026-01-05", "catan", [], { location: "Home" });
+    await play("2026-01-06", "azul", [], { location: "home " });
+    await play("2026-01-07", "azul", [], { location: "Cabin" });
+    await play("2026-03-07", "azul");
+
+    const result = await review();
+    expect(result.places).toEqual({
+      count: 2,
+      top: [{ name: "Home", count: 2, gameIds: ["catan", "azul"] }, { name: "Cabin", count: 1, gameIds: ["azul"] }],
+    });
+    expect(result.firstDays).toEqual(["2026-01-05", "2026-01-06"]);
+    expect(result.monthPlays.slice(0, 4)).toEqual([3, 0, 1, 0]);
+  });
+
   it("compares with the year before only when that one says something, and only upwards", async () => {
     for (let i = 0; i < 9; i++) await play("2025-05-01");
     for (let i = 0; i < 12; i++) await play("2026-05-01");

@@ -17,7 +17,7 @@ const MAX_BOXES = 80;
 const FONT = "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
 
 /** A cover through our own server: any other would forbid reading the canvas */
-export const coverUrl = (src: string, width: 256 | 640) =>
+export const coverUrl = (src: string, width: 256 | 384 | 640) =>
   `/_next/image?url=${encodeURIComponent(src)}&w=${width}&q=75`;
 
 interface Box {

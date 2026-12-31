@@ -38,6 +38,7 @@ When proposing AGENTS.md updates, add to the relevant section or create a new se
 | UI Components | shadcn/ui (New York style) on Base UI (`@base-ui/react`) |
 | Theming | next-themes (light/dark/system) |
 | Testing | Vitest + Testing Library |
+| 3D | three.js (only the year's film, loaded on demand) |
 | Real-time | Socket.IO |
 | Auth | Cookie-based sessions (bcrypt) |
 | BGG API | Official XML API v2 (requires BGG_TOKEN) |
@@ -362,6 +363,11 @@ await apiFetch(`/api/x/${id}`, { method: "DELETE" }); // inside try/catch
 - The picture to share (`lib/year-picture.ts`) is drawn in the browser. Names of
   people are off until asked for; places, lists and notes are never in it. Its covers
   go through `/_next/image`, or the canvas could not be read.
+- Its film, behind "Play": `lib/year-film.ts` writes the script (what, when) from the
+  review and is tested without drawing; `components/year-review/film/stage.ts` draws
+  any moment of it from the time alone. three.js is imported only there, on the tap:
+  never import it, or `stage.ts`, statically from a page. New scenes set their own
+  length in the script, never a fixed time in the drawing.
 - `MovingLight` is decoration over a still backdrop: it stops off screen, after 20
   seconds, and does not start with reduced motion.
 
