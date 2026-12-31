@@ -26,7 +26,7 @@ function yearOf(count: number, overrides: Partial<YearReview> = {}): YearReview 
     streak: null,
     back: null,
     wonTogether: null,
-    people: { count: 0, top: [], together: null, newcomers: [] },
+    people: { count: 0, others: [], top: [], together: null, newcomers: [] },
     newGames: [],
     newLists: [],
     ...overrides,
@@ -34,21 +34,22 @@ function yearOf(count: number, overrides: Partial<YearReview> = {}): YearReview 
 }
 
 const person = (i: number, game: YearReview["games"][number]) => ({
-  id: `p${i}`, name: `Person ${i}`, count: 9 - i, times: i ? null : 3, games: 4, game,
+  id: `p${i}`, color: i, name: `Person ${i}`, count: 9 - i, times: i ? null : 3, games: 4, game,
 });
 
 function full(count: number): YearReview {
   const year = yearOf(count);
   return {
     ...year,
-    biggestDay: { day: "2026-06-20", plays: 4, gameIds: ["g0", "g1"], people: ["Ann", "Bo"] },
+    biggestDay: { day: "2026-06-20", plays: 4, gameIds: ["g0", "g1"], people: ["Ann", "Bo"], colors: [0, 1] },
     streak: { weeks: 5, from: "2026-08-01", to: "2026-09-05" },
     back: { game: year.games[2], since: 2020 },
     newGames: [year.games[1], { ...year.games[2], count: 0 }],
     people: {
       count: 12,
+      others: [3, 4],
       top: [0, 1, 2].map((i) => person(i, year.games[i])),
-      together: { ids: ["p0", "p2"], names: ["Person 0", "Person 2"], count: 5, gameIds: ["g3", "g1"] },
+      together: { ids: ["p0", "p2"], names: ["Person 0", "Person 2"], count: 5, gameIds: ["g3", "g1"], colors: [0, 2] },
       newcomers: [],
     },
     places: { count: 2, top: [{ name: "Home", count: 30, gameIds: ["g0", "g0"] }, { name: "Cabin", count: 1, gameIds: ["g3"] }] },
@@ -90,9 +91,12 @@ describe("writeFilm", () => {
     const film = writeFilm(full(40));
 
     expect(film.captions.filter((c) => c.at === "low").map((c) => c.title)).toEqual([
-      "Game 2 is back", "4 plays in one day", "5 weeks in a row", "2 new games", "2 different games",
+      "Game 2 is back", "4 plays in one day", "5 weeks in a row", "2 different games",
     ]);
-    expect(film.day).toMatchObject({ hops: [0, 1] });
+    expect(film.day).toMatchObject({ boxes: [0, 1], people: ["#f87171", "#fbbf24"] });
+    expect(film.boxes[film.back!.box].id).toBe("g2");
+    expect(film.fresh!.boxes.map((i) => film.boxes[i].id)).toEqual(["g1"]);
+    expect(film.fresh!.from).toBeGreaterThan(film.wall);
     // Later games wait, so the month on screen is the month of the moment
     const day = film.due.find((d) => d.time > film.day!.from)!;
     expect(film.boxes[day.box].month).toBe(5);
@@ -104,7 +108,7 @@ describe("writeFilm", () => {
     const { people, pair, captions } = writeFilm(full(40));
 
     expect(pair!.from).toBeGreaterThan(people!.to);
-    expect(pair!.boxes).toEqual([3, 1]);
+    expect(pair).toMatchObject({ boxes: [3, 1], people: [{ row: 0 }, { row: 2 }] });
     expect(captions).toContainEqual(expect.objectContaining({ title: "Person 0 and Person 2", detail: "Played together most, 5 times" }));
     expect(captions.map((c) => c.title)).toContain("2 different games");
   });

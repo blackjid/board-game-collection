@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Dialog } from "@base-ui/react/dialog";
 import { Pause, Play, RotateCcw, X } from "lucide-react";
+import { usePlayerPiece } from "@/components/PlayerPiece";
 import { cn } from "@/lib/utils";
 import type { FilmScript } from "@/lib/year-film";
 import type { Stage } from "./stage";
@@ -20,6 +21,7 @@ const LOW = "absolute inset-x-0 bottom-[calc(96px+env(safe-area-inset-bottom))] 
 /** The year as a film, drawn live over the whole screen. Always dark, like a cinema */
 export function YearFilm({ film, onClose }: { film: FilmScript; onClose: () => void }) {
   const [canvas, setCanvas] = useState<HTMLCanvasElement | null>(null);
+  const piece = usePlayerPiece();
   const words = useRef<HTMLDivElement>(null);
   const seek = useRef<HTMLInputElement>(null);
   const stage = useRef<Stage | null>(null);
@@ -46,7 +48,7 @@ export function YearFilm({ film, onClose }: { film: FilmScript; onClose: () => v
     (async () => {
       const { setStage } = await import("./stage");
       stop.signal.throwIfAborted();
-      built = await setStage(canvas, words.current!, film, stop.signal);
+      built = await setStage(canvas, words.current!, film, piece, stop.signal);
       stage.current = built;
       setState("ready");
       if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -85,7 +87,7 @@ export function YearFilm({ film, onClose }: { film: FilmScript; onClose: () => v
       stage.current = null;
       built?.dispose();
     };
-  }, [canvas, film, show]);
+  }, [canvas, film, piece, show]);
 
   useEffect(() => {
     if (!playing) return;
@@ -157,12 +159,10 @@ export function YearFilm({ film, onClose }: { film: FilmScript; onClose: () => v
                 </p>
               ))}
               {film.people?.rows.map((row, i) => (
-                <p key={i} data-person className="absolute top-0 left-0 max-w-[62vw] opacity-0 md:max-w-[24vw]">
-                  <span className="flex items-baseline gap-2.5 leading-tight">
-                    <span className="truncate text-[clamp(18px,1.9vw,26px)] font-semibold">{row.name}</span>
-                    <span className="shrink-0 text-[15px] text-foreground/80">{row.plays}</span>
-                  </span>
-                  <span className="block truncate text-[15px] text-foreground/80">{row.detail}</span>
+                <p key={i} data-person className="absolute top-0 left-0 w-max max-w-[23.5vw] opacity-0 md:max-w-[16.5vw]">
+                  <span className="line-clamp-2 text-[clamp(16px,1.7vw,24px)] leading-tight font-semibold">{row.name}</span>
+                  <span className="block text-sm md:text-base">{row.plays}</span>
+                  <span className="line-clamp-3 text-[13px] leading-snug text-foreground/80 md:text-[15px]">{row.detail}</span>
                 </p>
               ))}
               {film.places?.rows.map((row, i) => (

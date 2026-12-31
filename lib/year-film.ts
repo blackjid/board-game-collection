@@ -5,6 +5,7 @@
  * draws it.
  */
 import type { YearReview } from "@/lib/year-review";
+import { playerColor } from "@/lib/player-colors";
 import { formatKey } from "@/lib/play-day";
 import { counted } from "@/lib/utils";
 import { nameSome } from "@/lib/year-shelf";
@@ -16,8 +17,10 @@ const TITLE = 3.2;
 const MOMENT = 3.5;
 /** Longest way along the shelf */
 const MAX_PAN = 24;
-const MAX_HOPS = 8;
+const MAX_DAY = 12;
 const MAX_SHARED = 16;
+/** More pieces than this are a crowd all the same */
+const MAX_PIECES = 40;
 
 export interface FilmBox {
   id: string;
@@ -44,13 +47,17 @@ export interface FilmScript {
   months: { month: number; name: string; plays: number; before: number }[];
   /** Time and the box the camera is at, both only ever growing */
   camera: [time: number, box: number][];
-  /** The biggest day, and its boxes */
-  day: { from: number; hops: number[] } | null;
+  /** The biggest day: a box for each play, and the colours of who was there */
+  day: { from: number; to: number; boxes: number[]; people: string[] } | null;
+  /** The game that came back after years */
+  back: { box: number; from: number } | null;
   /** Boxes that must be on the shelf by a time; later ones wait `until` the moment is over */
   due: { box: number; time: number; until: number }[];
   captions: Caption[];
   /** The boxes leave the long shelf for the wall */
   wall: number;
+  /** The new games step forward from the wall */
+  fresh: { from: number; to: number; boxes: number[] } | null;
   /** The light of the most played game is on */
   light: { from: number; to: number } | null;
   /** The most played game, in front */
@@ -58,10 +65,12 @@ export interface FilmScript {
   people: {
     from: number;
     to: number;
-    rows: { name: string; plays: string; detail: string; box: number }[];
+    rows: { name: string; plays: string; detail: string; box: number; color: string; share: number }[];
+    /** The colours of all others */
+    others: string[];
   } | null;
   /** The two who played together most, with the games they shared */
-  pair: { from: number; to: number; boxes: number[] } | null;
+  pair: { from: number; to: number; boxes: number[]; people: { row: number; color: string }[] } | null;
   places: {
     from: number;
     to: number;
@@ -128,15 +137,6 @@ export function writeFilm(review: YearReview): FilmScript {
           : biggestDay.people.length ? `, with ${nameSome(biggestDay.people)}` : ""),
     },
     streak && { kind: "streak", box: boxOn(streak.to), title: `${streak.weeks} weeks in a row`, detail: `A play every week, until ${formatKey(streak.to, { month: "long" })}` },
-    newGames.length > 0 && {
-      kind: "new",
-      box: last,
-      title: counted(newGames.length, "new game"),
-      detail:
-        newGames.length === 1
-          ? newGames[0].name
-          : triedOf(newGames.filter((g) => g.count > 0).length, newGames.length),
-    },
   ]
     .filter((moment) => !!moment)
     .sort((a, b) => a.box - b.box);
@@ -146,19 +146,22 @@ export function writeFilm(review: YearReview): FilmScript {
   const camera: FilmScript["camera"] = [[0, 0], [TITLE, 0]];
   const due: FilmScript["due"] = [];
   let day: FilmScript["day"] = null;
+  let returns: FilmScript["back"] = null;
   let time = TITLE;
   let at = 0;
   for (const { kind, box, title, detail } of moments) {
     const stop = Math.max(at, box - 0.5);
     time += Math.max(0.6, wayTo(stop - at));
     camera.push([time, stop]);
-    due.push({ box, time: time + 0.5, until: time + MOMENT });
-    say(time, time + MOMENT, title, detail, "low");
+    const stay = kind === "day" ? 5 : MOMENT;
+    due.push({ box, time: time + 0.5, until: time + stay });
+    say(time, time + stay, title, detail, "low");
     if (kind === "day") {
-      const hops = biggestDay!.gameIds.flatMap((id) => boxOf.get(id) ?? []).slice(0, MAX_HOPS);
-      day = { from: time, hops };
+      const dayBoxes = biggestDay!.gameIds.flatMap((id) => boxOf.get(id) ?? []).slice(0, MAX_DAY);
+      day = { from: time, to: time + stay, boxes: dayBoxes, people: biggestDay!.colors.slice(0, MAX_PIECES).map(playerColor) };
     }
-    time += MOMENT;
+    if (kind === "back") returns = { box, from: time };
+    time += stay;
     // Never quite still
     at = Math.max(stop, Math.min(last, stop + 1));
     camera.push([time, at]);
@@ -179,6 +182,16 @@ export function writeFilm(review: YearReview): FilmScript {
     );
     time += 6.4;
   } else time += 3.6;
+
+  let fresh: FilmScript["fresh"] = null;
+  if (newGames.length > 0) {
+    const from = time + 0.2;
+    const played = newGames.filter((g) => g.count > 0);
+    const freshBoxes = played.flatMap((g) => boxOf.get(g.id) ?? []);
+    time = from + 4 + Math.min(1.6, freshBoxes.length * 0.14);
+    say(from, time, counted(newGames.length, "new game"), newGames.length === 1 ? newGames[0].name : triedOf(played.length, newGames.length));
+    fresh = { from, to: time, boxes: freshBoxes };
+  }
 
   let where: FilmScript["places"] = null;
   if (places.count > 1) {
@@ -211,11 +224,13 @@ export function writeFilm(review: YearReview): FilmScript {
       plays: counted(person.count, "play"),
       detail: favouriteOf(person),
       box: boxOf.get(person.game.id)!,
+      color: playerColor(person.color),
+      share: person.count / people.top[0].count,
     }));
     // Everyone looks for themselves
     time += 3.4 + rows.length * 0.45;
     say(from + 0.7, time, "Around the table", `${people.count} of us played` + (people.count > rows.length ? ", these the most" : ""));
-    table = { from, to: time, rows };
+    table = { from, to: time, rows, others: people.others.slice(0, MAX_PIECES).map(playerColor) };
 
     const two = people.together;
     const shared = two?.gameIds.flatMap((id) => boxOf.get(id) ?? []).slice(0, MAX_SHARED) ?? [];
@@ -225,7 +240,10 @@ export function writeFilm(review: YearReview): FilmScript {
       say(start, time, two.names.join(" and "), `Played together most, ${counted(two.count, "time")}`);
       const { length } = two.gameIds;
       say(start + 1.6, time, length > 1 ? `${length} different games` : `Always ${boxes[shared[0]].name}`, length > shared.length ? "Here are the most played" : "", "low");
-      pair = { from: start, to: time, boxes: shared };
+      pair = {
+        from: start, to: time, boxes: shared,
+        people: two.ids.map((id, i) => ({ row: people.top.findIndex((p) => p.id === id), color: playerColor(two.colors[i]) })),
+      };
     }
   }
   const light = top || table ? { from: lit, to: time } : null;
@@ -237,6 +255,6 @@ export function writeFilm(review: YearReview): FilmScript {
     .join(", ");
   say(end, Infinity, sum, `That was our ${year}`);
   return {
-    year, boxes, months, camera, day, due, captions, wall, light, top, people: table, pair, places: where, length: end + 4.8,
+    year, boxes, months, camera, day, back: returns, due, captions, wall, fresh, light, top, people: table, pair, places: where, length: end + 4.8,
   };
 }

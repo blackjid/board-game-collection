@@ -4,6 +4,7 @@
  * paused and moved to any place.
  */
 import * as THREE from "three";
+import { PIECE_SHAPES, type PlayerPiece } from "@/lib/player-piece";
 import type { FilmBox, FilmScript } from "@/lib/year-film";
 import { counted } from "@/lib/utils";
 import { coverUrl } from "@/lib/year-picture";
@@ -37,12 +38,12 @@ const bounce = (k: number) =>
 /** Colours as they were mixed for this light, not as sRGB */
 const paint = (hex: string) => new THREE.Color().setStyle(hex, THREE.LinearSRGBColorSpace);
 
-const FLOW = `varying vec2 v;uniform sampler2D c,d;uniform float t,r,o,m;
+const FLOW = `varying vec2 v;uniform sampler2D c,d;uniform float t,r,o,m,k;
 vec3 soft(vec2 u){vec3 s=vec3(0.);for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){vec2 p=clamp(u+vec2(float(i),float(j))*.12,.03,.97);s+=mix(texture2D(c,p).rgb,texture2D(d,p).rgb,m);}return s/9.;}
 float n(vec2 q){return sin(q.x+sin(q.y*1.3+t*.42))*.5+sin(q.y*.9-t*.34+sin(q.x*1.1-t*.26))*.5;}
 void main(){vec2 q=vec2(v.x*r,v.y)*3.;float a=n(q),b=n(q.yx*1.2+3.1+a);vec3 col=soft(v+vec2(a,b)*.17);
 float g=dot(col,vec3(.3,.59,.11));col=mix(vec3(g),col,1.15);float light=pow(1.-abs(sin(q.x*1.1+q.y*.6+a*1.9+t*.24)),3.);
-col+=col*light*.14;col*=.7-.4*length(v-.5);col=mix(col,vec3(.17,.12,.09),.3);gl_FragColor=vec4(col,o);}`;
+col+=col*light*.14;col*=.7-.4*length(v-.5);col=mix(col,vec3(.17,.12,.09),.3);col*=k;gl_FragColor=vec4(col,o);}`;
 
 type Cover = HTMLCanvasElement;
 
@@ -97,6 +98,93 @@ function sideColour(cover: Cover): THREE.Color {
   for (let i = 0; i < data.length; i += 4) for (let k = 0; k < 3; k++) sum[k] += data[i + k];
   const [r, g, b] = sum.map((v) => Math.round(v / (data.length / 4)));
   return paint(`rgb(${r},${g},${b})`).multiplyScalar(0.75);
+}
+
+/** A playing piece cut from wood: 1 high, standing on 0, its face to the front */
+function pieceGeometry(piece: PlayerPiece) {
+  const outline = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  outline.setAttribute("d", PIECE_SHAPES[piece].path);
+  const all = outline.getTotalLength();
+  const points = Array.from({ length: 96 }, (_, i) => {
+    const { x, y } = outline.getPointAtLength((i / 96) * all);
+    return new THREE.Vector2(x, -y);
+  });
+  const box = new THREE.Box2().setFromPoints(points);
+  const height = box.max.y - box.min.y;
+  for (const p of points) p.set((p.x - (box.min.x + box.max.x) / 2) / height, (p.y - box.min.y) / height);
+  const geometry = new THREE.ExtrudeGeometry(new THREE.Shape(points), {
+    depth: 0.2, bevelThickness: 0.04, bevelSize: 0.035, bevelSegments: 3, curveSegments: 1,
+  });
+  return geometry.translate(0, 0.035, -0.1);
+}
+
+/** A table top with round corners, its surface at 0 */
+function tableGeometry(w: number, l: number) {
+  const r = Math.min(w, l) * 0.32;
+  const [x, y] = [w / 2, l / 2];
+  const shape = new THREE.Shape()
+    .moveTo(-x + r, -y).lineTo(x - r, -y).absarc(x - r, -y + r, r, -Math.PI / 2, 0, false)
+    .lineTo(x, y - r).absarc(x - r, y - r, r, 0, Math.PI / 2, false)
+    .lineTo(-x + r, y).absarc(-x + r, y - r, r, Math.PI / 2, Math.PI, false)
+    .lineTo(-x, -y + r).absarc(-x + r, -y + r, r, Math.PI, Math.PI * 1.5, false);
+  return new THREE.ExtrudeGeometry(shape, { depth: 0.1, bevelThickness: 0.03, bevelSize: 0.03, bevelSegments: 3, curveSegments: 20 })
+    .rotateX(-Math.PI / 2).translate(0, -0.13, 0);
+}
+
+/** Boards with a grain, side by side along the table */
+function grain() {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 512;
+  const context = canvas.getContext("2d")!;
+  const random = (n: number) => Math.abs(Math.sin(n * 91.7) * 4375.85) % 1;
+  for (let board = 0; board < 4; board++) {
+    context.fillStyle = `hsl(24 32% ${24 + random(board + 1) * 5}%)`;
+    context.fillRect(board * 128, 0, 128, 512);
+    for (let i = 0; i < 26; i++) {
+      const x = board * 128 + random(board * 40 + i) * 126;
+      context.fillStyle = `rgb(20 10 4 / ${0.05 + random(i * 3 + board) * 0.13})`;
+      context.fillRect(x, 0, 1 + random(i + 7) * 3, 512);
+    }
+    context.fillStyle = "rgb(10 5 2 / 0.45)";
+    context.fillRect(board * 128, 0, 2, 512);
+  }
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.repeat.set(0.45, 0.45);
+  map.anisotropy = 4;
+  return map;
+}
+
+/** The same cover without its colours, as if long forgotten */
+function fadedCover(cover: Cover): Cover {
+  const canvas = document.createElement("canvas");
+  canvas.width = cover.width;
+  canvas.height = cover.height;
+  const context = canvas.getContext("2d")!;
+  context.drawImage(cover, 0, 0);
+  for (const [how, colour] of [["saturation", "#777"], ["multiply", "#8a8078"]] as const) {
+    context.globalCompositeOperation = how;
+    context.fillStyle = colour;
+    context.fillRect(0, 0, canvas.width, canvas.height);
+  }
+  return canvas;
+}
+
+/** Columns and size of a cell, for the largest that fit */
+function gridOf(count: number, width: number, height: number, most: number) {
+  const cell = (columns: number) => Math.min(width / columns, height / Math.ceil(count / columns), most);
+  let columns = 1;
+  for (let n = 2; n <= count; n++) if (cell(n) > cell(columns) + 1e-6) columns = n;
+  const size = cell(columns);
+  return {
+    size,
+    at(i: number): [x: number, y: number] {
+      const line = Math.floor(i / columns);
+      const inLine = Math.min(columns, count - line * columns);
+      return [((i % columns) - (inLine - 1) / 2) * size, ((Math.ceil(count / columns) - 1) / 2 - line) * size];
+    },
+  };
 }
 
 type Mesh = THREE.Mesh<THREE.BoxGeometry, THREE.MeshStandardMaterial[]>;
@@ -165,6 +253,7 @@ export async function setStage(
   canvas: HTMLCanvasElement,
   words: HTMLElement,
   film: FilmScript,
+  piece: PlayerPiece,
   signal: AbortSignal
 ): Promise<Stage> {
   const size = film.boxes.length > 40 ? 256 : 384;
@@ -245,12 +334,17 @@ export async function setStage(
     transparent: true,
     uniforms: {
       c: { value: colours(lightBox) }, d: { value: colours(pairLight) },
-      t: { value: 0 }, r: { value: 1 }, o: { value: 0 }, m: { value: 0 },
+      t: { value: 0 }, r: { value: 1 }, o: { value: 0 }, m: { value: 0 }, k: { value: 1 },
     },
     vertexShader: "varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
     fragmentShader: FLOW,
+    depthTest: false,
+    depthWrite: false,
   });
   const flow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), flowMaterial);
+  flow.renderOrder = 1;
+  // What comes after it stands in front of all that is behind it
+  flow.onAfterRender = () => renderer.clearDepth();
   scene.add(flow);
 
   const most = Math.max(...film.boxes.map((b) => b.count));
@@ -276,19 +370,58 @@ export async function setStage(
     return { mesh, w, h, scale: 0.85 * boxScale(box.count, most), month: box.month, x: 0, y: 0, land: 0, wx: 0, wy: 0 };
   });
 
-  /** Another of the same box; `front` ones are drawn over everything */
+  /** Another of the same box; `front` ones are drawn after the light */
   const copyOf = (index: number, front: boolean) => {
     const { mesh: { geometry, material } } = boxes[index];
     const mesh: Mesh = new THREE.Mesh(geometry, front ? material.map((m) => m.clone()) : material);
     mesh.visible = false;
     if (front) {
-      mesh.renderOrder = 3;
-      for (const m of mesh.material) Object.assign(m, { transparent: true, depthTest: false });
-      mesh.material[0].emissiveIntensity = 0.45;
-    } else mesh.castShadow = mesh.receiveShadow = true;
+      mesh.renderOrder = 4;
+      for (const m of mesh.material) m.transparent = true;
+      mesh.material[0].emissiveIntensity = 0.25;
+    }
+    mesh.castShadow = mesh.receiveShadow = true;
     scene.add(mesh);
     return mesh;
   };
+  // People are pieces of wood in their colours
+  const pieceShape = pieceGeometry(piece);
+  const pieceOf = (colour: string, front: boolean) => {
+    const mesh = new THREE.Mesh(pieceShape, new THREE.MeshStandardMaterial({ color: colour, roughness: 0.6, transparent: front }));
+    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.visible = false;
+    if (front) mesh.renderOrder = 4;
+    scene.add(mesh);
+    return mesh;
+  };
+  const table = new THREE.Mesh(
+    new THREE.BufferGeometry(),
+    new THREE.MeshStandardMaterial({ map: grain(), roughness: 0.7, transparent: true })
+  );
+  table.receiveShadow = true;
+  table.renderOrder = 3;
+  table.visible = false;
+  scene.add(table);
+  const seated = (film.people?.rows ?? []).map((row) => pieceOf(row.color, true));
+  const crowd = (film.people?.others ?? []).map((colour) => pieceOf(colour, true));
+  const two = (film.pair?.people ?? []).map(({ row, color }) => ({ row, mesh: pieceOf(color, true) }));
+  const there = (film.day?.people ?? []).map((colour) => pieceOf(colour, false));
+  // A game played twice that day is there twice
+  const dayBoxes = (film.day?.boxes ?? []).map((index, i, all) => ({ index, copy: all.indexOf(index) < i ? copyOf(index, false) : null }));
+  const veil = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: BACK, transparent: true, depthWrite: false }));
+  veil.visible = false;
+  scene.add(veil);
+
+  const old = film.back && copyOf(film.back.box, true);
+  if (old) {
+    old.castShadow = false;
+    old.renderOrder = 1;
+    const map = new THREE.CanvasTexture(fadedCover(covers[film.back!.box]));
+    map.colorSpace = THREE.SRGBColorSpace;
+    Object.assign(old.material[0], { map, emissiveIntensity: 0 });
+    old.material[1].color.set("#57534e");
+  }
+
   const guests = (film.people?.rows ?? []).map((row) => copyOf(row.box, true));
   const shared = (film.pair?.boxes ?? []).map((index) => ({ mesh: copyOf(index, true), w: boxes[index].w, h: boxes[index].h }));
   const placeCount = Math.max(20, (film.places?.rows ?? []).reduce((sum, row) => sum + row.boxes.length, 0));
@@ -313,7 +446,7 @@ export async function setStage(
   const placeEls = all("place");
   const [monthEl] = all("month");
 
-  const { day, wall, light, top, people, pair, places } = film;
+  const { day, back: returning, wall, fresh, light, top, people, pair, places } = film;
   const panEnd = wall;
   const lastMonth = film.months.at(-1)!;
 
@@ -404,14 +537,19 @@ export async function setStage(
     // As near below the wall as goes without seeing one from the other
     const placeTop = Math.min(wallY - wallView * 0.5, -0.3 - down / 2 - placeDistance * LENS * 0.53);
 
-    // The games two shared: the grid with the largest boxes
+    // The table, and what lies on it
     const [viewH, viewW] = [heroDistance * LENS, heroDistance * LENS * aspect];
-    const cellWith = (columns: number) => Math.min((viewW * 0.84) / columns, (viewH * (narrow ? 0.54 : 0.47)) / Math.ceil(shared.length / columns), viewH * 0.36);
-    const columns = shared.reduce((best, _, i) => (cellWith(i + 1) > cellWith(best) + 1e-6 ? i + 1 : best), 1);
+    const [tableW, tableL] = narrow ? [viewW * 0.47, viewH * 0.68] : [Math.min(viewW * 0.55, viewH * 1.2), viewH * 0.7];
+    table.geometry.dispose();
+    table.geometry = tableGeometry(tableW, tableL);
+    const sharedGrid = narrow
+      ? gridOf(shared.length, tableW * 0.94, tableL * 0.62, tableW * 0.6)
+      : gridOf(shared.length, tableW * 0.66, tableL * 0.88, tableL * 0.5);
+    const dayGrid = gridOf(dayBoxes.length, aspect * (narrow ? 0.88 : 0.76), narrow ? 0.3 : 0.32, 0.26);
 
     return {
       width, height, aspect, narrow, rows, distance, length, cameraX, wide, wallShelves, wallDistance, wallY,
-      heroDistance, viewH, viewW, columns, cell: cellWith(columns),
+      heroDistance, viewH, viewW, tableW, tableL, sharedGrid, dayGrid,
       perRow, placeShelves, placeDistance, placeTop, placeY: placeTop + down / 2 + placeDistance * LENS * 0.03,
     };
   };
@@ -426,13 +564,20 @@ export async function setStage(
     element.style.transform = `translate(${left.toFixed(1)}px, ${topEdge.toFixed(1)}px) translateY(-50%)`;
   };
 
+  /** A place on the screen, in heights of the view from its middle, `far` from the camera */
+  const onScreen = (x: number, y: number, far: number) =>
+    new THREE.Vector3(x * far * LENS, y * far * LENS, -far).applyMatrix4(camera.matrixWorld);
+  const onTable = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z).applyMatrix4(table.matrixWorld);
+  const LYING = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
+  const turned = new THREE.Quaternion();
+
   // Whose favourite the most played game is: it goes on to them
   const met = top && people ? people.rows.findIndex((row) => row.box === top.box) : -1;
   const meet = people ? people.from + 0.1 + Math.max(0, met) * 0.14 : 0;
 
   const draw = (s: number) => {
     const { aspect, narrow, rows, distance, length, cameraX, wide, wallShelves, wallDistance, wallY } = plan;
-    const { heroDistance, viewH, viewW, columns: across, cell, perRow, placeShelves, placeDistance, placeTop, placeY } = plan;
+    const { heroDistance, viewH, tableW, tableL, sharedGrid, dayGrid, perRow, placeShelves, placeDistance, placeTop, placeY } = plan;
     const centre = length;
     const out = ease(s, wall - 0.4, wall + 4);
     const lit = light ? ease(s, light.from, light.from + 1.8) * (1 - ease(s, light.to, light.to + 1.4)) : 0;
@@ -454,6 +599,7 @@ export async function setStage(
     const z = mix(near, far, out) * (1 - down) + placeDistance * (1 - 0.03 * (places ? ease(s, places.from + 2.4, places.to) : 0)) * down;
     camera.position.set(mix(x - side * 1.6, centre, out), lookY + Math.sin(s * 0.5) * 0.03, z);
     camera.lookAt(mix(x + side, centre, out), lookY, 0);
+    camera.updateMatrixWorld();
     const view = z * LENS;
     lamp.position.set(camera.position.x - view * 0.35, lookY + view * 0.62, view * 1.15);
     lamp.target.position.set(mix(x + side, centre, out), lookY - view * 0.04, 0);
@@ -462,6 +608,28 @@ export async function setStage(
     lamp.shadow.camera.updateProjectionMatrix();
     lamp.intensity = 1.25 * LIGHT * ease(s, 0.2, 2.6);
     sky.intensity = LIGHT * mix(0.1, 0.5, ease(s, 0.4, 3));
+
+    // At the table the lamp hangs over it
+    const tableEnd = pair?.to ?? people?.to ?? 0;
+    const atTable = people ? ease(s, people.from - 0.4, people.from + 1.2) * (1 - ease(s, tableEnd - 0.2, tableEnd + 1)) : 0;
+    const hidden = lit > 0.999;
+    if (atTable > 0) {
+      lamp.position.lerp(onScreen(-0.5, 0.95, heroDistance * 0.4), atTable);
+      lamp.target.position.lerp(onScreen(0, -0.04, heroDistance), atTable);
+      lamp.target.updateMatrixWorld();
+      lamp.shadow.camera.near = mix(lamp.shadow.camera.near, 0.5, atTable);
+      lamp.shadow.camera.updateProjectionMatrix();
+    }
+    const stepped = fresh ? between(s, fresh.from, fresh.to, 0.9) : 0;
+    const gathered = day ? between(s, day.from, day.to - 0.1, 0.9) : 0;
+    veil.visible = stepped + gathered > 0.002;
+    if (veil.visible) {
+      const far = gathered > 0 ? z * 0.72 : z - 0.75;
+      veil.position.copy(onScreen(0, 0, far));
+      veil.quaternion.copy(camera.quaternion);
+      veil.scale.set(far * LENS * aspect * 1.1, far * LENS * 1.1, 1);
+      veil.material.opacity = Math.max(stepped * 0.62, gathered * 0.6);
+    }
 
     longBoards(rows).forEach((board, i) => {
       board.visible = i < rows && out < 0.99;
@@ -487,14 +655,12 @@ export async function setStage(
       const k = clamp((s - box.land + 0.62) / 0.85);
       mesh.visible = k > 0;
       const turn = i % 2 ? 1 : -1;
-      const nthHop = day ? day.hops.indexOf(i) : -1;
-      const hop = nthHop >= 0 ? Math.sin(Math.PI * clamp((s - day!.from - 0.9 - nthHop * 0.28) / 0.5)) : 0;
       let px = box.x;
-      let py = box.y + box.h / 2 + (1 - bounce(k)) * 2.4 + hop * 0.42;
+      let py = box.y + box.h / 2 + (1 - bounce(k)) * 2.4;
       let pz = 0.12 + (1 - k) * 0.5;
       let scale = ease(k, 0, 0.35);
       let ry = 0;
-      let rz = (1 - Math.min(1, k * 1.35)) * 0.5 * turn + hop * 0.06 * turn;
+      let rz = (1 - Math.min(1, k * 1.35)) * 0.5 * turn;
       const leaves = wall - 0.1 + (1 - i / boxes.length) * 1.6;
       const moved = ease(s, leaves, leaves + 2.2);
       if (moved > 0) {
@@ -506,6 +672,14 @@ export async function setStage(
         ry = arc * 0.8 * turn;
         rz = arc * 0.18 * ((i % 3) - 1);
       }
+      const nthNew = stepped > 0 ? fresh!.boxes.indexOf(i) : -1;
+      if (nthNew >= 0) {
+        const late = Math.min(0.14, 1.6 / fresh!.boxes.length) * nthNew;
+        const forward = between(s, fresh!.from + 0.3 + late, fresh!.to - 0.1, 0.9);
+        pz += 0.95 * forward;
+        scale *= 1 + 0.06 * forward;
+      }
+      if (i !== top?.box && hidden) mesh.visible = false;
       if (i === top?.box) {
         const over = inFront > 0.001;
         if (over) {
@@ -515,7 +689,7 @@ export async function setStage(
           ry += Math.sin((s - top.from) * 0.7) * 0.32 * inFront - 0.9 * Math.sin(Math.PI * ease(s, top.from, top.from + 2.2));
           rz *= 1 - inFront;
           scale = mix(scale, 1.7, inFront);
-        }
+        } else if (hidden) mesh.visible = false;
         mesh.renderOrder = over ? 2 : 0;
         mesh.castShadow = !over;
         for (const material of mesh.material) Object.assign(material, { transparent: over, depthTest: !over });
@@ -524,60 +698,148 @@ export async function setStage(
       mesh.position.set(px, py, pz);
       mesh.rotation.set(0, ry, rz);
       mesh.scale.setScalar(Math.max(0.001, scale));
+      if (old && i === returning!.box) {
+        const grey = 1 - ease(s, returning!.from + 1.1, returning!.from + 2.9);
+        old.visible = mesh.visible && grey > 0.002;
+        old.position.copy(mesh.position);
+        old.quaternion.copy(mesh.quaternion);
+        old.scale.setScalar(mesh.scale.x * 1.012);
+        for (const material of old.material) material.opacity = grey;
+      }
     });
 
-    // People: each one with a favourite game
-    if (people) {
-      const columns = narrow || people.rows.length < 4 ? 1 : 2;
-      const each = Math.ceil(people.rows.length / columns);
-      const size = Math.min(viewH * (narrow ? 0.056 : 0.1), viewW * 0.16);
-      const gone = 1 - ease(s, people.to - 0.6, people.to);
-      const front = z - heroDistance;
-      guests.forEach((mesh, i) => {
-        const from = people.from + 0.1 + i * 0.14;
-        const k = ease(s, from, from + 1.5);
-        const hero = i === met;
-        mesh.visible = s >= from && gone > 0.002;
-        personEls[i].style.opacity = String(ease(s, from + 1, from + 1.7) * gone);
-        if (!mesh.visible) return;
-        const column = Math.floor(i / each);
-        const row = i % each;
-        const between2 = Math.min(viewW * 0.43, viewH * 0.62);
-        const tx = narrow ? centre - viewW * 0.365 : columns === 1 ? centre - between2 * 0.4 : centre + (column - 1) * between2 + between2 * 0.12;
-        const ty = lookY + viewH * (narrow ? 0.27 - row * (0.62 / Math.max(5, each)) : 0.2 - row * 0.145);
-        mesh.position.set(
-          mix(hero ? centre : tx - viewW * 0.1, tx, k),
-          mix(hero ? lookY - viewH * 0.02 : ty, ty, k),
-          front
-        );
-        const sway = hero ? Math.sin((s - top!.from) * 0.7) * 0.32 * (1 - k) : 0;
-        mesh.rotation.set(0, sway + Math.sin(s * 0.9 + i) * 0.14 * k, 0);
-        mesh.scale.setScalar(mix(hero ? 1.7 : size, size, k));
-        for (const material of mesh.material) material.opacity = gone * (hero ? 1 : k);
-        putWord(personEls[i], tx, ty, front, (size / viewH) * plan.height * 0.62 + 16);
-      });
-    }
+    // The biggest day: its boxes come together, with everyone who was there
+    dayBoxes.forEach(({ index, copy }, i) => {
+      const { mesh: own, w, h } = boxes[index];
+      const mesh = copy ?? own;
+      const k = day ? between(s, day.from + i * 0.09, day.to - 0.1, 1.1) : 0;
+      if (copy) {
+        copy.visible = k > 0.002;
+        copy.position.copy(own.position);
+        copy.rotation.set(0, 0, 0);
+        copy.scale.setScalar(1);
+      }
+      if (k <= 0) return;
+      const [gx, gy] = dayGrid.at(i);
+      const far = z * 0.55;
+      mesh.position.lerp(onScreen(gx, gy + (narrow ? 0.08 : 0.09), far), k);
+      mesh.quaternion.slerp(camera.quaternion, k);
+      mesh.scale.setScalar(mix(mesh.scale.x, (dayGrid.size * far * LENS * 0.86) / Math.max(w, h), k));
+    });
+    there.forEach((mesh, i) => {
+      const from = day!.from + 1.2 + i * Math.min(0.1, 1.4 / there.length);
+      const k = clamp((s - from) / 0.7);
+      const gone = ease(s, day!.to - 1.5, day!.to - 0.9);
+      mesh.visible = k > 0 && gone < 0.999;
+      if (!mesh.visible) return;
+      const perLine = narrow ? 8 : 20;
+      const line = Math.floor(i / perLine);
+      const inLine = Math.min(perLine, there.length - line * perLine);
+      const size = narrow ? 0.044 : 0.062;
+      const far = z * 0.55;
+      mesh.position.copy(onScreen(((i % perLine) - (inLine - 1) / 2) * size * 1.12, (narrow ? -0.15 : -0.17) - line * size * 1.2 + (1 - bounce(k)) * 0.1, far));
+      mesh.quaternion.copy(camera.quaternion);
+      mesh.scale.setScalar(size * far * LENS * ease(k, 0, 0.35) * (1 - gone));
+    });
 
-    // Two of them: the games they shared are dealt from both sides
-    if (pair) {
-      const gone = 1 - ease(s, pair.to - 0.6, pair.to);
-      const lines = Math.ceil(shared.length / across);
-      shared.forEach(({ mesh, w, h }, i) => {
-        const from = pair.from + 0.5 + i * 0.13;
-        const k = ease(s, from, from + 1.1);
-        mesh.visible = k > 0 && gone > 0.002;
+    // Around the table: everyone a piece, with their favourite game before them
+    table.visible = atTable > 0.001;
+    if (people && !table.visible) {
+      for (const mesh of [...guests, ...seated, ...crowd, ...two.map((t) => t.mesh), ...shared.map((g) => g.mesh)]) mesh.visible = false;
+      for (const element of personEls) element.style.opacity = "0";
+    }
+    if (people && table.visible) {
+      const TILT = 0.92;
+      table.position.copy(onScreen(0, (narrow ? 0.01 : -0.01) - (1 - atTable) * 1.05, heroDistance));
+      table.rotation.set(TILT, 0, 0);
+      table.updateMatrixWorld();
+      const each = Math.ceil(people.rows.length / 2);
+      const gone = ease(s, people.to - 0.5, people.to + 0.3);
+      const unit = narrow ? tableW * 0.21 : tableL * 0.175;
+      const pieceSize = (share: number) => unit * (0.95 + 0.4 * Math.sqrt(share));
+      const seat = (i: number): [side: number, x: number, z: number] => {
+        const side = i % 2 ? 1 : -1;
+        const row = Math.floor(i / 2);
+        const span = tableL * (crowd.length ? 0.6 : 0.7);
+        return [side, side * (tableW / 2 - unit * 0.6), (each === 1 ? 0 : (row / (each - 1) - 0.5) * span) + (crowd.length ? tableL * 0.12 : 0)];
+      };
+      const stand = (mesh: THREE.Mesh, x: number, y: number, zed: number, size: number) => {
+        mesh.visible = size > 0.004;
+        mesh.position.copy(onTable(x, y, zed));
+        mesh.quaternion.copy(table.quaternion);
+        mesh.scale.setScalar(Math.max(0.001, size));
+      };
+      people.rows.forEach((row, i) => {
+        const [side, sx, sz] = seat(i);
+        const from = people.from + 0.7 + i * 0.16;
+        const k = clamp((s - from) / 0.7);
+        const inPair = two.some((t) => t.row === i);
+        const leaves = inPair && pair ? Number(s >= people.to) : gone;
+        stand(seated[i], sx, (1 - bounce(k)) * 0.9, sz, pieceSize(row.share) * ease(k, 0, 0.35) * (1 - leaves));
+        const el = personEls[i];
+        el.style.opacity = String(ease(s, from + 0.3, from + 0.9) * (1 - ease(s, people.to - 0.6, people.to)));
+        const labelAt = onTable(sx, pieceSize(row.share) * 0.5, sz);
+        const onSide = onTable(sx + side * pieceSize(row.share) * (narrow ? 0.56 : 0.64), 0, sz);
+        putWord(el, onSide.x, labelAt.y, onSide.z, side * 8);
+        el.style.transform += side < 0 ? " translateX(-100%)" : "";
+        el.style.textAlign = side < 0 ? "right" : "left";
+
+        // The favourite: the most played game goes on to its owner
+        const mesh = guests[i];
+        const { w, h } = boxes[row.box];
+        const hero = i === met;
+        const start = hero ? meet : from + 0.15;
+        const m = ease(s, start, start + (hero ? 1.6 : 0.9));
+        mesh.visible = s >= start && gone < 0.999;
         if (!mesh.visible) return;
-        const line = Math.floor(i / across);
-        const inLine = Math.min(across, shared.length - line * across);
-        const turn = i % 2 ? 1 : -1;
-        mesh.position.set(
-          centre + ((i % across) - (inLine - 1) / 2) * cell + (1 - k) * viewW * 0.3 * turn,
-          lookY + viewH * (narrow ? -0.01 : -0.015) + ((lines - 1) / 2 - line) * cell,
-          z - heroDistance
-        );
-        mesh.rotation.set(0, (1 - k) * turn + Math.sin(s * 0.9 + i) * 0.1, 0);
-        mesh.scale.setScalar((cell * 0.84) / Math.max(w, h));
-        for (const material of mesh.material) material.opacity = k * gone;
+        const size = (unit * (narrow ? 1.12 : 1.18)) / Math.max(w, h);
+        const inward = sx - side * unit * (narrow ? 1.02 : 1.3);
+        const lies = onTable(inward, 0.15 * size + (hero ? 0 : (1 - m) * 0.4), sz);
+        turned.copy(table.quaternion).multiply(LYING);
+        if (hero) {
+          mesh.position.copy(onScreen(0, -0.02, heroDistance)).lerp(lies, m);
+          mesh.rotation.set(0, Math.sin((s - top!.from) * 0.7) * 0.32, 0);
+          mesh.quaternion.slerp(turned, m);
+        } else {
+          mesh.position.copy(lies);
+          mesh.quaternion.copy(turned);
+        }
+        mesh.scale.setScalar(Math.max(0.001, mix(hero ? 1.7 : 0, size, m) * (1 - gone)));
+      });
+      // Everyone else stands at the far end
+      const perLine = narrow ? 9 : 13;
+      crowd.forEach((mesh, i) => {
+        const line = Math.floor(i / perLine);
+        const inLine = Math.min(perLine, crowd.length - line * perLine);
+        const k = clamp((s - people.from - 1.9 - i * Math.min(0.05, 1.4 / crowd.length)) / 0.6);
+        const small = narrow ? tableW * 0.08 : tableL * 0.078;
+        stand(mesh, ((i % perLine) - (inLine - 1) / 2) * small * 1.18, (1 - bounce(k)) * 0.5, -tableL * 0.47 + (line + 0.5) * small * 1.05, small * ease(k, 0, 0.35) * (1 - gone));
+      });
+
+      // Two stay, and the games they shared are dealt between them
+      two.forEach(({ row, mesh }, i) => {
+        if (!pair || s < people.to) return void (mesh.visible = false);
+        const side = i ? 1 : -1;
+        const [, sx, sz] = row >= 0 ? seat(row) : [0, side * tableW, 0];
+        const k = ease(s, people.to, people.to + 1.3);
+        const [tx, tz] = narrow ? [0, side * tableL * 0.41] : [side * (tableW / 2 - unit * 0.55), 0];
+        const nth = (s - pair.from - 0.6) / 0.13;
+        const hop = nth > 0 && nth < shared.length ? Math.abs(Math.sin((nth * Math.PI) / 2 + (i * Math.PI) / 2)) * 0.07 : 0;
+        stand(mesh, mix(sx, tx, k), Math.sin(Math.PI * k) * 0.35 + hop, mix(sz, tz, k), mix(pieceSize(row >= 0 ? people.rows[row].share : 0.5), unit * 1.55, k));
+      });
+      shared.forEach(({ mesh, w, h }, i) => {
+        const from = pair!.from + 0.6 + i * 0.13;
+        const k = ease(s, from, from + 0.8);
+        mesh.visible = k > 0;
+        if (!mesh.visible) return;
+        const [gx, gy] = sharedGrid.at(i);
+        const side = i % 2 ? 1 : -1;
+        const size = (sharedGrid.size * 0.86) / Math.max(w, h);
+        const [fx, fz] = narrow ? [0, side * tableL * 0.36] : [side * tableW * 0.4, 0];
+        mesh.position.copy(onTable(mix(fx, gx, k), 0.15 * size + Math.sin(Math.PI * k) * 0.35, mix(fz, -gy, k)));
+        turned.setFromAxisAngle(new THREE.Vector3(0, 1, 0), (1 - k) * side * 1.2).premultiply(table.quaternion).multiply(LYING);
+        mesh.quaternion.copy(turned);
+        mesh.scale.setScalar(Math.max(0.001, size * ease(k, 0, 0.3)));
       });
     }
 
@@ -611,6 +873,7 @@ export async function setStage(
     Object.assign(flowMaterial.uniforms.o, { value: lit });
     Object.assign(flowMaterial.uniforms.t, { value: s });
     Object.assign(flowMaterial.uniforms.m, { value: pair ? ease(s, pair.from - 0.5, pair.from + 1.4) : 0 });
+    Object.assign(flowMaterial.uniforms.k, { value: 1 - 0.5 * atTable });
     Object.assign(flowMaterial.uniforms.r, { value: aspect });
 
     seeds.forEach(([a, b, c], i) =>
@@ -671,6 +934,7 @@ export async function setStage(
       flowMaterial.uniforms.c.value.dispose();
       flowMaterial.uniforms.d.value.dispose();
       lamp.dispose();
+      pieceShape.dispose();
       renderer.dispose();
       renderer.forceContextLoss();
     },
