@@ -22,7 +22,7 @@ export function navEntries(signedIn: boolean, pathname: string) {
       label: "Statistics",
       short: "Stats",
       Icon: ChartColumn,
-      active: pathname === "/stats" || pathname.startsWith("/players/"),
+      active: /^\/stats(\/|$)/.test(pathname) || pathname.startsWith("/players/"),
     },
   ];
 }

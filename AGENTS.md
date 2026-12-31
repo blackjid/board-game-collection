@@ -355,6 +355,15 @@ await apiFetch(`/api/x/${id}`, { method: "DELETE" }); // inside try/catch
   namesakes are told apart. Play statistics are for logged-in users only.
 - `/stats` shows one year (the latest by default) or `?year=all`; the H-index
   and "Never played" are always over all time.
+- "Year in review" (`/stats/review?year=`, `lib/year-review.ts`) is about the whole
+  collection, never one user. Nothing of it is stored. The running year opens on
+  December 1. A fact with too little behind it is null or empty, and its section is
+  left out. Never rank wins there.
+- The picture to share (`lib/year-picture.ts`) is drawn in the browser. Names of
+  people are off until asked for; places, lists and notes are never in it. Its covers
+  go through `/_next/image`, or the canvas could not be read.
+- `MovingLight` is decoration over a still backdrop: it stops off screen, after 20
+  seconds, and does not start with reduced motion.
 
 ---
 
