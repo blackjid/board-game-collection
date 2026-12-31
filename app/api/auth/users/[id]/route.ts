@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
+import { stopAnswersOf } from "@/lib/chat-jobs";
 import { passwordError } from "@/lib/password-policy";
 import { assertAdminRemains, exceptSession } from "@/lib/users";
 import { isRole } from "@/lib/roles";
@@ -113,6 +114,7 @@ export const DELETE = apiRoute(
 
       await assertAdminRemains(tx, currentUser.id);
     });
+    await stopAnswersOf(id);
 
     return NextResponse.json({ success: true });
   },

@@ -6,6 +6,7 @@ import next from "next";
 import { Server } from "socket.io";
 import prisma from "./lib/prisma";
 import { attachPickSockets, type PickServer } from "./lib/pick-socket";
+import { stopAnswers } from "./lib/chat-jobs";
 import { stopQueue } from "./lib/scrape-queue";
 import { declareDownloadLength } from "./lib/content-length";
 
@@ -63,6 +64,9 @@ async function gracefulShutdown(signal: string): Promise<void> {
     const queueStopped = stopQueue().catch((error) =>
       logSync(`Error stopping the scrape queue: ${error}`, true)
     );
+
+    // Before the HTTP server closes: that waits for the open streams of answers
+    await stopAnswers();
 
     // 1. Close Socket.IO first: it disconnects every client and then closes the
     // HTTP server. Closing HTTP first would wait forever on open sockets.

@@ -31,6 +31,8 @@ const SEED = `
     ('member','member@example.test','pw-hash-member','user',0);
   INSERT INTO Session(id,userId,expiresAt) VALUES
     ('${hash("admin-token")}','admin',${FAR}),('${hash("member-token")}','member',${FAR});
+  INSERT INTO Chat(id,userId,title) VALUES('chat','member','chat-title-secret');
+  INSERT INTO ChatMessage(id,chatId,position,role,text) VALUES('m','chat',0,'user','chat-text-secret');
   UPDATE Collection SET id='primary', name='Shelf' WHERE isPrimary=1;
   INSERT INTO Collection(id,name,isPrimary,isPublic,shareToken,type,updatedAt) VALUES
     ('secret','Secret list',0,0,'share-secret','manual',0);
@@ -371,6 +373,8 @@ describe("database backup", () => {
     // Gone from the pages too, not only from the table
     expect(bytes.includes(hash("admin-token"))).toBe(false);
     expect(bytes.includes(hash("member-token"))).toBe(false);
+    expect(bytes.includes("chat-title-secret")).toBe(false);
+    expect(bytes.includes("chat-text-secret")).toBe(false);
 
     const copy = path.join(dir, "downloaded.db");
     writeFileSync(copy, bytes);
@@ -378,6 +382,7 @@ describe("database backup", () => {
     const count = (table: string) => db.prepare(`SELECT count(*) AS n FROM ${table}`).get()?.n;
     expect(db.prepare("PRAGMA integrity_check").get()).toEqual({ integrity_check: "ok" });
     expect(count("Session")).toBe(0);
+    expect(count("Chat") as number + Number(count("ChatMessage"))).toBe(0);
     expect(count("User")).toBe(2);
     expect(count("GamePlay")).toBe(PLAYS);
     db.close();
