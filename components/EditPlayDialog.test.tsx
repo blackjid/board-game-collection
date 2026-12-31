@@ -1,37 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { EditPlayDialog } from "./EditPlayDialog";
+import { addPlayer } from "@/test/add-player";
 import type { GamePlayData } from "@/types/play";
 
 // Mock next/navigation
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn() }),
-}));
-
-// Mock PlayerInput component to simplify testing
-vi.mock("./PlayerInput", () => ({
-  PlayerInput: ({
-    value,
-    onChange,
-    placeholder,
-    className,
-  }: {
-    value: string;
-    playerId?: string | null;
-    isGuest?: boolean;
-    onChange: (name: string, playerId?: string | null, isGuest?: boolean) => void;
-    placeholder?: string;
-    className?: string;
-  }) => (
-    <input
-      type="text"
-      value={value}
-      onChange={(e) => onChange(e.target.value, null, false)}
-      placeholder={placeholder}
-      className={className}
-      data-testid="player-input"
-    />
-  ),
 }));
 
 // Mock LocationInput component to simplify testing
@@ -51,7 +26,7 @@ vi.mock("./LocationInput", () => ({
       onChange={(e) => onChange(e.target.value, null)}
       placeholder="Select or enter location..."
       data-testid="location-input"
-      aria-label="Location (optional)"
+      aria-label="Place"
     />
   ),
 }));
@@ -85,6 +60,12 @@ const mockPlay: GamePlayData = {
   expansionsUsed: [],
 };
 
+/** The chips of those who played */
+const chosen = () =>
+  within(screen.getByRole("region", { name: "Who played?" }))
+    .getAllByRole("button", { pressed: true })
+    .map((chip) => chip.textContent);
+
 describe("EditPlayDialog", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -99,13 +80,11 @@ describe("EditPlayDialog", () => {
       />
     );
 
-    expect(screen.getByText("Edit play - Test Game")).toBeInTheDocument();
-    expect(screen.getByText("Update your game session details")).toBeInTheDocument();
-    expect(screen.getByText("Players *")).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Edit play" })).toHaveAccessibleDescription("Test Game");
     expect(screen.getByLabelText("Date")).toBeInTheDocument();
-    expect(screen.getByLabelText("Location (optional)")).toBeInTheDocument();
-    expect(screen.getByLabelText("Duration (optional)")).toBeInTheDocument();
-    expect(screen.getByLabelText("Notes (optional)")).toBeInTheDocument();
+    expect(screen.getByLabelText("Place")).toBeInTheDocument();
+    expect(screen.getByLabelText("Minutes")).toBeInTheDocument();
+    expect(screen.getByLabelText("Notes")).toBeInTheDocument();
   });
 
   it("should pre-populate players from play data", () => {
@@ -117,10 +96,7 @@ describe("EditPlayDialog", () => {
       />
     );
 
-    const playerInputs = screen.getAllByPlaceholderText(/Player \d+ name/);
-    expect(playerInputs).toHaveLength(2);
-    expect(playerInputs[0]).toHaveValue("Alice");
-    expect(playerInputs[1]).toHaveValue("Bob");
+    expect(chosen()).toEqual(["Alice Guest", "Bob Guest"]);
   });
 
   it("should pre-populate location from play data", () => {
@@ -132,7 +108,7 @@ describe("EditPlayDialog", () => {
       />
     );
 
-    const locationInput = screen.getByLabelText("Location (optional)");
+    const locationInput = screen.getByLabelText("Place");
     expect(locationInput).toHaveValue("Home");
   });
 
@@ -145,7 +121,7 @@ describe("EditPlayDialog", () => {
       />
     );
 
-    const durationInput = screen.getByLabelText("Duration (optional)");
+    const durationInput = screen.getByLabelText("Minutes");
     expect(durationInput).toHaveValue(60);
   });
 
@@ -158,7 +134,7 @@ describe("EditPlayDialog", () => {
       />
     );
 
-    const notesInput = screen.getByLabelText("Notes (optional)");
+    const notesInput = screen.getByLabelText("Notes");
     expect(notesInput).toHaveValue("Great game!");
   });
 
@@ -171,14 +147,12 @@ describe("EditPlayDialog", () => {
       />
     );
 
-    const addButton = screen.getByRole("button", { name: /add player/i });
-    fireEvent.click(addButton);
+    addPlayer("Cat");
 
-    const playerInputs = screen.getAllByPlaceholderText(/Player \d+ name/);
-    expect(playerInputs).toHaveLength(3);
+    expect(chosen()).toEqual(["Alice Guest", "Bob Guest", "Cat Guest"]);
   });
 
-  it("should remove players when more than one", () => {
+  it("should remove a player who is pressed again", () => {
     render(
       <EditPlayDialog
         open={true}
@@ -187,16 +161,9 @@ describe("EditPlayDialog", () => {
       />
     );
 
-    // Find remove buttons (should have 2 - one for each player)
-    const removeButtons = screen.getAllByTitle("Remove player");
-    expect(removeButtons).toHaveLength(2);
+    fireEvent.click(screen.getByRole("button", { name: "Bob Guest" }));
 
-    // Remove the second player
-    fireEvent.click(removeButtons[1]);
-
-    const playerInputs = screen.getAllByPlaceholderText(/Player \d+ name/);
-    expect(playerInputs).toHaveLength(1);
-    expect(playerInputs[0]).toHaveValue("Alice");
+    expect(chosen()).toEqual(["Alice Guest"]);
   });
 
   it("should submit updated play with valid data", async () => {
@@ -221,7 +188,7 @@ describe("EditPlayDialog", () => {
     );
 
     // Change location
-    const locationInput = screen.getByLabelText("Location (optional)");
+    const locationInput = screen.getByLabelText("Place");
     fireEvent.change(locationInput, { target: { value: "Game Store" } });
 
     // Submit
@@ -272,9 +239,8 @@ describe("EditPlayDialog", () => {
       />
     );
 
-    const winnerButtons = screen.getAllByTitle(/winner|mark as winner/i);
-    // Alice is winner, so first button should have amber background
-    expect(winnerButtons[0]).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Alice won" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Bob won" })).toHaveAttribute("aria-pressed", "false");
   });
 
   it("should handle API errors gracefully", async () => {

@@ -1,7 +1,6 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, fireEvent, act, waitFor } from "@testing-library/react";
-import { useState } from "react";
-import { PlayerInput } from "./PlayerInput";
+import { AddPlayer } from "./AddPlayer";
 import { ContributorSelector } from "./ContributorSelector";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 
@@ -24,16 +23,7 @@ function stubPlayers(found: typeof players = players) {
 }
 
 function Player({ onChange }: { onChange: (...args: unknown[]) => void }) {
-  const [value, setValue] = useState("");
-  return (
-    <PlayerInput
-      value={value}
-      onChange={(...args) => {
-        setValue(args[0]);
-        onChange(...args);
-      }}
-    />
-  );
+  return <AddPlayer onPick={(p) => onChange(p.name, p.playerId, p.isGuest)} exclude={[]} />;
 }
 
 const open = () => {
@@ -198,7 +188,7 @@ describe("picker keyboard", () => {
     expect(highlighted()).toBe("Ana");
     press(input, "Enter");
 
-    expect(onChange).toHaveBeenLastCalledWith("Anx", null, false);
+    expect(onChange).not.toHaveBeenCalled();
     expect(screen.getByRole("listbox")).toBeInTheDocument();
   });
 
@@ -286,8 +276,8 @@ describe("picker keyboard", () => {
 
     await waitFor(() => expect(screen.queryByRole("listbox")).not.toBeInTheDocument());
     expect(onOpenChange).not.toHaveBeenCalled();
-    expect(trigger).toHaveTextContent("Zed");
     await waitFor(() => expect(trigger).toHaveFocus());
+    expect(open()).toHaveValue("Zed");
   });
 
   it("closes only the search on the first press on a dialog's overlay", async () => {

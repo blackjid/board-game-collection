@@ -16,7 +16,7 @@ describe("dialogs that take a phone's whole screen", () => {
         .slice(1)
         .map((rest) => rest.split("</DialogContent>")[0])
         // The play form is put together above its dialog
-        .some((dialog) => /^[^>]*\bfullOnPhone\b/.test(dialog) && !/<DialogBody|\{phone \? phoneForm/.test(dialog))
+        .some((dialog) => /^[^>]*\bfullOnPhone\b/.test(dialog) && !/<DialogBody|\{form\}/.test(dialog))
     );
     // Its lists of games scroll on their own
     expect(without).toEqual([join("components", "GameSelectorDialog.tsx")]);

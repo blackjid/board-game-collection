@@ -3,7 +3,8 @@ import { it, expect, vi, beforeEach, afterEach } from "vitest";
 import { useState } from "react";
 import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
 import { PlayersSection } from "@/app/(settings)/settings/sections/PlayersSection";
-import { PlayerInput } from "./PlayerInput";
+import { AddPlayer } from "./AddPlayer";
+import { addPlayer } from "@/test/add-player";
 import { LogPlayDialog } from "./LogPlayDialog";
 import { useConfirm } from "./useConfirm";
 import { Dialog, DialogContent, DialogTitle } from "./ui/dialog";
@@ -99,10 +100,13 @@ it("drops added games from the selection, also on a retry", async () => {
 
 it("clears a search error with the search", async () => {
   stubFetch({ "GET /api/players": failure("Search down") });
-  const v = render(<PlayerInput value="Ana" onChange={vi.fn()} />);
+  render(<AddPlayer onPick={vi.fn()} exclude={[]} />);
   fireEvent.click(screen.getByRole("combobox"));
+  const search = (value: string) =>
+    fireEvent.change(screen.getByPlaceholderText("Search players..."), { target: { value } });
+  search("Ana");
   await screen.findByText("Search down");
-  v.rerender(<PlayerInput value="" onChange={vi.fn()} />);
+  search("");
   await act(async () => { await new Promise((r) => setTimeout(r, 400)); });
   expect(screen.queryByText("Search down")).toBeNull();
 });
@@ -114,9 +118,7 @@ it("LogPlayDialog cannot be closed while saving", async () => {
   );
   const onOpenChange = vi.fn();
   render(<LogPlayDialog open onOpenChange={onOpenChange} gameId="g" gameName="Azul" />);
-  fireEvent.click(screen.getByText("Player 1 name"));
-  fireEvent.change(screen.getByPlaceholderText("Search players..."), { target: { value: "Ana" } });
-  fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+  addPlayer("Ana");
   click("Log play");
   await act(async () => {});
 

@@ -1,6 +1,6 @@
 // From a picked game, or a past play, to a logged play
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, act, within } from "@testing-library/react";
 import { LogPlayDialog } from "./LogPlayDialog";
 import SessionResults from "./SessionResults";
 import { Results } from "./picker/Results";
@@ -8,6 +8,7 @@ import { PlaysClient } from "@/app/(main)/plays/PlaysClient";
 import { Picker } from "./picker/Picker";
 import { ViewerContext } from "@/lib/signed-in";
 import { response, stubBrowser, stubFetch } from "@/test/http";
+import { addPlayer } from "@/test/add-player";
 import { playsPageProps } from "@/test/factories";
 import { SidebarProvider } from "./ui/sidebar";
 import type { PickGame } from "@/lib/picker";
@@ -59,8 +60,11 @@ const playAgainOf = (game: string) => {
 };
 const open = (props: Partial<React.ComponentProps<typeof LogPlayDialog>> = {}) =>
   render(<LogPlayDialog open onOpenChange={vi.fn()} gameId="g" gameName="Azul" {...props} />);
-const rows = () =>
-  screen.getAllByRole("combobox").slice(0, -1).map((row) => row.textContent);
+/** The chips of those who played */
+const chosen = () =>
+  within(screen.getByRole("region", { name: "Who played?" }))
+    .queryAllByRole("button", { pressed: true })
+    .map((chip) => chip.textContent?.trim());
 const location = () => screen.getAllByRole("combobox").at(-1)!;
 const settle = () => act(async () => {});
 
@@ -102,27 +106,27 @@ describe("prefill in the Log play dialog", () => {
     await screen.findByRole("button", { name: "Bob" });
 
     click("Bob");
-    expect(rows()).toEqual(["Bob"]); // took the empty row
-    click("Ann");
-    expect(rows()).toEqual(["Bob", "Ann"]);
-    expect(screen.queryByRole("button", { name: "Ann" })).toBeNull();
+    expect(chosen()).toEqual(["Bob"]);
+    click("Bob");
+    expect(chosen()).toEqual([]);
 
-    click("Same group as last time");
-    expect(rows()).toEqual(["Bob", "Ann", "ZoeGuest"]);
+    click("Last group: Ann, Zoe");
+    expect(chosen()).toEqual(["Ann", "Zoe Guest"]);
+    expect(screen.queryByRole("button", { name: /^Last group/ })).toBeNull();
   });
 
   it("will not log a game twice from a session", async () => {
     stub({ sessionPlayers: [ann], loggedGameIds: ["g"] });
     open({ sessionCode: "ABC123" });
-    expect(await screen.findByRole("status")).toHaveTextContent("already logged");
+    expect(await screen.findByText(/already logged/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Log play" })).toBeDisabled();
   });
 
   it("submits with Enter, as a form", async () => {
     const fetchMock = stub({ lastGroup: [ann] });
     open();
-    fireEvent.click(await screen.findByRole("button", { name: "Same group as last time" }));
-    fireEvent.submit(screen.getByLabelText("Notes (optional)").closest("form")!);
+    fireEvent.click(await screen.findByRole("button", { name: /^Last group/ }));
+    fireEvent.submit(screen.getByLabelText("Notes").closest("form")!);
     await waitFor(() => expect(posted(fetchMock)).toHaveLength(1));
   });
 });
@@ -206,8 +210,8 @@ describe("play again", () => {
 
     playAgainOf("Azul");
     await settle();
-    expect(screen.getByText("Log play - Azul")).toBeInTheDocument();
-    expect(rows()).toEqual(["Pili Bravo", "ZoeGuest"]);
+    expect(screen.getByRole("dialog", { name: "Log play" })).toHaveAccessibleDescription("Azul");
+    expect(chosen()).toEqual(["Pili Bravo", "Zoe Guest"]);
     click("Log play");
 
     await waitFor(() => expect(posted(fetchMock)).toHaveLength(1));
@@ -269,7 +273,7 @@ describe("Log this play", () => {
     signedIn(<Results game={game} onDone={vi.fn()} />);
 
     click("Log this play");
-    fireEvent.click(await screen.findByRole("button", { name: "Same group as last time" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Last group/ }));
     click("Log play");
 
     expect(await screen.findByRole("button", { name: "Play logged" })).toBeDisabled();
@@ -301,11 +305,6 @@ function deferredFetch() {
   return { fetchMock, answer };
 }
 
-const type = (row: number, name: string) => {
-  fireEvent.click(screen.getAllByRole("combobox")[row]);
-  fireEvent.change(screen.getByPlaceholderText("Search players..."), { target: { value: name } });
-  fireEvent.keyDown(screen.getByPlaceholderText("Search players..."), { key: "Escape" });
-};
 const typeLocation = (name: string) => {
   fireEvent.click(location());
   fireEvent.change(screen.getByPlaceholderText("Enter location name..."), {
@@ -349,15 +348,12 @@ describe("late answers", () => {
   it("adds session players to a name typed before they arrived", async () => {
     const { answer } = deferredFetch();
     open({ sessionCode: "ABC123" });
-    type(0, "Max");
+    addPlayer("Max");
     await answer(`${defaultsUrl}?sessionCode=ABC123`, {
       ...none,
       sessionPlayers: [ann, { name: "max", playerId: null, isGuest: true }],
     });
-    expect(screen.getAllByRole("combobox").slice(0, -1).map((r) => r.textContent)).toEqual([
-      "Max",
-      "Ann",
-    ]);
+    expect(chosen()).toEqual(["Max Guest", "Ann"]);
   });
 
   it("does not default over a location typed before", async () => {
@@ -410,6 +406,7 @@ describe("late answers", () => {
     await answer("/api/games/b", expansionsOf("rx", "Riverfolk"));
     await answer("/api/games/a", expansionsOf("ax", "Azul Extra"));
 
+    click("Expansions used");
     expect(screen.getByText("Riverfolk")).toBeInTheDocument();
     expect(screen.queryByText("Azul Extra")).toBeNull();
   });
@@ -433,8 +430,8 @@ describe("the plays page", () => {
     click("Log play");
     click("Pick Other");
     await settle();
-    expect(screen.getByText("Log play - Other")).toBeInTheDocument();
-    expect(rows()).toEqual(["Player 1 name"]);
+    expect(screen.getByRole("dialog", { name: "Log play" })).toHaveAccessibleDescription("Other");
+    expect(chosen()).toEqual([]);
   });
 
   it("plays again with the expansions of that play, even one that left the collection", async () => {
@@ -452,26 +449,11 @@ describe("the plays page", () => {
 });
 
 describe("the form", () => {
-  it("keeps what was entered when adding the last group", async () => {
-    stub({ lastGroup: [ann, { name: "Zoe", playerId: null, isGuest: true }] });
-    open();
-    await screen.findByRole("button", { name: "Same group as last time" });
-    type(0, "zoe ");
-    fireEvent.click(screen.getByTitle("Mark as winner"));
-    click("Add player");
-    type(1, "Max");
-    click("Add player");
-
-    click("Same group as last time");
-
-    expect(rows()).toEqual(["zoe ", "Max", "Ann"]);
-    expect(screen.getAllByTitle("Winner")).toHaveLength(1);
-  });
-
   it("does not submit on Enter in the expansion filter", async () => {
     stub();
     const expansions = ["a", "b", "c", "d"].map((id) => ({ id, name: id, thumbnail: null }));
     open({ availableExpansions: expansions });
+    click("Expansions used");
     // jsdom does not submit on Enter itself; the browser does unless prevented
     expect(fireEvent.keyDown(screen.getByPlaceholderText("Filter expansions..."), { key: "Enter" })).toBe(false);
   });

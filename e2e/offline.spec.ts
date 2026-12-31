@@ -51,8 +51,8 @@ test("a play logged without a connection is sent once it is back", async ({ page
 
   await context.setOffline(true);
   await page.getByRole("button", { name: "Log play" }).click();
-  const dialog = page.getByRole("dialog", { name: `Log play - ${name}` });
-  await dialog.getByRole("combobox").filter({ hasText: "Player 1 name" }).click();
+  const dialog = page.getByRole("dialog", { name: "Log play" });
+  await dialog.getByRole("combobox", { name: "Add player" }).click();
   await page.getByPlaceholder("Search players...").fill("Offline Olga");
   await page.getByRole("option", { name: 'Create "Offline Olga" as tracked player' }).click();
   await dialog.getByRole("button", { name: "Log play" }).click();
@@ -66,7 +66,7 @@ test("a play logged without a connection is sent once it is back", async ({ page
   const waiting = page.getByRole("region", { name: "Waiting to be sent" });
   await expect(waiting).toContainText(name);
   await waiting.getByRole("button", { name: `Edit play of ${name}` }).click();
-  await page.getByLabel("Notes (optional)").fill("Played on the pier");
+  await page.getByLabel("Notes").fill("Played on the pier");
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByRole("dialog")).toBeHidden();
 
